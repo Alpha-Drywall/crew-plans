@@ -45,7 +45,7 @@ t('new screens have their tips', () => {
   const has = (k, sel) => assert(TIPS[k].some(s => s[0] === sel), k + ' missing ' + sel);
   ['#tkExitB', '#tkBack', '#tkQ', '#tkSide [data-rec]', '#tkSide [data-col]', '#tkSide [data-eye]', '#tkXAll', '#tkPop', '#tkScBan', '#tkViewB', '#tkStage'].forEach(s => has('takeoff', s));
   ['#tkLay', '#tkStage'].forEach(s => has('takeoffLayout', s));
-  ['[data-bview="mine"]', '.bests', '.bwk', '#bidList .bsh', '[data-bfilt="rev"]', '#bidList [data-bm]', '#bidSelBtn', '[data-bpane="pipe"]'].forEach(s => has('bids', s));
+  ['[data-bview="mine"]', '.bests', '.bwk', '#bidList .bsh', '[data-bfilt="rev"]', '#bidList [data-bm]', '#bidSelBtn', '.hsec [data-bpane="list"]', '.hsec [data-bpane="pipe"]'].forEach(s => has('bids', s));
   has('lookaheadJobs', '#lkGrid [data-rmx]');
   has('job', '.tabs2 .tg:first-child');
   has('job', '#jhome');

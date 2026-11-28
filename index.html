@@ -815,7 +815,7 @@ body.tkpbody{overflow:hidden}
 }
 /* list density: Compact */
 .vdens{flex:none}
-@media (max-width:520px){.hbar .vdens .vdl{display:none}.hbar .vdens{min-width:38px;padding:3px 10px}}
+@media (max-width:520px){.bscope .chips{flex:1 1 100%}.bscope .chips .chip{flex:1}.bscope .row{margin-left:auto}.hbar .vdens .vdl{display:none}.hbar .vdens{min-width:38px;padding:3px 10px}}
 .vdrow{display:flex;justify-content:flex-end;margin:0 0 6px}
 main.dense .card{padding:8px 12px;margin-bottom:6px}
 main.dense .job .name,main.dense .bidc .name{font-size:15px}
@@ -2446,14 +2446,15 @@ const TIPS={
     ['#tkStage',"Right-click (or long-press) a layout area: Start grid here, Turn 90°, add or remove a joist, add a beam or blocking line, or add an opening.","Clic derecho (o deja presionado) en un área con trazo: Empezar cuadrícula aquí, Girar 90°, agregar o quitar una vigueta, agregar viga o bloqueo, o agregar un hueco."],
     ['#tkSide [data-it]',"Right-click an area item in the list → Add layout to all its areas, to lay out every room at once.","Clic derecho en una partida de área en la lista → Agregar trazo a todas sus áreas, para trazar todos los cuartos a la vez."]],
   bids:[
+    ['.hsec [data-bpane="list"]',"Bid list and Summary are the two tabs under Estimating, in the same spot the Operations tabs use.","Lista de licitaciones y Resumen son las dos pestañas bajo Estimating, en el mismo lugar que las de Operations."],
     ['[data-bview="mine"]',"My bids: the ones you're the estimator on. All bids: everyone's.","Mis licitaciones: las que tú estimas. Todas: las de todos."],
+    ['.bwk',"Under the My bids / All bids switch: what's due each day, for whichever you picked. Tap a day to see those bids.","Debajo de Mis / Todas las licitaciones: lo que se entrega cada día, según cuál elegiste. Toca un día para ver esas licitaciones."],
     ['.bests',"Tap an estimator to see only their bids.","Toca un estimador para ver solo sus licitaciones."],
-    ['.bwk',"This week: what's due each day. Tap a day to see those bids.","Esta semana: lo que se entrega cada día. Toca un día para ver esas licitaciones."],
     ['#bidList .bsh',"Coming up is grouped by bid date. Tap a heading to fold it up; Collapse all is above the list.","Próximas se agrupan por fecha de entrega. Toca un encabezado para cerrarlo; Cerrar todo está arriba de la lista."],
     ['[data-bfilt="rev"]',"In review: bids sent in for a second look. Send one in from its ⋯ menu or its panel.","En revisión: licitaciones mandadas para una segunda revisión. Mándala desde su menú ⋯ o su panel."],
     ['#bidList [data-bm]',"⋯ More: In for review, Didn't bid, Delete. Right-click or long-press a card does the same.","⋯ Más: En revisión, No licitamos, Borrar. Clic derecho o dejar presionada la tarjeta hace lo mismo."],
     ['#bidSelBtn',"Select: pick several bids, then mark them Didn't bid or delete them together.","Seleccionar: escoge varias licitaciones y márcalas No licitamos o bórralas juntas."],
-    ['[data-bpane="pipe"]',"Summary: the year in numbers: total bid, win rate, by month, by estimator and top GCs.","Resumen: el año en números: total licitado, porcentaje ganado, por mes, por estimador y principales contratistas."]],
+    ['.hsec [data-bpane="pipe"]',"Summary: the year in numbers: total bid, win rate, by month, by estimator and top GCs.","Resumen: el año en números: total licitado, porcentaje ganado, por mes, por estimador y principales contratistas."]],
   lookahead:[
     ['[data-lkm]',"By person plans each worker; By job shows how many are on each job.","Por persona planea a cada trabajador; Por trabajo muestra cuántos van a cada trabajo."],
     ['#lkGrid td.lkc',"Tap a day to put someone on a job. Drag with a mouse to fill several days.","Toca un día para poner a alguien en un trabajo. Arrastra con el mouse para llenar varios días."],
@@ -3126,17 +3127,18 @@ const homeSecOk=s=>s==='jobs'||s==='bids'||(s==='tc'&&canSeeTc())||(s==='look'&&
 function homeSec(){let s=lsGet('crewplans.homeSec');if(!s){s=lsGet('crewplans.jobView')==='bids'?'bids':'jobs';lsSet('crewplans.homeSec',s)}if(lsGet('crewplans.jobView')==='bids')lsSet('crewplans.jobView','mine');return HOME_SECS.some(x=>x[0]===s)?s:'jobs'}
 function homeCur(){if(S.view==='tc'||S.view==='look'||S.view==='dash')return S.view;const s=homeSec();return s==='bids'?'bids':'jobs'}
 /* Bids tab count: YOUR bids due this calendar week (Mon-Sun), not an alert to clear; red only when one is due today */
-function homeBarHtml(){const cur=homeCur(),td=today(),wk=bidComingGroups((S.bids||[]).filter(j=>S.myOfficeId&&j.pm===S.myOfficeId),td).filter(g=>g[0]==='today'||g[0]==='week'),nb=wk.reduce((a,g)=>a+g[2].length,0),due=wk.some(g=>g[0]==='today'),nr=bidRevCount('all'),div=homeDivOf(cur);
+function homeBarHtml(){const cur=homeCur(),td=today(),wk=bidComingGroups((S.bids||[]).filter(j=>S.myOfficeId&&j.pm===S.myOfficeId),td).filter(g=>g[0]==='today'||g[0]==='week'),nb=wk.reduce((a,g)=>a+g[2].length,0),due=wk.some(g=>g[0]==='today'),nr=bidRevCount('all'),div=homeDivOf(cur),pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   const dv=(d,l,x)=>'<button type="button" data-div="'+d+'"'+(d===div?' class="on" aria-current="page"':'')+'>'+l+x+'</button>';
   const est=(nb?'<i class="'+(due?'tdy':'cnt')+'" title="'+(due?'You have a bid due today. ':'')+nb+' of your bids due this week (Mon-Sun). Goes away as they pass." aria-label="'+nb+' of your bids due this week">'+nb+'</i>':'')+(nr?'<i class="rev" title="'+nr+' bid'+(nr===1?'':'s')+' in for review" aria-label="'+nr+' in for review">'+nr+'</i>':'');
   return '<nav class="hdiv" aria-label="Divisions">'+dv('est','Estimating',est)+dv('ops','Operations','')+'</nav>'+
-  (div==='ops'?'<nav class="hsec" aria-label="Operations sections">'+HOME_SECS.filter(s=>homeDivOf(s[0])==='ops'&&homeSecOk(s[0])).map(s=>'<button type="button" data-sec="'+s[0]+'"'+(s[0]===cur?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+HS_ICO[s[0]]+'</svg><span>'+s[1]+'</span></button>').join('')+'</nav>':'')}
+  (div==='ops'?'<nav class="hsec" aria-label="Operations sections">'+HOME_SECS.filter(s=>homeDivOf(s[0])==='ops'&&homeSecOk(s[0])).map(s=>'<button type="button" data-sec="'+s[0]+'"'+(s[0]===cur?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+HS_ICO[s[0]]+'</svg><span>'+s[1]+'</span></button>').join('')+'</nav>'
+   :'<nav class="hsec" aria-label="Estimating sections">'+[['list','Bid list'],['pipe','Summary']].map(p=>'<button type="button" data-bpane="'+p[0]+'"'+(p[0]===pane?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+HS_ICO[p[0]==='list'?'bids':'dash']+'</svg><span>'+p[1]+'</span></button>').join('')+'</nav>')}
 function homeDivGo(d){if(d==='est')return homeGo('bids');const o=lsGet('crewplans.opsSec');homeGo(OPS_SECS.includes(o)&&homeSecOk(o)?o:'jobs')}
 /* wraps the screen's dark header and the section bar in one sticky block; on Time cards / Lookahead / Dashboard the back arrow hides (the bar is the way back) */
 function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.querySelector(':scope>.top');if(!top)return;
   const w=document.createElement('div');w.className='jhead hhead';top.replaceWith(w);w.appendChild(top);w.insertAdjacentHTML('beforeend',homeBarHtml());
   const bk=top.querySelector('#tcBack,#dBack,#lkBack');if(bk&&!(S.view==='tc'&&TC.backJob))bk.style.visibility='hidden';
-  $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
+  $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{lsSet('crewplans.bidPane',b.dataset.bpane);window.scrollTo(0,0);render()});$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
   const on=$('.hsec .on',w);if(on&&on.scrollIntoView&&w.querySelector('.hsec')&&w.querySelector('.hsec').scrollWidth>w.clientWidth)on.scrollIntoView({block:'nearest',inline:'center'})}
 function homeGo(s){if(!homeSecOk(s))s='jobs';lsSet('crewplans.homeSec',s);if(OPS_SECS.includes(s))lsSet('crewplans.opsSec',s);
   if(S.view==='tc'&&s!=='tc'){try{tcFlush()}catch(e){}TC.backJob=null}
@@ -3300,12 +3302,14 @@ function bidCard(j,td,sel,est){const s=bidStat(j,td),g=bidGcs(j),notes=bidPlainN
   return '<div class="card bidc'+(on?' bsel':'')+'" data-bid="'+esc(j.id)+'" tabindex="0" role="'+(sel?'checkbox':'button')+'"'+(sel?' aria-checked="'+!!on+'"':'')+' aria-label="'+esc(j.name||'Bid')+(sel?'':' details')+'">'+(sel?'<input type="checkbox" class="bchk" tabindex="-1" aria-hidden="true"'+(on?' checked':'')+'>':'')+bidDateBlock(d,td,res)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div>'+(rv&&rv.on?'<div class="brevl">'+bidRevBadge(rv)+'</div>':'')+'<div class="muted small">'+l2+'</div>'+(l3?'<div class="small bl3">'+l3+'</div>':'')+'</div>'+
     '<div class="bidr"><div class="amt">'+(j.bid_amount!=null&&j.bid_amount!==''?money(j.bid_amount):'<span class="muted">No $ yet</span>')+'</div>'+bidPill(s)+'</div>'+(sel?'':'<button class="bgo bmore" data-bm="'+esc(j.id)+'" title="More: didn’t bid, delete" aria-label="More for '+esc(j.name||'bid')+'">⋯</button><button class="bgo" data-go="'+esc(j.id)+'" title="Open plans & takeoff" aria-label="Open plans and takeoff for '+esc(j.name||'bid')+'">›</button>')+'</div>'}
 function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
-  let h='<div class="hbar"><div class="hseg" role="tablist"><button role="tab" data-bpane="list"'+(pane==='list'?' class="on" aria-selected="true"':'')+'>Bid list</button><button role="tab" data-bpane="pipe"'+(pane==='pipe'?' class="on" aria-selected="true"':'')+'>Summary</button></div><button class="btn sm" id="trkDl" title="Download the bid tracker as an Excel file, one tab per month, Josh / Ken / Rob blocks">⤓ Tracker .xlsx</button></div>';
+  let h='<div class="hbar"><button class="btn sm" id="trkDl" style="margin-left:auto" title="Download the bid tracker as an Excel file, one tab per month, Josh / Ken / Rob blocks">⤓ Tracker .xlsx</button></div>';
   if(!S.jobsLoaded)return h+'<div class="empty">Loading bids…</div>';
-  return h+bidNextHtml()+(pane==='pipe'?renderPipe():renderBidList())}
+  return h+(pane==='pipe'?bidNextHtml()+renderPipe():bidScopeBar()+bidNextHtml()+renderBidList())}
 const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=='mine'||j.pm===S.myOfficeId)).length;
+function bidScopeBar(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
+  return '<div class="hbar bscope"><div class="chips"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">My bids</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">All bids</button></div>'+densChip('home')+'<div class="row" style="gap:8px"><button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button></div></div>';}
 function renderBidList(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open';
-  let h='<div class="hbar"><div class="chips"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">My bids</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">All bids</button></div>'+densChip('home')+'<div class="row" style="gap:8px"><button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button></div></div>';
+  let h='';
   h+='<div class="bfil"><div class="hseg sm">'+[['open','Open'],['rev','In review'],['res','Results'],['all','All']].map(x=>{const n=x[0]==='rev'?bidRevCount(bv):0;return '<button data-bfilt="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+(n?' <i class="brevn">'+n+'</i>':'')+'</button>'}).join('')+'</div><input type="search" id="bidQ" placeholder="Search bids" aria-label="Search bids" value="'+esc(S.bidQ||'')+'" autocomplete="off"></div>';
   return h+'<div id="bidList">'+bidListHtml()+'</div>'}
 function bidListHtml(){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open',nm=j=>pmName(j.pm);
@@ -3379,7 +3383,6 @@ async function bidDeleteMany(list){if(!S.isAdmin)return false;list=(list||[]).fi
   const gone=new Set(ids);S.bids=(S.bids||[]).filter(x=>!gone.has(x.id));S.jobs=(S.jobs||[]).filter(x=>!gone.has(x.id));
   toast(one?'Bid deleted.':list.length+' bids deleted.');return true}
 function bindBidsSec(){
-  $$('[data-bpane]').forEach(b=>b.onclick=()=>{lsSet('crewplans.bidPane',b.dataset.bpane);window.scrollTo(0,0);render()});
   $$('[data-bfilt]').forEach(b=>b.onclick=()=>{lsSet('crewplans.bidFilt',b.dataset.bfilt);render()});
   const bwj=$('[data-bwj]');if(bwj)bwj.onclick=()=>{const j=(S.bids||[]).find(x=>x.id===bwj.dataset.bwj);if(j)bidPanel(j)};
   const bwl=$('[data-bwl]');if(bwl)bwl.onclick=()=>bidWeekSheet();

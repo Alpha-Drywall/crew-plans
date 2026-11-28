@@ -75,5 +75,12 @@ function world(over) {
     assert(/data-sec="'\+s\[0\]/.test(html) && html.includes("homeDivOf(s[0])==='ops'"), 'section bar lists only Operations sections');
     assert(html.includes('homeLand=s=>s===\'bids\'||s===\'jobs\''), 'Home still lands on Bids or Jobs');
   });
+  await t('Estimating has its own second row (Bid list / Summary) in the same bar as Operations, so nothing shifts', () => {
+    assert(html.includes('aria-label="Estimating sections"') && /data-bpane="'\+p\[0\]/.test(html), 'estimating row in the home bar');
+    assert(/:'<nav class="hsec" aria-label="Estimating sections">'/.test(html), 'row always rendered for Estimating (no flash)');
+    assert(!/<div class="hseg" role="tablist"><button role="tab" data-bpane/.test(html), 'old in-page switch is gone');
+    assert(html.includes(".hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{lsSet('crewplans.bidPane'"), 'row buttons remember the last pane');
+    assert(html.includes('id="trkDl"'), 'tracker export button kept');
+  });
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
