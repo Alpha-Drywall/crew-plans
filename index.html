@@ -409,6 +409,27 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .ptip .tr{display:flex;align-items:center;gap:2px;margin-top:3px}.ptip .tr span{margin-left:auto;padding-left:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .ptab summary{cursor:pointer;color:var(--muted);margin-top:6px}
 .ptab .ltab{margin-top:6px}
+.awseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#fff;margin-left:auto}
+.awseg button{border:0;background:none;padding:6px 12px;min-height:34px;font-size:13.5px;font-weight:700;color:#38414b;cursor:pointer}
+.awseg button.on{background:var(--head);color:#fff}
+.awbig{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;width:100%;text-align:left;background:#f6f7f9;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;min-height:76px;cursor:pointer;color:var(--ink);font:inherit}
+.awbig:hover,.awbig:focus-visible{border-color:var(--head)}
+.awn b{display:block;font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.awn span{font-size:13px;color:var(--muted);font-weight:600}
+.awv{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.awgo{font-size:24px;color:#7b8591}
+.awms{margin-top:8px;min-height:2.9em}.awms.warn{color:#9a3412;font-weight:600}
+.awr{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto;gap:10px;align-items:center;width:100%;padding:7px 6px;margin:0;border:0;border-top:1px solid #eef0f3;background:none;text-align:left;font:inherit;color:var(--ink);cursor:pointer;min-height:48px;border-radius:8px}
+.awr:first-of-type{border-top:0}.awr:hover,.awr.on{background:#f1f3f6}.awr.on{box-shadow:0 0 0 2px var(--head) inset}
+.awr .wrn .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.awtools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.awtools .awseg{margin-left:0}
+.awchips{display:flex;gap:6px;flex-wrap:wrap}.awchips .best{font-size:13px;min-height:32px;padding:0 10px 0 8px;cursor:pointer;background:#fff}.awchips .best.on{background:color-mix(in srgb,var(--ec,#1d232b) 18%,#fff);box-shadow:0 0 0 2px var(--ec,var(--head)) inset}
+.awlist{border-top:1px solid #eef0f3}
+.awrow{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid #eef0f3;cursor:pointer}.awrow:hover{background:#f6f7f9}
+.awrow .grow{min-width:0;overflow-wrap:anywhere}.awcl{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.awa{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.awmiss,.awdiff{display:inline-block;font-size:12px;font-weight:700;color:#9a3412;background:#fff1e6;border:1px solid #f4c9a5;border-radius:999px;padding:1px 8px}
+.crrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:8px;align-items:center;margin-bottom:8px}.crrow select{min-height:44px;width:100%;min-width:0}.crrow .bmoney{min-width:0}.crrow .bmoney input{width:100%;min-width:0;box-shadow:none!important;outline-offset:-2px}.crrow .ico{width:40px;padding:0}
+.crsum{font-size:14px;margin:6px 0 10px;padding:8px 10px;border-radius:8px;min-height:2.9em}.crsum.ok{background:#e8f5e9;color:#1b5e20}.crsum.warn{background:#fff1e6;color:#9a3412}
+@media(max-width:520px){.awseg{margin-left:0}.awv{font-size:19px}.awrow{flex-wrap:wrap}.awrow .awa{order:3}}
 .pgrid{display:grid;gap:12px;margin-bottom:12px}.pgrid .card{margin:0}
 @media(min-width:760px){.pgrid{grid-template-columns:1fr 1fr}}
 .wr{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #eef0f3}
@@ -2466,6 +2487,8 @@ const TIPS={
     ['#bidSelBtn',"Select: pick several bids, then mark them Didn't bid or delete them together.","Seleccionar: escoge varias licitaciones y márcalas No licitamos o bórralas juntas."],
     ['.hsec [data-bpane="pipe"]',"Summary: the year in numbers: total bid, win rate, by month, by estimator and top GCs.","Resumen: el año en números: total licitado, porcentaje ganado, por mes, por estimador y principales contratistas."],
     ['.hsec [data-bpane="tk"]',"Takeoff: pick a bid and it opens straight on its Takeoff tab. Bids are grouped: To take off, Takeoff started, and Submitted / past due (folded).","Takeoff: escoge una licitación y se abre directo en su pestaña de Takeoff. Se agrupan en: Por cuantificar, Takeoff iniciado y Enviadas / vencidas (cerrado)."],
+    ['#awCard',"Awarded: how many jobs we won and their total value. Switch This year / All time, tap to see the list; tap a job to open it. Jobs with no amount are counted but not added up.","Adjudicadas: cuántos trabajos ganamos y su valor total. Cambia Este año / Todo el tiempo, toca para ver la lista; toca un trabajo para abrirlo. Los trabajos sin monto se cuentan pero no se suman."],
+    ['#awBoard',"Scoreboard: each estimator's awarded jobs and credited dollars. Tap a name to filter the list. In the list, Credit splits a shared job between estimators.","Marcador: trabajos adjudicados y dólares acreditados por estimador. Toca un nombre para filtrar la lista. En la lista, Crédito reparte un trabajo compartido entre estimadores."],
     ['#tkSort',"Sort each group by due date, name or GC. Search finds a bid by name, GC or estimator.","Ordena cada grupo por fecha de entrega, nombre o GC. La búsqueda encuentra por nombre, GC o estimador."]],
   lookahead:[
     ['[data-lkm]',"By person plans each worker; By job shows how many are on each job.","Por persona planea a cada trabajador; Por trabajo muestra cuántos van a cada trabajo."],
@@ -3205,7 +3228,7 @@ function bidReview(notes){let r=null;(Array.isArray(notes)?notes:[]).forEach(n=>
 const BID_REV_TXT={in:'In for review',done:'Reviewed',cancel:'Review canceled'};
 const bidReviewNote=(state,by,at,ts)=>({kind:'review',state,by:String(by||'Office'),at,ts,text:BID_REV_TXT[state]});
 const bidInRev=j=>!!(bidReview(j&&j.bid_notes)||{}).on;
-const bidPlainNotes=notes=>(Array.isArray(notes)?notes:[]).filter(n=>n&&n.kind!=='review'&&n.kind!=='claude');
+const bidPlainNotes=notes=>(Array.isArray(notes)?notes:[]).filter(n=>n&&n.kind!=='review'&&n.kind!=='claude'&&n.kind!=='credit');
 /* Send to Claude: an office user asks Claude to do a bid's whole setup (split plans, takeoff, bid sheet, master quotes, vendor quote request, proposal). Kept in jobs.bid_notes (no new column) as entries
    {kind:'claude',state,by,at,ts,text,req?}. req:true marks a request (text = Notes for Claude); other entries are status updates (text = Claude's note). The newest entry decides. Claude updates it with alphaBids.claudeStatus(jobId,status,note).
    Nothing here emails or sends anything to a GC: Claude stops at Ready for your review. */
@@ -3468,7 +3491,7 @@ function claudePanelHtml(c,rwhen){
     (c.state==='review'?'<div class="small" style="margin-top:4px">Ready for your review. Claude did not send anything to a GC.</div>':'')+
     (c.note?'<div class="small" style="margin-top:4px"><b>Claude:</b> '+esc(c.note)+'</div>':'')+(c.ask?'<div class="small muted" style="margin-top:4px">Your notes: '+esc(c.ask)+'</div>':'')+
     '<div class="row">'+(c.on?'<button class="btn sm" data-clcancel title="Withdraw the request. Claude will not work on it.">Cancel request</button>':'')+'<button class="btn sm claude" data-clsend>'+(c.on?'Ask Claude again':'Send to Claude again')+'</button></div></div>'}
-function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Array.isArray(j.bid_notes)?j.bid_notes:[]).map((n,i)=>Object.assign({i},n)).filter(n=>n.kind!=='claude').reverse(),rv=bidReview(j.bid_notes),cl=claudeOf(j),revOk=j.stage==='bid'&&S.isAdmin;
+function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Array.isArray(j.bid_notes)?j.bid_notes:[]).map((n,i)=>Object.assign({i},n)).filter(n=>n.kind!=='claude'&&n.kind!=='credit').reverse(),rv=bidReview(j.bid_notes),cl=claudeOf(j),revOk=j.stage==='bid'&&S.isAdmin;
   const rev=j.revision_of&&(S.bids||[]).concat(S.jobs||[]).find(x=>x.id===j.revision_of);const emails=g.map(x=>x.email).filter(Boolean);
   let h='<div class="bph">'+bidDateBlock(j.bid_date,td,false,' lg')+'<div class="grow"><h2>'+esc(j.name||'Bid')+'</h2><div class="muted small">'+(j.bid_date?esc(fmtDay(j.bid_date)):'No bid date')+' · '+(pmName(j.pm)?'Estimator '+esc(pmName(j.pm)):'No estimator')+(rev?' · Re-bid of '+esc(rev.name)+(rev.bid_date?' ('+shortDay(rev.bid_date)+')':''):'')+(j.bid_source?' · from the Excel tracker':'')+'</div></div><button class="ico" data-x aria-label="Close">✕</button></div>';
   h+='<div class="bpacts">'+(j.stage==='bid'?'<button class="btn primary sm" data-open>Open plans & takeoff</button><button class="btn sm" data-edit>Edit bid</button><button class="btn sm" data-award>Mark awarded</button>'+(s!=='nobid'?'<button class="btn sm" data-nobid title="We never sent a number: out of the win rate, $ bid and waiting counts">Didn’t bid</button>':'')+(revOk&&!(rv&&rv.on)?'<button class="btn sm" data-revin title="Ask the office to look this bid over. Shows an In for review badge on the bid.">In for review</button>':''):'<button class="btn primary sm" data-open>Open job</button>')+'</div>';
@@ -3549,6 +3572,86 @@ const pipeAll=()=>(S.bids||[]).concat(S.jobs||[]);
 function pipeYears(){const y=new Date().getFullYear();const s=new Set([y]);pipeAll().forEach(j=>{if(pipeIn(j)&&bidYear(j))s.add(bidYear(j))});return [...s].sort((a,b)=>b-a)}
 function pipeYear(){const y=+lsGet('crewplans.pipeYear');return pipeYears().includes(y)?y:new Date().getFullYear()}
 async function pipeLoadGoal(){if(S.goalLoading)return;S.goalLoading=true;try{const r=await q(sb.from('office_settings').select('value').eq('key','sales_goal').maybeSingle());S.salesGoal=(r&&r.value)||{}}catch(e){S.salesGoal={}}S.goalLoading=false;if(S.view!=='job'&&$('#pipe'))render()}
+/* ----- Awarded (Summary tab): an Awarded card (count + value, tap for the list) and an estimator scoreboard (credited amounts).
+   Awarded = a job (or a bid marked Won) that is not replaced by a re-bid. Value = jobs.bid_amount; no/zero amount = "amount missing": the job is counted but not added to any total.
+   Shared credit: kept in jobs.bid_notes (no new column) as one entry {kind:'credit',lines:[{estimator:<office id or name>,amount}],by,at,ts}; the newest wins, and no entry = one line: the job's estimator (jobs.pm) with the full amount.
+   Each estimator is credited their own line amount; the job still appears once, at its full value. Edited in the awarded list (Credit) or by Claude with alphaBids.setCredit(jobId,lines). ----- */
+const creditNote=(lines,by,at,ts)=>({kind:'credit',lines:(lines||[]).map(l=>({estimator:String(l.estimator),amount:Math.round(num(l.amount)*100)/100})),by:String(by||'Office'),at,ts,text:'Estimator credit'});
+function creditLines(notes){let r=null;(Array.isArray(notes)?notes:[]).forEach(n=>{if(n&&n.kind==='credit'&&Array.isArray(n.lines))r=n});if(!r)return null;
+  const l=r.lines.filter(x=>x&&String(x.estimator||'').trim()&&Number.isFinite(Number(x.amount))&&Number(x.amount)>=0).map(x=>({estimator:String(x.estimator).trim(),amount:Number(x.amount)}));return l.length?l:null}
+/* estimator text ("o3", "Josh", "Kenny") -> {id,name}: an office id, an exact first name, or a nickname (one name starts with the other, 3+ letters). Unknown text stays as typed. */
+function creditWho(e,office){const t=String(e==null?'':e).trim(),o=office||[];let p=o.find(x=>x.id===t);
+  if(!p&&t){const f=t.split(/\s+/)[0].toLowerCase(),fn=x=>String(x.name||'').trim().split(/\s+/)[0].toLowerCase();p=o.find(x=>String(x.name||'').trim().toLowerCase()===t.toLowerCase())||o.find(x=>fn(x)===f)||(f.length>=3?o.find(x=>fn(x).length>=3&&(fn(x).startsWith(f)||f.startsWith(fn(x)))):null)}
+  return p?{id:p.id,name:p.name}:{id:'',name:t}}
+const awardAmt=j=>{const a=j.bid_amount==null||j.bid_amount===''?NaN:Number(j.bid_amount);return a>0?a:null};
+function awardedRows(all,td,office,local){const sup=new Set(all.filter(j=>j.revision_of).map(j=>j.revision_of));
+  return all.filter(j=>!sup.has(j.id)&&bidStat(j,td)==='won').map(j=>{const amt=awardAmt(j),ex=creditLines((Array.isArray(j.bid_notes)?j.bid_notes:[]).concat(local?local(j.id):[]));
+    const lines=ex?ex.map(l=>Object.assign(creditWho(l.estimator,office),{amount:l.amount})):[Object.assign(creditWho(j.pm,office),{amount:amt})];if(!lines[0].name)lines[0].name='No estimator';
+    const sum=lines.reduce((a,l)=>a+(l.amount||0),0),when=String(j.result_date||j.bid_date||j.created_at||'').slice(0,10);
+    return {j,id:j.id,name:j.name||'Untitled job',gc:bidGcs(j).map(g=>g.name).join(', ')||j.gc_name||'',amt,date:j.result_date||'',when,year:+when.slice(0,4)||0,lines,explicit:!!ex,sum,diff:ex&&amt!=null?Math.round((amt-sum)*100)/100:0}})
+  .sort((a,b)=>String(b.when).localeCompare(String(a.when))||a.name.localeCompare(b.name))}
+const awKey=n=>String(n||'').toLowerCase();
+/* year null = all time; est = estimator name filtering the list. Scoreboard lists every estimator with credit in any period (same rows whichever period is shown, so the card never changes height), sorted by the period's total. */
+function awardedView(rows,year,est){const inP=r=>!year||r.year===year,rs=rows.filter(inP),T={n:rs.length,total:0,missing:0,list:[],est:[]};
+  rs.forEach(r=>{if(r.amt==null)T.missing++;else T.total+=r.amt});
+  const seen={};rows.forEach(r=>r.lines.forEach(l=>{const k=awKey(l.name);if(!seen[k])seen[k]={name:l.name,key:k,n:0,amt:0,miss:0}}));
+  rs.forEach(r=>{const done={};r.lines.forEach(l=>{const k=awKey(l.name),E=seen[k];if(r.amt!=null)E.amt+=l.amount||0;if(!done[k]){done[k]=1;E.n++;if(r.amt==null)E.miss++}})});
+  T.est=Object.keys(seen).map(k=>seen[k]).sort((a,b)=>b.amt-a.amt||b.n-a.n||a.name.localeCompare(b.name));
+  const ek=awKey(est);T.list=ek?rs.filter(r=>r.lines.some(l=>awKey(l.name)===ek)):rs;return T}
+const awPeriod=()=>lsGet('crewplans.awPeriod')==='all'?'all':'year';
+const awLocal=()=>{try{return JSON.parse(lsGet('crewplans.creditLocal')||'{}')||{}}catch(e){return {}}};
+const awLocalGet=id=>{const v=awLocal()[id];return v?[v]:[]};
+const awData=()=>{const td=today(),per=awPeriod(),yr=+td.slice(0,4);return {td,per,yr,rows:awardedRows(pipeAll(),td,S.office||[],awLocalGet)}};
+const awSeg=(per,id)=>'<div class="awseg" role="radiogroup" aria-label="Period" '+(id?'id="'+id+'"':'')+'>'+[['year','This year'],['all','All time']].map(x=>'<button type="button" role="radio" aria-checked="'+(x[0]===per)+'" data-awp="'+x[0]+'"'+(x[0]===per?' class="on"':'')+'>'+x[1]+'</button>').join('')+'</div>';
+function awardedHtml(){const D=awData(),V=awardedView(D.rows,D.per==='year'?D.yr:null,''),mx=Math.max(1,...V.est.map(e=>e.amt));
+  const sel=awKey(S.awEst);
+  return '<div class="pgrid awgrid"><div class="card" id="awCard"><div class="chd"><b>Awarded</b>'+awSeg(D.per)+'</div>'+
+    '<button type="button" class="awbig" id="awOpen" aria-label="Open the list of awarded jobs"><span class="awn"><b>'+V.n+'</b><span>job'+(V.n===1?'':'s')+' awarded</span></span><span class="awv">'+money(V.total)+'</span><span class="awgo" aria-hidden="true">›</span></button>'+
+    '<div class="awms small'+(V.missing?' warn':' muted')+'">'+(V.missing?V.missing+' awarded job'+(V.missing===1?'':'s')+' with no amount yet (counted, not in the total)':(V.n?'Every awarded job has an amount.':'No awarded jobs in this period.'))+'</div></div>'+
+    '<div class="card" id="awBoard"><div class="chd"><b>Estimator scoreboard</b><span class="muted small">credited amounts · tap a name to filter the list</span></div>'+
+    (V.est.length?V.est.map(e=>'<button type="button" class="awr'+(sel===e.key?' on':'')+'" data-awe="'+esc(e.name)+'" aria-pressed="'+(sel===e.key)+'"><span class="wrn"><i class="sw" style="background:'+estColor(e.name)+'"></i>'+esc(e.name)+'</span><span class="wrt"><i style="width:'+(e.amt>0?Math.max(2,e.amt/mx*100):0).toFixed(1)+'%;background:'+estColor(e.name)+'"></i></span><span class="wrv"><b>'+money(e.amt)+'</b><span class="muted small">'+e.n+' job'+(e.n===1?'':'s')+(e.miss?' · '+e.miss+' no $':'')+'</span></span></button>').join(''):'<div class="muted small bnone">No awarded jobs yet.</div>')+'</div></div>'}
+function awardedListHtml(){const D=awData(),V=awardedView(D.rows,D.per==='year'?D.yr:null,S.awEst||''),all=awardedView(D.rows,D.per==='year'?D.yr:null,''),sel=awKey(S.awEst);
+  let h='<div class="bph"><div class="grow"><h2>Awarded jobs</h2><div class="muted small">'+V.list.length+' job'+(V.list.length===1?'':'s')+(S.awEst?' for '+esc(S.awEst):'')+' · '+(D.per==='year'?'This year':'All time')+'</div></div><button class="ico" data-x aria-label="Close">✕</button></div>';
+  h+='<div class="awtools">'+awSeg(D.per)+'<div class="awchips"><button type="button" class="best'+(sel?'':' on')+'" data-awf="" aria-pressed="'+!sel+'">All</button>'+all.est.map(e=>'<button type="button" class="best'+(sel===e.key?' on':'')+'" data-awf="'+esc(e.name)+'" aria-pressed="'+(sel===e.key)+'" style="--ec:'+estColor(e.name)+'"><i></i>'+esc(e.name)+'</button>').join('')+'</div></div>';
+  h+=V.list.length?'<div class="awlist">'+V.list.map(r=>'<div class="awrow" data-awj="'+esc(r.id)+'" tabindex="0" role="button" aria-label="Open '+esc(r.name)+'"><div class="grow"><div><b>'+esc(r.name)+'</b></div><div class="muted small">'+esc([r.gc,r.date?'Awarded '+fmtDay(r.date):''].filter(Boolean).join(' · ')||'No GC')+'</div>'+
+    '<div class="awcl">'+r.lines.map(l=>'<span class="best" style="--ec:'+estColor(l.name)+'"><i></i>'+esc(l.name)+(r.explicit||r.lines.length>1?' '+(l.amount!=null?money(l.amount):''):'')+'</span>').join('')+(r.explicit&&r.amt!=null&&r.diff?'<span class="awdiff" title="Credit lines vs the job amount">'+(r.diff>0?money(r.diff)+' not credited':money(-r.diff)+' over')+'</span>':'')+'</div></div>'+
+    '<div class="awa">'+(r.amt!=null?'<b>'+money(r.amt)+'</b>':'<span class="awmiss" title="No bid amount on this job. Counted, but not in the totals.">amount missing</span>')+'</div><button type="button" class="btn sm" data-awc="'+esc(r.id)+'" title="Who gets credit for this job">Credit</button></div>').join('')+'</div>':'<div class="empty"><b>No awarded jobs'+(S.awEst?' for '+esc(S.awEst):'')+'</b>'+(D.per==='year'?'Try All time.':'')+'</div>';
+  return h}
+function awardedPanel(){const m=modal('<div class="bp"></div>',()=>{if(S.view!=='job'&&S.view!=='tc'&&S.view!=='dash'&&S.view!=='look'&&$('#pipe'))render()});$('.mcard',m).classList.add('wide');
+  const paint=()=>{const b=$('.bp',m);if(!b)return;const st=b.scrollTop;b.innerHTML=awardedListHtml();bind();b.scrollTop=st};
+  const bind=()=>{const b=$('.bp',m);$('[data-x]',b).onclick=()=>m.close();$$('[data-awp]',b).forEach(x=>x.onclick=()=>{lsSet('crewplans.awPeriod',x.dataset.awp);paint()});$$('[data-awf]',b).forEach(x=>x.onclick=()=>{S.awEst=x.dataset.awf;paint()});
+    $$('[data-awc]',b).forEach(x=>x.onclick=async e=>{e.stopPropagation();const r=awData().rows.find(y=>y.id===x.dataset.awc);if(r&&await creditEdit(r.j))paint()});
+    $$('[data-awj]',b).forEach(x=>{const go=()=>{const id=x.dataset.awj;S.awEst=S.awEst||'';m.close();openJob(id)};x.onclick=e=>{if(e.target.closest('[data-awc]'))return;go()};x.onkeydown=e=>{if(e.key==='Enter'&&e.target===x){e.preventDefault();go()}}})};
+  paint();return m}
+/* save credit lines on a job: replaces its credit entry (empty lines = back to the default). If the database has no bid_notes column the credit stays on this device. */
+async function creditSave(j,lines,by){const rest=(Array.isArray(j.bid_notes)?j.bid_notes:[]).filter(n=>!(n&&n.kind==='credit')),en=lines&&lines.length?creditNote(lines,by||meOffice(),today(),new Date().toISOString()):null,arr=en?rest.concat([en]):rest;
+  try{await q(sb.from('jobs').update({bid_notes:arr}).eq('id',j.id));j.bid_notes=arr;const m=awLocal();if(m[j.id]){delete m[j.id];lsSet('crewplans.creditLocal',JSON.stringify(m))}return true}
+  catch(e){if(claudeColErr(e)){const m=awLocal();if(en)m[j.id]=en;else delete m[j.id];lsSet('crewplans.creditLocal',JSON.stringify(m));toast('Credit saved on this device only: this database has no bid_notes column yet.');return true}toast(errMsg(e));return false}}
+/* Credit editor: one line per estimator (picker + amount). Shows lines total vs the job amount, and the difference, live. */
+function creditEdit(j){return new Promise(res=>{const amt=awardAmt(j),office=S.office||[],cur=awardedRows([j],today(),office,awLocalGet)[0];let L=cur?cur.lines.map(l=>({e:l.id||(l.name==='No estimator'?'':l.name),amount:l.amount==null?'':String(Math.round(l.amount*100)/100)})):[{e:j.pm||'',amount:amt==null?'':String(amt)}],done=false;
+    const opts=sel=>office.map(o=>'<option value="'+esc(o.id)+'"'+(o.id===sel?' selected':'')+'>'+esc(o.name)+'</option>').join('')+(sel&&!office.some(o=>o.id===sel)?'<option value="'+esc(sel)+'" selected>'+esc(sel)+'</option>':'')+'<option value=""'+(sel?'':' selected')+'>Pick estimator</option>';
+    const m=modal('<h2>Credit: '+esc(j.name||'Job')+'</h2><p class="small muted" style="margin:-4px 0 10px">Each estimator is credited their own amount. The job still shows once, at its full value'+(amt!=null?' ('+money(amt)+')':'')+'.</p><div id="crl"></div><div class="mbtns"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn" data-reset title="Back to the job\'s estimator with the full amount">Reset to default</button><button type="button" class="btn primary" data-ok>Save credit</button></div>',()=>{if(!done)res(false)});
+    const val=()=>L.map(l=>({estimator:l.e,amount:Number(String(l.amount).replace(/[$,\s]/g,''))}));
+    const sum=()=>val().reduce((a,l)=>a+(Number.isFinite(l.amount)?l.amount:0),0);
+    const chk=()=>{const s=sum(),el=$('#crsum',m);if(!el)return;if(amt==null){el.className='crsum warn';el.textContent='Lines total '+money(s)+'. This job has no amount yet, so credit is not counted until you set one.';return}const d=Math.round((amt-s)*100)/100;el.className='crsum '+(d?'warn':'ok');el.textContent=d===0?'Lines total '+money(s)+': matches the job amount.':'Lines total '+money(s)+' of '+money(amt)+': '+(d>0?money(d)+' not credited yet.':money(-d)+' over the job amount.')};
+    const paint=()=>{$('#crl',m).innerHTML=L.map((l,i)=>'<div class="crrow"><select data-ce="'+i+'" aria-label="Estimator">'+opts(l.e)+'</select><div class="bmoney"><b>$</b><input data-ca="'+i+'" inputmode="decimal" aria-label="Amount" placeholder="0" value="'+esc(l.amount)+'"></div><button type="button" class="ico" data-cr="'+i+'" aria-label="Remove line"'+(L.length<2?' disabled':'')+'>✕</button></div>').join('')+'<div class="row" style="margin:6px 0"><button type="button" class="btn sm" data-cadd>+ Add line</button><button type="button" class="btn sm" data-csplit title="Split the job amount evenly across the lines">Split evenly</button></div><div id="crsum" class="crsum" role="status"></div>';
+      $$('[data-ce]',m).forEach(x=>x.onchange=()=>{L[+x.dataset.ce].e=x.value;chk()});$$('[data-ca]',m).forEach(x=>x.oninput=()=>{L[+x.dataset.ca].amount=x.value;chk()});$$('[data-cr]',m).forEach(x=>x.onclick=()=>{if(L.length>1){L.splice(+x.dataset.cr,1);paint()}});
+      $('[data-cadd]',m).onclick=()=>{const left=amt==null?0:Math.max(0,Math.round((amt-sum())*100)/100);L.push({e:'',amount:left?String(left):''});paint()};
+      $('[data-csplit]',m).onclick=()=>{if(amt==null)return;const n=L.length,base=Math.floor(amt/n*100)/100;L.forEach((l,i)=>l.amount=String(i===n-1?Math.round((amt-base*(n-1))*100)/100:base));paint()};chk()};
+    paint();$('[data-x]',m).onclick=()=>m.close();
+    $('[data-reset]',m).onclick=async()=>{done=true;const ok=await creditSave(j,null);m.close();if(ok)toast('Credit reset: '+(pmName(j.pm)||'no estimator')+' gets the full amount.');res(ok)};
+    $('[data-ok]',m).onclick=async()=>{const v=val();if(v.some(l=>!String(l.estimator).trim())){toast('Pick an estimator on every line.');return}if(v.some(l=>!Number.isFinite(l.amount)||l.amount<0)){toast('Type an amount on every line.');return}
+      const ids=v.map(l=>l.estimator);if(new Set(ids).size!==ids.length){toast('Each estimator once: combine their amounts into one line.');return}
+      done=true;const ok=await creditSave(j,v);m.close();if(ok)toast('Credit saved.');res(ok)}})}
+/* for Claude: alphaBids.setCredit(jobId,[{estimator:'Josh'|office id,amount}]) saves credit lines on an awarded job (empty/null lines = back to default). Estimators must be office people (name, first name, nickname or id). */
+async function creditSet(jid,lines){const r=await q(sb.from('jobs').select('id,name,pm,bid_amount,bid_status,stage,bid_notes').eq('id',jid).single());if(!r)throw new Error('No such job.');
+  const office=S.office||[];let out=null;if(lines!=null){if(!Array.isArray(lines))throw new Error('lines must be an array of {estimator,amount}.');
+    out=lines.map(l=>{const w=creditWho(l&&l.estimator,office);if(!w.id)throw new Error('Unknown estimator "'+(l&&l.estimator)+'". Use one of: '+office.map(o=>o.name).join(', '));const a=Number(String(l.amount==null?'':l.amount).replace(/[$,\s]/g,''));if(!Number.isFinite(a)||a<0)throw new Error('Bad amount for '+w.name+': '+l.amount);return {estimator:w.id,amount:a}});
+    if(new Set(out.map(l=>l.estimator)).size!==out.length)throw new Error('Each estimator once: combine their amounts into one line.')}
+  const rest=(Array.isArray(r.bid_notes)?r.bid_notes:[]).filter(n=>!(n&&n.kind==='credit')),arr=out&&out.length?rest.concat([creditNote(out,'Claude',today(),new Date().toISOString())]):rest;
+  await q(sb.from('jobs').update({bid_notes:arr}).eq('id',jid));const row=pipeAll().find(x=>x.id===jid);if(row)row.bid_notes=arr;
+  try{const m=awLocal();if(m[jid]){delete m[jid];lsSet('crewplans.creditLocal',JSON.stringify(m))}if(S.view!=='job'&&$('#awCard'))render()}catch(e){}
+  const a=awardAmt(r),s=(out||[]).reduce((x,l)=>x+l.amount,0);return {job:r.name,jobAmount:a,lines:(out||[]).map(l=>({estimator:pmName(l.estimator),amount:l.amount})),total:s,difference:out&&a!=null?Math.round((a-s)*100)/100:null,default:!(out&&out.length)}}
 function renderPipe(){const td=today(),y=pipeYear(),T=pipeCalc(pipeAll(),y,td,S.office||[]);S.pipeT=T;if(!S.salesGoal)pipeLoadGoal();
   const goal=num((S.salesGoal||{})[String(y)]),gp=goal?T.wonAmt/goal:0,pct=v=>v==null?'–':Math.round(v*100)+'%';
   let h='<div id="pipe"><div class="pyr"><label>Year <select id="pipeYear">'+pipeYears().map(v=>'<option'+(v===y?' selected':'')+'>'+v+'</option>').join('')+'</select></label><span class="muted small">Each bid counts once; a re-bid replaces the bid it revises. Bids with no answer '+BID_NOWORD_DAYS+'+ days after the bid date count as lost.</span></div>';
@@ -3558,6 +3661,7 @@ function renderPipe(){const td=today(),y=pipeYear(),T=pipeCalc(pipeAll(),y,td,S.
     '<div class="kpi"><div class="kb">'+moneyK(T.total)+'</div><div class="kl">Total bid</div><div class="ks">'+T.priced+' with an amount</div></div>'+
     '<div class="kpi"><div class="kb">'+pct(T.rate)+'</div><div class="kl">Win rate</div><div class="ks">'+T.won+' won · '+T.lost+' lost'+(T.noword?' ('+T.noword+' no word)':'')+' · '+T.unk+' no result yet</div></div>'+
     '<div class="kpi"><div class="kb">'+moneyK(T.avg)+'</div><div class="kl">Average bid</div><div class="ks">Bids with an amount</div></div></div>';
+  h+=awardedHtml();
   if(!T.n)return h+'<div class="empty"><b>No bids in '+y+'</b>Add bids on the Bid list, or bring in the Excel tracker from ☰ → Import bid tracker.</div></div>';
   const leg=T.names.filter(n=>T.months.some(m=>m.by[n]));
   h+='<div class="card"><div class="chd"><b>$ bid by month</b>'+(leg.length>1?'<div class="legend">'+leg.map(n=>'<span><i class="sw" style="background:'+estColor(n)+'"></i>'+esc(n)+'</span>').join('')+'</div>':'')+'</div><div class="chart" id="pipeMon"></div>'+
@@ -3583,7 +3687,9 @@ function pipeDraw(){const el=$('#pipeMon'),T=S.pipeT;if(!el||!T)return;const W=M
     tip.innerHTML='<b>'+MON3[i]+' '+T.year+'</b><div>'+(m.total?moneyK(m.total)+' bid · ':'')+m.n+' bid'+(m.n===1?'':'s')+'</div>'+T.names.concat(Object.keys(m.by).filter(n=>!T.names.includes(n))).filter(n=>m.by[n]).map(n=>'<div class="tr"><i class="sw" style="background:'+estColor(n)+'"></i>'+esc(n)+'<span>'+money(m.by[n])+'</span></div>').join('');
     tip.hidden=false;const bx=el.getBoundingClientRect(),rb=r.getBoundingClientRect();let lx=rb.left-bx.left+rb.width/2-tip.offsetWidth/2;lx=Math.max(0,Math.min(lx,bx.width-tip.offsetWidth));tip.style.left=lx+'px';tip.style.top='0px'};
   $$('.hit',el).forEach(r=>{r.onpointerenter=e=>show(r,e);r.onclick=e=>show(r,e)});el.onpointerleave=()=>{tip.hidden=true;$$('.hit',el).forEach(x=>x.classList.remove('on'))}}
-function bindPipe(){const ys=$('#pipeYear');if(ys)ys.onchange=()=>{lsSet('crewplans.pipeYear',ys.value);render()};
+function bindPipe(){const ys=$('#pipeYear');
+  $$('#awCard [data-awp]').forEach(x=>x.onclick=()=>{lsSet('crewplans.awPeriod',x.dataset.awp);render()});const ao=$('#awOpen');if(ao)ao.onclick=()=>{S.awEst='';awardedPanel()};$$('#awBoard [data-awe]').forEach(x=>x.onclick=()=>{S.awEst=x.dataset.awe;awardedPanel()});
+ if(ys)ys.onchange=()=>{lsSet('crewplans.pipeYear',ys.value);render()};
   const ge=$('#goalEd');if(ge)ge.onclick=async()=>{const y=String(pipeYear()),cur=(S.salesGoal||{})[y];const v=await formBox('Sales goal for '+y,[{k:'g',label:'Goal ($ of work won in '+y+')',type:'number',value:cur!=null?String(cur):'',ph:'6000000'}],'Save goal','Shared with the whole office.');if(!v)return;
     const n=Math.round(num(String(v.g).replace(/[$,\s]/g,'')));const val=Object.assign({},S.salesGoal||{},{[y]:n||null});if(!n)delete val[y];
     if(await run(sb.from('office_settings').upsert({key:'sales_goal',value:val,updated_at:new Date().toISOString()},{onConflict:'key'}))){S.salesGoal=val;toast('Sales goal saved.');render()}};
@@ -7288,6 +7394,9 @@ window.alphaTakeoff={
 window.alphaBids={
   states:CLAUDE_ST.map(x=>x.slice()),
   pending:async()=>(await q(sb.from('jobs').select('id,name,gc_name,bid_date,bid_folder,pm,stage,bid_notes').eq('stage','bid'))).map(j=>({j,c:bidClaude(j.bid_notes)})).filter(x=>x.c&&x.c.state==='waiting').map(x=>({id:x.j.id,name:x.j.name,gc_name:x.j.gc_name,bid_date:x.j.bid_date,bid_folder:x.j.bid_folder,pm:x.j.pm,notes:x.c.ask,requested_by:x.c.askBy,requested_at:x.c.askTs,times:x.c.n})),
+  setCredit:creditSet,
+  credit:async jid=>{const r=await q(sb.from('jobs').select('id,name,pm,bid_amount,bid_notes').eq('id',jid).single());const x=awardedRows([Object.assign({stage:'job'},r)],today(),S.office||[],awLocalGet)[0];return {job:r.name,jobAmount:x.amt,explicit:x.explicit,lines:x.lines.map(l=>({estimator:l.name,amount:l.amount})),difference:x.diff}},
+  awarded:(year)=>awardedRows(pipeAll(),today(),S.office||[],awLocalGet).filter(r=>!year||r.year===+year).map(r=>({id:r.id,name:r.name,gc:r.gc,amount:r.amt,awarded:r.date||null,lines:r.lines.map(l=>({estimator:l.name,amount:l.amount}))})),
   claudeStatus:async(jid,status,note)=>{const k=claudeKey(status);if(!k)throw new Error('Unknown status "'+status+'". Use one of: '+CLAUDE_ST.map(x=>x[0]).join(', '));
     const r=await q(sb.from('jobs').select('id,bid_notes').eq('id',jid).single());const cur=bidClaude(r.bid_notes);
     if(!cur)throw new Error('No Claude request on this bid.');if(cur.state==='cancelled'&&k!=='cancelled')throw new Error('The office canceled this request. Leave it alone unless they send it again.');
