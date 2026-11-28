@@ -79,8 +79,18 @@ function world(over) {
     assert(html.includes('aria-label="Estimating sections"') && /data-bpane="'\+p\[0\]/.test(html), 'estimating row in the home bar');
     assert(/:'<nav class="hsec" aria-label="Estimating sections">'/.test(html), 'row always rendered for Estimating (no flash)');
     assert(!/<div class="hseg" role="tablist"><button role="tab" data-bpane/.test(html), 'old in-page switch is gone');
-    assert(html.includes(".hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{lsSet('crewplans.bidPane'"), 'row buttons remember the last pane');
+    assert(html.includes("else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}"), 'row buttons remember the last pane');
     assert(html.includes('id="trkDl"'), 'tracker export button kept');
+  });
+  await t('Estimating third tab Takeoff: picker lists bids only, soonest first, opens the bid on Takeoff, remembers nothing', () => {
+    assert(html.includes("['tk','Takeoff']"), 'Takeoff tab in the estimating row');
+    assert(html.includes("if(S.tkPick)return h+tkPickHtml()"), 'picker replaces the pane');
+    assert(/j\.stage==='bid'&&j\.bid_status!=='nobid'&&bidMatch\(j,q\)/.test(html), 'bids only, searchable');
+    assert(html.includes("if(x&&!y)return -1;if(!x&&y)return 1"), 'undated last');
+    assert(html.includes("S.tkPick=false;openJob(el.dataset.tkp)"), 'pick opens through openJob (lands on Takeoff)');
+    assert(!/lsSet\('crewplans\.[A-Za-z]*',?'tk'/.test(html) && html.includes("if(b.dataset.bpane==='tk'){S.tkPick=true"), 'tk pane is not stored');
+    assert(html.includes("function homeGo(s){S.tkPick=false;"), 'leaving clears it');
+    assert(html.includes('data-bpane="tk"'), 'tip for the tab');
   });
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
