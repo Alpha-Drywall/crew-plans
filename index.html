@@ -1695,7 +1695,7 @@ function debounce(k,fn,ms=350){clearTimeout(timers[k]);timers[k]=setTimeout(fn,m
 
 /* ===== job loading ===== */
 async function openJob(id){
-  const j=S.jobs.find(x=>x.id===id)||(S.bids||[]).find(x=>x.id===id);if(!j)return;if(j.stage==='bid'&&S.tab!=='plans')S.tab='takeoff';
+  const j=S.jobs.find(x=>x.id===id)||(S.bids||[]).find(x=>x.id===id);if(!j)return;if(j.stage==='bid'&&!(S.view==='job'&&S.job&&S.job.id===id&&S.tab==='plans'))S.tab='takeoff'; /* a bid opens on Takeoff from anywhere (list, search, link); only re-opening the bid you are already on its Plans tab keeps Plans */
   S.job=j;PHASES=normScope(j.scope);S.view='job';S.tab=S.tab||'plans';if(j.stage!=='bid'&&S.tab==='takeoff')S.tab='plans';S.sheets=[];S.areas=[];S.logs=[];S.members=[];S.invites=[];S.loaded={};
   if(S.isAdmin)S.role='admin';
   else if(S.realAdmin)S.role=S.viewAs==='viewer'?'viewer':'editor';
@@ -1757,7 +1757,7 @@ function render(){
   if(!app.querySelector('[data-jobshell]')||app.dataset.job!==j.id||app.dataset.tab!==S.tab||app.dataset.role!==S.role){
     app.dataset.job=j.id;app.dataset.tab=S.tab;app.dataset.role=S.role;
     app.innerHTML='<div data-jobshell><div class="jhead"><div class="top"><button id="back" aria-label="Back">‹</button><div class="jl" id="jt2"></div><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div><div class="jn" id="jt"></div></h1><div class="tr"><button id="jhome" aria-label="Home: all jobs" title="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="dsk">Home</span></button>'+(isAdminRole()?'<button id="jmenu" aria-label="Job menu">⋯</button>':'')+'</div></div>'+
-      jobTabsHtml(j.stage==='bid'?['plans'].concat(tkOk()?['takeoff']:[]):['plans','progress'].concat(tkOk()?['takeoff']:[],canLog()?['log'].concat(billTabOk()?[]:['labor'],['mat']):[],billTabOk()?['money']:[]))+'</div>'+(billTabOk()&&(S.tab==='billing'||S.tab==='labor')?moneySeg():'')+'<main id="tabBody"></main></div>';
+      jobTabsHtml(j.stage==='bid'?(tkOk()?['takeoff','plans']:['plans']):['plans','progress'].concat(tkOk()?['takeoff']:[],canLog()?['log'].concat(billTabOk()?[]:['labor'],['mat']):[],billTabOk()?['money']:[]))+'</div>'+(billTabOk()&&(S.tab==='billing'||S.tab==='labor')?moneySeg():'')+'<main id="tabBody"></main></div>';
     $('#back').onclick=()=>closeJob();$('#jhome').onclick=goHome;
     $$('.tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab==='money'?(S.moneyTab||'billing'):b.dataset.tab;window.scrollTo(0,0);render()});
     $$('[data-money]').forEach(b=>b.onclick=()=>{S.tab=S.moneyTab=b.dataset.money;window.scrollTo(0,0);render()});
@@ -2391,7 +2391,7 @@ const TIPS={
     ['.tabs button[data-tab="log"]',"Daily Report: fill it out every day you're on the job. It's saved as a PDF and can go to the GC.","Reporte diario: llénalo cada día que estés en el trabajo. Se guarda como PDF y se puede mandar al contratista."],
     ['.tabs button[data-tab="mat"]',"Materials: what was ordered on the PO and what has shown up so far. Log deliveries on the daily report.","Material: lo que se pidió en la orden y lo que ya llegó. Anota las entregas en el reporte diario."],
     ['.tabs button[data-tab="labor"]',"Labor: hours used against the budget, by cost code, from the job cost sheet.","Mano de obra: horas usadas contra el presupuesto, por código, de la hoja de costos."],
-    ['.tabs button[data-tab="takeoff"]',"Office: Takeoff opens the plans in the takeoff viewer to measure walls and ceilings and send them to the bid sheet.","Oficina: Cuantificación abre los planos en el visor para medir muros y plafones y mandarlos a la hoja de licitación."],
+    ['.tabs button[data-tab="takeoff"]',"Office: Takeoff opens the plans in the takeoff viewer to measure walls and ceilings and send them to the bid sheet. On a bid it is the first tab; once the bid is awarded, Plans comes first.","Oficina: Cuantificación abre los planos en el visor para medir muros y plafones y mandarlos a la hoja de licitación. En una licitación es la primera pestaña; al adjudicarla, Planos pasa primero."],
     ['#revFilt',"Pick which sheets to see: current sheets, revised sheets or RFI/ASI pages.","Escoge qué hojas ver: hojas actuales, hojas revisadas o páginas de RFI/ASI."],
     ['#tabBody .sheet',"Tap a sheet to open it. Pinch to zoom.","Toca una hoja para abrirla. Pellizca para hacer zoom."]],
   progress:[
@@ -2427,7 +2427,7 @@ const TIPS={
   takeoff:[
     ['#tkHomeB',"Home: save and go straight to all jobs. The ☰ Takeoff menu has it too.","Inicio: guarda y va directo a todos los trabajos. El menú ☰ de cuantificación también lo tiene."],
     ['#tkExitB',"Back to the job. The Takeoff tab opens straight into the plans; everything else (items, sheets, Send to bid sheet, Markup PDF) is under Takeoff menu.","Volver al trabajo. La pestaña de cuantificación abre directo en los planos; lo demás (partidas, hojas, Mandar a la hoja de licitación, PDF de marcas) está en el menú de cuantificación."],
-    ['#tkBack',"Takeoff menu: + Takeoff item, Send to bid sheet, Markup PDF, download rows, and the list of sheets.","Menú de cuantificación: + Partida, Mandar a la hoja de licitación, PDF de marcas, bajar renglones y la lista de hojas."],
+    ['#tkBack',"Takeoff menu: + Takeoff item, Upload plans (add or revise sheets without leaving the takeoff), Send to bid sheet, Markup PDF, download rows, and the list of sheets.","Menú de cuantificación: + Partida, Subir planos (agrega o revisa hojas sin salir de la cuantificación), Mandar a la hoja de licitación, PDF de marcas, bajar renglones y la lista de hojas."],
     ['#tkTabs .tktab',"Sheet tabs: each sheet you open gets a tab. Click to switch, × to close, drag to reorder.","Pestañas de hojas: cada hoja que abres tiene su pestaña. Clic para cambiar, × para cerrar, arrastra para ordenar."],
     ['#tkSide .tkpseg',"Items panel: list it By item, or By sheet to see what's on each sheet.","Panel de partidas: ordénalo Por partida, o Por hoja para ver qué hay en cada hoja."],
     ['#tkQ',"Search items by code or description, or sheets by name.","Busca partidas por código o descripción, u hojas por nombre."],
@@ -5685,6 +5685,21 @@ function tkAutoSheet(){
   const l=tkSheets();if(!l.length||!TK)return null;let st={};try{st=JSON.parse(lsGet('acv.tkTabs.'+TK.job)||'{}')||{}}catch(e){}
   if(st.act&&l.some(s=>s.id===st.act))return st.act;const on=new Set((TK.data.shapes||[]).map(x=>x.sheet));const m=l.find(s=>on.has(s.id));return (m||l[0]).id;
 }
+/* Upload plans from inside the takeoff (☰ Takeoff menu, or the empty Takeoff tab): the same flow as the Plans tab (addPlans: PDF page picker, title-block names, revision / duplicate matching), then the sheet list refreshes and the new sheet opens */
+function tkUploadPlans(){
+  if(!tkOk()||!S.job||!TK||TK.job!==S.job.id)return;const jid=S.job.id;
+  const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,image/*,.heic,.heif';inp.multiple=true;inp.hidden=true;inp.id='tkPlanFile';document.body.appendChild(inp);
+  inp.onchange=async()=>{const files=[...inp.files];inp.remove();if(!files.length||jobId()!==jid)return;
+    if($('#tkMenu'))tkMenuClose();
+    const before=new Set((S.sheets||[]).map(x=>x.id));
+    try{await addPlans(files);await loadSheets()}catch(e){toast(errMsg(e));return}
+    if(jobId()!==jid)return;
+    const nu=tkSheets().find(x=>!before.has(x.id));
+    if(!nu)return;
+    if(TKV)tkTabGo(nu.id);else if(S.tab==='takeoff')tkOpen(nu.id);
+  };
+  inp.addEventListener('cancel',()=>inp.remove());inp.click();
+}
 /* ☰ Takeoff menu in the viewer: a side sheet with what the Takeoff tab list had (tkRenderBody renders into #tkMenuB while it is open) */
 function tkMenu(){
   const el=$('#tkv');if(!el||!TK)return;if($('#tkMenu',el)){tkMenuClose();return}
@@ -5697,10 +5712,10 @@ function tkMenu(){
 function tkMenuClose(){const m=$('#tkMenu');if(m)m.remove();const bk=$('#tkBack');if(bk){bk.setAttribute('aria-expanded','false');bk.focus()}}
 function tkRenderBody(){
   const mb=$('#tkMenuB');if(!mb&&TKV)return;const b=mb||$('#tkBody');if(!b||!TK)return;
-  if(!mb){b.innerHTML=tkSheets().length||!S.loaded.sheets||!TK.loaded?'<div class="empty">Loading takeoff…</div>':'<div class="empty"><b>No plans yet</b>Upload the plans on the Plans tab, then the Takeoff tab opens straight into them.<div style="margin-top:10px"><button class="btn primary" id="tkToPlans">Go to Plans</button></div></div>';const g=$('#tkToPlans');if(g)g.onclick=()=>{S.tab='plans';render()};return}
+  if(!mb){b.innerHTML=tkSheets().length||!S.loaded.sheets||!TK.loaded?'<div class="empty">Loading takeoff…</div>':'<div class="empty"><b>No plans yet</b>Upload the plans, then the Takeoff tab opens straight into them.<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn primary" id="tkUpE">Upload plans</button><button class="btn" id="tkToPlans">Go to Plans</button></div></div>';const g=$('#tkToPlans');if(g)g.onclick=()=>{S.tab='plans';render()};const ue=$('#tkUpE');if(ue)ue.onclick=tkUploadPlans;return}
   const d=TK.data,sheets=tkSheets(),tot=tkTotals(d,sheets);
   const bySec={};d.items.forEach(it=>{const k=TK_SECS.includes(it.sec)?it.sec:'INTERIOR';(bySec[k]=bySec[k]||[]).push(it)});
-  let h='<div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="tkAdd">+ Takeoff item</button><button class="btn" id="tkAddFr" title="Lay out joists, an ACT grid or CRC &amp; furring over an area: a row per member">+ Layout item</button><button class="btn" id="tkSend">Send to bid sheet</button><button class="btn" id="tkPdf" title="Make the markup PDF: a legend page plus every sheet with each row color-coded">▤ Markup PDF</button><button class="btn" id="tkXls">Download rows (.xlsx)</button></div>'+
+  let h='<div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="tkAdd">+ Takeoff item</button><button class="btn" id="tkAddFr" title="Lay out joists, an ACT grid or CRC &amp; furring over an area: a row per member">+ Layout item</button><button class="btn" id="tkUp" title="Add plan sets or photos to this job (same as the Plans tab): sheets are named from the title block, revisions are matched">Upload plans</button><button class="btn" id="tkSend">Send to bid sheet</button><button class="btn" id="tkPdf" title="Make the markup PDF: a legend page plus every sheet with each row color-coded">▤ Markup PDF</button><button class="btn" id="tkXls">Download rows (.xlsx)</button></div>'+
     '<p class="small muted" style="margin:8px 0 0">Add an item (your code for the TAKEOFF tab, like <b>362S162-25 FF14 G28 FR4</b>), then '+(mb?'pick a sheet below and click the ● next to an item to take off with it.':'open a sheet below and click along the walls.')+' '+(d.sent&&d.sent.at?'Last sent to '+esc(d.sent.file||'the bid sheet')+' '+esc(fmtWhen(d.sent.at))+'.':'')+' <span id="tkSaved" class="muted">'+(TK.ops.length?'Saving…':'Saved')+'</span></p></div>';
   if(!d.items.length)h+='<div class="empty"><b>No takeoff items yet</b>Tap + Takeoff item. Walls are LF, ceilings and soffit faces are SF, door frames and other counts are EA.</div>';
   TK_SECS.forEach(sec=>{const its=(bySec[sec]||[]).sort((a,b)=>(a.n||0)-(b.n||0));if(!its.length)return;
@@ -5714,7 +5729,7 @@ function tkRenderBody(){
   if(!tkIsColl('SHEETS'))h+=sheets.map(s=>{const sc=d.scales[s.id];return '<div class="card job" data-tks="'+esc(s.id)+'" style="padding:10px 12px"><div class="grow"><div class="name" style="font-size:15px">'+esc(s.name||'Sheet')+'</div><div class="small '+(sc?'muted':'')+'" style="'+(sc?'':'color:#c62828')+'">'+(sc?'Scale '+esc(tkScaleTag(sc,s.scale_text)):esc(tkScaleTag(null,s.scale_text).replace(/^no scale/,'No scale yet')))+(cnt[s.id]?' · '+cnt[s.id]+' takeoff mark'+(cnt[s.id]===1?'':'s'):'')+'</div></div>'+(mb&&TKV&&TKV.id===s.id?'<span class="tkhere">open</span>':'<span class="chev">›</span>')+'</div>'}).join('');
   b.innerHTML=h;
   $('#tkAdd').onclick=()=>tkItemForm(null);$('#tkAddFr').onclick=()=>tkFrameForm(null);
-  $('#tkSend').onclick=tkSendBid;$('#tkPdf').onclick=tkMarkupPdf;{const rs=$('#tkReadSc');if(rs)rs.onclick=()=>{rs.disabled=true;tkReadScales().finally(()=>{rs.disabled=false})}}$('#tkXls').onclick=tkDownloadRows;
+  $('#tkUp').onclick=tkUploadPlans;$('#tkSend').onclick=tkSendBid;$('#tkPdf').onclick=tkMarkupPdf;{const rs=$('#tkReadSc');if(rs)rs.onclick=()=>{rs.disabled=true;tkReadScales().finally(()=>{rs.disabled=false})}}$('#tkXls').onclick=tkDownloadRows;
   $$('[data-tki]',b).forEach(el=>el.onclick=()=>tkItemMenu(tkItem(el.dataset.tki)));
   $$('[data-tks]',b).forEach(el=>el.onclick=()=>{const sid=el.dataset.tks;if(mb&&TKV){tkMenuClose();if(sid!==TKV.id)tkTabGo(sid);return}tkOpen(sid)});
   tkBindGroups(b,tkRenderBody);

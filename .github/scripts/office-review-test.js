@@ -72,6 +72,14 @@ t('job tabs: office on a job gets Field / Office rows; foreman’s 5 tabs split 
   assert.deepStrictEqual(rows(['plans', 'progress']), [{ l: '', ids: ['plans', 'progress'] }]);
   assert.deepStrictEqual(rows(['plans', 'takeoff']), [{ l: '', ids: ['plans', 'takeoff'] }]);
   assert.deepStrictEqual(rows(['plans', 'progress', 'takeoff', 'money']), [{ l: 'Field', ids: ['plans', 'progress'] }, { l: 'Office', ids: ['takeoff', 'money'] }]);
+  assert.deepStrictEqual(rows(['takeoff', 'plans']), [{ l: '', ids: ['takeoff', 'plans'] }]);
   assert.deepStrictEqual(rows(['plans', 'bogus', 'progress']), [{ l: '', ids: ['plans', 'progress'] }]);
+});
+t('bids: Takeoff tab first then Plans, bids always open on Takeoff, awarded jobs keep Plans first; Upload plans is in the Takeoff menu', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../index.html'), 'utf8');
+  assert.ok(src.includes("jobTabsHtml(j.stage==='bid'?(tkOk()?['takeoff','plans']:['plans']):['plans','progress']"), 'bid tabs: takeoff first, plans second; jobs keep plans first');
+  assert.ok(/if\(j\.stage==='bid'&&!\(S\.view==='job'&&S\.job&&S\.job\.id===id&&S\.tab==='plans'\)\)S\.tab='takeoff'/.test(src), 'openJob sends a bid to Takeoff');
+  assert.ok(src.includes("if(j.stage!=='bid'&&S.tab==='takeoff')S.tab='plans'"), 'awarded jobs still default to Plans');
+  assert.ok(src.includes('id="tkUp"') && src.includes('$(\'#tkUp\').onclick=tkUploadPlans') && src.includes('await addPlans(files);await loadSheets()'), 'Upload plans in the Takeoff menu runs addPlans');
 });
 console.log(n + ' office review / lookahead remove / job tab tests passed');
