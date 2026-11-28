@@ -15,7 +15,7 @@ function grab(name) {
 }
 const names = ['num', 'BID_ST', 'bidStLabel', 'isoD', 'dayDiff', 'MON3', 'BID_NOWORD_DAYS', 'bidNoWord', 'bidLost', 'bidRes', 'bidStat', 'bidFilt', 'bidReview', 'bidInRev', 'bidPlainNotes', 'bidGcs', 'pipeIn', 'bidYear',
   'TRK_TABS', 'trkMon', 'trkText', 'trkDate', 'trkAmt', 'trkStatus', 'trkKey', 'gcKey', 'trkEst', 'TRK_FU', 'TRK_RES', 'TRK_CTX', 'trkSplit',
-  'trkParseSheet', 'trkParseBook', 'trkRow', 'trkPatch', 'trkNameNorm', 'trkNameMatch', 'trkPlan', 'pipeCalc', 'niceMax', 'TRK_AW', 'trkGcText', 'trkExportTabs'];
+  'trkParseSheet', 'trkParseBook', 'trkRow', 'trkPatch', 'trkNameNorm', 'trkNameMatch', 'trkPlan', 'pipeCalc', 'bidDeletedInfo', 'bidDeleted', 'creditLines', 'creditWho', 'awardAmt', 'awardedRows0', 'awardedAll', 'bidLink', 'dupJobNo', 'DUP_FILL', 'DUP_DIST', 'dupToks', 'dupGcSame', 'dupAmtSame', 'dupPair', 'niceMax', 'TRK_AW', 'trkGcText', 'trkExportTabs'];
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { Math, Date, String, Number, Set, Object, Array, JSON, RegExp });
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
 const plain = x => JSON.parse(JSON.stringify(x));
