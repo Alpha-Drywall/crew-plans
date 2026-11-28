@@ -123,12 +123,11 @@ button{cursor:pointer}
 .msw{display:flex;gap:6px;padding:8px 12px 0;max-width:520px;margin:0 auto}.msw button{flex:1;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 0;font-weight:700;font-size:14px;color:#38414b}.msw button.on{background:var(--head);color:#fff;border-color:var(--head)}
 .tabs button{flex:1;background:none;border:0;color:#aeb6c0;padding:10px 2px;font-weight:600;font-size:14px;white-space:nowrap;border-bottom:3px solid transparent}
 .tabs button.on{color:#fff;border-bottom-color:var(--accent)}
-.tabs .tg{display:contents}.tabs .tgl{display:none}
+.tabs .tg{display:contents}
 .tabs button{min-height:40px}
 @media(max-width:699px){.tabs.tabs2{flex-direction:column;padding:0 6px}
-  .tabs.tabs2 .tg{display:flex;align-items:stretch}.tabs.tabs2 .tg+.tg{border-top:1px solid #ffffff1f}
-  .tabs.tabs2 .tgl{display:flex;align-items:center;flex:0 0 46px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#7f8a96}
-  .tabs.tabs2 button{flex:1 1 0;min-width:0;min-height:42px;padding:8px 2px;font-size:14px}
+  .tabs.tabs2 .tg{display:flex;align-items:stretch;justify-content:center}.tabs.tabs2 .tg+.tg{border-top:1px solid #ffffff1f}
+  .tabs.tabs2 button{flex:0 1 auto;min-width:0;min-height:42px;padding:8px 14px;font-size:14px}
   .tabs.tabs2 button.on{background:#ffffff14;border-radius:8px 8px 0 0}}
 main{padding:14px 14px calc(30px + env(safe-area-inset-bottom));max-width:860px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
@@ -2384,8 +2383,8 @@ const TIPS={
     ['[data-mode="pan"]',"Move: drag to move around, pinch to zoom.","Mover: arrastra para moverte, pellizca para hacer zoom."]],
   job:[
     ['#jhome',"Home: one tap back to all your jobs, from any tab.","Inicio: un toque para volver a todos tus trabajos, desde cualquier pestaña."],
-    ['.tabs2 .tg:first-child',"On a phone the tabs come in two rows. Field: Plans, Progress and the Daily Report, what the crew uses every day.","En el teléfono las pestañas van en dos filas. Campo: Planos, Avance y el Reporte diario, lo que la cuadrilla usa cada día."],
-    ['.tabs2 .tg:nth-child(2)',"Second row: the rest of the job. Office has Takeoff, Materials and Money; foremen get Labor and Materials under More.","Segunda fila: lo demás del trabajo. Oficina tiene Cuantificación, Material y Dinero; los mayordomos tienen Mano de obra y Material en Más."],
+    ['.tabs2 .tg:first-child',"On a phone the tabs come in two rows. The top row is Plans, Progress and the Daily Report, what the crew uses every day.","En el teléfono las pestañas van en dos filas. La fila de arriba tiene Planos, Avance y el Reporte diario, lo que la cuadrilla usa cada día."],
+    ['.tabs2 .tg:nth-child(2)',"Second row: the rest of the job. Office gets Takeoff, Materials and Money; foremen get Labor and Materials.","Segunda fila: lo demás del trabajo. Oficina tiene Cuantificación, Material y Dinero; los mayordomos tienen Mano de obra y Material."],
     ['.tabs button[data-tab="plans"]',"Plans: every sheet for the job, always the newest version. Use it to look things up, drop pins and quick highlights.","Planos: todas las hojas del trabajo, siempre la versión más nueva. Úsalo para consultar, poner pines y marcas rápidas."],
     ['.tabs button[data-tab="progress"]',"Progress: color in the work that's finished. This is what the office looks at to see how the job is going.","Avance: colorea el trabajo que ya está terminado. Esto es lo que la oficina revisa para ver cómo va el trabajo."],
     ['.tabs button[data-tab="money"]',"Office: Money has Billing (this month’s % on each pay app line, load the pay app here) and Labor (hours vs. budget by cost code). Switch with the buttons under the tabs.","Oficina: Dinero tiene Facturación (el % de este mes en cada línea, carga la solicitud aquí) y Mano de obra (horas contra el presupuesto). Cambia con los botones debajo de las pestañas."],
@@ -3104,9 +3103,9 @@ async function jobMenu(){
   };
 }
 
-/* Job screen tabs. Phones (<700px): two labeled rows, Field (what crews use) and Office (office-only tabs), when there are 4+ tabs and an office-only one;
+/* Job screen tabs. Phones (<700px): two rows, Field (what crews use) and Office (office-only tabs), unlabeled on screen (aria-label on each group only, centered buttons), when there are 4+ tabs and an office-only one;
    a foreman's 5 tabs split Field (Plans, Progress, Daily Report) / More (Labor, Materials).
-   Desktop: one row (the labels hide). Which tabs a person gets is decided by the caller (tkOk / canLog / billTabOk), not here. */
+   Desktop: one row. Which tabs a person gets is decided by the caller (tkOk / canLog / billTabOk), not here. */
 const JT_LAB={plans:'Plans',progress:'Progress',takeoff:'Takeoff',log:'Daily Report',labor:'Labor',mat:'Materials',money:'Money'};
 const JT_OFFICE=['takeoff','mat','money'];
 function jobTabRows(ids){ids=(ids||[]).filter(t=>JT_LAB[t]);const off=ids.filter(t=>JT_OFFICE.includes(t));
@@ -3114,7 +3113,7 @@ function jobTabRows(ids){ids=(ids||[]).filter(t=>JT_LAB[t]);const off=ids.filter
   if(ids.length<4||!off.some(t=>t!=='mat'))return [{l:'',ids}];
   return [{l:'Field',ids:ids.filter(t=>!off.includes(t))},{l:'Office',ids:off}]}
 function jobTabsHtml(ids){const rows=jobTabRows(ids),two=rows.length>1;
-  return '<div class="tabs'+(two?' tabs2':'')+'" role="tablist">'+rows.map(r=>'<div class="tg"'+(r.l?' role="group" aria-label="'+r.l+'"':'')+'>'+(r.l?'<span class="tgl" aria-hidden="true">'+r.l+'</span>':'')+r.ids.map(t=>'<button role="tab" data-tab="'+t+'">'+JT_LAB[t]+'</button>').join('')+'</div>').join('')+'</div>'}
+  return '<div class="tabs'+(two?' tabs2':'')+'" role="tablist">'+rows.map(r=>'<div class="tg"'+(r.l?' role="group" aria-label="'+r.l+'"':'')+'>'+r.ids.map(t=>'<button role="tab" data-tab="'+t+'">'+JT_LAB[t]+'</button>').join('')+'</div>').join('')+'</div>'}
 /* ===== Home sections (office): one bar under the header for Jobs · Bids · Time cards · Lookahead · Dashboard. The last section is remembered.
    Foremen and view-only crew keep the simple home (their jobs + their time cards). ===== */
 const HS_ICO={jobs:'<path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/>',bids:'<path d="M6.5 3.5h8l4 4v13h-12z"/><path d="M14.5 3.5v4h4M9.5 12.5h6M9.5 16.5h4"/>',tc:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',look:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h3M13.5 14h3"/>',dash:'<path d="M5 20V12M10 20V6M15 20v-5M20 20V9"/>'};
