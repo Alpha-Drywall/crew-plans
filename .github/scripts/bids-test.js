@@ -144,4 +144,13 @@ t('This week: mine -> only that estimator, falls to Next week on their own bids'
   assert.deepStrictEqual(W(B, TD, 'o2').days[3][2], ['m']);
   assert.strictEqual(T.bidWeekDays(B, TD, 'nobody'), null);
 });
+t('List pane order: My bids / All bids row, then the week strip, then filter + search + list; the filter block no longer carries the scope row', () => {
+  const sec = grab('renderBidsSec'), lst = grab('renderBidList'), bar = grab('bidScopeBar');
+  assert.ok(sec.indexOf('bidScopeBar()') > -1 && sec.indexOf('bidScopeBar()') < sec.lastIndexOf('bidNextHtml()') && sec.lastIndexOf('bidNextHtml()') < sec.indexOf('renderBidList()'));
+  assert.ok(/data-bview="mine"/.test(bar) && /data-bview="all"/.test(bar) && /id="bidSelBtn"/.test(bar) && /id="newBid"/.test(bar) && /densChip\('home'\)/.test(bar));
+  assert.ok(!/data-bview/.test(lst) && /data-bfilt/.test(lst) && /id="bidQ"/.test(lst));
+  assert.ok(sec.indexOf('trkDl') > -1 && sec.indexOf('trkDl') < sec.indexOf('bidScopeBar()'));
+  const nx = grab('bidNextHtml');
+  assert.ok(/mine\?'Your next week':'Next week'/.test(nx) && /bidWkMine\(\)/.test(nx));
+});
 console.log(n + ' tests passed');

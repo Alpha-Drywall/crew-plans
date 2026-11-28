@@ -815,7 +815,7 @@ body.tkpbody{overflow:hidden}
 }
 /* list density: Compact */
 .vdens{flex:none}
-@media (max-width:520px){.hbar .vdens .vdl{display:none}.hbar .vdens{min-width:38px;padding:3px 10px}}
+@media (max-width:520px){.bscope .chips{flex:1 1 100%}.bscope .chips .chip{flex:1}.bscope .row{margin-left:auto}.hbar .vdens .vdl{display:none}.hbar .vdens{min-width:38px;padding:3px 10px}}
 .vdrow{display:flex;justify-content:flex-end;margin:0 0 6px}
 main.dense .card{padding:8px 12px;margin-bottom:6px}
 main.dense .job .name,main.dense .bidc .name{font-size:15px}
@@ -2448,8 +2448,8 @@ const TIPS={
   bids:[
     ['.hsec [data-bpane="list"]',"Bid list and Summary are the two tabs under Estimating, in the same spot the Operations tabs use.","Lista de licitaciones y Resumen son las dos pestañas bajo Estimating, en el mismo lugar que las de Operations."],
     ['[data-bview="mine"]',"My bids: the ones you're the estimator on. All bids: everyone's.","Mis licitaciones: las que tú estimas. Todas: las de todos."],
+    ['.bwk',"Under the My bids / All bids switch: what's due each day, for whichever you picked. Tap a day to see those bids.","Debajo de Mis / Todas las licitaciones: lo que se entrega cada día, según cuál elegiste. Toca un día para ver esas licitaciones."],
     ['.bests',"Tap an estimator to see only their bids.","Toca un estimador para ver solo sus licitaciones."],
-    ['.bwk',"This week: what's due each day. Tap a day to see those bids.","Esta semana: lo que se entrega cada día. Toca un día para ver esas licitaciones."],
     ['#bidList .bsh',"Coming up is grouped by bid date. Tap a heading to fold it up; Collapse all is above the list.","Próximas se agrupan por fecha de entrega. Toca un encabezado para cerrarlo; Cerrar todo está arriba de la lista."],
     ['[data-bfilt="rev"]',"In review: bids sent in for a second look. Send one in from its ⋯ menu or its panel.","En revisión: licitaciones mandadas para una segunda revisión. Mándala desde su menú ⋯ o su panel."],
     ['#bidList [data-bm]',"⋯ More: In for review, Didn't bid, Delete. Right-click or long-press a card does the same.","⋯ Más: En revisión, No licitamos, Borrar. Clic derecho o dejar presionada la tarjeta hace lo mismo."],
@@ -3304,10 +3304,12 @@ function bidCard(j,td,sel,est){const s=bidStat(j,td),g=bidGcs(j),notes=bidPlainN
 function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   let h='<div class="hbar"><button class="btn sm" id="trkDl" style="margin-left:auto" title="Download the bid tracker as an Excel file, one tab per month, Josh / Ken / Rob blocks">⤓ Tracker .xlsx</button></div>';
   if(!S.jobsLoaded)return h+'<div class="empty">Loading bids…</div>';
-  return h+bidNextHtml()+(pane==='pipe'?renderPipe():renderBidList())}
+  return h+(pane==='pipe'?bidNextHtml()+renderPipe():bidScopeBar()+bidNextHtml()+renderBidList())}
 const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=='mine'||j.pm===S.myOfficeId)).length;
+function bidScopeBar(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
+  return '<div class="hbar bscope"><div class="chips"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">My bids</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">All bids</button></div>'+densChip('home')+'<div class="row" style="gap:8px"><button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button></div></div>';}
 function renderBidList(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open';
-  let h='<div class="hbar"><div class="chips"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">My bids</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">All bids</button></div>'+densChip('home')+'<div class="row" style="gap:8px"><button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button></div></div>';
+  let h='';
   h+='<div class="bfil"><div class="hseg sm">'+[['open','Open'],['rev','In review'],['res','Results'],['all','All']].map(x=>{const n=x[0]==='rev'?bidRevCount(bv):0;return '<button data-bfilt="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+(n?' <i class="brevn">'+n+'</i>':'')+'</button>'}).join('')+'</div><input type="search" id="bidQ" placeholder="Search bids" aria-label="Search bids" value="'+esc(S.bidQ||'')+'" autocomplete="off"></div>';
   return h+'<div id="bidList">'+bidListHtml()+'</div>'}
 function bidListHtml(){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open',nm=j=>pmName(j.pm);
