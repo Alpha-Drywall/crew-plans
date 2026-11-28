@@ -15,7 +15,7 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['num', 'money', 'dayDiff', 'BID_ST', 'BID_NOWORD_DAYS', 'bidNoWord', 'bidStat', 'bidGcs', 'claudeColErr', 'creditNote', 'creditLines', 'creditWho', 'awardAmt', 'awardedRows', 'awKey', 'awardedView', 'awLocal', 'awLocalGet', 'creditSave', 'creditSet', 'bidPlainNotes', 'awardedRows0', 'awardedAll', 'linkNote', 'bidLink', 'dupJobNo', 'DUP_FILL', 'DUP_DIST', 'dupToks', 'dupGcSame', 'dupAmtSame', 'dupPair', 'awLinkLocal', 'trkKey', 'gcKey', 'linkSave', 'linkBidSet', 'unlinkBidSet', 'dupReport', 'dupRef'];
+const names = ['num', 'money', 'dayDiff', 'BID_ST', 'BID_NOWORD_DAYS', 'bidNoWord', 'bidStat', 'bidGcs', 'claudeColErr', 'creditNote', 'creditLines', 'creditWho', 'awardAmt', 'awardedRows', 'awKey', 'awardedView', 'awLocal', 'awLocalGet', 'creditSave', 'creditSet', 'bidPlainNotes', 'awardedRows0', 'awardedAll', 'linkNote', 'bidLink', 'dupJobNo', 'DUP_FILL', 'DUP_DIST', 'dupToks', 'dupGcSame', 'dupAmtSame', 'dupPair', 'awLinkLocal', 'trkKey', 'gcKey', 'linkSave', 'linkBidSet', 'unlinkBidSet', 'dupReport', 'dupRef', 'bidDeletedInfo', 'bidDeleted'];
 const store = {}, toasts = [];
 const OFFICE = [{ id: 'o1', name: 'Ken' }, { id: 'o2', name: 'Rob' }, { id: 'o3', name: 'Josh' }, { id: 'o4', name: 'Tony' }];
 let DB = {}, dbErr = null, rendered = 0;
