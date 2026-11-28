@@ -458,8 +458,17 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .kv b{color:var(--muted);font-weight:600}
 .badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e8ebef;color:#38414b;vertical-align:1px}
 .badge.ed{background:#fff1d0;color:#7a4f00}
-.toast .tact{margin-left:12px;background:none;border:1px solid #ffffff66;color:#ffd166;font-weight:800;border-radius:8px;padding:6px 12px;min-height:36px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));z-index:300;background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;box-shadow:0 6px 20px #0004}
+.toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));z-index:300;display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:94vw;pointer-events:none}
+.toasts>*{pointer-events:auto}
+.toast{display:flex;align-items:center;gap:12px;background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:94vw;box-shadow:0 6px 20px #0004}
+.toast .tmsg{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.toast .tact{flex:0 0 auto;margin-left:4px;background:none;border:1px solid #ffffff66;color:#ffd166;font-weight:800;border-radius:8px;padding:8px 14px;min-height:44px;min-width:64px;cursor:pointer}
+.toast.utoast{position:relative;overflow:hidden;padding-bottom:13px}
+.toast.utoast::after{content:"";position:absolute;left:0;bottom:0;height:3px;background:#ffd166;width:100%;transform-origin:left;animation:utbar var(--utms,9s) linear forwards}
+@keyframes utbar{to{transform:scaleX(0)}}
+.undobar{display:inline-flex;gap:6px}
+.undobar .tb[disabled]{opacity:.4}
+@media(max-width:600px){.toasts{width:calc(100vw - 16px);max-width:none}.toast{width:100%;box-sizing:border-box}}
 .mwrap{position:fixed;inset:0;z-index:150;background:#0008;display:flex;align-items:flex-end;justify-content:center}
 .mcard{background:#fff;width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 @media(min-width:700px){.mwrap{align-items:center}.mcard{border-radius:16px}}
@@ -667,7 +676,7 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkseg{display:inline-flex}
 .tkctx{position:fixed;z-index:1000;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #0004;padding:4px;min-width:220px;max-width:320px;max-height:75vh;overflow:auto;display:flex;flex-direction:column}
 .tkctx button{border:0;background:none;text-align:left;padding:9px 12px;border-radius:6px;font-size:14px;display:flex;align-items:center;gap:8px;color:inherit}
-.tkctx button:hover{background:#f1f3f5}.tkctx button.on{font-weight:700;background:#e8eefc}
+.tkctx button[disabled]{opacity:.4;pointer-events:none}.tkctx button:hover{background:#f1f3f5}.tkctx button.on{font-weight:700;background:#e8eefc}
 .tkctx .sw{width:12px;height:12px;border-radius:3px;flex:0 0 auto}
 .tkctxh{font-size:12px;color:var(--muted);padding:6px 12px 2px}
 .tkctxrow{display:flex;gap:2px;padding:1px 0}.tkctxrow button{flex:1;justify-content:center;padding:8px 6px}
@@ -927,9 +936,46 @@ function fmtWhen(v){if(!v)return '';const d=new Date(v);if(isNaN(d))return '';re
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
 let toastT=null;
-function toast(msg,act){if(S.roT&&Date.now()<S.roT&&msg!==roMsg())return;let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.textContent=msg;
-  if(act&&act.fn){const b=document.createElement('button');b.type='button';b.className='tact';b.textContent=act.label||'Undo';b.onclick=()=>{t.style.display='none';clearTimeout(toastT);act.fn()};t.appendChild(b)}
-  t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',act?7000:4000)}
+function toastBox(){let b=$('#toasts');if(!b){b=document.createElement('div');b.id='toasts';b.className='toasts';b.setAttribute('role','status');b.setAttribute('aria-live','polite');document.body.appendChild(b)}return b}
+/* toast(msg) is a plain message; toast(msg,{label,fn,commit,ms}) is an Undo toast (see undoToast) */
+function toast(msg,act){if(S.roT&&Date.now()<S.roT&&msg!==roMsg())return;if(act&&act.fn)return undoToast(msg,act);
+  let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast'}toastBox().appendChild(t);t.textContent=msg;
+  t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',4000)}
+/* ===== Undo: one reusable mechanism =====
+   undoToast(msg,{fn,commit,label,ms}): a toast with an Undo button for about 9 seconds (stacks, newest at the bottom, at most UT_MAX at once).
+   fn()      reverses the action (UI and database); runs when Undo is tapped.
+   commit()  runs once when the window ends WITHOUT Undo (timer, dismissed by a newer toast, or the page being left): the place for anything that can't be taken back, like removing storage files.
+   Ctrl/Cmd+Z (outside the takeoff viewer, which has its own history) presses Undo on the newest toast. */
+const UT_MAX=3,UT_MS=9000,UT={list:[]};
+function undoToast(msg,act){
+  const box=toastBox(),t=document.createElement('div');t.className='toast utoast';t.style.setProperty('--utms',(act.ms||UT_MS)+'ms');
+  const sp=document.createElement('span');sp.className='tmsg';sp.textContent=msg;const b=document.createElement('button');b.type='button';b.className='tact';b.textContent=act.label||'Undo';t.appendChild(sp);t.appendChild(b);
+  const rec={t,act,msg,done:false,tm:0};
+  const finish=(undo)=>{if(rec.done)return;rec.done=true;clearTimeout(rec.tm);t.remove();UT.list=UT.list.filter(x=>x!==rec);
+    if(undo){Promise.resolve().then(()=>act.fn()).catch(e=>toast(errMsg(e)))}else if(act.commit){Promise.resolve().then(()=>act.commit()).catch(()=>{})}};
+  rec.finish=finish;b.onclick=()=>finish(true);rec.tm=setTimeout(()=>finish(false),act.ms||UT_MS);
+  UT.list.push(rec);while(UT.list.length>UT_MAX)UT.list[0].finish(false);
+  box.appendChild(t);return rec}
+function undoNewest(){const r=UT.list[UT.list.length-1];if(!r)return false;r.finish(true);return true}
+function undoFlushAll(){UT.list.slice().forEach(r=>r.finish(false))}
+window.addEventListener('pagehide',undoFlushAll);
+function undoKey(e){const mod=e.ctrlKey||e.metaKey,k=String(e.key||'').toLowerCase();if(!mod||e.altKey||(k!=='z'&&k!=='y'))return;
+  if(/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||'')||(e.target&&e.target.isContentEditable))return;
+  if(typeof TKV!=='undefined'&&TKV)return;/* the takeoff viewer has its own keys */
+  const redo=k==='y'||(k==='z'&&e.shiftKey);
+  if(typeof TK!=='undefined'&&TK&&S.tab==='takeoff'&&TK.hist&&(redo?TK.hist.r:TK.hist.u).length){e.preventDefault();tkHistStep(redo);return}
+  if(!redo&&undoNewest())e.preventDefault()}
+document.addEventListener('keydown',undoKey);
+/* what a menu's Undo would do now: the takeoff history while in the takeoff, else the newest Undo toast. {label,run} or null */
+function undoCtx(){
+  const tk=typeof TK!=='undefined'&&TK&&(S.tab==='takeoff'||(typeof TKV!=='undefined'&&TKV))?tkHistTop(false):null;
+  if(tk)return {label:tk.label,run:()=>tkHistStep(false)};
+  const r=UT.list[UT.list.length-1];if(r)return {label:String(r.msg||'').replace(/\.$/,'').slice(0,60),run:()=>r.finish(true)};
+  return null}
+function undoMenuHook(m){$$('[data-undo]',m).forEach(b=>b.onclick=()=>{m.close();undoCtxRun()})}
+function undoCtxRun(){const u=undoCtx();if(u)u.run();else toast('Nothing to undo.')}
+/* the "Undo" line to put at the TOP of a menu: '<button ...>' html, greyed out when there is nothing to undo */
+function undoMenuBtn(attr,cls){const u=undoCtx();return '<button '+(attr||'data-undo')+(cls?' class="'+cls+'"':'')+(u?'':' disabled')+' title="'+(u?'Undo: '+esc(u.label):'Nothing to undo')+'"><span>↶ Undo'+(u?': '+esc(u.label):'')+'</span></button>'}
 function errMsg(e){const m=String((e&&e.message)||e||'');if(/row-level security|permission denied|42501|Unauthorized|403/i.test(m+(e&&e.code||'')+(e&&e.statusCode||'')))return "You don't have permission to change that.";if(/Failed to fetch|NetworkError|network|Load failed/i.test(m))return 'No connection. Check your signal and try again.';return m||'Something went wrong.'}
 async function q(p){const r=await p;if(r.error)throw r.error;return r.data}
 async function run(p,okMsg){try{const d=await q(p);if(okMsg)toast(okMsg);return d==null?true:d}catch(e){toast(errMsg(e));return null}}
@@ -2363,7 +2409,8 @@ async function tcRosterPanel(){
   const m=modal('<h2>Crew list & rates</h2><p class="muted small" style="margin:-4px 0 8px">Everyone picks workers from this list. Rates set here fill in on the time cards. Office people are left off.</p><div data-rl></div><div class="mbtns"><button class="btn" data-x>Done</button><button class="btn primary" data-addr>+ Add person</button></div>');
   const draw=()=>{$('[data-rl]',m).innerHTML=TC.roster.length?TC.roster.map((r,i)=>'<div class="prow2"><div class="grow"><b>'+esc(r.name)+'</b></div><input data-rr="'+i+'" inputmode="decimal" placeholder="$/hr" value="'+esc(r.rate==null?'':String(r.rate))+'" style="width:80px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;text-align:right"><button class="ico" data-rx="'+i+'" aria-label="Remove">✕</button></div>').join(''):'<p class="muted">Nobody on the list yet.</p>';
     $$('[data-rr]',m).forEach(el=>el.onchange=async()=>{const r=TC.roster[+el.dataset.rr];const v=el.value.trim();if(v&&!isFinite(+v)){toast('Rate must be a number.');return}r.rate=v?+v:null;await run(sb.from('crew_roster').update({rate:r.rate}).eq('id',r.id));if(TC.card){tcRefreshRates();TC.force=true;render()}});
-    $$('[data-rx]',m).forEach(el=>el.onclick=async()=>{const r=TC.roster[+el.dataset.rx];if(!await confirmBox('Take '+r.name+' off the crew list? Past time cards stay the same.','Remove'))return;await run(sb.from('crew_roster').update({active:false}).eq('id',r.id));TC.roster.splice(+el.dataset.rx,1);draw()})};
+    $$('[data-rx]',m).forEach(el=>el.onclick=async()=>{const ix=+el.dataset.rx,r=TC.roster[ix];if(!await run(sb.from('crew_roster').update({active:false}).eq('id',r.id)))return;TC.roster.splice(ix,1);draw();
+      toast('Took '+r.name+' off the crew list. Past time cards stay the same.',{fn:async()=>{if(await run(sb.from('crew_roster').update({active:true}).eq('id',r.id))){TC.roster.splice(Math.min(ix,TC.roster.length),0,r);if($('[data-rl]'))draw()}}})})};
   draw();$('[data-x]',m).onclick=()=>m.close();
   $('[data-addr]',m).onclick=async()=>{const f=await formBox('Add person',[{k:'name',label:'Full name',req:true,ph:'e.g. Javier Mena'},{k:'rate',label:'Rate $/hr',type:'number'}],'Add');if(!f)return;
     const ex=tcRoster(f.name);if(ex){toast(ex.name+' is already on the list.');return}
@@ -2379,6 +2426,8 @@ function tcTotals(i,d){
   set('#tcTot',Math.round(c.workers.reduce((a,x)=>a+tcWHrs(x),0)*100)/100);set('#tcDol',tcMoney(c.workers.reduce((a,x)=>a+tcWHrs(x)*tcRate(x),0)));
 }
 function tcBankRefresh(){const e=$('#tcBankSum'),w=TC.card&&TC.card.workers[0];if(e&&w&&w.bank)e.innerHTML=tcBankSum(tcBankCalc(w))}
+/* a time card change that can be taken back: snapshot the workers, apply fn, save as usual, show an Undo toast (restores the snapshot and saves it) */
+function tcDoU(c,msg,fn){const snap=JSON.stringify(c.workers);fn();tcChanged(true);toast(msg,{fn:()=>{if(!TC||TC.card!==c){toast('That time card is closed now.');return}c.workers=JSON.parse(snap);TC.open=-1;tcChanged(true)}})}
 function tcChanged(rerender){TC.card.dirty=true;tcSchedule();if(rerender){const y=window.scrollY;TC.force=true;render();window.scrollTo(0,y)}}
 /* ===== tips (short pointers on real buttons; on by default; English / Español) ===== */
 const TIPS={
@@ -2611,20 +2660,21 @@ function bindTc(){
   $$('[data-qh]').forEach(el=>el.onclick=()=>{const p=el.dataset.qh.split('-');const x=tcLine(p.slice(0,3).join('-'));x.l.hrs=p[3];tcChanged(true)});
   $$('select[data-code]').forEach(el=>el.onchange=()=>{tcLine(el.dataset.code).l.code=el.value;tcChanged()});
   $$('select[data-job]').forEach(el=>el.onchange=async()=>{
-    const x=tcLine(el.dataset.job),v=el.value,l=x.l;
+    const x=tcLine(el.dataset.job),v=el.value,l=x.l;const snap0=JSON.stringify(c.workers);
     if(v==='vac'){l.kind='vac';delete l.job;delete l.name;l.code=l.code||'142'}
     else if(v==='off'){l.kind='off';delete l.job;delete l.name;delete l.code;delete l.hrs}
     else if(v==='office'){l.kind='job';l.job='1';l.name='Office'}
     else if(v==='other'){const f=await formBox('Other job',[{k:'job',label:'Job #',ph:'e.g. 330'},{k:'name',label:'Job name',req:true,ph:'e.g. Smith Remodel'}]);if(f){l.kind='job';l.job=f.job;l.name=f.name}}
     else if(v.startsWith('j:')){const j=(S.jobs||[]).find(z=>z.id===v.slice(2));if(j){l.kind='job';l.job=tcJobNo(j.name);l.name=tcJobShort(j.name)||j.name}}
     tcChanged(true);
+    if(v==='off'||v==='vac')toast(v==='off'?'Marked day off.':'Marked vacation.',{fn:()=>{if(!TC||TC.card!==c)return;c.workers=JSON.parse(snap0);TC.open=-1;tcChanged(true)}});
   });
   $$('[data-addl]').forEach(el=>el.onclick=()=>{const [i,d]=el.dataset.addl.split('-').map(Number);const w=c.workers[i];w.days=w.days||{};const L=w.days[d]=w.days[d]||[];const prev=L[L.length-1]||((w.days[d-1]||[])[0]);L.push(prev&&prev.kind!=='off'?{kind:prev.kind||'job',job:prev.job,name:prev.name,code:prev.code,hrs:''}:{kind:'job',hrs:''});tcChanged(true)});
-  $$('[data-same]').forEach(el=>el.onclick=()=>{const [i,d]=el.dataset.same.split('-').map(Number);const w=c.workers[i];w.days=w.days||{};w.days[d]=JSON.parse(JSON.stringify(w.days[tcSameFrom(w,d)]||[]));tcChanged(true)});
+  $$('[data-same]').forEach(el=>el.onclick=()=>{const [i,d]=el.dataset.same.split('-').map(Number);const w=c.workers[i];tcDoU(c,'Day copied.',()=>{w.days=w.days||{};w.days[d]=JSON.parse(JSON.stringify(w.days[tcSameFrom(w,d)]||[]))})});
   $$('[data-addday]').forEach(el=>el.onclick=()=>{TC.addUpTo={start:TC.start,d:+el.dataset.addday};render()});
-  $$('[data-rml]').forEach(el=>el.onclick=()=>{const x=tcLine(el.dataset.rml);x.lines.splice(x.k,1);tcChanged(true)});
-  $$('[data-rmw]').forEach(el=>el.onclick=async e=>{e.stopPropagation();const i=+el.dataset.rmw;const w=c.workers[i];if(!await confirmBox('Are you sure? Delete '+(w.name||'this worker')+' from this time card'+(tcWHrs(w)?' and their '+tcWHrs(w)+' hours':'')+'?','Delete'))return;c.workers.splice(i,1);TC.open=-1;tcChanged(true)});
-  $$('[data-copyall]').forEach(el=>el.onclick=async()=>{const i=+el.dataset.copyall;if(c.workers.length<2)return;if(!await confirmBox('Copy '+(c.workers[i].name||'this worker')+'\'s jobs, codes and hours to everyone else on this card? Their current days will be replaced. Rates stay the same.','Copy',false))return;const src=JSON.stringify(c.workers[i].days||{});c.workers.forEach((w,j)=>{if(j!==i)w.days=JSON.parse(src)});tcChanged(true);toast('Copied to the whole crew.')});
+  $$('[data-rml]').forEach(el=>el.onclick=()=>{const x=tcLine(el.dataset.rml);tcDoU(c,'Line removed.',()=>x.lines.splice(x.k,1))});
+  $$('[data-rmw]').forEach(el=>el.onclick=async e=>{e.stopPropagation();const i=+el.dataset.rmw;const w=c.workers[i];tcDoU(c,'Removed '+(w.name||'the worker')+' from this time card'+(tcWHrs(w)?' and their '+tcWHrs(w)+' hours':'')+'.',()=>{c.workers.splice(i,1);TC.open=-1})});
+  $$('[data-copyall]').forEach(el=>el.onclick=async()=>{const i=+el.dataset.copyall;if(c.workers.length<2)return;const src=JSON.stringify(c.workers[i].days||{});tcDoU(c,'Copied '+(c.workers[i].name||'this worker')+'\'s days to the whole crew.',()=>{c.workers.forEach((w,j)=>{if(j!==i)w.days=JSON.parse(src)})})});
   $('#tcAddW').onclick=()=>tcAddWorkers(c);
   $('#tcSubmit').onclick=async()=>{
     if(!c.workers.length){toast('Add your crew first.');return}
@@ -2746,7 +2796,7 @@ async function lookWrite(prev,next,msg){const ch=lookDiff(prev,next);const ids=O
   for(const j of ids){try{const b=await q(sb.from('job_budget').select('labor').eq('job_id',j).maybeSingle());const L=(b&&b.labor)||{};const la=lookClean(L.lookahead);
       Object.keys(ch[j]).forEach(d=>{if(ch[j][d])la[d]=ch[j][d];else delete la[d]});const cut=isoAddD(tcToday(),-70);Object.keys(la).forEach(d=>{if(d<cut)delete la[d]});
       await q(sb.from('job_budget').upsert({job_id:j,labor:Object.assign({},L,{lookahead:la})},{onConflict:'job_id'}));if(S.labor&&S.job&&S.job.id===j)S.labor.lookahead=la}catch(e){bad=true;toast(errMsg(e))}}
-  if(bad)loadLook();else if(msg)toast(msg)}
+  if(bad)loadLook();else if(msg)toast(msg,{fn:()=>lookSave(prev,'Change undone.')})}
 /* Jobs removed from the board with ✕ / swipe stay off on this device until planned again or re-added with + Plan another job. */
 function lookHidden(){try{const a=JSON.parse(lsGet('crewplans.lkHide')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}}
 function lookHideSet(a){lsSet('crewplans.lkHide',a.length?JSON.stringify([...new Set(a)].slice(-200)):null)}
@@ -2846,8 +2896,7 @@ function lookCopyBox(){const M=LK.M||lookModel(),a=LK.start,b=isoAddD(a,7),f=d=>
 async function lookSameBox(){const M=LK.M||lookModel();const last=lookLastWorked(LK.cards,S.jobs,isoAddD(M.td,1));const P=lookPrefill(LK.plans,M.people,M.days,last,M.td);
   const ch=lookDiff(LK.plans,P);let cells=0;const B=lookByPerson(P),A=M.by;Object.keys(B).forEach(k=>Object.keys(B[k].d).forEach(d=>{if(!((A[k]||{d:{}}).d[d]||[]).length)cells++}));
   if(!Object.keys(ch).length){toast('Nothing to fill: everyone is planned, or nobody has recent time card hours.');return}
-  if(!await confirmBox('Fill '+cells+' empty day'+(cells===1?'':'s')+' with the job each person worked most recently on the time cards? Days already planned stay the same.','Fill',false))return;
-  lookSave(P,'Filled from time cards.')}
+  lookSave(P,'Filled '+cells+' empty day'+(cells===1?'':'s')+' from time cards.')}
 /** Swipe a job name left on a touch screen to remove it (past 70px; shorter swipes spring back). */
 function lookSwipe(td){const w=$('.lkjw',td);let st=null;
   td.onpointerdown=e=>{if(e.pointerType==='mouse')return;st={x:e.clientX,y:e.clientY,dx:0,on:false}};
@@ -3128,17 +3177,17 @@ function bindJobs(){
 }
 async function jobMenu(){
   const j=S.job;
-  const m=modal('<h2>'+esc(j.name)+'</h2><div style="display:grid;gap:10px">'+(j.stage==='bid'?'<button class="btn primary" data-a="award">Mark awarded (turn into a job)</button><button class="btn" data-a="bidinfo">Bid details: amount, status, GCs, follow-ups</button><button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+'<button class="btn'+(j.stage==='bid'?'':' primary')+'" data-a="people">People & invite links</button><button class="btn" data-a="scope">Scope items</button><button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button><button class="btn" data-a="dl">Download job (save to OneDrive)</button><button class="btn" data-a="edit">Edit job (name, PM, GC email)</button><button class="btn danger" data-a="del">'+(j.stage==='bid'?'Delete bid':'Delete job')+'</button><button class="btn" data-a="x">Close</button></div>');
-  $('[data-a=x]',m).onclick=()=>m.close();
+  const m=modal('<h2>'+esc(j.name)+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(j.stage==='bid'?'<button class="btn primary" data-a="award">Mark awarded (turn into a job)</button><button class="btn" data-a="bidinfo">Bid details: amount, status, GCs, follow-ups</button><button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+'<button class="btn'+(j.stage==='bid'?'':' primary')+'" data-a="people">People & invite links</button><button class="btn" data-a="scope">Scope items</button><button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button><button class="btn" data-a="dl">Download job (save to OneDrive)</button><button class="btn" data-a="edit">Edit job (name, PM, GC email)</button><button class="btn danger" data-a="del">'+(j.stage==='bid'?'Delete bid':'Delete job')+'</button><button class="btn" data-a="x">Close</button></div>');
+  $('[data-a=x]',m).onclick=()=>m.close();undoMenuHook(m);
   const aw=$('[data-a=award]',m);if(aw)aw.onclick=()=>{m.close();awardBid(j)};
   const bi=$('[data-a=bidinfo]',m);if(bi)bi.onclick=()=>{m.close();bidPanel(j)};
   const be=$('[data-a=bidedit]',m);if(be)be.onclick=async()=>{m.close();const v=await formBox('Edit bid',[{k:'name',label:'Bid / project name',value:j.name,req:true},{k:'gc_name',label:'General contractor',value:j.gc_name||''},{k:'bid_date',label:'Bid date',type:'date',value:j.bid_date||''},{k:'bid_folder',label:'Folder in BID TRANSFER (or a full Shared Documents path)',value:j.bid_folder||''},{k:'pm',label:'Estimator',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No estimator']])}]);if(!v)return;
-    const o={name:v.name.slice(0,120),gc_name:v.gc_name.slice(0,120),bid_date:v.bid_date||null,bid_folder:v.bid_folder.slice(0,300),pm:v.pm||null};if(await run(sb.from('jobs').update(o).eq('id',j.id))){Object.assign(j,o);loadJobs();const a=$('#app');a.dataset.tab='';render()}};
+    const o={name:v.name.slice(0,120),gc_name:v.gc_name.slice(0,120),bid_date:v.bid_date||null,bid_folder:v.bid_folder.slice(0,300),pm:v.pm||null};if(await bidSave(j,o,'Bid saved.',()=>{loadJobs();render()})){loadJobs();const a=$('#app');a.dataset.tab='';render()}};
   $('[data-a=people]',m).onclick=()=>{m.close();peoplePanel()};
   $('[data-a=scope]',m).onclick=()=>{m.close();scopeEditor()};
   $('[data-a=tm]',m).onclick=()=>{m.close();S.tab='log';render();setTimeout(()=>{const b=$('#tmLog');if(b&&b.innerHTML)b.scrollIntoView({behavior:'smooth',block:'start'});else toast('No T&M tickets on this job yet. Foremen make them on the Daily Report.')},300)};
   $('[data-a=dl]',m).onclick=()=>{m.close();downloadJob()};
-  $('[data-a=edit]',m).onclick=async()=>{m.close();const v=await formBox('Edit job',[{k:'name',label:'Job name',value:j.name,req:true},{k:'addr',label:'Address or GC',value:j.addr},{k:'pm',label:'PM',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No PM']])},{k:'gc_name',label:'General contractor (company)',value:j.gc_name||''},{k:'gc_email',label:'GC email for daily reports (separate several with commas)',value:j.gc_email||'',ph:'super@gc.com, pm@gc.com'}]);if(v){const bad=String(v.gc_email||'').split(/[,;\s]+/).filter(x=>x&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));if(bad.length){toast('Check this email: '+bad[0]);return}if(await run(sb.from('jobs').update({name:v.name.slice(0,120),addr:v.addr.slice(0,160),pm:v.pm||null,gc_name:v.gc_name.slice(0,120),gc_email:v.gc_email.slice(0,400)}).eq('id',j.id))){loadJobs();Object.assign(j,{gc_name:v.gc_name,gc_email:v.gc_email});if(S.tab==='log'){S.tab='log';const a=$('#app');a.dataset.tab='';render()}}}};
+  $('[data-a=edit]',m).onclick=async()=>{m.close();const v=await formBox('Edit job',[{k:'name',label:'Job name',value:j.name,req:true},{k:'addr',label:'Address or GC',value:j.addr},{k:'pm',label:'PM',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No PM']])},{k:'gc_name',label:'General contractor (company)',value:j.gc_name||''},{k:'gc_email',label:'GC email for daily reports (separate several with commas)',value:j.gc_email||'',ph:'super@gc.com, pm@gc.com'}]);if(v){const bad=String(v.gc_email||'').split(/[,;\s]+/).filter(x=>x&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));if(bad.length){toast('Check this email: '+bad[0]);return}if(await bidSave(j,{name:v.name.slice(0,120),addr:v.addr.slice(0,160),pm:v.pm||null,gc_name:v.gc_name.slice(0,120),gc_email:v.gc_email.slice(0,400)},'Job saved.',()=>{loadJobs();render()})){loadJobs();if(S.tab==='log'){S.tab='log';const a=$('#app');a.dataset.tab='';render()}}}};
   $('[data-a=del]',m).onclick=async()=>{
     m.close();if(j.stage==='bid'){if(await bidDeleteMany([j]))closeJob();return}
     if(!await confirmBox('Delete "'+(j.name||'this job')+'" with all its sheets, markups, progress and logs, for everyone?'))return;
@@ -3440,12 +3489,12 @@ function bindBidList(){const t=$('#bidList');if(!t)return;const sel=S.bidSel,fin
   if(!sel)return;
   const pick=()=>(S.bids||[]).filter(j=>sel.has(j.id));
   const all=$('[data-bsall]',t);if(all)all.onclick=()=>{const vis=S.bidVis||[];if(vis.every(id=>sel.has(id)))vis.forEach(id=>sel.delete(id));else vis.forEach(id=>sel.add(id));bidListRepaint()};
-  const nb=$('[data-bsnb]',t);if(nb)nb.onclick=async()=>{const l=pick();if(!l.length)return;if(l.length>1&&!await confirmBox('Mark '+l.length+' bids as didn’t bid? They drop out of the win rate, $ bid and waiting counts.','Mark didn’t bid',false))return;if(await bidNoBidMany(l)){S.bidSel=new Set();render()}};
+  const nb=$('[data-bsnb]',t);if(nb)nb.onclick=async()=>{const l=pick();if(!l.length)return;if(await bidNoBidMany(l)){S.bidSel=new Set();render()}};
   const dl=$('[data-bsdel]',t);if(dl)dl.onclick=async()=>{const l=pick();if(!l.length)return;if(await bidDeleteMany(l)){S.bidSel=new Set();render()}}}
 /* ⋯ / right-click / long-press on a bid card */
 function bidMenu(j){const td=today(),s=bidStat(j,td);
-  const m=modal('<h2>'+esc(j.name||'Bid')+'</h2><div style="display:grid;gap:10px">'+(s!=='nobid'?'<button class="btn primary" data-a="nb">Didn’t bid</button>':'')+(j.stage==='bid'&&S.isAdmin?(bidInRev(j)?'<button class="btn" data-a="rdone">✓ Mark reviewed</button><button class="btn" data-a="rcan">Cancel review</button>':'<button class="btn" data-a="rin">In for review</button>'):'')+'<button class="btn" data-a="det">Bid details</button><button class="btn" data-a="go">Open plans & takeoff</button>'+(j.stage==='bid'?'<button class="btn danger" data-a="del">Delete bid</button>':'')+'<button class="btn" data-a="x">Cancel</button></div>');
-  $('[data-a=x]',m).onclick=()=>m.close();
+  const m=modal('<h2>'+esc(j.name||'Bid')+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(s!=='nobid'?'<button class="btn primary" data-a="nb">Didn’t bid</button>':'')+(j.stage==='bid'&&S.isAdmin?(bidInRev(j)?'<button class="btn" data-a="rdone">✓ Mark reviewed</button><button class="btn" data-a="rcan">Cancel review</button>':'<button class="btn" data-a="rin">In for review</button>'):'')+'<button class="btn" data-a="det">Bid details</button><button class="btn" data-a="go">Open plans & takeoff</button>'+(j.stage==='bid'?'<button class="btn danger" data-a="del">Delete bid</button>':'')+'<button class="btn" data-a="x">Cancel</button></div>');
+  $('[data-a=x]',m).onclick=()=>m.close();undoMenuHook(m);
   const nb=$('[data-a=nb]',m);if(nb)nb.onclick=async()=>{m.close();if(await bidNoBidMany([j]))render()};
   $$('[data-a=rin],[data-a=rdone],[data-a=rcan]',m).forEach(b=>b.onclick=async()=>{m.close();if(await bidReviewSet(j,{rin:'in',rdone:'done',rcan:'cancel'}[b.dataset.a]))render()});
   $('[data-a=det]',m).onclick=()=>{m.close();bidPanel(j)};
@@ -3454,10 +3503,11 @@ function bidMenu(j){const td=today(),s=bidStat(j,td);
 /* Didn't bid: status No bid (out of win rate, $ bid, waiting counts and the no-word rule). Office only. */
 async function bidNoBidMany(list){if(!S.isAdmin)return false;list=(list||[]).filter(Boolean);if(!list.length)return false;const td=today();
   const a=list.filter(j=>!j.result_date),b=list.filter(j=>j.result_date);
+  const old=list.map(j=>({j,st:j.bid_status===undefined?null:j.bid_status,rd:j.result_date===undefined?null:j.result_date}));
   if(a.length&&!await run(sb.from('jobs').update({bid_status:'nobid',result_date:td}).in('id',a.map(j=>j.id))))return false;
   if(b.length&&!await run(sb.from('jobs').update({bid_status:'nobid'}).in('id',b.map(j=>j.id))))return false;
   a.forEach(j=>Object.assign(j,{bid_status:'nobid',result_date:td}));b.forEach(j=>j.bid_status='nobid');
-  toast(list.length===1?'Marked didn’t bid: '+(list[0].name||'bid')+'.':list.length+' bids marked didn’t bid.');return true}
+  toast(list.length===1?'Marked didn’t bid: '+(list[0].name||'bid')+'.':list.length+' bids marked didn’t bid.',{fn:async()=>{let ok=true;for(const o of old){if(!await run(sb.from('jobs').update({bid_status:o.st,result_date:o.rd}).eq('id',o.j.id))){ok=false;break}Object.assign(o.j,{bid_status:o.st,result_date:o.rd})}if(ok)toast('Undone.');bidRefresh()}});return true}
 /* remove a job's files in storage (plan sheets, photos, POs) before its row is deleted */
 async function jobFilesRemove(id){try{const files=[];for(const f of ['sheets','photos','po']){const {data}=await sb.storage.from(BUCKET).list(id+'/'+f,{limit:1000});(data||[]).forEach(o=>files.push(id+'/'+f+'/'+o.name))}if(files.length)await sb.storage.from(BUCKET).remove(files)}catch(e){}}
 /* ----- Delete bid (reversible): a bid that is a duplicate or was added by mistake is soft deleted with one entry {kind:'deleted',by,at,ts} in jobs.bid_notes (no new column; the newest entry wins; Restore appends {kind:'deleted',restored:true,...}; hidden from the notes list).
@@ -3482,9 +3532,9 @@ async function bidDelSave(j,restore,by){const en=(restore?restoreNote:delNote)(b
 async function bidDeleteMany(list){if(!S.isAdmin)return false;list=(list||[]).filter(j=>j&&j.stage==='bid'&&!bidDeleted(j));if(!list.length){toast('Only bids can be deleted here. Delete an awarded job from its ⋯ menu.');return false}
   if(!await confirmBox(bidDelMsg(list,id=>{const x=pipeAll().find(y=>y.id===id);return x?x.name:''}),list.length===1?'Delete bid':'Delete '+list.length+' bids'))return false;
   let n=0;for(const j of list){if(await bidDelSave(j,false))n++;else break}
-  if(n)toast((n===1?'Bid deleted: '+(list[0].name||'bid')+'.':n+' bids deleted.')+' Restore it from Deleted bids under the bid list.');
+  if(n)toast((n===1?'Bid deleted: '+(list[0].name||'bid')+'.':n+' bids deleted.')+' Restore it from Deleted bids under the bid list.',{fn:async()=>{let ok=0;for(const j of list.slice(0,n)){if(await bidDelSave(j,true))ok++}if(ok)toast(ok===1?'Bid restored.':ok+' bids restored.');bidRefresh()}});
   return n>0}
-async function bidRestore(j){if(!S.isAdmin||!j)return false;if(!await bidDelSave(j,true))return false;toast('Bid restored: '+(j.name||'bid')+'.');return true}
+async function bidRestore(j){if(!S.isAdmin||!j)return false;if(!await bidDelSave(j,true))return false;toast('Bid restored: '+(j.name||'bid')+'.',{label:'Undo',fn:async()=>{if(await bidDelSave(j,false)){toast('Bid deleted again.');bidRefresh()}}});return true}
 /* Deleted bids (office only): under the bid list, with Restore */
 function bidDeletedHtml(){const L=S.deletedBids||[];if(!S.isAdmin||!L.length)return '';
   return '<details class="bdel" id="bidDel"'+(S.bidDelOpen?' open':'')+'><summary>Deleted bids ('+L.length+')</summary><div class="muted small" style="margin:4px 0 8px">Not counted anywhere. Plans and takeoff are kept. Restore puts a bid back on the list.</div>'+
@@ -3508,11 +3558,18 @@ function bindBidsSec(){
   if($('#trkDl'))$('#trkDl').onclick=trkDownload;
   const sb2=$('#bidSelBtn');if(sb2)sb2.onclick=()=>{S.bidSel=S.bidSel?null:new Set();render()};
   bindBidList();bindBidDeleted();tkPickBind();if($('#pipe'))bindPipe()}
-async function bidSave(j,o){if(!await run(sb.from('jobs').update(o).eq('id',j.id)))return false;Object.assign(j,o);return true}
+/* save fields on a bid/job row. With msg: shows the message with an Undo that writes the old values back (after = how to redraw, default bidRefresh) */
+const BIDP={paint:null};
+function bidRefresh(){try{BIDP.paint&&BIDP.paint()}catch(e){}try{render()}catch(e){}}
+async function bidSave(j,o,msg,after){const prev={};Object.keys(o).forEach(k=>{prev[k]=j[k]===undefined?null:j[k]});
+  if(!await run(sb.from('jobs').update(o).eq('id',j.id)))return false;Object.assign(j,o);
+  if(msg)toast(msg,{fn:async()=>{if(await run(sb.from('jobs').update(prev).eq('id',j.id))){Object.assign(j,prev);(after||bidRefresh)();toast('Undone.')}}});return true}
+/* Undo for changes that live in bid_notes (link, credit, review, follow-up log...): puts the old notes back */
+function notesUndoToast(j,prev,msg,after){toast(msg,{fn:async()=>{if(await bidSave(j,{bid_notes:prev||[]})){(after||bidRefresh)();toast('Undone.')}}})}
 const meOffice=()=>pmName(S.myOfficeId)||myName()||'Office';
 /* bid detail panel: everything the Excel tracker row held, plus GC contacts and a dated follow-up log */
 function bidPanel(j){const m=modal('<div class="bp"></div>',()=>{if(S.view!=='job'&&S.view!=='tc'&&S.view!=='dash'&&S.view!=='look')render()});$('.mcard',m).classList.add('wide');
-  const paint=()=>{const b=$('.bp',m);if(!b)return;b.innerHTML=bidPanelHtml(j);bidPanelBind(m,j,paint)};paint();return m}
+  const paint=()=>{const b=$('.bp',m);if(!b)return;b.innerHTML=bidPanelHtml(j);bidPanelBind(m,j,paint)};BIDP.paint=paint;paint();return m}
 function claudePanelHtml(c,rwhen){
   if(!c)return '<div class="bclbar"><div class="grow"><b>Claude</b><div class="muted small">Ask Claude to set this bid up: split the plans, take off in the app, bid sheet, master quotes, vendor quote request and proposal. It stops at Ready for your review. Nothing is emailed or sent to a GC.</div></div><div class="row"><button class="btn sm claude" data-clsend>Send to Claude</button></div></div>';
   const steps=CLAUDE_ST.slice(0,5);
@@ -3547,51 +3604,51 @@ function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Arr
   h+=notes.length?'<ol class="blog">'+notes.map(n=>'<li><span class="bld">'+(n.at?shortDay(n.at):'–')+'</span><div class="grow">'+esc(n.text)+(n.by?'<div class="muted small">'+esc(n.by)+'</div>':'')+'</div><button class="ico" data-dn="'+n.i+'" aria-label="Delete note">✕</button></li>').join('')+'</ol>':'<div class="muted small bnone">Nothing logged yet. After the bid goes in, tap Log follow-up each time you ask a GC for results.</div>';
   if(j.stage==='bid'&&S.isAdmin)h+='<div class="bpsec bpdel"><span class="muted small">Duplicate, never bid this, or added by mistake? It can be restored later.</span><button class="btn sm danger" data-delbid>Delete bid</button></div>';
   return h}
-async function bidGcSave(j,list){const em=[];list.forEach(g=>String(g.email||'').split(/[,;\s]+/).filter(Boolean).forEach(e=>{if(!em.includes(e))em.push(e)}));
-  return bidSave(j,{bid_gcs:list,gc_name:list.map(g=>g.name).filter(Boolean).join(', ').slice(0,120),gc_email:em.join(', ').slice(0,400)})}
+async function bidGcSave(j,list,msg){const em=[];list.forEach(g=>String(g.email||'').split(/[,;\s]+/).filter(Boolean).forEach(e=>{if(!em.includes(e))em.push(e)}));
+  return bidSave(j,{bid_gcs:list,gc_name:list.map(g=>g.name).filter(Boolean).join(', ').slice(0,120),gc_email:em.join(', ').slice(0,400)},msg)}
 function bidGcForm(x){return formBox(x?'Edit GC':'Add GC',[{k:'name',label:'General contractor',value:x&&x.name||'',req:true,ph:'e.g. Okland Construction'},{k:'contact',label:'Contact (estimator / PM)',value:x&&x.contact||''},{k:'email',label:'Email (several: separate with commas)',value:x&&x.email||'',ph:'estimating@gc.com'},{k:'phone',label:'Phone',value:x&&x.phone||''},{k:'invited_at',label:'Invited on',type:'date',value:x&&x.invited_at||(x?'':today())},{k:'result',label:'Their result for us (optional)',value:x&&x.result||'',ph:'e.g. we were 2nd, went with another sub'},{k:'note',label:'Note',value:x&&x.note||''}],x?'Save GC':'Add GC')}
 function bidPanelBind(m,j,paint){const b=$('.bp',m);
   $('[data-x]',b).onclick=()=>m.close();
   const op=$('[data-open]',b);if(op)op.onclick=()=>{m.close();if(!(S.view==='job'&&S.job&&S.job.id===j.id))openJob(j.id)};
   const ed=$('[data-edit]',b);if(ed)ed.onclick=async()=>{if(await bidEdit(j))paint()};
   const aw=$('[data-award]',b);if(aw)aw.onclick=()=>{m.close();awardBid(j)};
-  const ul=$('[data-unlink]',b);if(ul)ul.onclick=async()=>{if(await linkSave(j,null)){toast('Unlinked.');paint()}};
-  const lt=$('[data-linkto]',b);if(lt)lt.onclick=async()=>{if(await linkSave(j,lt.dataset.linkto)){toast('Linked.');paint()}};
+  const ul=$('[data-unlink]',b);if(ul)ul.onclick=async()=>{{const pn=j.bid_notes;if(await linkSave(j,null)){notesUndoToast(j,pn,'Unlinked.',paint);paint()}}};
+  const lt=$('[data-linkto]',b);if(lt)lt.onclick=async()=>{{const pn=j.bid_notes;if(await linkSave(j,lt.dataset.linkto)){notesUndoToast(j,pn,'Linked.',paint);paint()}}};
   const lp=$('[data-pick]',b);if(lp)lp.onclick=async()=>{const js=pipeAll().filter(x=>dupJobNo(x)).sort((a,c)=>String(a.name).localeCompare(String(c.name)));if(!js.length){toast('No numbered jobs yet. Name the job with its number first, like 332 - NAME.');return}
-    const v=await formBox('Link to job',[{k:'job',label:'Numbered job this bid became',type:'select',value:'',options:[['','Pick a job']].concat(js.map(x=>[x.id,x.name])),req:true}],'Link','The bid stays in the tracker but is not counted in Awarded: the job counts.');if(!v||!v.job)return;if(await linkSave(j,v.job)){toast('Linked: not counted twice.');paint()}};
+    const v=await formBox('Link to job',[{k:'job',label:'Numbered job this bid became',type:'select',value:'',options:[['','Pick a job']].concat(js.map(x=>[x.id,x.name])),req:true}],'Link','The bid stays in the tracker but is not counted in Awarded: the job counts.');if(!v||!v.job)return;const pn=j.bid_notes;if(await linkSave(j,v.job)){notesUndoToast(j,pn,'Linked: not counted twice.',paint);paint()}};
   [['revin','in'],['revdone','done'],['revcan','cancel']].forEach(x=>{const e=$('[data-'+x[0]+']',b);if(e)e.onclick=async()=>{if(await bidReviewSet(j,x[1]))paint()}});
   const cs=$('[data-clsend]',b);if(cs)cs.onclick=async()=>{const v=await formBox(claudeOf(j)?'Ask Claude again':'Send to Claude',[{k:'t',type:'textarea',label:'Notes for Claude (optional)',ph:'Scope notes, what to redo, who the GC contact is'}],'Send to Claude','Claude sets up the bid and stops at Ready for your review. Nothing is emailed or sent to a GC.');if(!v)return;if(await claudeAdd(j,claudeNote('waiting',meOffice(),today(),new Date().toISOString(),v.t,true))){paint();toast('Sent to Claude. Status: Waiting on Claude.')}};
-  const cc=$('[data-clcancel]',b);if(cc)cc.onclick=async()=>{if(!await confirmBox('Cancel the request to Claude for this bid?','Cancel request'))return;if(await claudeAdd(j,claudeNote('cancelled',meOffice(),today(),new Date().toISOString(),'Request canceled by the office.'))){paint();toast('Request canceled.')}};
+  const cc=$('[data-clcancel]',b);if(cc)cc.onclick=async()=>{const pn=j.bid_notes;if(await claudeAdd(j,claudeNote('cancelled',meOffice(),today(),new Date().toISOString(),'Request canceled by the office.'))){paint();notesUndoToast(j,pn,'Request to Claude canceled.',paint)}};
   const nbb=$('[data-nobid]',b);if(nbb)nbb.onclick=async()=>{if(await bidNoBidMany([j]))paint()};
   const dlb=$('[data-delbid]',b);if(dlb)dlb.onclick=async()=>{if(await bidDeleteMany([j])){m.close();render()}};
-  const amt=$('[data-f=amt]',b);amt.onchange=async()=>{const t=amt.value.replace(/[$,\s]/g,'');const v=t===''?null:Number(t);if(t!==''&&!Number.isFinite(v)){toast('Type the bid amount as a number, e.g. 124500');return}if(await bidSave(j,{bid_amount:v})){toast(v==null?'Amount cleared.':'Saved: '+money(v)+'.');paint()}};
-  const rd=$('[data-f=rdate]',b);rd.onchange=async()=>{if(await bidSave(j,{result_date:rd.value||null}))toast('Saved.')};
-  const rs=$('[data-f=res]',b);rs.onchange=async()=>{if(await bidSave(j,{bid_result:rs.value.trim().slice(0,200)||null}))toast('Saved.')};
-  $$('[data-st]',b).forEach(x=>x.onclick=async()=>{const st=x.dataset.st,o={bid_status:st};if((st==='won'||st==='lost'||st==='nobid')&&!j.result_date)o.result_date=today();if(await bidSave(j,o)){paint();toast(st==='won'?'Won! Use Mark awarded to turn it into a job.':'Status: '+bidStLabel(st)+'.')}});
+  const amt=$('[data-f=amt]',b);amt.onchange=async()=>{const t=amt.value.replace(/[$,\s]/g,'');const v=t===''?null:Number(t);if(t!==''&&!Number.isFinite(v)){toast('Type the bid amount as a number, e.g. 124500');return}if(await bidSave(j,{bid_amount:v},v==null?'Amount cleared.':'Saved: '+money(v)+'.',paint))paint()};
+  const rd=$('[data-f=rdate]',b);rd.onchange=async()=>{await bidSave(j,{result_date:rd.value||null},'Saved.',paint)};
+  const rs=$('[data-f=res]',b);rs.onchange=async()=>{await bidSave(j,{bid_result:rs.value.trim().slice(0,200)||null},'Saved.',paint)};
+  $$('[data-st]',b).forEach(x=>x.onclick=async()=>{const st=x.dataset.st,o={bid_status:st};if((st==='won'||st==='lost'||st==='nobid')&&!j.result_date)o.result_date=today();if(await bidSave(j,o,st==='won'?'Won! Use Mark awarded to turn it into a job.':'Status: '+bidStLabel(st)+'.',paint))paint()});
   $('[data-addgc]',b).onclick=async()=>{const v=await bidGcForm(null);if(!v)return;const bad=String(v.email||'').split(/[,;\s]+/).filter(x=>x&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));if(bad.length){toast('Check this email: '+bad[0]);return}
-    const list=bidGcs(j).slice();list.push(Object.assign({},v,{invited_at:v.invited_at||null}));if(await bidGcSave(j,list))paint()};
+    const list=bidGcs(j).slice();list.push(Object.assign({},v,{invited_at:v.invited_at||null}));if(await bidGcSave(j,list,'GC added.'))paint()};
   $$('[data-egc]',b).forEach(x=>x.onclick=async()=>{const list=bidGcs(j).slice(),i=+x.dataset.egc;const v=await bidGcForm(list[i]);if(!v)return;const bad=String(v.email||'').split(/[,;\s]+/).filter(x=>x&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));if(bad.length){toast('Check this email: '+bad[0]);return}
-    list[i]=Object.assign({},list[i],v,{invited_at:v.invited_at||null});if(await bidGcSave(j,list))paint()});
-  $$('[data-rgc]',b).forEach(x=>x.onclick=async()=>{const list=bidGcs(j).slice(),i=+x.dataset.rgc;if(!await confirmBox('Remove '+(list[i].name||'this GC')+' from this bid?','Remove'))return;list.splice(i,1);if(await bidGcSave(j,list))paint()});
+    list[i]=Object.assign({},list[i],v,{invited_at:v.invited_at||null});if(await bidGcSave(j,list,'GC saved.'))paint()});
+  $$('[data-rgc]',b).forEach(x=>x.onclick=async()=>{const list=bidGcs(j).slice(),i=+x.dataset.rgc;const gn=list[i].name||'GC';list.splice(i,1);if(await bidGcSave(j,list,'Removed '+gn+' from this bid.'))paint()});
   $('[data-fu]',b).onclick=async()=>{const g=bidGcs(j);let who=g.length===1?g[0].name:'';
     if(g.length>1){const v=await formBox('Log follow-up',[{k:'who',label:'Who did you ask for results?',type:'select',value:'',options:[['','All GCs on this bid']].concat(g.map(x=>[x.name,x.name]))},{k:'said',label:'What they said (optional)',ph:'e.g. still reviewing, award next week'}],'Log it');if(!v)return;who=v.who;if(v.said){await bidNote(j,(who?'Asked '+who:'Asked all GCs')+' for results: '+v.said);paint();return}}
     await bidNote(j,who?'Asked '+who+' for results':g.length>1?'Asked all GCs for results':'Asked for results');paint()};
   $('[data-note]',b).onclick=async()=>{const v=await formBox('Add note',[{k:'t',label:'Note',type:'textarea',req:true,ph:'e.g. Bid date moved to 12/12; GC says low number was $220,000'}],'Add note');if(v&&v.t&&await bidNote(j,v.t))paint()};
-  $$('[data-dn]',b).forEach(x=>x.onclick=async()=>{if(!await confirmBox('Delete this note?','Delete'))return;const n=(j.bid_notes||[]).slice();n.splice(+x.dataset.dn,1);if(await bidSave(j,{bid_notes:n}))paint()})}
+  $$('[data-dn]',b).forEach(x=>x.onclick=async()=>{const n=(j.bid_notes||[]).slice();n.splice(+x.dataset.dn,1);if(await bidSave(j,{bid_notes:n},'Note deleted.',paint))paint()})}
 /* In for review / Mark reviewed / Cancel review: append a review entry to bid_notes (who + when). Office only. */
 async function bidReviewSet(j,state){if(!S.isAdmin||!BID_REV_TXT[state])return false;const cur=bidReview(j.bid_notes);
   if(state==='in'&&cur&&cur.on){toast('Already in for review.');return false}if(state!=='in'&&!(cur&&cur.on)){toast('This bid isn’t in for review.');return false}
   const n=(Array.isArray(j.bid_notes)?j.bid_notes:[]).concat([bidReviewNote(state,meOffice(),today(),new Date().toISOString())]);
-  if(!await bidSave(j,{bid_notes:n}))return false;
-  toast(state==='in'?'In for review: '+(j.name||'bid')+'.':state==='done'?'Marked reviewed.':'Review canceled.');return true}
-async function bidNote(j,text){const n=(Array.isArray(j.bid_notes)?j.bid_notes:[]).concat([{at:today(),by:meOffice(),text:String(text).slice(0,500)}]);const ok=await bidSave(j,{bid_notes:n});if(ok)toast('Logged: '+text);return ok}
+  if(!await bidSave(j,{bid_notes:n},state==='in'?'In for review: '+(j.name||'bid')+'.':state==='done'?'Marked reviewed.':'Review canceled.'))return false;
+  return true}
+async function bidNote(j,text){const n=(Array.isArray(j.bid_notes)?j.bid_notes:[]).concat([{at:today(),by:meOffice(),text:String(text).slice(0,500)}]);return bidSave(j,{bid_notes:n},'Logged: '+text)}
 async function bidEdit(j){const others=(S.bids||[]).concat(S.jobs||[]).filter(x=>x.id!==j.id&&pipeIn(x)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const v=await formBox('Edit bid',[{k:'name',label:'Bid / project name',value:j.name,req:true},{k:'bid_date',label:'Bid date',type:'date',value:j.bid_date||''},{k:'bid_folder',label:'Folder in BID TRANSFER (or a full Shared Documents path)',value:j.bid_folder||''},{k:'pm',label:'Estimator',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No estimator']])},{k:'revision_of',label:'Re-bid of (the earlier bid stops counting in the Summary totals)',type:'select',value:j.revision_of||'',options:[['','Not a re-bid']].concat(others.map(x=>[x.id,x.name+(x.bid_date?' ('+shortDay(x.bid_date)+', '+x.bid_date.slice(0,4)+')':'')]))}],'Save');
-  if(!v)return false;return bidSave(j,{name:v.name.slice(0,120),bid_date:v.bid_date||null,bid_folder:v.bid_folder.slice(0,300),pm:v.pm||null,revision_of:v.revision_of||null})}
+  if(!v)return false;return bidSave(j,{name:v.name.slice(0,120),bid_date:v.bid_date||null,bid_folder:v.bid_folder.slice(0,300),pm:v.pm||null,revision_of:v.revision_of||null},'Bid saved.')}
 /* Mark awarded: the bid becomes a job (plans and takeoff stay), and its tracker status becomes Won */
 async function awardBid(j){const v=await formBox('Mark awarded',[{k:'name',label:'Job name with the job number first (so time cards and labor find its folder)',value:j.name,req:true,ph:'332 - '+j.name},{k:'pm',label:'PM',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No PM']])}],'Make it a job','Plans and the takeoff stay with it. Then add the foreman from ⋯ → People & invite links.');if(!v)return;
-  const o={stage:'job',name:v.name.slice(0,120),pm:v.pm||null,bid_status:'won',result_date:j.result_date||today()};
-  if(await run(sb.from('jobs').update(o).eq('id',j.id))){Object.assign(j,o);await loadJobs();toast('It\'s a job now. Find it under Operations.');const a=$('#app');a.dataset.tab='';render()}}
+  const o={stage:'job',name:v.name.slice(0,120),pm:v.pm||null,bid_status:'won',result_date:j.result_date||today()};const was={stage:j.stage,name:j.name,pm:j.pm===undefined?null:j.pm,bid_status:j.bid_status===undefined?null:j.bid_status,result_date:j.result_date===undefined?null:j.result_date};
+  if(await run(sb.from('jobs').update(o).eq('id',j.id))){Object.assign(j,o);await loadJobs();toast('It\'s a job now. Find it under Operations.',{fn:async()=>{if(await run(sb.from('jobs').update(was).eq('id',j.id))){Object.assign(j,was);await loadJobs();render();toast('Back to a bid.')}}});const a=$('#app');a.dataset.tab='';render()}}
 
 /* ----- Pipeline (office only): KPIs for a year, $ bid by month by estimator, win rate by estimator, top GCs, next 14 days. No bid (didn't bid) counts as a bid invite only: no $, not in win rate, not waiting. ----- */
 function pipeCalc(all,year,td,office,local){all=all.filter(j=>!bidDeleted(j));const dupOut=new Set(awardedAll(all,td,office,local).excluded.map(x=>x.row.id));const sup=new Set(all.filter(j=>j.revision_of).map(j=>j.revision_of));const rows=all.filter(j=>pipeIn(j)&&!sup.has(j.id)&&!dupOut.has(j.id)&&bidYear(j)===year);
@@ -3707,8 +3764,8 @@ function awardedListHtml(){const D=awData(),V=awardedView(D.rows,D.per==='year'?
 function awardedPanel(){const m=modal('<div class="bp"></div>',()=>{if(S.view!=='job'&&S.view!=='tc'&&S.view!=='dash'&&S.view!=='look'&&$('#pipe'))render()});$('.mcard',m).classList.add('wide');
   const paint=()=>{const b=$('.bp',m);if(!b)return;const st=b.scrollTop;b.innerHTML=awardedListHtml();bind();b.scrollTop=st};
   const bind=()=>{const b=$('.bp',m);$('[data-x]',b).onclick=()=>m.close();$$('[data-awp]',b).forEach(x=>x.onclick=()=>{lsSet('crewplans.awPeriod',x.dataset.awp);paint()});$$('[data-awf]',b).forEach(x=>x.onclick=()=>{S.awEst=x.dataset.awf;paint()});
-    $$('[data-awl]',b).forEach(x=>x.onclick=async e=>{e.stopPropagation();const bid=pipeAll().find(y=>y.id===x.dataset.awl);if(bid&&await linkSave(bid,x.dataset.awlj)){toast('Linked: not counted twice.');paint();render()}});
-    $$('[data-awu]',b).forEach(x=>x.onclick=async e=>{e.stopPropagation();const bid=pipeAll().find(y=>y.id===x.dataset.awu);if(bid&&await linkSave(bid,null)){toast('Unlinked.');paint();render()}});
+    $$('[data-awl]',b).forEach(x=>x.onclick=async e=>{e.stopPropagation();const bid=pipeAll().find(y=>y.id===x.dataset.awl);const pn=bid&&bid.bid_notes;if(bid&&await linkSave(bid,x.dataset.awlj)){notesUndoToast(bid,pn,'Linked: not counted twice.',()=>{paint();render()});paint();render()}});
+    $$('[data-awu]',b).forEach(x=>x.onclick=async e=>{e.stopPropagation();const bid=pipeAll().find(y=>y.id===x.dataset.awu);const pn=bid&&bid.bid_notes;if(bid&&await linkSave(bid,null)){notesUndoToast(bid,pn,'Unlinked.',()=>{paint();render()});paint();render()}});
     $$('[data-awc]',b).forEach(x=>x.onclick=async e=>{e.stopPropagation();const r=awData().rows.find(y=>y.id===x.dataset.awc);if(r&&await creditEdit(r.j))paint()});
     $$('[data-awj]',b).forEach(x=>{const go=()=>{const id=x.dataset.awj;S.awEst=S.awEst||'';m.close();openJob(id)};x.onclick=e=>{if(e.target.closest('[data-awc],[data-awl]'))return;go()};x.onkeydown=e=>{if(e.key==='Enter'&&e.target===x){e.preventDefault();go()}}})};
   paint();return m}
@@ -3728,10 +3785,10 @@ function creditEdit(j){return new Promise(res=>{const amt=awardAmt(j),office=S.o
       $('[data-cadd]',m).onclick=()=>{const left=amt==null?0:Math.max(0,Math.round((amt-sum())*100)/100);L.push({e:'',amount:left?String(left):''});paint()};
       $('[data-csplit]',m).onclick=()=>{if(amt==null)return;const n=L.length,base=Math.floor(amt/n*100)/100;L.forEach((l,i)=>l.amount=String(i===n-1?Math.round((amt-base*(n-1))*100)/100:base));paint()};chk()};
     paint();$('[data-x]',m).onclick=()=>m.close();
-    $('[data-reset]',m).onclick=async()=>{done=true;const ok=await creditSave(j,null);m.close();if(ok)toast('Credit reset: '+(pmName(j.pm)||'no estimator')+' gets the full amount.');res(ok)};
+    $('[data-reset]',m).onclick=async()=>{done=true;const pn=j.bid_notes,ok=await creditSave(j,null);m.close();if(ok)notesUndoToast(j,pn,'Credit reset: '+(pmName(j.pm)||'no estimator')+' gets the full amount.');res(ok)};
     $('[data-ok]',m).onclick=async()=>{const v=val();if(v.some(l=>!String(l.estimator).trim())){toast('Pick an estimator on every line.');return}if(v.some(l=>!Number.isFinite(l.amount)||l.amount<0)){toast('Type an amount on every line.');return}
       const ids=v.map(l=>l.estimator);if(new Set(ids).size!==ids.length){toast('Each estimator once: combine their amounts into one line.');return}
-      done=true;const ok=await creditSave(j,v);m.close();if(ok)toast('Credit saved.');res(ok)}})}
+      done=true;const pn=j.bid_notes,ok=await creditSave(j,v);m.close();if(ok)notesUndoToast(j,pn,'Credit saved.');res(ok)}})}
 /* for Claude: alphaBids.setCredit(jobId,[{estimator:'Josh'|office id,amount}]) saves credit lines on an awarded job (empty/null lines = back to default). Estimators must be office people (name, first name, nickname or id). */
 async function creditSet(jid,lines){const r=await q(sb.from('jobs').select('id,name,pm,bid_amount,bid_status,stage,bid_notes').eq('id',jid).single());if(!r)throw new Error('No such job.');
   const office=S.office||[];let out=null;if(lines!=null){if(!Array.isArray(lines))throw new Error('lines must be an array of {estimator,amount}.');
@@ -4093,7 +4150,7 @@ async function peoplePanel(){
       if(!await confirmBox('Make a new link for '+p.name+' ('+roleName(p.role)+')? It works on the next phone that opens it. Their old phone keeps working until you remove it.','Make new link'))return;
       const d=await run(sb.from('invites').insert({job_id:S.job.id,role:p.role,name:String(p.name||'').slice(0,60)}).select().single());
       if(d&&d.token){m.close();shareLink(d)}});
-    $$('[data-revoke]',body).forEach(b=>b.onclick=async()=>{if(!await confirmBox('Cancel this invite link?','Cancel link'))return;await run(sb.from('invites').update({revoked:true}).eq('id',b.dataset.revoke),'Link cancelled.');await loadInvites();draw()});
+    $$('[data-revoke]',body).forEach(b=>b.onclick=async()=>{const iid=b.dataset.revoke;if(!await run(sb.from('invites').update({revoked:true}).eq('id',iid)))return;await loadInvites();draw();toast('Invite link cancelled.',{fn:async()=>{if(await run(sb.from('invites').update({revoked:false}).eq('id',iid))){await loadInvites();if($('#peopleBody,.mwrap'))draw();toast('Invite link is active again.')}}})});
   };
   draw();
 }
@@ -4221,8 +4278,8 @@ async function autoNameSheets(){
   $('[data-x]',m).onclick=()=>m.close();
   $('[data-ok]',m).onclick=async()=>{
     const b=$('[data-ok]',m);b.disabled=true;let n=0;
-    for(const inp of $$('[data-i]',m)){const f=found[+inp.dataset.i];const v=inp.value.trim().slice(0,80);if(v&&v!==f.s.name&&await run(sb.from('sheets').update({name:v}).eq('id',f.s.id)))n++}
-    m.close();toast('Renamed '+n+' sheet'+(n===1?'':'s')+'.');loadSheets();
+    const was=[];for(const inp of $$('[data-i]',m)){const f=found[+inp.dataset.i];const v=inp.value.trim().slice(0,80);if(v&&v!==f.s.name&&await run(sb.from('sheets').update({name:v}).eq('id',f.s.id))){n++;was.push([f.s.id,f.s.name])}}
+    m.close();toast('Renamed '+n+' sheet'+(n===1?'':'s')+'.',n?{fn:async()=>{for(const [id,nm] of was)await run(sb.from('sheets').update({name:nm}).eq('id',id));loadSheets();toast('Names put back.')}}:undefined);loadSheets();
   };
 }
 /* ===== Scan & fix sheets (office only): names, revision marks, duplicates, RFI/PR/ASI links ===== */
@@ -4279,7 +4336,7 @@ async function organizeSheets(){
   $('[data-x]',m).onclick=()=>m.close();
   $('[data-ok]',m).onclick=async()=>{
     const b=$('[data-ok]',m);b.disabled=true;b.textContent='Saving…';const on=(k,i)=>{const c=$('[data-k="'+k+'"][data-i="'+i+'"]',m);return c&&c.checked};const val=(k,i,f)=>{const e=$('[data-v="'+k+'"][data-i="'+i+'"]'+(f?'[data-f="'+f+'"]':''),m);return e?e.value.trim():''};
-    let n=0;const up=async(id,o)=>{if(await run(sb.from('sheets').update(o).eq('id',id)))n++};
+    let n=0;const was=[];const up=async(id,o)=>{const cur=S.sheets.find(x=>x.id===id)||{},pv={};Object.keys(o).forEach(k=>{pv[k]=cur[k]===undefined?null:cur[k]});if(await run(sb.from('sheets').update(o).eq('id',id))){n++;was.push([id,pv])}};
     for(let i=0;i<P.names.length;i++)if(on('names',i)){const v=val('names',i).slice(0,80);if(v)await up(P.names[i].s.id,{name:v})}
     for(let i=0;i<P.revs.length;i++)if(on('revs',i)){const v=val('revs',i).slice(0,40);await up(P.revs[i].s.id,{rev_label:v||null})}
     for(let i=0;i<P.dups.length;i++)if(on('dups',i)){const d=P.dups[i],g=gid(d.keep);let maxR=num(d.keep.rev,1);
@@ -4287,21 +4344,23 @@ async function organizeSheets(){
       await up(d.keep.id,{rev:maxR,is_current:true,revised_at:new Date().toISOString(),on_progress:d.keep.on_progress||d.old.some(o=>o.on_progress)})}
     for(let i=0;i<P.links.length;i++)if(on('links',i)){const nm=val('links',i,'n').slice(0,40)||null;const cs=val('links',i,'c').split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,40);
       for(const s of P.links[i].g.pages)await up(s.id,{change_ref:nm,changes:cs})}
-    m.close();toast('Saved '+n+' change'+(n===1?'':'s')+'.');loadSheets();
+    m.close();toast('Saved '+n+' change'+(n===1?'':'s')+'.',n?{fn:async()=>{for(const [id,pv] of was.slice().reverse())await run(sb.from('sheets').update(pv).eq('id',id));loadSheets();toast('Changes undone.')}}:undefined);loadSheets();
   };
 }
 async function editSheet(id){
   const s=S.sheets.find(x=>x.id===id);if(!s)return;
   const m=modal('<h2>Sheet '+esc(s.name)+'</h2><form><label class="field"><span>Sheet name</span><input name="n" value="'+esc(s.name)+'"></label><label class="field"><span>Revision (e.g. Rev 3, RFI 20, ASI 2)</span><input name="rv" value="'+esc(s.rev_label||'')+'" placeholder="Leave blank if original"></label><label class="field"><span>If this is an RFI / PR / ASI page: its name</span><input name="cr" value="'+esc(s.change_ref||'')+'" placeholder="e.g. RFI 31"></label><label class="field"><span>…and the sheets it changes</span><input name="cs" value="'+esc((s.changes||[]).join(', '))+'" placeholder="e.g. 3.40, 3.15"></label><label class="field"><span>Order (lower shows first)</span><input name="o" type="number" value="'+esc(Math.round(num(s.sort)))+'"></label><label class="field" style="display:flex;align-items:center;gap:10px"><input type="checkbox" name="pg" style="width:22px;height:22px"'+(s.on_progress?' checked':'')+'><span style="margin:0">Show on Progress tab (crew highlights progress on it)</span></label><div class="mbtns"><button type="button" class="btn danger" data-del>Delete sheet</button><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save</button></div></form>');
   $('[data-x]',m).onclick=()=>m.close();
-  $('form',m).onsubmit=async e=>{e.preventDefault();const n=$('[name=n]',m).value.trim().slice(0,80);const o=num($('[name=o]',m).value,num(s.sort));const pg=$('[name=pg]',m).checked;const rv=$('[name=rv]',m).value.trim().slice(0,40)||null;const cr=$('[name=cr]',m).value.trim().slice(0,40)||null;const cs=$('[name=cs]',m).value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,40);m.close();if(n&&await run(sb.from('sheets').update({name:n,sort:o,on_progress:pg,rev_label:rv,change_ref:cr,changes:cs}).eq('id',id)))loadSheets()};
+  $('form',m).onsubmit=async e=>{e.preventDefault();const n=$('[name=n]',m).value.trim().slice(0,80);const o=num($('[name=o]',m).value,num(s.sort));const pg=$('[name=pg]',m).checked;const rv=$('[name=rv]',m).value.trim().slice(0,40)||null;const cr=$('[name=cr]',m).value.trim().slice(0,40)||null;const cs=$('[name=cs]',m).value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,40);m.close();const was={name:s.name,sort:s.sort,on_progress:!!s.on_progress,rev_label:s.rev_label===undefined?null:s.rev_label,change_ref:s.change_ref===undefined?null:s.change_ref,changes:s.changes||[]};
+    if(n&&await run(sb.from('sheets').update({name:n,sort:o,on_progress:pg,rev_label:rv,change_ref:cr,changes:cs}).eq('id',id))){loadSheets();toast('Sheet saved.',{fn:async()=>{if(await run(sb.from('sheets').update(was).eq('id',id)))loadSheets()}})}};
+  /* Delete sheet: hidden at once, but the row, its markups and the image files are only really deleted when the Undo window ends (a sheet's markups go with it and can't be put back) */
   $('[data-del]',m).onclick=async()=>{m.close();const vs=versionsOf(s);const prev=vs.filter(v=>v.id!==s.id)[0];
-    const msg=vs.length>1&&s.is_current!==false?'Delete '+revText(s)+' of '+s.name+' and its markups for everyone? '+revText(prev)+' becomes the current version again.':'Delete sheet '+s.name+(vs.length>1?' (all '+vs.length+' versions)':'')+' and its markups for everyone?';
-    if(!await confirmBox(msg))return;
-    const del=vs.length>1&&s.is_current!==false?[s]:vs;
-    for(const d of del){if(await run(sb.from('sheets').delete().eq('id',d.id)))sb.storage.from(BUCKET).remove([d.path,d.thumb_path].filter(Boolean))}
-    if(del.length===1&&prev)await run(sb.from('sheets').update({is_current:true}).eq('id',prev.id));
-    loadSheets()};
+    const msg=vs.length>1&&s.is_current!==false?'Deleted '+revText(s)+' of '+s.name+' and its markups. '+revText(prev)+' is the current version again.':'Deleted sheet '+s.name+(vs.length>1?' (all '+vs.length+' versions)':'')+' and its markups.';
+    const del=vs.length>1&&s.is_current!==false?[s]:vs;const hid=new Set(del.map(d=>d.id)),jid=S.job&&S.job.id;
+    S.sheets=S.sheets.filter(x=>!hid.has(x.id));if(del.length===1&&prev){const pv=S.sheets.find(x=>x.id===prev.id);if(pv)pv.is_current=true}render();
+    undoToast(msg,{ms:10000,fn:()=>{if(S.job&&S.job.id===jid)loadSheets();toast('Sheet back.')},
+      commit:async()=>{for(const d of del){if(await run(sb.from('sheets').delete().eq('id',d.id)))sb.storage.from(BUCKET).remove([d.path,d.thumb_path].filter(Boolean))}
+        if(del.length===1&&prev)await run(sb.from('sheets').update({is_current:true}).eq('id',prev.id));if(S.job&&S.job.id===jid)loadSheets()}})};
 }
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
 async function addPlans(files){
@@ -4534,7 +4593,10 @@ function bindBilling(){const B=S.billing;if(!B||!B.lines||!$('#billTab'))return;
     const low=B.lines.findIndex((l,i)=>pv&&v[i]<pv[i]);if(low>=0&&!(await confirmBox(B.lines[low].n+' is below what was billed last month. Confirm anyway?','Confirm',false)))return;
     const d=await q(sb.from('job_budget').select('labor').eq('job_id',S.job.id).maybeSingle());const L=(d&&d.labor)||{};const bill=Object.assign({},L.billing||B);
     bill.history=(bill.history||[]).filter(h=>h.period!==cur).concat([{period:cur,pcts:v,names:B.lines.map(l=>l.n),at:new Date().toISOString(),by:S.me&&S.me.id}]);
-    if(await run(sb.from('job_budget').upsert({job_id:S.job.id,labor:Object.assign({},L,{billing:bill})},{onConflict:'job_id'}),'Billing confirmed for '+billMonthText(cur)+'.')){S.billing=bill;if(S.labor)S.labor.billing=bill;render()}}}
+    const jid=S.job.id,prevB=L.billing||B;
+    if(await run(sb.from('job_budget').upsert({job_id:jid,labor:Object.assign({},L,{billing:bill})},{onConflict:'job_id'}))){S.billing=bill;if(S.labor)S.labor.billing=bill;render();
+      toast('Billing '+(mine?'updated':'confirmed')+' for '+billMonthText(cur)+'.',{fn:async()=>{const d2=await q(sb.from('job_budget').select('labor').eq('job_id',jid).maybeSingle());const L2=(d2&&d2.labor)||{};
+        if(await run(sb.from('job_budget').upsert({job_id:jid,labor:Object.assign({},L2,{billing:prevB})},{onConflict:'job_id'}))){if(S.job&&S.job.id===jid){S.billing=prevB;if(S.labor)S.labor.billing=prevB;render()}toast('Billing change undone.')}}})}}}
 function renderBilling(){
   if(!billTabOk())return '<div class="empty">Office only.</div>';
   if(!S.loaded.billing&&!S.billLoading){S.billLoading=true;loadBilling().finally(()=>{S.billLoading=false})}
@@ -4633,15 +4695,15 @@ function bindProgress(){
   $$('[data-pid]').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-prm]'))return;openSheet(el.dataset.pid,'progress')});
   const pa=$('#progAdd');if(pa)pa.onclick=pickProgressSheets;
   $$('[data-prm]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const s=S.sheets.find(x=>x.id===b.dataset.prm);if(!s)return;
-    if(!await confirmBox('Take '+s.name+' off the Progress tab? The progress markups on it are kept and come back if you add it again.','Remove'))return;
-    await setProgress([s.id],false)});
+    await setProgress([s.id],false,{undo:'Took '+(s.name||'the sheet')+' off the Progress tab. Its markups are kept.'})});
 }
-async function setProgress(ids,val){
+async function setProgress(ids,val,opt){
   if(!ids.length)return;
   const n=await run(sb.rpc('set_progress_sheets',{ids,val}));
   if(n==null)return;
   S.sheets.forEach(s=>{if(ids.includes(s.id))s.on_progress=val});render();
-  toast(val?'Added '+ids.length+' sheet'+(ids.length>1?'s':'')+' to Progress.':'Removed from Progress.');
+  const msg=opt&&opt.undo||(val?'Added '+ids.length+' sheet'+(ids.length>1?'s':'')+' to Progress.':'Removed from Progress.');
+  toast(msg,{fn:()=>setProgress(ids,!val,{plain:1})});
 }
 function pickProgressSheets(){
   const avail=curSheets().filter(s=>!s.on_progress);
@@ -4660,10 +4722,10 @@ function pickProgressSheets(){
 function setSl(sl,v){sl.dataset.v=v;const f=$('.fi',sl),k=$('.kn',sl);if(f)f.style.width=v+'%';if(k)k.style.left=v+'%'}
 async function areaMenu(id){
   const a=S.areas.find(x=>x.id===id);if(!a)return;
-  const m=modal('<h2>'+esc(a.name)+'</h2><div style="display:grid;gap:10px"><button class="btn" data-a="r">Rename</button><button class="btn danger" data-a="d">Delete area</button><button class="btn" data-a="x">Close</button></div>');
-  $('[data-a=x]',m).onclick=()=>m.close();
-  $('[data-a=r]',m).onclick=async()=>{m.close();const v=await formBox('Rename area',[{k:'name',label:'Area name',value:a.name,req:true}]);if(v&&await run(sb.from('areas').update({name:v.name.slice(0,80)}).eq('id',id)))loadAreas()};
-  $('[data-a=d]',m).onclick=async()=>{m.close();if(await confirmBox('Delete area "'+a.name+'"?')&&await run(sb.from('areas').delete().eq('id',id)))loadAreas()};
+  const m=modal('<h2>'+esc(a.name)+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+'<button class="btn" data-a="r">Rename</button><button class="btn danger" data-a="d">Delete area</button><button class="btn" data-a="x">Close</button></div>');
+  $('[data-a=x]',m).onclick=()=>m.close();undoMenuHook(m);
+  $('[data-a=r]',m).onclick=async()=>{m.close();const v=await formBox('Rename area',[{k:'name',label:'Area name',value:a.name,req:true}]);if(v&&await run(sb.from('areas').update({name:v.name.slice(0,80)}).eq('id',id))){loadAreas();const old=a.name;toast('Area renamed.',{fn:async()=>{if(await run(sb.from('areas').update({name:old}).eq('id',id)))loadAreas()}})}};
+  $('[data-a=d]',m).onclick=async()=>{m.close();const row={...a};if(await run(sb.from('areas').delete().eq('id',id))){loadAreas();toast('Area "'+a.name+'" deleted.',{fn:async()=>{if(await run(sb.from('areas').insert(row)))loadAreas()}})}};
 }
 
 /* ===== Materials vs. the order =====
@@ -4848,15 +4910,20 @@ function bindMat(){$$('details.mpo').forEach(d=>d.ontoggle=()=>{S.matOpen=S.matO
   const pf=$('#poPdfFile');if(pf)pf.onchange=()=>{const f=pf.files&&pf.files[0];pf.value='';if(f)matPoFromFile(f,{})};
   $$('[data-popdf]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();matPdfOpen(b.dataset.popdf)});
   $$('[data-popre]').forEach(b=>b.onclick=async e=>{e.preventDefault();e.stopPropagation();const po=b.dataset.popre;
-    if(!await confirmBox('Mark every line on '+(po?'PO '+po:'lines with no PO #')+' as already delivered? Use this for orders delivered before the crew logged deliveries in the app.'))return;
-    matSave(M=>{M.lines.forEach(l=>{if(matPO(l.po)===matPO(po)&&!l.pre)l.pre={date:l.exp&&l.exp<=today()?l.exp:today()}})},'Marked delivered.')});const a=$('#matAdd');if(a)a.onclick=()=>matLineBox(null);
+    matSave(M=>{M.lines.forEach(l=>{if(matPO(l.po)===matPO(po)&&!l.pre)l.pre={date:l.exp&&l.exp<=today()?l.exp:today()}})},'Marked every line on '+(po?'PO '+po:'lines with no PO #')+' as already delivered.')});const a=$('#matAdd');if(a)a.onclick=()=>matLineBox(null);
   $$('[data-ml]').forEach(el=>el.onclick=()=>{const l=((S.mat&&S.mat.M.lines)||[]).find(x=>x.id===el.dataset.ml);if(l)matLineBox(l)})}
 /* office save: re-read labor so nothing the sync or another tab wrote is lost, change only labor.materials */
 async function matSave(fn,msg){if(!isAdminRole()||!S.job)return false;const id=S.job.id;let L;
   try{const d=await q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle());L=(d&&d.labor)||{}}catch(e){toast(errMsg(e));return false}
-  const M=matClean(L.materials);fn(M);M.updated_at=new Date().toISOString();M.by=S.me&&S.me.id;const labor=Object.assign({},L,{materials:M});
-  if(!await run(sb.from('job_budget').upsert({job_id:id,labor},{onConflict:'job_id'}),msg))return false;
-  if(S.labor)S.labor.materials=M;if(S.mat&&S.mat.job===id)S.mat.M=M;render();return true}
+  const M=matClean(L.materials);const prev=JSON.parse(JSON.stringify(M));fn(M);M.updated_at=new Date().toISOString();M.by=S.me&&S.me.id;const labor=Object.assign({},L,{materials:M});
+  if(!await run(sb.from('job_budget').upsert({job_id:id,labor},{onConflict:'job_id'})))return false;
+  if(S.labor)S.labor.materials=M;if(S.mat&&S.mat.job===id)S.mat.M=M;render();
+  if(msg)toast(msg,{fn:()=>matUndo(id,prev)});return true}
+/* Undo of a materials change: puts the order back as it was before (lines and delivered marks), keeping everything else on the job's budget row */
+async function matUndo(id,prev){let L;try{const d=await q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle());L=(d&&d.labor)||{}}catch(e){toast(errMsg(e));return false}
+  const M=Object.assign({},prev,{updated_at:new Date().toISOString(),by:S.me&&S.me.id});
+  if(!await run(sb.from('job_budget').upsert({job_id:id,labor:Object.assign({},L,{materials:M})},{onConflict:'job_id'})))return false;
+  if(S.labor&&S.job&&S.job.id===id)S.labor.materials=M;if(S.mat&&S.mat.job===id)S.mat.M=M;render();toast('Order change undone.');return true}
 const matSupDL='<datalist id="matSupDL"><option value="FBM"><option value="LKL"></datalist>';
 function matLineBox(l){const isNew=!l;l=l||{};const C=matHere()?matNow():null;const cur=C&&!isNew?C.lines.find(x=>x.id===l.id):null;
   const m=modal('<h2>'+(isNew?'Add order line':'Order line')+'</h2><form>'+
@@ -4868,7 +4935,7 @@ function matLineBox(l){const isNew=!l;l=l||{};const C=matHere()?matNow():null;co
     '<label class="mshort" style="margin:0 0 10px"><input type="checkbox" name="pre" style="width:20px;height:20px"'+(l.pre?' checked':'')+'> Already delivered (before the app) – counts as all received</label>'+
     '<div class="mbtns">'+(isNew?'':'<button type="button" class="btn danger" data-del>Delete</button>')+'<button type="button" class="btn" data-x>Cancel</button><button class="btn primary" type="submit">Save</button></div></form>');
   const f=$('form',m);$('[data-x]',m).onclick=()=>m.close();setTimeout(()=>f.item.focus(),50);
-  const d=$('[data-del]',m);if(d)d.onclick=async()=>{m.close();if(await confirmBox('Delete '+l.item+' from the order?'))matSave(M=>{M.lines=M.lines.filter(x=>x.id!==l.id)},'Line deleted.')};
+  const d=$('[data-del]',m);if(d)d.onclick=async()=>{m.close();matSave(M=>{M.lines=M.lines.filter(x=>x.id!==l.id)},'Deleted '+l.item+' from the order.')};
   f.onsubmit=async e=>{e.preventDefault();const v={po:f.po.value.trim(),sup:f.sup.value.trim(),item:f.item.value.trim(),qty:num(f.qty.value),unit:f.unit.value.trim(),exp:f.exp.value||''};if(!v.item)return;
     S.matLastPo=v.po;S.matLastSup=v.sup;const sok=f.sok&&f.sok.checked,pre=f.pre.checked;m.close();
     const preV=o=>pre?(o&&o.pre)||{date:v.exp&&v.exp<=today()?v.exp:today()}:undefined;
@@ -5028,14 +5095,15 @@ function tmCsv(list,job){const H=['Job','Ticket #','Date','Foreman','Description
 const tmChip=t=>'<span class="tmst '+tmSt(t)+'">'+esc(TM_ST[tmSt(t)])+'</span>';
 const tmMoney=n=>'$'+num(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 /** Change the extra work rows on one report (job, author, date), starting from the saved copy. Own report: upsert (makes the report row if there isn't one yet). Someone else's: update by id (office). */
-async function tmWrite(d,uid,fn,okMsg){const jid=S.job.id,mine=uid===S.me.id;let rows=null;
+async function tmWrite(d,uid,fn,okMsg,opt){const jid=S.job.id,mine=uid===S.me.id;let rows=null;
   try{rows=await q(sb.from('logs').select('id,user_id,date,extra_work').eq('job_id',jid).eq('user_id',uid).eq('date',d))}catch(e){rows=null}
-  const row=(rows&&rows[0])||(S.logs||[]).find(l=>l.date===d&&l.user_id===uid)||null;const ew=fn(JSON.parse(JSON.stringify((row&&row.extra_work)||[])));if(!ew)return null;
+  const row=(rows&&rows[0])||(S.logs||[]).find(l=>l.date===d&&l.user_id===uid)||null;const prevEw=JSON.parse(JSON.stringify((row&&row.extra_work)||[]));const ew=fn(JSON.parse(JSON.stringify(prevEw)));if(!ew)return null;
   const p=mine?sb.from('logs').upsert(Object.assign({job_id:jid,user_id:uid,date:d,extra_work:ew},row?{}:{name:(lsGet('crewplans.logName')||myName()||'').slice(0,60)}),{onConflict:'job_id,user_id,date'})
     :row&&!String(row.id).startsWith('local-')?sb.from('logs').update({extra_work:ew}).eq('id',row.id):null;
   if(!p){toast('That report hasn’t uploaded yet. Try again once it syncs.');return null}
-  if(!await run(p,isPractice()?'Practice: saved in this browser only.':okMsg))return null;
-  const L=(S.logs||[]).find(l=>l.date===d&&l.user_id===uid);if(L)L.extra_work=ew;const f=$('#logForm');if(f&&f._tm)f._tm(d,ew);loadLogs();return ew}
+  if(!await run(p,isPractice()?'Practice: saved in this browser only.':(okMsg&&opt&&opt.noUndo?okMsg:null)))return null;
+  const L=(S.logs||[]).find(l=>l.date===d&&l.user_id===uid);if(L)L.extra_work=ew;const f=$('#logForm');if(f&&f._tm)f._tm(d,ew);loadLogs();
+  if(okMsg&&!isPractice()&&!(opt&&opt.noUndo))toast(okMsg,{fn:()=>tmWrite(d,uid,()=>prevEw,'Ticket change undone.',{noUndo:true})});return ew}
 function tmFind(lid,tid){const l=(S.logs||[]).find(x=>String(x.id)===String(lid));const t=l&&(l.extra_work||[]).find(x=>tmIs(x)&&x.id===tid);return t?{l,t}:null}
 function tmOpen(l,t){if(l.user_id===S.me.id&&canWrite()&&!TM_OFFICE.includes(t.status))tmEditor(t,{date:l.date});else tmView(l,t)}
 function tmDetail(t,l){const crew=t.crew||[],mats=t.mats||[];
@@ -5079,7 +5147,7 @@ function tmEditor(t0,o){o=o||{};const t=JSON.parse(JSON.stringify(t0)),d=o.date,
     const sg=pad&&pad.get();if(sg&&n.by)return tmSign(n,n.by,sg,new Date().toISOString());if(resign||!n.sig)return tmUnsign(n);return n};
   $('[data-x]',form).onclick=()=>m.close();
   $('[data-pdf]',form).onclick=()=>tmPdfMenu(collect(),{date:d,name:lsGet('crewplans.logName')||myName()});
-  const del=$('[data-del]',form);if(del)del.onclick=async()=>{if(!await confirmBox('Delete '+tmNo(t.no)+'?'))return;if(await tmWrite(d,S.me.id,a=>a.filter(x=>!(tmIs(x)&&x.id===t.id)),'Ticket deleted.'))m.close()};
+  const del=$('[data-del]',form);if(del)del.onclick=async()=>{if(await tmWrite(d,S.me.id,a=>a.filter(x=>!(tmIs(x)&&x.id===t.id)),'Deleted '+tmNo(t.no)+'.'))m.close()};
   form.onsubmit=async e=>{e.preventDefault();const n=collect();if(!n.work){toast('Describe the extra work.');form.work.focus();return}
     if(pad&&pad.dirty&&!n.by){toast('Enter the GC rep’s name.');form.by.focus();return}
     if(t0.sig&&!resign&&tmBody(n)!==tmBody(t0)){if(!await confirmBox('This ticket is signed. Changing it clears the GC signature and it has to be signed again. Save anyway?','Save and clear'))return;Object.assign(n,tmUnsign(n))}
@@ -5315,8 +5383,9 @@ function renderLogList(){
   $$('[data-ledit]',box).forEach(b=>b.onclick=()=>{const l=S.logs.find(x=>x.id===b.dataset.ledit);const f=$('#logForm');if(l&&f&&f._edit)f._edit(l.date)});
   $$('[data-lpdf]',box).forEach(b=>b.onclick=async()=>{const l=S.logs.find(x=>x.id===b.dataset.lpdf);if(!l)return;const w=window.open('','_blank');const [u]=await urlsFor([l.pdf_path]);if(u){if(w)w.location=u;else location.href=u}else{if(w)w.close();toast("Couldn't open the PDF. Check your signal.")}});
   $$('[data-ldel]',box).forEach(b=>b.onclick=async()=>{const l=S.logs.find(x=>x.id===b.dataset.ldel);if(!l)return;
-    if(!await confirmBox('Delete '+(l.user_id===S.me.id?'your':logName(l)+'\'s')+' report for '+fmtDay(l.date)+'?'))return;
-    if(await run(sb.from('logs').delete().eq('id',l.id),'Report deleted.')){S.logs=S.logs.filter(x=>x.id!==l.id);renderLogList();const f=$('#logForm');if(f&&f._fillIfEmpty)f._fillIfEmpty()}});
+    const row={...l},jid=jobId();
+    if(await run(sb.from('logs').delete().eq('id',l.id))){S.logs=S.logs.filter(x=>x.id!==l.id);renderLogList();const f=$('#logForm');if(f&&f._fillIfEmpty)f._fillIfEmpty();
+      toast('Deleted '+(l.user_id===S.me.id?'your':logName(l)+'\'s')+' report for '+fmtDay(l.date)+'.',{fn:()=>rowBack('logs',row,()=>{if(jobId()===jid){S.logs=(S.logs||[]).concat([row]).sort((a,b)=>String(b.date).localeCompare(String(a.date)));renderLogList()}})})}});
 }
 
 /* ===== Takeoff (office only): measure walls (LF), ceilings/soffits (SF) and counts (EA) on plan sheets, send rows to the bid sheet's TAKEOFF tab.
@@ -5934,10 +6003,46 @@ async function tkLoad(jid,quiet){
   return T;
 }
 async function tkLoad2(T){const row=await q(sb.from('takeoffs').select('data,rev').eq('job_id',T.job).maybeSingle());T.base=row?row.data:{};T.rev=row?row.rev:-1;T.data=tkApply(T.base,T.ops);T.loaded=true}
-function tkDo(ops){
-  const T=TK;if(!T)return;ops=[].concat(ops);T.ops.push(...ops);T.data=tkApply(T.data,ops);
-  clearTimeout(T.t);T.t=setTimeout(()=>tkFlush(T),700);tkDirty(true);
+/* ===== takeoff undo / redo: every edit through tkDo keeps the ops that put it back (tkInv), so Ctrl+Z / Ctrl+Y and the Undo / Redo buttons walk the history.
+   Undo and redo are tkDo ops too (raw: not recorded), so they save and sync to the other windows like any edit. */
+function tkInv(data,ops){
+  let d=tkApply(data,[]);const G=[];
+  [].concat(ops||[]).forEach(o=>{
+    if(o.t==='item'){const x=d.items.find(i=>i.id===o.v.id);if(x){const b={id:x.id};Object.keys(o.v).forEach(k=>{if(k!=='id')b[k]=x[k]===undefined?null:x[k]});G.push([{t:'item',v:b}])}else G.push([{t:'del_item',id:o.v.id}])}
+    else if(o.t==='del_item'){const x=d.items.find(i=>i.id===o.id);if(x)G.push([{t:'item',v:{...x}}].concat(d.shapes.filter(s=>s.item===o.id).map(s=>({t:'shape',v:{...s}}))))}
+    else if(o.t==='shape'){const x=d.shapes.find(i=>i.id===o.v.id);if(x){const b={id:x.id};Object.keys(o.v).forEach(k=>{if(k!=='id')b[k]=x[k]===undefined?null:x[k]});G.push([{t:'shape',v:b}])}else G.push([{t:'del_shape',id:o.v.id}])}
+    else if(o.t==='del_shape'){const x=d.shapes.find(i=>i.id===o.id);if(x)G.push([{t:'shape',v:{...x}}])}
+    else if(o.t==='scale'){G.push([{t:'scale',sheet:o.sheet,v:d.scales[o.sheet]||null}])}
+    d=tkApply(d,[o]);
+  });
+  return G.reverse().reduce((a,g)=>a.concat(g),[]);
 }
+function tkOpLabel(data,ops){
+  ops=[].concat(ops||[]);const o=ops[0]||{};
+  if(ops.every(x=>x.t==='del_shape'))return ops.length>1?'Delete '+ops.length+' marks':'Delete mark';
+  if(o.t==='del_item')return 'Delete item';if(o.t==='scale')return 'Set scale';
+  if(o.t==='item')return data.items.some(x=>x.id===o.v.id)?'Edit item':'Add item';
+  if(o.t==='shape'&&ops.every(x=>x.t==='shape'))return ops.length>1?'Edit '+ops.length+' marks':data.shapes.some(x=>x.id===o.v.id)?'Edit mark':'Add mark';
+  return 'Edit';
+}
+function tkDo(ops,opt){
+  const T=TK;if(!T)return;ops=[].concat(ops);opt=opt||{};let e=null;
+  if(!opt.raw&&!opt.nohist&&ops.some(o=>o.t!=='sent')){const b=tkInv(T.data,ops);if(b.length){const H=T.hist||(T.hist={u:[],r:[]});e={b,a:ops,label:opt.label||tkOpLabel(T.data,ops),at:Date.now()};H.u.push(e);if(H.u.length>200)H.u.shift();H.r=[]}}
+  T.ops.push(...ops);T.data=tkApply(T.data,ops);
+  clearTimeout(T.t);T.t=setTimeout(()=>tkFlush(T),700);tkDirty(true);tkHistBtns();return e;
+}
+function tkHistTop(redo){const H=TK&&TK.hist;const l=H&&(redo?H.r:H.u);return l&&l.length?l[l.length-1]:null}
+function tkHistBtns(){const u=tkHistTop(false),r=tkHistTop(true);$$('[data-hu]').forEach(b=>{b.disabled=!u;b.title=u?'Undo: '+u.label+' (Ctrl+Z)':'Nothing to undo'});$$('[data-hr]').forEach(b=>{b.disabled=!r;b.title=r?'Redo: '+r.label+' (Ctrl+Y)':'Nothing to redo'})}
+function tkHistStep(redo){
+  const H=TK&&TK.hist,e=H&&(redo?H.r:H.u).pop();if(!e){toast(redo?'Nothing to redo.':'Nothing to undo.');return false}
+  tkDo(redo?e.a:e.b,{raw:true});(redo?H.u:H.r).push(e);
+  if(TKV){TKV.drag=null;TKV.mine=TKV.mine.filter(id=>TK.data.shapes.some(s=>s.id===id));TKV.msel=(TKV.msel||[]).filter(id=>TK.data.shapes.some(s=>s.id===id));if(TKV.sel&&!TK.data.shapes.some(s=>s.id===TKV.sel))TKV.sel=null;if(TKV.item&&!TK.data.items.some(i=>i.id===TKV.item))TKV.item=null;tkvPaint()}
+  else if(S.tab==='takeoff'&&$('#tkBody,#tkMenuB'))tkRenderBody();
+  toast((redo?'Redone: ':'Undone: ')+e.label+'.');tkHistBtns();return true;
+}
+/* Undo toast for a takeoff edit that was just recorded (deletes, scale, paste...): only undoes it while it is still the newest step */
+function tkUndoNow(e){const H=TK&&TK.hist;if(e&&H&&H.u[H.u.length-1]===e)tkHistStep(false);else toast("Can't undo that one on its own now. Use Undo (Ctrl+Z) to step back.")}
+function tkUndoToast(msg,e){if(e)undoToast(msg,{fn:()=>tkUndoNow(e)})}
 function tkDirty(on){const b=$('#tkSaved');if(b)b.textContent=on?'Saving…':'Saved'}
 async function tkFlush(T){
   T=T||TK;if(!T||T.saving||!T.ops.length)return;T.saving=true;const ops=T.ops.splice(0);let ok=false;
@@ -6013,7 +6118,7 @@ function tkRenderBody(){
   if(!mb){b.innerHTML=tkSheets().length||!S.loaded.sheets||!TK.loaded?'<div class="empty">Loading takeoff…</div>':'<div class="empty"><b>No plans yet</b>Upload the plans, then the Takeoff tab opens straight into them.<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn primary" id="tkUpE">Upload plans</button><button class="btn" id="tkToPlans">Go to Plans</button></div></div>';const g=$('#tkToPlans');if(g)g.onclick=()=>{S.tab='plans';render()};const ue=$('#tkUpE');if(ue)ue.onclick=tkUploadPlans;return}
   const d=TK.data,sheets=tkSheets(),tot=tkTotals(d,sheets);
   const bySec={};d.items.forEach(it=>{const k=TK_SECS.includes(it.sec)?it.sec:'INTERIOR';(bySec[k]=bySec[k]||[]).push(it)});
-  let h='<div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="tkAdd">+ Takeoff item</button><button class="btn" id="tkAddFr" title="Lay out joists, an ACT grid or CRC &amp; furring over an area: a row per member">+ Layout item</button><button class="btn" id="tkUp" title="Add plan sets or photos to this job (same as the Plans tab): sheets are named from the title block, revisions are matched">Upload plans</button><button class="btn" id="tkPlans" title="Open the Plans tab of this job: scan and fix sheets (rename titles, re-scan, manage pages)">Plans (scan &amp; fix sheets)</button><button class="btn" id="tkSend">Send to bid sheet</button><button class="btn" id="tkPdf" title="Make the markup PDF: a legend page plus every sheet with each row color-coded">▤ Markup PDF</button><button class="btn" id="tkXls">Download rows (.xlsx)</button></div>'+
+  let h='<div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="tkAdd">+ Takeoff item</button><button class="btn" data-hu id="tkHU2" aria-label="Undo">↶ Undo</button><button class="btn" data-hr id="tkHR2" aria-label="Redo">↷ Redo</button><button class="btn" id="tkAddFr" title="Lay out joists, an ACT grid or CRC &amp; furring over an area: a row per member">+ Layout item</button><button class="btn" id="tkUp" title="Add plan sets or photos to this job (same as the Plans tab): sheets are named from the title block, revisions are matched">Upload plans</button><button class="btn" id="tkPlans" title="Open the Plans tab of this job: scan and fix sheets (rename titles, re-scan, manage pages)">Plans (scan &amp; fix sheets)</button><button class="btn" id="tkSend">Send to bid sheet</button><button class="btn" id="tkPdf" title="Make the markup PDF: a legend page plus every sheet with each row color-coded">▤ Markup PDF</button><button class="btn" id="tkXls">Download rows (.xlsx)</button></div>'+
     '<p class="small muted" style="margin:8px 0 0">Add an item (your code for the TAKEOFF tab, like <b>362S162-25 FF14 G28 FR4</b>), then '+(mb?'pick a sheet below and click the ● next to an item to take off with it.':'open a sheet below and click along the walls.')+' '+(d.sent&&d.sent.at?'Last sent to '+esc(d.sent.file||'the bid sheet')+' '+esc(fmtWhen(d.sent.at))+'.':'')+' <span id="tkSaved" class="muted">'+(TK.ops.length?'Saving…':'Saved')+'</span></p></div>';
   if(!d.items.length)h+='<div class="empty"><b>No takeoff items yet</b>Tap + Takeoff item. Walls are LF, ceilings and soffit faces are SF, door frames and other counts are EA.</div>';
   TK_SECS.forEach(sec=>{const its=(bySec[sec]||[]).sort((a,b)=>(a.n||0)-(b.n||0));if(!its.length)return;
@@ -6026,7 +6131,7 @@ function tkRenderBody(){
   else if(noSc&&!tkIsColl('SHEETS'))h+='<div class="small muted" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 8px"><button class="btn" id="tkReadSc" title="Read the printed scale (like 1/8&quot; = 1\'-0&quot;) off each sheet with no scale and use it">Read scales</button><span>Scales are read off the sheets when the plans are uploaded; this reads any sheet still missing one.</span></div>';
   if(!tkIsColl('SHEETS'))h+=sheets.map(s=>{const sc=d.scales[s.id];return '<div class="card job" data-tks="'+esc(s.id)+'" style="padding:10px 12px"><div class="grow"><div class="name" style="font-size:15px">'+esc(s.name||'Sheet')+'</div><div class="small '+(sc?'muted':'')+'" style="'+(sc?'':'color:#c62828')+'">'+(sc?'Scale '+esc(tkScaleTag(sc,s.scale_text)):esc(tkScaleTag(null,s.scale_text).replace(/^no scale/,'No scale yet')))+(cnt[s.id]?' · '+cnt[s.id]+' takeoff mark'+(cnt[s.id]===1?'':'s'):'')+'</div></div>'+(mb&&TKV&&TKV.id===s.id?'<span class="tkhere">open</span>':'<span class="chev">›</span>')+'</div>'}).join('');
   b.innerHTML=h;
-  $('#tkAdd').onclick=()=>tkItemForm(null);$('#tkAddFr').onclick=()=>tkFrameForm(null);
+  $('#tkAdd').onclick=()=>tkItemForm(null);$('#tkAddFr').onclick=()=>tkFrameForm(null);$('#tkHU2').onclick=()=>tkHistStep(false);$('#tkHR2').onclick=()=>tkHistStep(true);tkHistBtns();
   $('#tkUp').onclick=tkUploadPlans;$('#tkPlans').onclick=()=>{tkMenuClose();tkClose()};$('#tkSend').onclick=tkSendBid;$('#tkPdf').onclick=tkMarkupPdf;{const rs=$('#tkReadSc');if(rs)rs.onclick=()=>{rs.disabled=true;tkReadScales().finally(()=>{rs.disabled=false})}}$('#tkXls').onclick=tkDownloadRows;
   $$('[data-tki]',b).forEach(el=>el.onclick=()=>tkItemMenu(tkItem(el.dataset.tki)));
   $$('[data-tks]',b).forEach(el=>el.onclick=()=>{const sid=el.dataset.tks;if(mb&&TKV){tkMenuClose();if(sid!==TKV.id)tkTabGo(sid);return}tkOpen(sid)});
@@ -6193,11 +6298,11 @@ async function tkvFrameAct(c,s,p0,pre){
     toast(TK_LAY_NAME[tkLayPre(x.fr)]+' layout added ('+x.code+')'+(o.length?' with '+o.length+' opening'+(o.length===1?'':'s'):'')+'. Right-click it to turn the '+TK_LAY_RUN[tkLayPre(x.fr)]+'.')}
 }
 async function tkItemMenu(it){
-  if(!it)return;const shs=tkItemSheets(it.id);const m=modal('<h2>'+esc(it.code)+'</h2><div style="display:grid;gap:10px">'+(shs.length?'<button class="btn primary" data-a="show">Show on sheets ('+shs.length+' sheet'+(shs.length===1?'':'s')+')</button>':'')+'<button class="btn" data-a="edit">Edit</button>'+(it.unit==='SF'&&!it.fr&&TK.data.shapes.some(s=>s.item===it.id&&s.k==='poly'&&!s.deduct)?'<div class="small muted">Add layout to all its areas</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+Object.keys(TK_LAY_NAME).map(k=>'<button class="btn" data-blay="'+k+'">▦ '+TK_LAY_NAME[k]+'</button>').join('')+'</div>':'')+'<button class="btn danger" data-a="del">Delete item and its marks</button><button class="btn" data-a="x">Close</button></div>');
-  $('[data-a=x]',m).onclick=()=>m.close();$('[data-a=edit]',m).onclick=()=>{m.close();if(it.fr)tkFrameForm(it);else tkItemForm(it)};
+  if(!it)return;const shs=tkItemSheets(it.id);const m=modal('<h2>'+esc(it.code)+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(shs.length?'<button class="btn primary" data-a="show">Show on sheets ('+shs.length+' sheet'+(shs.length===1?'':'s')+')</button>':'')+'<button class="btn" data-a="edit">Edit</button>'+(it.unit==='SF'&&!it.fr&&TK.data.shapes.some(s=>s.item===it.id&&s.k==='poly'&&!s.deduct)?'<div class="small muted">Add layout to all its areas</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+Object.keys(TK_LAY_NAME).map(k=>'<button class="btn" data-blay="'+k+'">▦ '+TK_LAY_NAME[k]+'</button>').join('')+'</div>':'')+'<button class="btn danger" data-a="del">Delete item and its marks</button><button class="btn" data-a="x">Close</button></div>');
+  $('[data-a=x]',m).onclick=()=>m.close();undoMenuHook(m);$('[data-a=edit]',m).onclick=()=>{m.close();if(it.fr)tkFrameForm(it);else tkItemForm(it)};
   const sb2=$('[data-a=show]',m);if(sb2)sb2.onclick=()=>{m.close();tkShowItem(it.id)};
   $$('[data-blay]',m).forEach(b=>b.onclick=()=>{m.close();tkBulkLay(it.id,b.dataset.blay)});
-  $('[data-a=del]',m).onclick=async()=>{m.close();const n=TK.data.shapes.filter(s=>s.item===it.id).length;if(!await confirmBox('Delete "'+it.code+'"'+(n?' and its '+n+' mark'+(n===1?'':'s'):'')+'?'))return;tkDo({t:'del_item',id:it.id});if(TKV){if(TKV.item===it.id)TKV.item=null;tkvPaint()}else tkRenderBody()};
+  $('[data-a=del]',m).onclick=async()=>{m.close();const n=TK.data.shapes.filter(s=>s.item===it.id).length;const e=tkDo({t:'del_item',id:it.id});if(TKV){if(TKV.item===it.id)TKV.item=null;tkvPaint()}else tkRenderBody();tkUndoToast('Deleted "'+it.code+'"'+(n?' and its '+n+' mark'+(n===1?'':'s'):'')+'.',e)};
 }
 /* bulk "Add layout to all its areas": shape ops putting a layout (k:'frame' on item lay) on every area (non-deduct poly) of item src on every sheet, on the same outline;
    deduct areas of src on that sheet whose center is inside the outline become its openings; an area that already has a lay layout on the same outline is skipped. mk() = new id */
@@ -6264,11 +6369,11 @@ async function tkOpen(sid,ok){
   el.innerHTML='<div class="vbar"><button id="tkHomeB" class="tkmb" title="Home: all jobs (saves the takeoff first)" aria-label="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="vlbl"> Home</span></button><button id="tkBack" class="tkmb" title="Takeoff menu: items, sheets, Send to bid sheet, Markup PDF, download rows" aria-label="Takeoff menu" aria-haspopup="dialog" aria-expanded="false"><span class="tkmi" aria-hidden="true">☰</span> Takeoff<span class="vlbl"> menu</span></button><div class="vt">'+(jn?'<div class="vtj" id="tkJob" title="'+esc(jn)+'">'+esc(jn)+'</div>':'')+'<div class="vtn" title="'+esc(sh.name||'Sheet')+'">'+esc(sh.name||'Sheet')+(ni>=0&&list.length>1?' <span class="vtc">('+(ni+1)+'/'+list.length+')</span>':'')+'</div></div><button id="tkPrev"'+(ni<=0?' disabled':'')+'>‹</button><button id="tkNext"'+(ni<0||ni>=list.length-1?' disabled':'')+'>›</button></div><div class="tktabs" id="tkTabs" role="tablist" aria-label="Open sheets"></div>'+
     '<div class="tkwrap"><div id="tkStage"><div id="tkBoard"><img id="tkImg" alt="" draggable="false"></div><svg id="tkInk" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="tkHatch" patternUnits="userSpaceOnUse" width="24" height="24" patternTransform="rotate(45)"><rect width="24" height="24" fill="#fff" fill-opacity=".55"/><line x1="0" y1="0" x2="0" y2="24" stroke="#c62828" stroke-width="5" stroke-opacity=".6"/></pattern><clipPath id="tkClip"><rect id="tkClipR" width="1" height="1"/></clipPath></defs><g id="tkXf" clip-path="url(#tkClip)"><g id="tkShapes"></g><g id="tkLive"></g></g></svg><svg id="tkSel" class="tksel" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><canvas id="tkOv" class="tkov" aria-hidden="true"></canvas><canvas id="tkMag" class="tkmag" aria-hidden="true"></canvas><div class="tkcr" id="tkCr" aria-live="off"></div><div class="hint" id="tkHint">Loading sheet…</div><div class="tkread" id="tkRead"></div></div>'+
     '<div class="tkside" id="tkSide"></div></div>'+
-    '<div class="vtools"><div class="trow"><button class="tb" data-tm="draw">✏ Take off</button><button class="tb" data-tm="pan">✋ Move</button><button class="tb" data-tm="select">☝ Select</button><button class="tb" data-tm="scale">📐 Scale</button><button class="tb" data-tm="measure">📏 Measure</button><button class="tb" id="tkDone">✓ Finish</button><button class="tb" id="tkUndo">↶ Undo point</button><button class="tb" id="tkSnap">Snap: on</button><button class="tb" id="tkOrtho" title="Lock lines level / plumb (or hold Shift)" aria-pressed="false">⊥ Ortho</button><span class="tkseg" title="Area: click the corners, or drag a rectangle (+ Layout lays out joists / ACT grid / CRC &amp; furring). Linear: each click adds a corner until ✓ Finish. Segments: every 2 clicks make one straight piece. Count: each click counts one."><button class="tb" data-lm="area">Area</button><select class="tb tklay" id="tkLay" title="+ Layout: draw the area as a joist / ACT grid / CRC & furring layout (or right-click an area → Add layout)" aria-label="Layout"><option value="">+ Layout: Off</option><option value="joists">Layout: Joists</option><option value="act">Layout: ACT</option><option value="crc">Layout: CRC</option><option value="dwg">Layout: Drywall susp.</option></select><button class="tb" data-lm="run">Linear</button><button class="tb" data-lm="seg">Segments</button><button class="tb" data-lm="count">Count</button></span><button class="tb" id="tkWm" title="Draw takeoff lines thinner or thicker">Line: 1x</button><button class="tb" id="tkCopy">⧉ Copy to sheet…</button><button class="tb" id="tkFit">⤢ Fit</button></div></div>';
+    '<div class="vtools"><div class="trow"><span class="undobar"><button class="tb" id="tkHU" data-hu aria-label="Undo">↶ Undo</button><button class="tb" id="tkHR" data-hr aria-label="Redo">↷ Redo</button></span><button class="tb" data-tm="draw">✏ Take off</button><button class="tb" data-tm="pan">✋ Move</button><button class="tb" data-tm="select">☝ Select</button><button class="tb" data-tm="scale">📐 Scale</button><button class="tb" data-tm="measure">📏 Measure</button><button class="tb" id="tkDone">✓ Finish</button><button class="tb" id="tkUndo">↶ Undo point</button><button class="tb" id="tkSnap">Snap: on</button><button class="tb" id="tkOrtho" title="Lock lines level / plumb (or hold Shift)" aria-pressed="false">⊥ Ortho</button><span class="tkseg" title="Area: click the corners, or drag a rectangle (+ Layout lays out joists / ACT grid / CRC &amp; furring). Linear: each click adds a corner until ✓ Finish. Segments: every 2 clicks make one straight piece. Count: each click counts one."><button class="tb" data-lm="area">Area</button><select class="tb tklay" id="tkLay" title="+ Layout: draw the area as a joist / ACT grid / CRC & furring layout (or right-click an area → Add layout)" aria-label="Layout"><option value="">+ Layout: Off</option><option value="joists">Layout: Joists</option><option value="act">Layout: ACT</option><option value="crc">Layout: CRC</option><option value="dwg">Layout: Drywall susp.</option></select><button class="tb" data-lm="run">Linear</button><button class="tb" data-lm="seg">Segments</button><button class="tb" data-lm="count">Count</button></span><button class="tb" id="tkWm" title="Draw takeoff lines thinner or thicker">Line: 1x</button><button class="tb" id="tkCopy">⧉ Copy to sheet…</button><button class="tb" id="tkFit">⤢ Fit</button></div></div>';
   $('#tkHomeB').onclick=goHome;$('#tkBack').onclick=()=>tkMenu();$('#tkFit').onclick=tkvFit;tkTabsBind($('#tkTabs'));
   $('#tkPrev').onclick=()=>tkStep(-1);$('#tkNext').onclick=()=>tkStep(1);
   $$('[data-tm]',el).forEach(b=>b.onclick=()=>tkvMode(b.dataset.tm));
-  $('#tkDone').onclick=tkvFinish;$('#tkUndo').onclick=tkvUndoPt;$('#tkCopy').onclick=tkvCopy;
+  $('#tkDone').onclick=tkvFinish;$('#tkUndo').onclick=tkvUndoPt;$('#tkHU').onclick=()=>tkHistStep(false);$('#tkHR').onclick=()=>tkHistStep(true);tkHistBtns();$('#tkCopy').onclick=tkvCopy;
   TKV.snap=lsGet('acv.tkSnap')!=='off';$('#tkSnap').onclick=()=>{TKV.snap=!TKV.snap;lsSet('acv.tkSnap',TKV.snap?null:'off');tkvTools()};
   TKV.ortho=tkdrGet().ortho;TKV.mods={};$('#tkOrtho').onclick=()=>{TKV.ortho=!TKV.ortho;tkvTools();tkvHover()};
   $$('[data-lm]',el).forEach(b=>b.onclick=()=>tkvSetLm(b.dataset.lm));$('#tkLay').onchange=e=>tkvSetLay(e.target.value);
@@ -6492,13 +6597,13 @@ function tkpRender(root,c,act){
 /* right-click an item in the items panel (docked or popped out) */
 function tkpItemCtx(id,cx,cy,c,act,redraw){const o=document.getElementById('tkCtx');if(o)o.remove();const it=(c.d.items||[]).find(x=>x.id===id);if(!it)return;const off=!!(c.hide&&c.hide[id]);
   const m=document.createElement('div');m.id='tkCtx';m.className='tkctx';
-  m.innerHTML='<div class="small muted" style="padding:6px 10px 4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>'+esc(it.code||'Item')+'</b></div>'+[['editf','✎ Edit item…'],['pick','✏ Use / highlight this item'],['eye',off?'💡 Turn on (show on the plans)':'💡 Turn off (hide on the plans)'],['solo','💡 Show only this item'],['xi','📄 Show the sheets it\'s on']].concat(it.unit==='SF'&&!it.fr?[['blay','▦ Add layout to all its areas ▸']]:[],[['edit','🗑 Delete item…']]).map(x=>'<button data-ic="'+x[0]+'">'+x[1]+'</button>').join('');
+  m.innerHTML='<button data-ic="undo"'+(c.u?'':' disabled')+' title="'+(c.u?'Undo: '+esc(c.u):'Nothing to undo')+'">↶ Undo'+(c.u?': '+esc(c.u):'')+'</button><div class="small muted" style="padding:6px 10px 4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>'+esc(it.code||'Item')+'</b></div>'+[['editf','✎ Edit item…'],['pick','✏ Use / highlight this item'],['eye',off?'💡 Turn on (show on the plans)':'💡 Turn off (hide on the plans)'],['solo','💡 Show only this item'],['xi','📄 Show the sheets it\'s on']].concat(it.unit==='SF'&&!it.fr?[['blay','▦ Add layout to all its areas ▸']]:[],[['edit','🗑 Delete item…']]).map(x=>'<button data-ic="'+x[0]+'">'+x[1]+'</button>').join('');
   document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.max(4,Math.min(cx,innerWidth-r.width-4))+'px';m.style.top=Math.max(4,Math.min(cy,innerHeight-r.height-4))+'px';
   const close=()=>{m.remove();document.removeEventListener('pointerdown',out,true)},out=e=>{if(!m.contains(e.target))close()};setTimeout(()=>document.addEventListener('pointerdown',out,true),0);m.addEventListener('contextmenu',e=>e.preventDefault());
   const bind=()=>$$('[data-ic]',m).forEach(b=>b.onclick=()=>{const k=b.dataset.ic;
     if(k==='blay'){m.innerHTML='<div class="tkctxh">Add layout to all its areas</div>'+Object.keys(TK_LAY_NAME).map(p=>'<button data-ic="blay:'+p+'">'+TK_LAY_NAME[p]+'</button>').join('')+'<button data-ic="back">‹ Back</button>';bind();return}
     if(k==='back'){close();tkpItemCtx(id,cx,cy,c,act,redraw);return}
-    close();if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},TKVW_DEF);lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
+    close();if(k==='undo'){act({t:'undo'});return}if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},TKVW_DEF);lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
 function tkpBindList(el,c,act,redraw){
   $$('[data-it]',el).forEach(r=>{r.onclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;act({t:'pick',id:r.dataset.it,sheet:r.dataset.its||null})};r.ondblclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;e.preventDefault();act({t:'editf',id:r.dataset.it})};r.oncontextmenu=e=>{e.preventDefault();tkpItemCtx(r.dataset.it,e.clientX,e.clientY,c,act,redraw)}});
   $$('[data-rec]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();act({t:'dip',id:b.dataset.rec,sheet:b.dataset.recs||null})});
@@ -6514,13 +6619,14 @@ function tkpBindList(el,c,act,redraw){
 }
 function tkvSide(){
   tkvViewInit();tkTabsRender();const el=$('#tkSide');if(!el||!TK||!TKV)return;
-  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,hl:TKV.hl,hide:TKV.hide,draw:TKV.mode==='draw',pop:false},tkpDo);if($('#tkMenuB'))tkRenderBody();
+  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,hl:TKV.hl,hide:TKV.hide,draw:TKV.mode==='draw',pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);if($('#tkMenuB'))tkRenderBody();
   tkpPush();
 }
 /* panel actions in the plan window (from the docked panel or the pop-out) */
 function tkpDo(a){
   if(!TK||!a)return;const it=a.id&&tkItem(a.id);
   if(a.t==='pop'){tkpPop();return}
+  if(a.t==='undo'){tkHistStep(false);return}
   if(a.t==='by'){if(TKV)tkvSide();return}
   if(a.t==='new'){tkItemForm(null).then(n=>{if(n&&TKV){TKV.item=n.id;tkvMode('draw');tkvSide()}});return}
   if(a.t==='edit'){if(it)tkItemMenu(it);return}
@@ -6560,7 +6666,7 @@ function tkpLive(on){if(!TKP||TKP.live===on)return;TKP.live=on;if(!on){clearInte
 const tkpPopped=()=>!!(TKP&&TKP.live&&TK&&TKP.job===TK.job);
 /* the plan window tells the pop-out what it shows: sheet, active item, highlight, hidden items, and the takeoff data when it changed */
 function tkpState(full){const T=TKP;if(!T||!TK||TK.job!==T.job)return;const sh=tkSheets();
-  const m={t:'state',sid:TKV&&TKV.id||null,item:TKV&&TKV.item||null,draw:!!(TKV&&TKV.mode==='draw'),hl:TKV&&TKV.hl||null,hide:TKV&&TKV.hide&&TKV.hj===(TK&&TK.job)?TKV.hide:tkHideGet(TK&&TK.job),hj:TK&&TK.job,rev:TK.rev,job:S.job&&S.job.name||'',tabs:TKT&&TKT.job===TK.job?TKT.ids.slice():null};
+  const m={t:'state',sid:TKV&&TKV.id||null,item:TKV&&TKV.item||null,draw:!!(TKV&&TKV.mode==='draw'),hl:TKV&&TKV.hl||null,hide:TKV&&TKV.hide&&TKV.hj===(TK&&TK.job)?TKV.hide:tkHideGet(TK&&TK.job),hj:TK&&TK.job,rev:TK.rev,u:(tkHistTop(false)||{}).label||null,job:S.job&&S.job.name||'',tabs:TKT&&TKT.job===TK.job?TKT.ids.slice():null};
   if(full||T.sent!==TK.data){m.data=TK.data;T.sent=TK.data}if(full||T.sentSh!==sh){m.sheets=sh;T.sentSh=sh}
   try{T.ch.postMessage(m)}catch(e){}}
 function tkpPush(){if(TK)tkpChan(TK.job);if(TKP)debounce('tkp',()=>tkpState(),40)}
@@ -6599,7 +6705,7 @@ function tkpwMsg(m){const W=TKPW;if(!m||!W)return;
   if(m.t==='gone'){W.linked=false;tkpwNote(true);return}
   if(m.t!=='state')return;
   if(!W.linked){W.linked=true;tkpwNote(false)}
-  if(m.data){W.data=m.data}if(m.sheets)W.sheets=m.sheets;W.sid=m.sid;W.item=m.item;W.hl=m.hl;W.draw=!!m.draw;W.hide=m.hide||{};W.name=m.job||W.name;
+  if(m.data){W.data=m.data}if(m.sheets)W.sheets=m.sheets;W.sid=m.sid;W.item=m.item;W.hl=m.hl;W.draw=!!m.draw;W.hide=m.hide||{};W.name=m.job||W.name;W.u=m.u||null;
   if(W.data)tkpwRender();
 }
 function tkpwAct(a){const W=TKPW;if(!W)return;if(!W.linked){toast('Open this job\'s takeoff in the plan window first.');return}
@@ -6608,7 +6714,7 @@ function tkpwAct(a){const W=TKPW;if(!W)return;if(!W.linked){toast('Open this job
 function tkpwRender(){const W=TKPW,el=$('#tkpSide'),root=$('#tkpw');if(!W||!el||!W.data)return;
   const o=tkvwGet();root.classList.toggle('tvc',o.style==='compact');root.classList.toggle('tvbig',o.big==='on');root.dataset.tt=o.text;
   const sh=W.sheets.find(s=>s.id===W.sid);$('#tkpwJob').textContent=W.name||'Takeoff items';$('#tkpwSh').textContent=sh?(sh.name||'Sheet'):'No sheet open';document.title=(sh?(sh.name||'Sheet')+' · ':'')+'Takeoff items';
-  tkpRender(el,{d:W.data,sheets:W.sheets,sid:W.sid,item:W.item,hl:W.hl,hide:W.hide,draw:!!W.draw,pop:true},tkpwAct)}
+  tkpRender(el,{d:W.data,sheets:W.sheets,sid:W.sid,item:W.item,hl:W.hl,hide:W.hide,draw:!!W.draw,pop:true,get u(){return W.u||null}},tkpwAct)}
 /* end marks of one line in the markup PDF, like on screen: crosshair color with a white edge, drawn normally (not multiplied, so the white shows); squares also on inside corners */
 function tkPdfEnds(g,p,W,H,M,style,half){
   if(style==='none')return;
@@ -7038,7 +7144,7 @@ function tkvSplitAt(s,p0){
 }
 function tkvSplit(id,p0){
   const s=tkvShape(id),r=tkvSplitAt(s,p0);if(!r)return;const nid=uuid();
-  tkDo([{t:'shape',v:{id,p:r[0].p,arc:r[0].arc}},{t:'shape',v:{...s,id:nid,p:r[1].p,arc:r[1].arc,at:new Date().toISOString()}}]);TKV.mine.push(nid);tkvPaint();toast('Split into 2 marks. Right-click a half to change its item.');
+  tkDo([{t:'shape',v:{id,p:r[0].p,arc:r[0].arc}},{t:'shape',v:{...s,id:nid,p:r[1].p,arc:r[1].arc,at:new Date().toISOString()}}],{label:'Split mark'});TKV.mine.push(nid);tkvPaint();toast('Split into 2 marks. Right-click a half to change its item.');
 }
 /* the line to pick back up: the last one drawn here this visit, else the newest line on this sheet */
 function tkvLastLine(){
@@ -7059,7 +7165,7 @@ function tkvEndTap(p0){
 }
 function tkvCancel(){if(!TKV)return;const c=TKV.cont,sl=TKV.contSel;TKV.draft=[];TKV.cur=null;TKV.dDraft=false;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;if(c){if(sl&&tkvShape(c)){TKV.sel=c;TKV.msel=[c]}tkvPaint()}else{tkvLive();tkvTools()}}
 function tkvCountAt(iid,p0){const it=tkItem(iid);if(!it)return;const id=uuid();tkDo({t:'shape',v:{id,item:iid,sheet:TKV.id,k:'count',p:[r4(p0.x/TKV.W),r4(p0.y/TKV.H)],by:'office',at:new Date().toISOString()}});TKV.mine.push(id);tkvPaint()}
-function tkvDelMarks(ids){if(!ids.length)return;tkDo(ids.map(id=>({t:'del_shape',id})));TKV.mine=TKV.mine.filter(x=>!ids.includes(x));TKV.sel=null;TKV.msel=[];tkvPaint()}
+function tkvDelMarks(ids){if(!ids.length)return;const e=tkDo(ids.map(id=>({t:'del_shape',id})));TKV.mine=TKV.mine.filter(x=>!ids.includes(x));TKV.sel=null;TKV.msel=[];tkvPaint();tkUndoToast(ids.length>1?ids.length+' marks deleted.':'Mark deleted.',e)}
 /* copied marks, kept when you go to another sheet */
 let TK_CLIP=null;
 function tkvCopyMarks(ids){const l=ids.map(tkvShape).filter(Boolean);if(!l.length)return;TK_CLIP=l.map(s=>({...s,p:(s.p||[]).slice()}));toast('Copied '+l.length+' mark'+(l.length===1?'':'s')+'. Right-click → Paste here, or '+(tkMac()?'⌘':'Ctrl+')+'V.')}
@@ -7070,7 +7176,7 @@ function tkvPaste(p){
   src.forEach(s=>(s.p||[]).forEach((v,i)=>{if(i%2){y0=Math.min(y0,v);y1=Math.max(y1,v)}else{x0=Math.min(x0,v);x1=Math.max(x1,v)}}));
   dx=Math.max(-x0,Math.min(1-x1,dx));dy=Math.max(-y0,Math.min(1-y1,dy));
   const at=new Date().toISOString(),sh=tkOffsetShapes(src,dx,dy,uuid).map(s=>({...s,sheet:TKV.id,by:'office',at}));
-  tkDo(sh.map(v=>({t:'shape',v})));sh.forEach(s=>TKV.mine.push(s.id));TKV.msel=sh.map(s=>s.id);TKV.sel=sh.length===1?sh[0].id:null;tkvPaint();toast('Pasted '+sh.length+' mark'+(sh.length===1?'':'s')+'.');
+  {const e=tkDo(sh.map(v=>({t:'shape',v})));sh.forEach(s=>TKV.mine.push(s.id));TKV.msel=sh.map(s=>s.id);TKV.sel=sh.length===1?sh[0].id:null;tkvPaint();toast('Pasted '+sh.length+' mark'+(sh.length===1?'':'s')+'.',{fn:()=>tkUndoNow(e)})}
 }
 /* per-mark wall height (feet): its LF goes on its own bid row "@ height"; blank = the item's */
 async function tkvSetH(id){
@@ -7086,17 +7192,9 @@ async function tkvSetNote(id){
 }
 function tkMac(){return /Mac|iP(hone|ad|od)/.test(navigator.platform||'')}
 function tkvQtyText(s){const it=tkItem(s.item),q=tkShapeQty(s,TKV.sh,tkScaleOf(TKV.id),it);if(s.k==='frame'){const r=q==null?null:tkFrameOf(s,TKV.sh,tkScaleOf(TKV.id),it&&it.fr);return r?tkFrText(r.sum,it,r.cnt)+' · '+Math.ceil(r.lf).toLocaleString()+' LF':'no scale on this sheet'}return s.k==='count'?'1 EA':q==null?'no scale on this sheet':s.k==='poly'?(s.deduct?'deduct ':'')+Math.round(q).toLocaleString()+' SF':tkFtIn(q)+' ('+(Math.round(q*10)/10)+' LF)'}
-/* point / move edits go through here so Ctrl+Z / Ctrl+Y (or Shift+Ctrl+Z) can take them back: ops are tkDo shape ops; the shape's old values for the same keys are kept for undo.
-   Undo and redo are tkDo ops too, so they save and sync to the other windows like any edit. */
-function tkvEditDo(ops){
-  ops=[].concat(ops);const bef=[];
-  ops.forEach(o=>{if(o.t!=='shape')return;const s=TK.data.shapes.find(x=>x.id===o.v.id);if(!s)return;const b={id:s.id};Object.keys(o.v).forEach(k=>{if(k!=='id')b[k]=s[k]===undefined?null:s[k]});bef.push({t:'shape',v:b})});
-  tkDo(ops);const H=TKV.hist||(TKV.hist={u:[],r:[]});H.u.push({b:bef,a:ops});if(H.u.length>200)H.u.shift();H.r=[];
-}
-function tkvHistStep(redo){
-  const H=TKV&&TKV.hist,e=H&&(redo?H.r:H.u).pop();if(!e){toast(redo?'Nothing to redo.':'Nothing to undo.');return}
-  tkDo(redo?e.a:e.b);(redo?H.u:H.r).push(e);TKV.drag=null;tkvPaint();toast(redo?'Redone.':'Undone.');
-}
+/* point / move edits: tkDo records them for Ctrl+Z / Ctrl+Y (kept as a name for the callers) */
+function tkvEditDo(ops){tkDo([].concat(ops))}
+function tkvHistStep(redo){tkHistStep(redo)}
 function tkvUndoPt(){if(!TKV||!TKV.draft.length||(TKV.cont&&TKV.draft.length<=TKV.contN))return;TKV.draft.pop();tkvLive();tkvTools()}
 /* right-click (or long-press on a tablet) menu on the sheet, at the cursor. Never adds a point. Only shows what applies here; sub = a list of items to pick from. */
 function tkCtxClose(){const m=$('#tkCtx');if(m)m.remove();document.removeEventListener('pointerdown',tkCtxOut,true)}
@@ -7115,6 +7213,7 @@ function tkCtx(cx,cy,sub){
     if(sub==='lay'){A.push('<div class="tkctxh">Add layout to this area</div>');add('frthis:joists','Joists');add('frthis:act','ACT grid');add('frthis:crc','CRC & furring');add('frthis:rc','RC channel');add('frthis:dwg','Drywall suspension');add('back','‹ Back');sep()}
     else srt(pick).forEach(x=>A.push('<button data-si="'+esc(x.id)+'"'+(x.id===cur?' class="on"':'')+'><span class="sw" style="background:'+esc(x.color)+'"></span>'+esc(x.code)+' <span class="muted">'+esc(x.unit)+'</span></button>'));if(sub!=='lay'){add('back','‹ Back');sep()}}
   else{
+    {const U=undoCtx();A.push('<button data-c="hundo"'+(U?'':' disabled')+'><span>↶ Undo'+(U?': '+esc(U.label):'')+'</span><span class="kb">'+C+'Z</span></button>');sep()}
     if(TKV.gpick){add('gdone','✓ Done (keep the current direction)',!!TKV.gpick.a,'Esc');add('gcan','Cancel start grid',!TKV.gpick.a,'Esc');sep()}
     if(hs&&hit_it&&!dr)A.push('<div class="tkctxh tkctxi"><span class="sw" style="background:'+esc(hit_it.color)+'"></span><span>'+esc(hit_it.code)+' · '+esc(tkvQtyText(hs))+(hs.k==='line'&&+hs.h>0?' · @'+esc(tkFtIn(+hs.h)):'')+(hs.note?' · “'+esc(hs.note)+'”':'')+'</span></div>');
     add('stop','■ Stop',TKV.mode==='draw'||TKV.mode==='measure'||TKV.mode==='scale'||dr>0||!!TKV.gpick,'Esc');
@@ -7190,6 +7289,7 @@ function tkCtx(cx,cy,sub){
     const subs={items:'items',runit:'run',mitem:'mark',lay:'lay'};if(subs[c]||(c==='count'&&eas.length>1)){tkCtx(cx,cy,subs[c]||'count');return}
     if(c==='back'){tkCtx(cx,cy);return}
     tkCtxClose();
+    if(c==='hundo'){undoCtxRun();return}
     if(c==='gdone'||c==='gcan'){tkvGridEnd(c==='gdone');return}
     if(c==='undo')tkvUndoPt();
     else if(c==='stop'){if(TKV.gpick)tkvGridEnd(false);if(TKV.draft.length>=2&&TKV.mode==='draw'){const ci=tkItem(TKV.item);if(ci&&ci.unit==='LF'&&!ci.fr)tkvFinish()}tkvCancel();tkvMode('pan')}
@@ -7217,7 +7317,7 @@ function tkCtx(cx,cy,sub){
     else if(c==='boxsel'){TKV.boxNext=true;toast('Drag a box around the marks to select them.')}
     else if(c==='lasso'){TKV.lassoNext=true;toast('Draw a loop around the marks to select them.')}
     else if(c==='paste')tkvPaste(p0);
-    else if(c==='umark'){TKV.mine=TKV.mine.filter(id=>id!==last);tkDo({t:'del_shape',id:last});if(TKV.sel===last)TKV.sel=null;tkvPaint()}
+    else if(c==='umark'){TKV.mine=TKV.mine.filter(id=>id!==last);const e=tkDo({t:'del_shape',id:last});if(TKV.sel===last)TKV.sel=null;tkvPaint();tkUndoToast('Last mark removed.',e)}
     else if(c==='snap'){TKV.snap=!TKV.snap;lsSet('acv.tkSnap',TKV.snap?null:'off');tkvTools()}
     else if(c==='ortho'){TKV.ortho=!TKV.ortho;tkvTools()}
     else if(c==='meas'){tkvMode('measure');TKV.draft=[tkvSnapPt(p0)];tkvLive();tkvTools()}
@@ -7263,9 +7363,9 @@ function tkInPoly(p,q,W,H){let inside=false;const n=q.length/2;for(let i=0,j=n-1
 function tkvShapeMenu(id){
   const s=TK.data.shapes.find(x=>x.id===id);if(!s)return;const it=tkItem(s.item);
   const others=TK.data.items.filter(x=>x.id!==s.item&&tkSameKind(x,it));
-  const m=modal('<h2>'+esc(it?it.code:'Mark')+'</h2><p class="muted">'+esc(tkvQtyText(s))+(s.k==='line'&&+s.h>0?' · @'+esc(tkFtIn(+s.h))+' high':'')+(s.by&&s.by!=='office'?' · drawn by '+esc(s.by):'')+(s.note?'<br>Note: '+esc(s.note):'')+'</p><div style="display:grid;gap:10px">'+(others.length?'<label class="field"><span>Move to item</span><select data-mv><option value="">—</option>'+others.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.code)+'</option>').join('')+'</select></label>':'')+(s.k==='line'?'<button class="btn" data-a="h">Height for this mark…</button>':'')+(s.k==='frame'?'<button class="btn" data-a="fr">▦ Layout settings…</button>':'')+'<button class="btn" data-a="note">'+(s.note?'Edit note…':'Add note / label…')+'</button><button class="btn danger" data-a="del">Delete this mark</button><button class="btn" data-a="x">Close</button></div>');
-  $('[data-a=x]',m).onclick=()=>m.close();
-  $('[data-a=del]',m).onclick=()=>{m.close();tkDo({t:'del_shape',id});if(TKV){TKV.sel=null;tkvPaint()}};
+  const m=modal('<h2>'+esc(it?it.code:'Mark')+'</h2><p class="muted">'+esc(tkvQtyText(s))+(s.k==='line'&&+s.h>0?' · @'+esc(tkFtIn(+s.h))+' high':'')+(s.by&&s.by!=='office'?' · drawn by '+esc(s.by):'')+(s.note?'<br>Note: '+esc(s.note):'')+'</p><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(others.length?'<label class="field"><span>Move to item</span><select data-mv><option value="">—</option>'+others.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.code)+'</option>').join('')+'</select></label>':'')+(s.k==='line'?'<button class="btn" data-a="h">Height for this mark…</button>':'')+(s.k==='frame'?'<button class="btn" data-a="fr">▦ Layout settings…</button>':'')+'<button class="btn" data-a="note">'+(s.note?'Edit note…':'Add note / label…')+'</button><button class="btn danger" data-a="del">Delete this mark</button><button class="btn" data-a="x">Close</button></div>');
+  $('[data-a=x]',m).onclick=()=>m.close();undoMenuHook(m);
+  $('[data-a=del]',m).onclick=()=>{m.close();const e=tkDo({t:'del_shape',id});if(TKV){TKV.sel=null;tkvPaint()}tkUndoToast('Mark deleted.',e)};
   const hb=$('[data-a=h]',m);if(hb)hb.onclick=()=>{m.close();tkvSetH(id)};const fb=$('[data-a=fr]',m);if(fb)fb.onclick=()=>{m.close();tkvFrameAct('frset',s)};$('[data-a=note]',m).onclick=()=>{m.close();tkvSetNote(id)};
   const mv=$('[data-mv]',m);if(mv)mv.onchange=()=>{if(!mv.value)return;m.close();tkDo({t:'shape',v:{id,item:mv.value}});if(TKV){TKV.sel=null;tkvPaint()}};
 }
@@ -7307,7 +7407,7 @@ async function tkScAuto(all){
     if(!TKV||TKV.id!==id)return;
     if(tkScaleOf(id)){done();return}
     const v=tkAutoScale(sh);
-    if(v){tkDo({t:'scale',sheet:id,v});toast('Scale set from the sheet: '+v.label+(v.multi?' (more than one scale printed)':'')+'. Check it with a dimension to be sure.');done();return}
+    if(v){const e=tkDo({t:'scale',sheet:id,v});toast('Scale set from the sheet: '+v.label+(v.multi?' (more than one scale printed)':'')+'. Check it with a dimension to be sure.',{fn:()=>tkUndoNow(e)});done();return}
     const r=tkScaleRead(sh.scale_text);toast(r.best?'Found '+r.best.label+' on the sheet but not the paper size: set the scale by hand.':r.nts?'This sheet says NTS / AS NOTED: set the scale by hand.':'Could not read a scale on this sheet: set it by hand.');done();tkScaleBox();
   }catch(e){toast('Auto scale failed: '+errMsg(e)+'. Set it by hand.');done();tkScaleBox()}
 }
@@ -7315,7 +7415,7 @@ async function tkScAuto(all){
 function tkScSet(v,all){
   if(!TKV)return;const sh=TKV.sh,W=TKV.W||sh.w;const ops=[{t:'scale',sheet:sh.id,v}];
   if(all)tkSheets().filter(s=>s.id!==sh.id&&s.w===sh.w&&s.h===sh.h&&!tkScaleOf(s.id)).forEach(s=>ops.push({t:'scale',sheet:s.id,v:{...v,src:undefined,text:undefined,fpp:v.fpp*W/s.w}}));
-  tkDo(ops);toast('Scale set'+(ops.length>1?' on '+ops.length+' sheets':'')+'.');
+  {const e=tkDo(ops);toast('Scale set'+(ops.length>1?' on '+ops.length+' sheets':'')+'.',{fn:()=>tkUndoNow(e)})}
 }
 /* the banner: what the scale is and where it came from, or that there isn't one */
 function tkScBan(){
@@ -7385,7 +7485,7 @@ function tkScaleBox(pxLen){
 }
 /* scales read off the sheets (scale_text + paper size) put on every sheet with no scale yet; returns how many. Office only, never over a scale someone set. */
 function tkAutoApply(){
-  if(!TK||!TK.loaded||!S.isAdmin||S.viewAs||S.asUser)return 0;const ops=tkAutoScaleOps(tkSheets(),TK.data.scales);if(ops.length)tkDo(ops);return ops.length;
+  if(!TK||!TK.loaded||!S.isAdmin||S.viewAs||S.asUser)return 0;const ops=tkAutoScaleOps(tkSheets(),TK.data.scales);if(ops.length)tkDo(ops,{nohist:true});return ops.length;
 }
 /* Takeoff tab "Read scales": read the scale label off sheets that don't have one yet (pictures: OCR), then use what was read */
 async function tkReadScales(){
@@ -7402,7 +7502,7 @@ async function tkvCopy(){
   const v=await formBox('Copy this sheet\'s takeoff',[{k:'to',label:'Copy all '+mine.length+' marks onto (same spots, e.g. a typical floor)',type:'select',value:opts[0].id,options:opts.map(s=>[s.id,s.name])}],'Copy');
   if(!v)return;const sh=tkCopyShapes(TK.data,TKV.id,v.to,uuid);const ops=sh.map(x=>({t:'shape',v:{...x,at:new Date().toISOString()}}));
   if(!tkScaleOf(v.to)&&tkScaleOf(TKV.id))ops.push({t:'scale',sheet:v.to,v:tkScaleOf(TKV.id)});
-  tkDo(ops);toast('Copied '+sh.length+' marks. Open that sheet to check them.');
+  {const e=tkDo(ops);toast('Copied '+sh.length+' marks. Open that sheet to check them.',{fn:()=>tkUndoNow(e)})}
 }
 /* ---- outputs ---- */
 async function tkDownloadRows(){
@@ -7656,7 +7756,10 @@ async function commitDraw(g){
   const sheetId=V.id;const ok=await run(sb.from('marks').insert(row));if(ok&&row.layer==='progress'&&S.nudges&&S.nudges[row.job_id]){delete S.nudges[row.job_id]}
   if(!ok&&V&&V.id===sheetId){V.marks=V.marks.filter(m=>m.id!==row.id);V.mine=V.mine.filter(i=>i!==row.id);drawMarks();syncTools()}
 }
-async function undo(){const id=V.mine.pop();syncTools();if(!id)return;V.marks=V.marks.filter(m=>m.id!==id);drawMarks();await run(sb.from('marks').delete().eq('id',id))}
+/* put a deleted markup / pin row back (same id and values) */
+async function rowBack(table,row,after){if(await run(sb.from(table).insert(row))){after&&after()}}
+async function undo(){const id=V.mine.pop();syncTools();if(!id)return;const row=V.marks.find(m=>m.id===id);V.marks=V.marks.filter(m=>m.id!==id);drawMarks();
+  if(await run(sb.from('marks').delete().eq('id',id))&&row){const v=V;toast('Last markup removed.',{label:'Redo',fn:()=>rowBack('marks',row,()=>{if(V&&V===v){V.marks.push(row);V.mine.push(id);drawMarks();syncTools()}})})}}
 function markGeom(m){return {kind:m.kind==='box'?'box':'line',p:Array.isArray(m.pts)?m.pts.map(v=>num(v)):[]}}
 function drawMarks(){
   const g=$('#marksG');if(!g||!V.W)return;const M=Math.max(V.W,V.H);
@@ -7681,7 +7784,9 @@ async function tap(cx,cy){
   const p=toImg(cx,cy);if(p.x<0||p.y<0||p.x>V.W||p.y>V.H)return;
   if(V.mode==='pin'&&canPin())pinDialog(null,{x:r4(p.x/V.W),y:r4(p.y/V.H)});
   else if(V.mode==='erase'&&canWrite()){const m=nearestMark(p);if(!m){toast('No markup there. Zoom in and tap right on it.');return}
-    if(await confirmBox('Erase this '+phase(m.phase).n+' '+(m.kind==='box'?'area':'highlight')+'?','Erase')){if(V){V.marks=V.marks.filter(x=>x.id!==m.id);drawMarks()}await run(sb.from('marks').delete().eq('id',m.id))}}
+    {const v=V,row={...m};V.marks=V.marks.filter(x=>x.id!==m.id);drawMarks();
+      if(await run(sb.from('marks').delete().eq('id',m.id)))toast('Erased a '+phase(m.phase).n+' '+(m.kind==='box'?'area':'highlight')+'.',{fn:()=>rowBack('marks',row,()=>{if(V&&V===v){V.marks.push(row);drawMarks()}})});
+      else if(V===v){V.marks.push(row);drawMarks()}}}
 }
 function visiblePins(){return V.pins.filter(p=>S.pinFilter==='all'||(S.pinFilter==='open'&&p.status!=='done'))}
 function buildPins(){
@@ -7731,13 +7836,16 @@ function pinDialog(pin,at){
   $('[data-x]',m).onclick=()=>m.close();
   const sb2=$('[data-save]',m);
   if(sb2)sb2.onclick=async()=>{const text=$('[data-text]',m).value.trim().slice(0,2000);sb2.disabled=true;
-    const ok=isNew?await run(sb.from('pins').insert({job_id:jid,sheet_id:sheetId,layer:lay,x:at.x,y:at.y,kind,text,photos,status:'open'}))
+    const nid=isNew?uuid():null,old=isNew?null:{kind:pin.kind,text:pin.text,photos:pin.photos};
+    const ok=isNew?await run(sb.from('pins').insert({id:nid,job_id:jid,sheet_id:sheetId,layer:lay,x:at.x,y:at.y,kind,text,photos,status:'open'}))
       :await run(sb.from('pins').update({kind,text,photos}).eq('id',pin.id));
-    if(ok){m.close();if(isNew&&V)setMode('pan');loadSheetData()}else sb2.disabled=false};
+    if(ok){m.close();if(isNew&&V)setMode('pan');loadSheetData();
+      toast(isNew?'Pin added.':'Pin saved.',{fn:async()=>{if(await run(isNew?sb.from('pins').delete().eq('id',nid):sb.from('pins').update(old).eq('id',pin.id)))loadSheetData()}})}else sb2.disabled=false};
   const db=$('[data-done]',m);
-  if(db)db.onclick=async()=>{const reopen=pin.status==='done';if(await run(sb.from('pins').update(reopen?{status:'open',done_by:null,done_at:null}:{status:'done',done_by:S.me.id,done_at:new Date().toISOString()}).eq('id',pin.id))){m.close();loadSheetData()}};
+  if(db)db.onclick=async()=>{const reopen=pin.status==='done',old={status:pin.status,done_by:pin.done_by||null,done_at:pin.done_at||null};if(await run(sb.from('pins').update(reopen?{status:'open',done_by:null,done_at:null}:{status:'done',done_by:S.me.id,done_at:new Date().toISOString()}).eq('id',pin.id))){m.close();loadSheetData();
+    toast(reopen?'Pin reopened.':'Pin marked done.',{fn:async()=>{if(await run(sb.from('pins').update(old).eq('id',pin.id)))loadSheetData()}})}};
   const dl=$('[data-del]',m);
-  if(dl)dl.onclick=async()=>{m.close();if(await confirmBox('Delete this pin for everyone?')&&await run(sb.from('pins').delete().eq('id',pin.id)))loadSheetData()};
+  if(dl)dl.onclick=async()=>{m.close();const row={...pin};if(await run(sb.from('pins').delete().eq('id',pin.id))){loadSheetData();toast('Pin deleted.',{fn:()=>rowBack('pins',row,loadSheetData)})}};
 }
 </script>
 </body>
