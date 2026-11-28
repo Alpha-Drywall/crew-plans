@@ -1,4 +1,4 @@
-// Tests for the "All jobs at a glance" per-job math (Done % from hours, % billed, % man days used, flags). Pulls the functions out of index.html and runs them with stubbed data.
+// Tests for the Dashboard per-job math (Done % from hours, % billed, % man days used, flags). Pulls the functions out of index.html and runs them with stubbed data.
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');

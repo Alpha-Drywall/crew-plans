@@ -218,7 +218,7 @@ input[type=range]{width:100%;height:32px}
 .logday .muted{font-weight:400}
 /* home sections bar + bids tracker + pipeline */
 .hhead .top{box-shadow:none}
-.hdiv{display:flex;gap:6px;background:var(--head);padding:6px 8px 4px;justify-content:center;border-top:1px solid #ffffff14}
+.hdiv{display:flex;gap:6px;background:var(--head);padding:6px 8px 4px;justify-content:center}
 .hdiv button{flex:1;max-width:260px;display:flex;align-items:center;justify-content:center;gap:6px;background:#ffffff12;border:1.5px solid transparent;color:#c9d0d8;border-radius:8px;padding:0 10px;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;min-height:34px;white-space:nowrap}
 .hdiv button.on{background:#fff;color:#14202c;border-color:var(--accent)}
 .hdiv button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -1837,7 +1837,7 @@ function laborAlerts(C){const out=[];C.rows.forEach(r=>{if(!r.md)return;const E=
     if(u>100){r.alert='over';out.push({lvl:'over',tc:E.tc,t:nm+' is over budget: '+f1(E.v)+' of '+f1(r.md)+' man days used ('+Math.round(u)+'% of the budgeted hours)'+tg+'.'});return}
     if(u>=LABOR_WARN){r.alert='near';out.push({lvl:'near',tc:E.tc,t:nm+': '+Math.round(u)+'% of the budgeted hours used'+tg+', '+f1(r.md-E.v)+' man days left.'})}});
   return out}
-/* ===== All jobs at a glance (office only): one row per job with Done % (from hours, same as the Billing tab), % billed, % man days used, contract $ and flags ===== */
+/* ===== Dashboard: all jobs (office only): one row per job with Done % (from hours, same as the Billing tab), % billed, % man days used, contract $ and flags ===== */
 const DASH_UNDERBILL=10;
 const dashOk=()=>!!(S.isAdmin&&!S.asUser&&!isPractice()&&!S.viewAs);
 /* last confirmed billing month: $ billed to date (sum of line $ x confirmed %) over the contract (sum of the pay app lines) */
@@ -1878,7 +1878,7 @@ function dashFlagsHtml(r){const f=[];
   if(r.nudge)f.push(['w','Progress not marked']);
   return f.map(x=>'<span class="dflag'+(x[0]?' '+x[0]:'')+'">'+esc(x[1])+'</span>').join('')}
 function renderDash(){
-  let h='<div class="top"><button id="dBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl" style="text-transform:none;letter-spacing:0">All jobs at a glance</div></h1><button id="dRef" aria-label="Refresh"'+(S.dashLoading?' disabled':'')+'>↻</button></div><main class="dmain">';
+  let h='<div class="top"><button id="dBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1><button id="dRef" aria-label="Refresh"'+(S.dashLoading?' disabled':'')+'>↻</button></div><main class="dmain">';
   if(!dashOk())return h+'<div class="empty">Office only.</div></main>';
   if(!S.dash)return h+'<div class="empty">'+(S.dashErr?'Couldn’t load: '+esc(S.dashErr):'Loading every job…')+'</div></main>';
   const D=S.dash;const mode=lsGet('crewplans.jobView')||'mine';const sm=lsGet('crewplans.dashSort')||'att';
