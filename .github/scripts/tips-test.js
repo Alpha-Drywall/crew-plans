@@ -43,13 +43,17 @@ t('every tipsFor(\'key\') in the app has tips', () => {
 
 t('new screens have their tips', () => {
   const has = (k, sel) => assert(TIPS[k].some(s => s[0] === sel), k + ' missing ' + sel);
-  ['#tkExitB', '#tkBack', '#tkQ', '#tkSide [data-rec]', '#tkSide [data-col]', '#tkSide [data-eye]', '#tkXAll', '#tkPop', '#tkScBan', '#tkViewB', '#tkStage'].forEach(s => has('takeoff', s));
+  ['#tkBack', '#tkQ', '#tkSide [data-rec]', '#tkSide [data-col]', '#tkSide [data-eye]', '#tkXAll', '#tkPop', '#tkScBan', '#tkViewB', '#tkStage'].forEach(s => has('takeoff', s));
   ['#tkLay', '#tkStage'].forEach(s => has('takeoffLayout', s));
   ['[data-bview="mine"]', '.bests', '.bwk', '#bidList .bsh', '[data-bfilt="rev"]', '#bidList [data-bm]', '#bidSelBtn', '.hsec [data-bpane="list"]', '.hsec [data-bpane="pipe"]'].forEach(s => has('bids', s));
   has('lookaheadJobs', '#lkGrid [data-rmx]');
   has('job', '.tabs2 .tg:first-child');
   has('job', '#jhome');
   has('takeoff', '#tkHomeB');
+  assert(!TIPS.takeoff.some(s => s[0] === '#tkExitB'), 'the Back to job top-bar button is gone');
+  const html = fs.readFileSync('index.html', 'utf8');
+  assert(!html.includes('id="tkExitB"'), 'no #tkExitB in the viewer bar');
+  assert(html.includes('id="tkPlans"') && html.includes('Plans (scan &amp; fix sheets)'), 'Takeoff menu has the Plans entry');
 });
 
 console.log(n + ' tests passed');
