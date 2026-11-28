@@ -82,11 +82,17 @@ function world(over) {
     assert(html.includes("else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}"), 'row buttons remember the last pane');
     assert(html.includes('id="trkDl"'), 'tracker export button kept');
   });
-  await t('Estimating third tab Takeoff: picker lists bids only, soonest first, opens the bid on Takeoff, remembers nothing', () => {
+  await t('Estimating third tab Takeoff: picker lists bids only, same My/All chips, three sections, opens the bid on Takeoff, remembers no pane', () => {
     assert(html.includes("['tk','Takeoff']"), 'Takeoff tab in the estimating row');
     assert(html.includes("if(S.tkPick)return h+tkPickHtml()"), 'picker replaces the pane');
     assert(/j\.stage==='bid'&&j\.bid_status!=='nobid'&&bidMatch\(j,q\)/.test(html), 'bids only, searchable');
+    assert(html.includes("tkPickHtml(){") && html.includes("return bidScopeBar(true)+"), 'picker reuses the bid list chips (same bar, same remembered view)');
+    assert(html.includes("(bv==='all'||(j.pm&&j.pm===S.myOfficeId))"), 'My bids filters by the signed-in estimator');
+    assert(['To take off', 'Takeoff started', 'Submitted / past due'].every(x => html.includes("'" + x + "'")), 'three sections');
     assert(html.includes("if(x&&!y)return -1;if(!x&&y)return 1"), 'undated last');
+    assert(html.includes("'Due today'") && html.includes("'Due tomorrow'") && html.includes("'Due in '+n+' days'"), 'relative due labels');
+    assert(html.includes('data-tkcoll') && html.includes("!searching&&!S.tkPastOpen"), 'past due folded by default, open while searching');
+    assert(html.includes('id="tkSort"') && ['Sort: Due date', 'Sort: Name', 'Sort: GC'].every(x => html.includes(x)), 'sort menu');
     assert(html.includes("S.tkPick=false;openJob(el.dataset.tkp)"), 'pick opens through openJob (lands on Takeoff)');
     assert(!/lsSet\('crewplans\.[A-Za-z]*',?'tk'/.test(html) && html.includes("if(b.dataset.bpane==='tk'){S.tkPick=true"), 'tk pane is not stored');
     assert(html.includes("function homeGo(s){S.tkPick=false;"), 'leaving clears it');

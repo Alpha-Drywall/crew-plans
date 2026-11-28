@@ -247,6 +247,7 @@ html.hc .hdiv button{color:#e3e7ec}html.hc .hdiv button.on{color:#000}
 .hseg.sm button{padding:5px 11px;font-size:13px;min-height:32px}
 .hbar>.hseg{margin-right:auto}
 .bfil{display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.bfil select{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff;font-size:14px;color:inherit}
 .bfil input{flex:1;min-width:170px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:#fff;font-size:15px}
 .bsum{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .bsum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 2px 0}
@@ -840,7 +841,7 @@ html.hc body{color:#000}
 html.hc .card,html.hc .sheet,html.hc .kpi,html.hc .chip,html.hc .tcall,html.hc .grid.lst,html.hc .bgcs{border-width:2px}
 html.hc .btn:not(.primary):not(.danger){border:2px solid #4a535d}
 html.hc .btn.primary{border:2px solid #000}
-html.hc .field input,html.hc .field textarea,html.hc .field select,html.hc .pbar select,html.hc .bfil input,html.hc .sfilt select,html.hc .tcl select,html.hc .tcl input{border:2px solid #59626d}
+html.hc .field input,html.hc .field textarea,html.hc .field select,html.hc .pbar select,html.hc .bfil input,html.hc .bfil select,html.hc .sfilt select,html.hc .tcl select,html.hc .tcl input{border:2px solid #59626d}
 html.hc .chev,html.hc .bgo{color:#262c33}
 html.hc .tabs button,html.hc .hsec button{color:#e3e7ec}
 html.hc .top .sub{color:#dfe4ea}
@@ -2456,7 +2457,8 @@ const TIPS={
     ['#bidList [data-bm]',"⋯ More: In for review, Didn't bid, Delete. Right-click or long-press a card does the same.","⋯ Más: En revisión, No licitamos, Borrar. Clic derecho o dejar presionada la tarjeta hace lo mismo."],
     ['#bidSelBtn',"Select: pick several bids, then mark them Didn't bid or delete them together.","Seleccionar: escoge varias licitaciones y márcalas No licitamos o bórralas juntas."],
     ['.hsec [data-bpane="pipe"]',"Summary: the year in numbers: total bid, win rate, by month, by estimator and top GCs.","Resumen: el año en números: total licitado, porcentaje ganado, por mes, por estimador y principales contratistas."],
-    ['.hsec [data-bpane="tk"]',"Takeoff: pick a bid (soonest due first, search at the top) and it opens straight on its Takeoff tab.","Takeoff: escoge una licitación (la más próxima primero, búsqueda arriba) y se abre directo en su pestaña de Takeoff."]],
+    ['.hsec [data-bpane="tk"]',"Takeoff: pick a bid and it opens straight on its Takeoff tab. Bids are grouped: To take off, Takeoff started, and Submitted / past due (folded).","Takeoff: escoge una licitación y se abre directo en su pestaña de Takeoff. Se agrupan en: Por cuantificar, Takeoff iniciado y Enviadas / vencidas (cerrado)."],
+    ['#tkSort',"Sort each group by due date, name or GC. Search finds a bid by name, GC or estimator.","Ordena cada grupo por fecha de entrega, nombre o GC. La búsqueda encuentra por nombre, GC o estimador."]],
   lookahead:[
     ['[data-lkm]',"By person plans each worker; By job shows how many are on each job.","Por persona planea a cada trabajador; Por trabajo muestra cuántos van a cada trabajo."],
     ['#lkGrid td.lkc',"Tap a day to put someone on a job. Drag with a mouse to fill several days.","Toca un día para poner a alguien en un trabajo. Arrastra con el mouse para llenar varios días."],
@@ -3308,20 +3310,35 @@ function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'
   if(!S.jobsLoaded)return h+'<div class="empty">Loading bids…</div>';
   if(S.tkPick)return h+tkPickHtml();
   return h+(pane==='pipe'?bidNextHtml()+renderPipe():bidScopeBar()+bidNextHtml()+renderBidList())}
-/* Takeoff picker (Estimating third tab): bids only, soonest due first, undated last; picking one opens it on its Takeoff tab. Nothing is remembered. */
-function tkPickList(q){return (S.bids||[]).filter(j=>j.stage==='bid'&&j.bid_status!=='nobid'&&bidMatch(j,q)).sort((a,b)=>{const x=String(a.bid_date||'').slice(0,10),y=String(b.bid_date||'').slice(0,10);if(x&&!y)return -1;if(!x&&y)return 1;return x.localeCompare(y)||String(a.name||'').localeCompare(String(b.name||''))})}
-function tkPickRows(){const td=today(),L=tkPickList(S.tkQ),has=S.tkHas;
-  if(!L.length)return '<div class="empty"><b>'+(String(S.tkQ||'').trim()?'Nothing matches “'+esc(S.tkQ)+'”':'No bids yet')+'</b></div>';
-  return L.map(j=>'<div class="card bidc tkpr" data-tkp="'+esc(j.id)+'" tabindex="0" role="button" aria-label="Open takeoff for '+esc(j.name||'bid')+'">'+bidDateBlock(j.bid_date?String(j.bid_date).slice(0,10):'',td,false)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div><div class="muted small">'+(esc(bidGcs(j).map(g=>g.name).join(', '))||'No GC')+' · '+(j.bid_date?esc(fmtDay(String(j.bid_date).slice(0,10))):'No bid date')+'</div></div><span class="tkpi">'+(has&&has.has(j.id)?'<span class="bpill s-open" title="This bid has a takeoff started">Takeoff</span>':'')+'</span><span class="bgo" aria-hidden="true">›</span></div>').join('')}
-function tkPickHtml(){return '<div class="bfil"><input type="search" id="tkQ" placeholder="Search bids" aria-label="Search bids for takeoff" value="'+esc(S.tkQ||'')+'" autocomplete="off"></div><div id="tkPick">'+tkPickRows()+'</div>'}
+/* Takeoff picker (Estimating third tab): bids only, same My bids / All bids chips as the bid list (remembered). Sections: To take off (no takeoff yet, not submitted/past due), Takeoff started, Submitted / past due (folded). Sort and fold are for this visit only. Picking one opens it on its Takeoff tab. */
+const tkDueTxt=(d,td)=>{if(!d)return 'No bid date';const n=dayDiff(td,d);return n===0?'Due today':n===1?'Due tomorrow':n>1?'Due in '+n+' days':'Bid was '+(-n===1?'due yesterday':(-n)+' days ago')};
+function tkPickSecs(q){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'all':'mine',has=S.tkHas||new Set(),sort=['name','gc'].includes(S.tkSort)?S.tkSort:'due',dd=j=>String(j.bid_date||'').slice(0,10),nm=j=>String(j.name||''),gc=j=>String((bidGcs(j)[0]||{}).name||'');
+  const base=(S.bids||[]).filter(j=>j.stage==='bid'&&j.bid_status!=='nobid'&&bidMatch(j,q)&&(bv==='all'||(j.pm&&j.pm===S.myOfficeId)));
+  const late=j=>{const s=bidStat(j,td);return (s!=='open'&&s!=='rebid')||(dd(j)&&dd(j)<td)};
+  const cmp=past=>(a,b)=>{const x=dd(a),y=dd(b);const due=()=>{if(x&&!y)return -1;if(!x&&y)return 1;return (past?y.localeCompare(x):x.localeCompare(y))||nm(a).localeCompare(nm(b))};
+    return sort==='name'?nm(a).localeCompare(nm(b))||due():sort==='gc'?(gc(a)?gc(b)?gc(a).localeCompare(gc(b)):-1:gc(b)?1:0)||due():due()};
+  const open=base.filter(j=>!late(j)),L=(k,lab,arr,past)=>({k,label:lab,items:arr.sort(cmp(past))});
+  return {bv,total:base.length,secs:[L('todo','To take off',open.filter(j=>!has.has(j.id))),L('started','Takeoff started',open.filter(j=>has.has(j.id))),L('past','Submitted / past due',base.filter(late),true)].filter(s=>s.items.length)}}
+function tkPickRows(){const td=today(),q=S.tkQ,has=S.tkHas;
+  if(!has)return '<div class="empty">Loading bids…</div>';
+  const r=tkPickSecs(q);
+  if(!r.secs.length)return '<div class="empty"><b>'+(String(q||'').trim()?'Nothing matches “'+esc(q)+'”':r.bv==='mine'?'No bids with you as estimator':'No bids yet')+'</b>'+(r.bv==='mine'&&!String(q||'').trim()?'Tap All bids to see everyone’s.':'')+'</div>';
+  const searching=!!String(q||'').trim(),card=j=>'<div class="card bidc tkpr" data-tkp="'+esc(j.id)+'" tabindex="0" role="button" aria-label="Open takeoff for '+esc(j.name||'bid')+'">'+bidDateBlock(j.bid_date?String(j.bid_date).slice(0,10):'',td,false)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div><div class="muted small">'+(esc(bidGcs(j).map(g=>g.name).join(', '))||'No GC')+' · '+(bidStat(j,td)!=='open'&&bidStat(j,td)!=='rebid'?esc(bidStLabel(bidStat(j,td)))+' · ':'')+esc(tkDueTxt(j.bid_date?String(j.bid_date).slice(0,10):'',td))+'</div></div><span class="tkpi">'+(has.has(j.id)?'<span class="bpill s-open" title="This bid has a takeoff started">Takeoff</span>':'')+'</span><span class="bgo" aria-hidden="true">›</span></div>';
+  return r.secs.map(s=>{const c=s.k==='past'&&!searching&&!S.tkPastOpen,n=s.items.length+' bid'+(s.items.length===1?'':'s');
+    return (s.k==='past'?'<button type="button" class="bsh l1" data-tkcoll="1" aria-expanded="'+!c+'"><span class="bchv" aria-hidden="true">›</span><span class="bshn">'+s.label+'</span><span class="muted">'+n+'</span></button>':'<div class="bsh l1 solo"><span class="bshn">'+s.label+'</span><span class="muted">'+n+'</span></div>')+(c?'':s.items.map(card).join(''))}).join('')}
+function tkPickHtml(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',so=['name','gc'].includes(S.tkSort)?S.tkSort:'due';
+  return bidScopeBar(true)+'<div class="bfil"><input type="search" id="tkQ" placeholder="Search bids" aria-label="Search bids for takeoff" value="'+esc(S.tkQ||'')+'" autocomplete="off"><select id="tkSort" aria-label="Sort bids" title="Sort within each section">'+[['due','Sort: Due date'],['name','Sort: Name'],['gc','Sort: GC']].map(x=>'<option value="'+x[0]+'"'+(so===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></div><div id="tkPick">'+tkPickRows()+'</div>'}
 function tkPickBind(){const t=$('#tkPick');if(!t)return;
-  const qq=$('#tkQ');if(qq)qq.oninput=()=>{S.tkQ=qq.value;t.innerHTML=tkPickRows();tkPickBind()};
+  const re=()=>{t.innerHTML=tkPickRows();tkPickBind()};
+  const qq=$('#tkQ');if(qq)qq.oninput=()=>{S.tkQ=qq.value;re()};
+  const so=$('#tkSort');if(so)so.onchange=()=>{S.tkSort=so.value;re()};
+  const cb=$('[data-tkcoll]',t);if(cb)cb.onclick=()=>{S.tkPastOpen=!S.tkPastOpen;re();const n=$('[data-tkcoll]',t);if(n)n.focus()};
   $$('[data-tkp]',t).forEach(el=>{const go=()=>{S.tkPick=false;openJob(el.dataset.tkp)};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
   if(!S.tkHasLoading&&!S.tkHasAt){S.tkHasLoading=true;const ids=(S.bids||[]).filter(j=>j.stage==='bid').map(j=>j.id);
-    (ids.length?q(sb.from('takeoffs').select('job_id').in('job_id',ids)):Promise.resolve([])).then(r=>{S.tkHas=new Set((r||[]).map(x=>x.job_id))}).catch(()=>{}).finally(()=>{S.tkHasLoading=false;S.tkHasAt=Date.now();const t2=$('#tkPick');if(t2&&S.tkHas){t2.innerHTML=tkPickRows();tkPickBind()}})}}
+    (ids.length?q(sb.from('takeoffs').select('job_id').in('job_id',ids)):Promise.resolve([])).then(r=>{S.tkHas=new Set((r||[]).map(x=>x.job_id))}).catch(()=>{S.tkHas=new Set()}).finally(()=>{S.tkHasLoading=false;S.tkHasAt=Date.now();const t2=$('#tkPick');if(t2){t2.innerHTML=tkPickRows();tkPickBind()}})}}
 const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=='mine'||j.pm===S.myOfficeId)).length;
-function bidScopeBar(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
-  return '<div class="hbar bscope"><div class="chips"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">My bids</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">All bids</button></div>'+densChip('home')+'<div class="row" style="gap:8px"><button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button></div></div>';}
+function bidScopeBar(min){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
+  return '<div class="hbar bscope"><div class="chips"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">My bids</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">All bids</button></div>'+(min?'</div>':densChip('home')+'<div class="row" style="gap:8px"><button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button></div></div>');}
 function renderBidList(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open';
   let h='';
   h+='<div class="bfil"><div class="hseg sm">'+[['open','Open'],['rev','In review'],['res','Results'],['all','All']].map(x=>{const n=x[0]==='rev'?bidRevCount(bv):0;return '<button data-bfilt="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+(n?' <i class="brevn">'+n+'</i>':'')+'</button>'}).join('')+'</div><input type="search" id="bidQ" placeholder="Search bids" aria-label="Search bids" value="'+esc(S.bidQ||'')+'" autocomplete="off"></div>';
