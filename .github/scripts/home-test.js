@@ -67,5 +67,13 @@ function world(over) {
     assert.strictEqual(c.log.filter(x => x === 'render').length, 1);
     assert(c.log.includes('closeSheet'));
   });
+  await t('office home has Estimating / Operations divisions: Bids under Estimating, the rest under Operations, last one remembered', () => {
+    assert(html.includes("const homeDivOf=s=>s==='bids'?'est':'ops'"), 'division map');
+    assert(html.includes('class="hdiv"') && html.includes("data-div=") && html.includes("'Estimating'") && html.includes("'Operations'"), 'division bar');
+    assert(/function homeDivGo\(d\)\{if\(d==='est'\)return homeGo\('bids'\)/.test(html), 'Estimating opens Bids');
+    assert(html.includes("if(OPS_SECS.includes(s))lsSet('crewplans.opsSec',s)"), 'last Operations section remembered');
+    assert(/data-sec="'\+s\[0\]/.test(html) && html.includes("homeDivOf(s[0])==='ops'"), 'section bar lists only Operations sections');
+    assert(html.includes('homeLand=s=>s===\'bids\'||s===\'jobs\''), 'Home still lands on Bids or Jobs');
+  });
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
