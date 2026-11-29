@@ -1,0 +1,274 @@
+// Tests for the Claude connector (Supabase edge function "mcp", read-only): OAuth discovery, 401 / 403 refusals (no token, bad token,
+// crew link, foreman), office user succeeding, tools/list, every tool against a mocked Supabase (with RLS-like rules), no writes ever,
+// the app math copied out of index.html (app_lib.js) and the sign-in / consent page.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const { execFileSync } = require('child_process');
+const { extract, OUT } = require('./build-mcp-lib.js');
+
+const root = path.join(__dirname, '..', '..');
+const fnDir = path.join(root, 'supabase', 'functions', 'mcp');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const fresh = extract(html);
+if (fs.readFileSync(OUT, 'utf8') !== fresh) console.log('WARNING: supabase/functions/mcp/app_lib.js is out of date with index.html. Run node .github/scripts/build-mcp-lib.js before the next deploy of the mcp function. (Testing with a fresh copy.)');
+
+// the function's files as ES modules in a temp folder (Node 20 needs "type":"module" to import .js as ESM); app_lib.js freshly built
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-'));
+for (const f of ['handler.js', 'tools.js']) fs.copyFileSync(path.join(fnDir, f), path.join(tmp, f));
+fs.writeFileSync(path.join(tmp, 'app_lib.js'), fresh);
+fs.writeFileSync(path.join(tmp, 'package.json'), '{"type":"module"}');
+
+/* ---------- mocked Supabase ---------- */
+const OFFICE = { id: 'u-ken', email: 'ken@example.com' }, FOREMAN = { id: 'u-fm', email: 'fm@example.com' }, CREW = { id: 'u-crew', is_anonymous: true };
+const TOKENS = { 'tok-office': OFFICE, 'tok-foreman': FOREMAN, 'tok-crew': CREW };
+const J330 = '11111111-1111-4111-8111-111111111111', J331 = '22222222-2222-4222-8222-222222222222', B1 = '33333333-3333-4333-8333-333333333333', B2 = '44444444-4444-4444-8444-444444444444';
+const DB = {
+  admins: [{ id: 'o1', name: 'Ken', user_id: 'u-ken', email: 'ken@example.com' }, { id: 'o2', name: 'Josh', user_id: 'u-josh' }],
+  jobs: [
+    { id: J330, name: '330 - U OF U OR5 HYBRID ROOM UPGRADE', stage: 'job', pm: 'o1', gc_name: 'Big D', bid_amount: 120000, addr: 'SLC', created_at: '2026-11-20T10:00:00Z', result_date: '2026-11-18', scope: [{ k: 'framing', n: 'Framing' }, { k: 'board', n: 'Board' }], bid_notes: [{ text: 'Night work only', by: 'Ken', at: '2026-11-21' }] },
+    { id: J331, name: '331 - NORDIC VALLEY WWTP', stage: 'job', pm: 'o2', gc_name: 'Hogan', bid_amount: 80000, created_at: '2026-11-22T10:00:00Z', result_date: '2026-11-21' },
+    { id: B1, name: 'TownePlace Suites Idaho Falls', stage: 'bid', pm: 'o1', gc_name: 'Okland, Layton', bid_date: '2026-12-05', bid_amount: 450000, bid_folder: 'BID TRANSFER/TPS', created_at: '2026-11-25T10:00:00Z',
+      bid_notes: [{ kind: 'claude', state: 'waiting', by: 'Ken', at: '2026-11-28', ts: '2026-11-28T15:00:00Z', text: 'Split the plans', req: true }] },
+    { id: B2, name: 'Old Deleted Bid', stage: 'bid', bid_date: '2026-10-01', created_at: '2026-09-25T10:00:00Z', bid_notes: [{ kind: 'deleted', by: 'Ken', at: '2026-10-02' }] }],
+  members: [{ job_id: J330, user_id: 'u-fm', name: 'Fred Foreman', role: 'editor' }, { job_id: J330, user_id: 'u-crew', name: 'Carl', role: 'viewer' }],
+  sheets: [{ id: 's1', job_id: B1, name: 'A101 FLOOR PLAN', w: 1000, h: 1000, pw: 36, ph: 24, is_current: true, sort: 1, scale_text: '1/8" = 1\'-0"' },
+    { id: 's0', job_id: B1, name: 'A101 FLOOR PLAN (old)', w: 1000, h: 1000, is_current: false, sort: 0 }],
+  takeoffs: [{ job_id: B1, updated_at: '2026-11-28T12:00:00Z', data: { v: 1, items: [{ id: 'i1', code: '362S162-20 G2 FF10', desc: 'Partition', sec: 'INTERIOR', unit: 'LF', h: 10 }, { id: 'i2', code: 'HM frame', desc: '3070 frames', sec: 'HMDFS', unit: 'EA' }],
+    shapes: [{ id: 'a', item: 'i1', sheet: 's1', k: 'line', p: [0, 0, 0.5, 0] }, { id: 'b', item: 'i1', sheet: 's1', k: 'line', p: [0, 0.5, 0, 0.75] }, { id: 'c', item: 'i2', sheet: 's1', k: 'count', p: [0.1, 0.1] }, { id: 'd', item: 'i2', sheet: 's1', k: 'count', p: [0.2, 0.1] }],
+    scales: { s1: { fpp: 0.1, label: '1/8" = 1\'-0"' } } } }],
+  logs: [{ id: 'l1', job_id: J330, date: '2026-11-25', name: 'Fred Foreman', work: 'Framed level 2 corridor', weather: 'Clear', hours: 16, hours_by_code: { 112: 16 }, signature: 'data:image/png;base64,AAAA' },
+    { id: 'l2', job_id: J330, date: '2026-10-01', name: 'Fred Foreman', work: 'Old report' }],
+  timecards: [{ id: 'tc1', owner: 'u-fm', foreman: 'Fred Foreman', period_start: '2026-11-25', status: 'submitted', workers: [
+    { name: 'Fred Foreman', rate: 40, days: { 0: [{ job: '330 - U OF U OR5', code: '112', hrs: 8 }], 1: [{ job: '331 - NORDIC VALLEY', code: '122', hrs: 6 }, { job: '330', code: '112', hrs: 2 }] } },
+    { name: 'Sam Hanger', rate: 30, days: { 0: [{ job: '330', code: '122', hrs: 10 }], 4: [{ kind: 'vac', hrs: 8 }] } }] }],
+};
+const writes = [];
+function rls(table, user) { // what each login may read (a stand-in for the real RLS: office sees everything, others only their jobs; admins only office)
+  const isOffice = DB.admins.some(a => a.user_id === user.id);
+  if (isOffice) return DB[table] || [];
+  if (table === 'admins') return [];
+  const mine = new Set(DB.members.filter(m => m.user_id === user.id).map(m => m.job_id));
+  if (table === 'jobs') return DB.jobs.filter(j => mine.has(j.id));
+  if (table === 'takeoffs' || table === 'timecards') return [];
+  return (DB[table] || []).filter(r => mine.has(r.job_id));
+}
+function builder(table, user) {
+  const f = []; let ord = null, lo = 0, hi = Infinity, lim = Infinity, single = false;
+  const b = {
+    select: () => b, eq: (c, v) => (f.push(r => r[c] === v), b), gte: (c, v) => (f.push(r => r[c] != null && r[c] >= v), b), lte: (c, v) => (f.push(r => r[c] != null && r[c] <= v), b),
+    order: (c, o) => (ord = [c, o && o.ascending === false ? -1 : 1], b), limit: n => (lim = n, b), range: (a, z) => (lo = a, hi = z, b), maybeSingle: () => (single = true, b),
+    then(res, rej) {
+      let d = rls(table, user).filter(r => f.every(x => x(r))).map(r => JSON.parse(JSON.stringify(r)));
+      if (ord) d.sort((x, y) => (String(x[ord[0]]) < String(y[ord[0]]) ? -1 : String(x[ord[0]]) > String(y[ord[0]]) ? 1 : 0) * ord[1]);
+      d = d.slice(lo, hi + 1).slice(0, lim);
+      return Promise.resolve({ data: single ? d[0] || null : d, error: null }).then(res, rej);
+    } };
+  for (const m of ['insert', 'update', 'upsert', 'delete']) b[m] = () => { writes.push(table + '.' + m); throw new Error('write attempted'); };
+  return b;
+}
+let clients = 0, authDown = false;
+function createClient(url, key, opts) {
+  clients++;
+  assert.strictEqual(url, 'https://proj.supabase.co'); assert.strictEqual(key, 'anon-key');
+  const token = String(opts.global.headers.Authorization).replace(/^Bearer /, '');
+  assert.strictEqual(opts.auth.persistSession, false);
+  const user = TOKENS[token];
+  return {
+    auth: { getUser: async t => { if (authDown) throw new Error('network'); assert.strictEqual(t, token); return user ? { data: { user }, error: null } : { data: { user: null }, error: { message: 'invalid JWT' } }; } },
+    from: table => builder(table, user),
+    rpc: name => { if (name !== 'office_names') { writes.push('rpc.' + name); throw new Error('rpc not allowed: ' + name); } return Promise.resolve({ data: DB.admins.map(a => ({ id: a.id, name: a.name, user_id: a.user_id })), error: null }); } };
+}
+
+const BASE = 'https://proj.supabase.co/functions/v1/mcp';
+let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; console.log('ok - ' + name); });
+
+(async () => {
+  const { createHandler, todayIn } = await import(path.join(tmp, 'handler.js'));
+  const logs = [];
+  const handle = createHandler({ supabaseUrl: 'https://proj.supabase.co', anonKey: 'anon-key', publicUrl: BASE, createClient, now: () => new Date('2026-11-29T18:00:00Z'), log: o => logs.push(o) });
+  const req = (body, token, opt = {}) => handle(new Request(opt.url || BASE, { method: opt.method || 'POST', headers: Object.assign({ 'content-type': 'application/json' }, token ? { authorization: 'Bearer ' + token } : {}), body: body === undefined ? undefined : JSON.stringify(body) }));
+  const rpc = async (method, params, token = 'tok-office', id = 1) => { const r = await req({ jsonrpc: '2.0', id, method, params }, token); return { status: r.status, body: r.status === 202 ? null : await r.json(), headers: r.headers }; };
+  const call = async (name, args, token) => { const r = await rpc('tools/call', { name, arguments: args }, token); assert.strictEqual(r.status, 200, JSON.stringify(r.body)); const res = r.body.result; return { res, out: res.isError ? res.content[0].text : JSON.parse(res.content[0].text) }; };
+
+  await t('protected resource metadata points Claude at Supabase Auth (path under the function, and the edge runtime path)', async () => {
+    for (const u of [BASE + '/.well-known/oauth-protected-resource', 'http://localhost/mcp/.well-known/oauth-protected-resource', 'http://localhost/mcp/.well-known/oauth-protected-resource/functions/v1/mcp']) {
+      const r = await handle(new Request(u)); assert.strictEqual(r.status, 200);
+      const j = await r.json();
+      assert.strictEqual(j.resource, BASE); assert.deepStrictEqual(j.authorization_servers, ['https://proj.supabase.co/auth/v1']); assert.deepStrictEqual(j.bearer_methods_supported, ['header']);
+    }
+    assert.strictEqual(clients, 0, 'metadata needs no database');
+  });
+  await t('no token: 401 with WWW-Authenticate resource_metadata (starts Claude\'s sign-in), nothing read', async () => {
+    for (const body of [{ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, { jsonrpc: '2.0', id: 2, method: 'tools/list' }]) {
+      const r = await req(body);
+      assert.strictEqual(r.status, 401);
+      assert.strictEqual(r.headers.get('www-authenticate'), 'Bearer resource_metadata="' + BASE + '/.well-known/oauth-protected-resource"');
+    }
+    const g = await handle(new Request(BASE)); assert.strictEqual(g.status, 401);
+    const bad = await handle(new Request(BASE, { method: 'POST', headers: { authorization: 'Basic abc' }, body: '{}' })); assert.strictEqual(bad.status, 401);
+    assert.strictEqual(clients, 0);
+  });
+  await t('invalid or expired token: 401 invalid_token', async () => {
+    const r = await req({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, 'tok-forged');
+    assert.strictEqual(r.status, 401);
+    assert.match(r.headers.get('www-authenticate'), /^Bearer resource_metadata="[^"]+", error="invalid_token"/);
+    assert.strictEqual((await r.json()).error, 'invalid_token');
+  });
+  await t('sign-in service down: 503, not a refusal and not a pass', async () => {
+    authDown = true; const r = await req({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, 'tok-office'); authDown = false;
+    assert.strictEqual(r.status, 503);
+  });
+  await t('crew (anonymous invite link) refused with 403 on every method', async () => {
+    for (const [m, p] of [['initialize', {}], ['tools/list', {}], ['tools/call', { name: 'list_jobs', arguments: {} }]]) {
+      const r = await rpc(m, p, 'tok-crew', 7);
+      assert.strictEqual(r.status, 403); assert.strictEqual(r.body.id, 7); assert.match(r.body.error.message, /office users only/);
+    }
+  });
+  await t('foreman (real login, not on the office list) refused with 403, even for a job he is on', async () => {
+    for (const [m, p] of [['initialize', {}], ['tools/list', {}], ['tools/call', { name: 'get_job', arguments: { job: '330' } }], ['tools/call', { name: 'get_daily_reports', arguments: { job: J330 } }]]) {
+      const r = await rpc(m, p, 'tok-foreman');
+      assert.strictEqual(r.status, 403, m); assert.match(r.body.error.message, /office users only/);
+      assert(!r.headers.get('www-authenticate'), 'no re-auth loop for a refused user');
+    }
+    assert(logs.some(l => l.ev === 'refused' && l.why === 'not_office' && l.user === 'u-fm'));
+  });
+  await t('office user: initialize (protocol version, tools capability, server info)', async () => {
+    const r = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-ai', version: '1' } });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.result.protocolVersion, '2025-06-18');
+    assert.deepStrictEqual(r.body.result.capabilities, { tools: { listChanged: false } });
+    assert.strictEqual(r.body.result.serverInfo.name, 'alpha-operations');
+    assert.match(r.body.result.instructions, /read-only/);
+    const r2 = await rpc('initialize', { protocolVersion: '1999-01-01' }); assert.strictEqual(r2.body.result.protocolVersion, '2025-11-25');
+    const nt = await req({ jsonrpc: '2.0', method: 'notifications/initialized' }, 'tok-office'); assert.strictEqual(nt.status, 202);
+    const pg = await rpc('ping', {}); assert.deepStrictEqual(pg.body.result, {});
+  });
+  await t('tools/list: the nine read-only tools with clear descriptions and schemas', async () => {
+    const r = await rpc('tools/list', {});
+    const tools = r.body.result.tools;
+    assert.deepStrictEqual(tools.map(x => x.name), ['list_jobs', 'get_job', 'list_bids', 'get_bid', 'get_takeoff_rows', 'list_sheets', 'get_daily_reports', 'time_card_summary', 'awarded_jobs_scoreboard']);
+    for (const x of tools) {
+      assert(x.description.length > 60, x.name + ' description'); assert.strictEqual(x.inputSchema.type, 'object'); assert.strictEqual(x.inputSchema.additionalProperties, false);
+      assert.deepStrictEqual(x.annotations, { title: x.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+      for (const k of x.inputSchema.required) assert(x.inputSchema.properties[k], x.name + ' requires ' + k);
+    }
+  });
+  await t('list_jobs: numbered jobs only, number / PM / GC / amount, search', async () => {
+    const { out } = await call('list_jobs', {});
+    assert.strictEqual(out.count, 2);
+    assert.deepStrictEqual(out.jobs.map(j => j.number), ['331', '330']);
+    assert.deepStrictEqual(out.jobs[1], { id: J330, number: '330', name: '330 - U OF U OR5 HYBRID ROOM UPGRADE', address: 'SLC', pm: 'Ken', gc: 'Big D', amount: 120000, created: '2026-11-20' });
+    assert.strictEqual((await call('list_jobs', { search: 'nordic' })).out.jobs[0].number, '331');
+  });
+  await t('get_job by number: scope, notes, crew roles, sheets, takeoff, latest report', async () => {
+    const { out } = await call('get_job', { job: '330' });
+    assert.strictEqual(out.id, J330); assert.strictEqual(out.pm, 'Ken'); assert.deepStrictEqual(out.scope, ['Framing', 'Board']);
+    assert.deepStrictEqual(out.notes, [{ text: 'Night work only', by: 'Ken', at: '2026-11-21' }]);
+    assert.deepStrictEqual(out.crew, [{ name: 'Fred Foreman', role: 'foreman' }, { name: 'Carl', role: 'crew (view only)' }]);
+    assert.strictEqual(out.latest_daily_report, '2026-11-25'); assert.deepStrictEqual(out.takeoff, { saved: false }); assert.strictEqual(out.status, 'Won');
+  });
+  await t('get_job: unknown / ambiguous names explain what to do', async () => {
+    const a = await call('get_job', { job: 'nothing like this' }); assert(a.res.isError); assert.match(a.out, /Nothing matches/);
+    const b = await call('get_job', { job: '3' }); assert(b.res.isError);
+  });
+  await t('list_bids: status from the app, deleted bids left out, Claude request shown, filters', async () => {
+    const { out } = await call('list_bids', {});
+    assert.strictEqual(out.count, 1);
+    assert.deepStrictEqual(out.bids[0], { id: B1, name: 'TownePlace Suites Idaho Falls', gc: 'Okland, Layton', bid_date: '2026-12-05', status: 'Open', amount: 450000, estimator: 'Ken', folder: 'BID TRANSFER/TPS', claude: { status: 'Waiting on Claude', request: 'Split the plans' } });
+    assert.strictEqual((await call('list_bids', { status: 'submitted' })).out.count, 0);
+    assert.strictEqual((await call('list_bids', { estimator: 'ken' })).out.count, 1);
+    assert.strictEqual((await call('list_bids', { estimator: 'josh' })).out.count, 0);
+    assert.strictEqual((await call('list_bids', { from: '2026-12-06' })).out.count, 0);
+    const bad = await call('list_bids', { status: 'maybe' }); assert(bad.res.isError);
+    const bd = await call('list_bids', { from: '12/1/2026' }); assert(bd.res.isError); assert.match(bd.out, /date like/);
+  });
+  await t('get_bid: GCs split, estimator, Claude status', async () => {
+    const { out } = await call('get_bid', { bid: 'towneplace' });
+    assert.deepStrictEqual(out.gcs, [{ name: 'Okland' }, { name: 'Layton' }]);
+    assert.strictEqual(out.estimator, 'Ken'); assert.strictEqual(out.claude.status, 'Waiting on Claude'); assert.strictEqual(out.status, 'Open');
+    assert(!out.notes, 'Claude entries are not plain notes');
+  });
+  await t('get_takeoff_rows: the app\'s bid sheet rows (LF rounded up, height, EA counts), section filter', async () => {
+    const { out } = await call('get_takeoff_rows', { job_or_bid: 'TownePlace' });
+    assert.deepStrictEqual(out.rows, [{ section: 'INTERIOR', code: '362S162-20 G2 FF10', desc: 'Partition', unit: 'LF', qty: 75, height_ft: 10 }, { section: 'HMDFS', code: 'HM frame', desc: '3070 frames', unit: 'EA', qty: 2 }]);
+    assert.strictEqual(out.items, 2); assert(!out.warning);
+    assert.strictEqual((await call('get_takeoff_rows', { job_or_bid: B1, section: 'HMDFS' })).out.rows.length, 1);
+    const none = await call('get_takeoff_rows', { job_or_bid: '331' }); assert.match(none.out.empty, /No takeoff/);
+  });
+  await t('get_takeoff_rows: marks on a sheet with no scale are flagged, not counted', async () => {
+    const tk = DB.takeoffs[0].data, keep = tk.scales; tk.scales = {};
+    try { const { out } = await call('get_takeoff_rows', { job_or_bid: B1 }); assert.deepStrictEqual(out.rows.map(r => r.code), ['HM frame']); assert.match(out.warning, /^2 mark\(s\) are on sheets with no scale/); } finally { tk.scales = keep; }
+  });
+  await t('list_sheets: current revisions by default, scale tag, paper size; include_old', async () => {
+    const { out } = await call('list_sheets', { job_or_bid: B1 });
+    assert.deepStrictEqual(out.sheets, [{ id: 's1', name: 'A101 FLOOR PLAN', current: true, paper_in: '36 x 24', scale: '1/8" = 1\'-0"' }]);
+    assert.strictEqual((await call('list_sheets', { job_or_bid: B1, include_old: true })).out.count, 2);
+  });
+  await t('get_daily_reports: date range (default last 14 days), no signature image', async () => {
+    const { out } = await call('get_daily_reports', { job: '330' });
+    assert.strictEqual(out.from, '2026-11-16'); assert.strictEqual(out.to, '2026-11-29'); assert.strictEqual(out.count, 1);
+    assert.deepStrictEqual(out.reports[0], { date: '2026-11-25', by: 'Fred Foreman', weather: 'Clear', work: 'Framed level 2 corridor', hours: 16, hours_by_code: { 112: 16 } });
+    assert.strictEqual((await call('get_daily_reports', { job: '330', from: '2026-09-01', to: '2026-11-29' })).out.count, 2);
+  });
+  await t('time_card_summary: current pay period, by job / person / code / day, vacation apart, no pay rates', async () => {
+    const { out } = await call('time_card_summary', {});
+    assert.strictEqual(out.from, '2026-11-25'); assert.strictEqual(out.to, '2026-12-08');
+    assert.strictEqual(out.total_hours, 26); assert.strictEqual(out.vacation_hours, 8);
+    assert.deepStrictEqual(out.by_job, [{ job: '330 - U OF U OR5 HYBRID ROOM UPGRADE', hours: 20 }, { job: '331 - NORDIC VALLEY WWTP', hours: 6 }]);
+    assert(!JSON.stringify(out).includes('rate'), 'no pay rates');
+    const j = (await call('time_card_summary', { job: '330' })).out;
+    assert.strictEqual(j.total_hours, 20); assert.strictEqual(j.job.number, '330');
+    assert.deepStrictEqual(j.by_person.map(p => [p.name, p.hours]), [['Fred Foreman', 10], ['Sam Hanger', 10]]);
+    assert.deepStrictEqual(j.by_day, [{ date: '2026-11-25', hours: 18 }, { date: '2026-11-26', hours: 2 }]);
+    const p = (await call('time_card_summary', { person: 'sam' })).out;
+    assert.strictEqual(p.total_hours, 10); assert.strictEqual(p.by_person[0].vacation, 8);
+    const d = (await call('time_card_summary', { from: '2026-11-26', to: '2026-11-26' })).out; assert.strictEqual(d.total_hours, 8);
+    const big = await call('time_card_summary', { from: '2025-01-01', to: '2026-11-29' }); assert(big.res.isError);
+  });
+  await t('awarded_jobs_scoreboard: this year, estimators credited, all time', async () => {
+    const { out } = await call('awarded_jobs_scoreboard', {});
+    assert.strictEqual(out.period, '2026'); assert.strictEqual(out.awarded_jobs, 2); assert.strictEqual(out.total_value, 200000);
+    assert.deepStrictEqual(out.scoreboard, [{ estimator: 'Ken', jobs: 1, credited: 120000 }, { estimator: 'Josh', jobs: 1, credited: 80000 }]);
+    assert.strictEqual((await call('awarded_jobs_scoreboard', { year: 'all' })).out.period, 'all time');
+    assert.strictEqual((await call('awarded_jobs_scoreboard', { year: 2025 })).out.awarded_jobs, 0);
+    assert.deepStrictEqual((await call('awarded_jobs_scoreboard', { estimator: 'Josh' })).out.jobs.map(j => j.name), ['331 - NORDIC VALLEY WWTP']);
+  });
+  await t('arguments are checked: unknown argument, missing required, wrong type; unknown tool / method are JSON-RPC errors', async () => {
+    let r = await call('list_jobs', { serch: 'x' }); assert(r.res.isError); assert.match(r.out, /Unknown argument "serch"/);
+    r = await call('get_job', {}); assert(r.res.isError); assert.match(r.out, /Missing job/);
+    r = await call('list_sheets', { job_or_bid: B1, include_old: 'yes' }); assert(r.res.isError);
+    const u = await rpc('tools/call', { name: 'delete_job', arguments: {} }); assert.strictEqual(u.body.error.code, -32602);
+    const m = await rpc('resources/write', {}); assert.strictEqual(m.body.error.code, -32601);
+    const pe = await handle(new Request(BASE, { method: 'POST', headers: { authorization: 'Bearer tok-office' }, body: '{not json' })); assert.strictEqual(pe.status, 400);
+    const g = await handle(new Request(BASE, { headers: { authorization: 'Bearer tok-office' } })); assert.strictEqual(g.status, 405);
+    const nf = await handle(new Request(BASE + '/other', { method: 'POST', body: '{}' })); assert.strictEqual(nf.status, 404);
+  });
+  await t('read-only: no tool ever wrote, called a writing RPC, or uses the service role key', async () => {
+    assert.deepStrictEqual(writes, []);
+    for (const f of ['handler.js', 'tools.js', 'index.ts']) {
+      const s = fs.readFileSync(path.join(fnDir, f), 'utf8');
+      assert(!/\.(insert|update|upsert|delete)\s*\(/.test(s), f + ' has a write call');
+      assert(!/SERVICE_ROLE|service_role/.test(s), f + ' mentions the service role key');
+      assert(!/\.rpc\(\s*'(?!office_names')/.test(s), f + ' calls an RPC other than office_names');
+    }
+    assert(logs.some(l => l.ev === 'tool' && l.user === 'u-ken' && l.office === 'Ken'), 'each call is logged with who made it');
+  });
+  await t('todayIn uses the company time zone', () => {
+    assert.strictEqual(todayIn('America/Denver', new Date('2026-11-30T03:00:00Z')), '2026-11-29');
+  });
+  await t('consent page: same project and public key as the app, script parses, only Claude may be sent the sign-in', () => {
+    const pg = fs.readFileSync(path.join(root, 'oauth-consent.html'), 'utf8');
+    const k = s => (s.match(/const SB_URL='[^']+';\s*const SB_KEY='[^']+';/) || [])[0];
+    assert(k(pg) && k(pg) === k(html), 'SB_URL / SB_KEY match index.html');
+    const scr = (pg.match(/<script>([\s\S]*?)<\/script>/) || [])[1]; const f = path.join(tmp, 'consent.js'); fs.writeFileSync(f, scr);
+    execFileSync('node', ['--check', f]);
+    const ra = new Function((scr.match(/function redirectAllowed[\s\S]*?\n  return false\}catch\(e\)\{return false\}\}/) || [])[0] + ';return redirectAllowed')();
+    assert(ra('https://claude.ai/api/mcp/auth_callback')); assert(ra('http://localhost:3118/callback')); assert(ra('http://127.0.0.1:50211/callback'));
+    for (const u of ['https://evil.example/api/mcp/auth_callback', 'https://claude.ai.evil.example/api/mcp/auth_callback', 'http://claude.ai/api/mcp/auth_callback', 'https://claude.ai/other', 'javascript:alert(1)', '']) assert(!ra(u), u);
+    assert(/is_anonymous/.test(scr) && /from\('admins'\)/.test(scr), 'consent refuses crew links and non-office logins');
+    assert(!/innerHTML/.test(scr), 'untrusted names are shown as text only');
+  });
+  console.log(`\n${n} connector tests passed.`);
+})().catch(e => { console.error(e); process.exit(1); });
