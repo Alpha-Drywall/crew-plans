@@ -6945,7 +6945,7 @@ function tkvPaint(fast){
     if(s.k==='poly')return '<'+(A?'path d="'+sd+'"':'polygon points="'+pts.join(' ')+'"')+dim+' fill="'+c+'" fill-opacity="'+(op*.4).toFixed(2)+'" stroke="'+(sel?'#000':c)+'" stroke-width="'+(sw*(sel?.8:.5)).toFixed(1)+'" stroke-linejoin="round"/>';
     const lw=tkvLineW(it,0)*(sel?1.15:1),pa=s.al?tkOffsetLine(ar?tkFlat(p,ar,W,H,false):p,W,H,tkSideOff(s.al,tkvLineW(it,0))):p,ptsa=s.al?(()=>{const r=[];for(let i=0;i+1<pa.length;i+=2)r.push((pa[i]*W).toFixed(1)+','+(pa[i+1]*H).toFixed(1));return r})():pts;
     if(edge){const a='<'+(A&&!s.al?'path d="'+sd+'"':'polyline points="'+ptsa.join(' ')+'"')+' fill="none" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4"',w=lw.toFixed(2);cas.push(a+' stroke="#111" data-cs="'+w+'" data-wm="1.2"/>');cut.push(a+' stroke="#000" data-cut="'+w+'" data-wm="1.2"/>')}
-    return '<g'+dim+'><'+(A&&!s.al?'path d="'+sd+'"':'polyline points="'+ptsa.join(' ')+'"')+' fill="none" stroke="'+c+'" stroke-opacity="'+(tkdrGet().op==='def'?(sel?.85:it.id===TKV.item?.9:.7):tkMarkOp())+'" data-w="'+lw.toFixed(2)+'" stroke-width="'+Math.max(lw,1.2/TKV.t.s).toFixed(2)+'" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4"/>'+tkvEndsSvg(pa,lw,c,ends)+'</g>';
+    return '<g'+dim+'><'+(A&&!s.al?'path d="'+sd+'"':'polyline points="'+ptsa.join(' ')+'"')+' fill="none" stroke="'+c+'" stroke-opacity="'+(tkdrGet().op==='def'?(sel?.85:it.id===TKV.item?.9:.7):tkMarkOp())+'" data-w="'+lw.toFixed(2)+'" stroke-width="'+Math.max(lw,1.2/TKV.t.s).toFixed(2)+'" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4"/>'+tkvEndsSvg(s.al&&!ar?p:pa,lw,c,ends)+'</g>';
   }).join('')+tags.map(([t,x,y,c,dim])=>{const w=fs*.62*t.length+fs*.8;return '<g data-tag="1"'+dim+'><rect x="'+(x-w/2).toFixed(1)+'" y="'+(y-fs*.75).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+(fs*1.5).toFixed(1)+'" rx="'+(fs*.3).toFixed(1)+'" fill="#fff" fill-opacity=".9" stroke="'+c+'" stroke-width="'+(fs*.12).toFixed(1)+'"/><text x="'+x.toFixed(1)+'" y="'+(y+fs*.35).toFixed(1)+'" font-size="'+fs.toFixed(1)+'" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="#111">'+esc(t)+'</text></g>'}).join('');
   g.innerHTML=(cas.length?'<mask id="tkCutM" maskUnits="userSpaceOnUse" x="0" y="0" width="'+W+'" height="'+H+'"><rect width="'+W+'" height="'+H+'" fill="#fff"/>'+cut.join('')+'</mask><g data-casing="1" mask="url(#tkCutM)">'+cas.join('')+'</g>':'')+body;tkvWidths();
   tkvLive();if(fast===true){tkvSelSync();return}tkvSide();tkvTools();tkvSelSync();
@@ -7008,7 +7008,7 @@ function tkvLive(){
     const poly=TKV.mode==='draw'&&tkPolyIt(it);
     const lf=TKV.mode==='draw'&&it&&it.unit==='LF',lw=lf?tkvLineW(it,1.5):sw,ol=tkvOutline();
     s+=poly&&pts.length>2&&TKV.dDraft?'<polygon data-draft="1" points="'+ps+'" fill="url(#tkHatch)" stroke="#c62828" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':poly&&pts.length>2?'<polygon data-draft="1" points="'+ps+'" fill="'+c+'" fill-opacity=".18" stroke="'+c+'" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':'<polyline points="'+ps+'" fill="none" stroke="'+c+'"'+(lf?' stroke-opacity="'+(TKV.cont?'.85':'.7')+'"':'')+' stroke-width="'+(lf?lw.toFixed(2):ol.w)+'" stroke-linecap="'+(lf?'butt':'round')+'" stroke-linejoin="'+(lf?'miter':'round')+'"/>';
-    {const k=1/TKV.t.s,a=7*k,w=(1.4*k).toFixed(2);s+=TKV.draft.map((p0,i)=>{const p=dp[i]||p0,b=i===0&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2?a*1.6:a;return '<rect x="'+(p.x-b/2).toFixed(1)+'" y="'+(p.y-b/2).toFixed(1)+'" width="'+b.toFixed(1)+'" height="'+b.toFixed(1)+'" fill="none" stroke="#1d232b" stroke-width="'+w+'"/>'}).join('')}
+    {const k=1/TKV.t.s,a=7*k,w=(1.4*k).toFixed(2);s+=TKV.draft.map((p0,i)=>{const p=p0,b=i===0&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2?a*1.6:a;return '<rect x="'+(p.x-b/2).toFixed(1)+'" y="'+(p.y-b/2).toFixed(1)+'" width="'+b.toFixed(1)+'" height="'+b.toFixed(1)+'" fill="none" stroke="#1d232b" stroke-width="'+w+'"/>'}).join('')}
   }
   let hi='';if(TKV.hl)hi+=tkvHlSvg();
   {const ids=(TKV.msel||[]).filter(id=>id!==TKV.sel);let o='';ids.forEach(id=>{const sh=tkvShape(id);if(sh&&sh.sheet===TKV.id&&!TKV.hide[sh.item])o+=tkvMarkHi(tkvMarkPts(sh),sh.k!=='line',false,tkvArcOf(sh))});
@@ -7037,7 +7037,7 @@ function tkvLive(){
 function tkvSnapPt(p,skip){
   const m=TKV.mods||{},d=tkdrGet(),off=!TKV.snap||!!m.off;
   const a=skip?skip.base||null:TKV.draft[TKV.draft.length-1]||null;
-  const sd=skip||!a?0:tkvSideD();
+  const sd=0;/* wall side is a look only: the cursor, snap and points stay on the clicked edge */
   if(sd&&!off){/* wall side Left / Right: the cursor sits on the offset line, so it snaps to where other marks' corners are drawn (the click point is then worked back from it) */
     const dl=Math.hypot(p.x-a.x,p.y-a.y),q=dl?{x:p.x-(p.y-a.y)/dl*sd,y:p.y+(p.x-a.x)/dl*sd}:p;
     const lwOf=s=>{const it=tkItem(s.item);return it?tkvLineW(it,0):0};
@@ -7076,7 +7076,7 @@ function tkvOverlay(){
   const col=tkEndCol(d.xc).c;
   const scr=p=>({x:TKV.t.x+p.x*TKV.t.s,y:TKV.t.y+p.y*TKV.t.s});
   /* wall side Left / Right: the cursor, snap marker, readout and magnifier sit on the offset line (where the click will be drawn), not on the clicked center */
-  const sd=A&&drawing&&TKV.cur&&TKV.draft.length?tkvSideD():0,sp=sd?tkSideShape(TKV.draft.concat([TKV.cur]),TKV.W,TKV.H,sd):null,sc0=sp?sp[sp.length-1]:null,
+  const sd=0,sp=sd?tkSideShape(TKV.draft.concat([TKV.cur]),TKV.W,TKV.H,sd):null,sc0=sp?sp[sp.length-1]:null,
     S0=sc0?{x:sc0.x-TKV.cur.x,y:sc0.y-TKV.cur.y}:{x:0,y:0},sh=p=>({x:p.x+S0.x,y:p.y+S0.y}),Ao=A&&sc0?Object.assign({},A,{x:A.x+S0.x*TKV.t.s,y:A.y+S0.y*TKV.t.s}):A;
   if(A&&drawing&&!A.touch&&d.cur!=='arrow'){const z=TK_XSZ[d.xSz]||TK_XSZ.M;tkXhair(x,Ao.x,Ao.y,d.cur==='full'?Math.max(r.width,r.height)*2:z[0],z[1],col,d.cur==='full',TK_XW[d.xW]||1)}
   const hit=A&&(drawing||corner)&&TKV.snapHit?scr(TKV.snapHit.disp?TKV.snapHit:sh(TKV.snapHit)):null;
