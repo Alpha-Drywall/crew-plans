@@ -514,6 +514,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .trow+.trow{margin-top:6px}
 .tb{flex:0 0 auto;border:2px solid var(--line);background:#fff;border-radius:10px;padding:7px 11px;font-weight:600;font-size:14px;min-height:42px;white-space:nowrap}
 .tb.on{background:var(--head);border-color:var(--head);color:#fff}
+.tb.rec{background:#c62828;border-color:#c62828}
 .pc{flex:0 0 auto;border:3px solid transparent;border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;color:#fff;text-shadow:0 1px 1px #0005;min-height:40px;white-space:nowrap}
 .pc.on{border-color:var(--ink);box-shadow:0 0 0 2px #fff inset}
 .wf{display:grid;grid-template-columns:repeat(2,1fr);gap:0 10px}
@@ -2530,7 +2531,7 @@ const TIPS={
     ['#tkSide [data-eye]',"💡 Shows or hides the item on the plans. Shift+click shows only this item.","💡 Muestra u oculta la partida en los planos. Shift+clic muestra solo esta partida."],
     ['#tkXAll',"▾▾ opens every group in the list, ▸▸ folds them all up.","▾▾ abre todos los grupos de la lista, ▸▸ los cierra todos."],
     ['#tkPop',"Pop out: puts the items list in its own window, handy on a second monitor.","Separar: pone la lista de partidas en su propia ventana, útil en un segundo monitor."],
-    ['#tkv .trow [data-tm="draw"]',"Take off draws with the item. Move pans (and a click on a mark selects it), Select picks marks to move, copy or delete, Scale sets the scale, Measure checks a length without saving it.","Cuantificar dibuja con la partida. Mover desplaza (y un clic en una marca la selecciona), Seleccionar escoge marcas para mover, copiar o borrar, Escala fija la escala, Medir revisa una medida sin guardarla."],
+    ['#tkv .trow [data-tm="draw"]',"Take off loads the item you picked (its marks light up); press it again to start recording, and again to pause. Move pans (and a click on a mark selects it), Select picks marks to move, copy or delete, Scale sets the scale, Measure checks a length without saving it.","Cuantificar carga la partida que elegiste (sus marcas se iluminan); púlsalo otra vez para empezar a grabar, y otra para pausar. Mover desplaza (y un clic en una marca la selecciona), Seleccionar escoge marcas para mover, copiar o borrar, Escala fija la escala, Medir revisa una medida sin guardarla."],
     ['#tkv .tkseg',"How clicks count: Area (corners or drag a box), Linear (corners until ✓ Finish), Segments (every 2 clicks is one piece), Count (each click is one).","Cómo cuentan los clics: Área (esquinas o arrastra un cuadro), Lineal (esquinas hasta ✓ Terminar), Segmentos (cada 2 clics es una pieza), Conteo (cada clic es uno)."],
     ['#tkStage',"Right-click (or long-press on a tablet) the plan or a mark for more: finish, undo, copy, wall side, delete. Hold the right button and drag to move the plan.","Clic derecho (o deja presionado en la tableta) en el plano o en una marca para más: terminar, deshacer, copiar, lado del muro, borrar. Mantén el botón derecho y arrastra para mover el plano."],
     ['#tkScBan',"Scale check: if the scale was read off the sheet, tap Looks right, or Check with a dimension to click a printed dimension and compare.","Revisa la escala: si se leyó de la hoja, toca Se ve bien, o Revisar con una medida para marcar una cota impresa y comparar."],
@@ -6284,7 +6285,7 @@ async function tkFrameForm(it,pre,opt){
         fr={preset:'crc',crc:c80('crc'),crcSp:+v('crcSp')||4,crcLen:+v('crcLen')||16,fc:c80('fc'),fcSp:+v('fcSp')||16,fcLen:+v('fcLen')||12,per:c80('per'),per2:c80('per2'),perLen:+v('perLen')||10,wire:c80('wire'),wireSp:+v('wireSp')||4,clip:c80('clip'),sfc:c80('sfc'),waste:Math.round(w*100)/100}}
       const nv={id:it?it.id:uuid(),n:it?it.n:(Math.max(0,...d.items.map(x=>x.n||0))+1),code:v('code').slice(0,200),desc:v('desc').slice(0,200),sec:v('sec'),unit:'LF',h:null,w:null,color:v('color'),fr};
       lsSet(dk,JSON.stringify(fr));done=true;m.close();if(!opt.noDo)tkDo({t:'item',v:nv});
-      if(opt.quiet){}else if(!TKV)tkRenderBody();else{TKV.item=nv.id;TKV.lm='frame';TKV.mode='draw';tkvPaint()}res(nv)};
+      if(opt.quiet){}else if(!TKV)tkRenderBody();else{if(!it){tkvArmItem(nv.id);TKV.lm='frame';tkvPaint()}else{TKV.item=nv.id;TKV.lm='frame';tkvPaint()}}res(nv)};
   });
 }
 /* where a right-click falls on a layout area: {r (tkFrameOf), du, dv (feet from its ref along / across the runs), jo (offset of the nearest run within half a space, or null),
@@ -6319,7 +6320,7 @@ async function tkvFrameAct(c,s,p0,pre){
   if(c==='frauto'){tkDo({t:'shape',v:{id:s.id,dir:'auto',edge:null,ang:null}});tkvPaint();return}
   if(c==='frrot'){const sc=tkScaleOf(TKV.id),r=sc&&tkFrameOf(s,TKV.sh,sc,it&&it.fr);const a=r?r.ang*180/Math.PI:+s.ang||0;tkDo({t:'shape',v:{id:s.id,dir:'ang',edge:null,ang:Math.round(((a+90)%180)*1000)/1000}});tkvPaint();return}
   if(c==='fredge'){const es=tkvNearSeg(s,p0);if(es){tkDo({t:'shape',v:{id:s.id,dir:'edge',edge:es.seg,ang:null}});tkvPaint()}return}
-  if(c==='fropen'){if(TKV.draft.length)tkvFinish();tkvUseItem(s.item);TKV.mode='draw';TKV.dNext=true;tkvPaint();toast('Click the opening\'s corners inside the layout area (or drag a rectangle).');return}
+  if(c==='fropen'){if(TKV.draft.length)tkvFinish();tkvUseItem(s.item);TKV.mode='draw';TKV.arm=false;TKV.dNext=true;tkvPaint();toast('Click the opening\'s corners inside the layout area (or drag a rectangle).');return}
   if(c==='frorg'){if(!tkScaleOf(TKV.id)){tkScaleBox();return}if(TKV.draft.length)tkvCancel();TKV.gpick={id:s.id,a:null};TKV.sel=s.id;tkvTools();tkvPaint();toast('Click the grid start point (a '+(P==='act'||P==='dwg'?'main / cross tee crossing':P==='crc'?'CRC / furring crossing':P==='rc'?'RC run':'joist')+' on the plan). Esc cancels.');return}
   if(c==='frctr'){tkDo({t:'shape',v:{id:s.id,org:null}});tkvPaint();toast(P==='joists'?'Joists laid out from the edge again.':'Grid centered again.');return}
   if(c==='frdelo'){const o=(s.o||[]).filter(q=>!tkInPoly(p0,q,TKV.W,TKV.H));tkDo({t:'shape',v:{id:s.id,o}});tkvPaint();return}
@@ -6395,7 +6396,7 @@ async function tkOpen(sid,ok){
   if(!ok&&!await tkDupOk(sid)){if(!$('#tkv')){TKV=null;if(S.view==='job'&&S.tab==='takeoff'){S.tab='plans';window.scrollTo(0,0);render()}}return}
   tkTabsInit(sid);
   const list=tkSheets();const ni=list.findIndex(s=>s.id===sid);
-  TKV={id:sid,sh,list,ni,W:0,H:0,t:{x:0,y:0,s:1},minS:.05,mode:TKV&&TKV.mode||'pan'/* opens in Move so nothing gets drawn or picked by accident; sheet switches keep the current mode */,item:TKV&&TKV.item||null,draft:[],cur:null,pts:new Map(),g:null,sel:null,hide:{},wmul:tkWmulGet(),hl:TKV&&TKV.hl||null,mine:[],lm:['seg','area'].includes(lsGet('acv.tkLineMode'))?lsGet('acv.tkLineMode'):'run',last:TKV&&TKV.last||{},dNext:false,msel:[],cont:null,contN:0,drag:null,box:null};
+  TKV={id:sid,sh,list,ni,W:0,H:0,t:{x:0,y:0,s:1},minS:.05,arm:!!(TKV&&TKV.mode&&TKV.arm),mode:TKV&&TKV.mode||'pan'/* opens in Move so nothing gets drawn or picked by accident; sheet switches keep the current mode */,item:TKV&&TKV.item||null,draft:[],cur:null,pts:new Map(),g:null,sel:null,hide:{},wmul:tkWmulGet(),hl:TKV&&TKV.hl||null,mine:[],lm:['seg','area'].includes(lsGet('acv.tkLineMode'))?lsGet('acv.tkLineMode'):'run',last:TKV&&TKV.last||{},dNext:false,msel:[],cont:null,contN:0,drag:null,box:null};
   if(TKV.hl&&!tkItem(TKV.hl))TKV.hl=null;tkAutoApply();
   if(!TKV.item||!tkItem(TKV.item)){const f=TK.data.items[0];TKV.item=f?f.id:null}
   {const ci=tkItem(TKV.item);if(ci&&ci.fr)TKV.lm='frame';else if(ci&&ci.unit==='SF')TKV.lm='area';else if(ci&&ci.unit==='LF'&&TKV.lm==='area')TKV.lm='run'}
@@ -6409,7 +6410,7 @@ async function tkOpen(sid,ok){
     '<div class="vtools"><div class="trow"><span class="undobar"><button class="tb" id="tkHU" data-hu aria-label="Undo">↶ Undo</button><button class="tb" id="tkHR" data-hr aria-label="Redo">↷ Redo</button></span><button class="tb" data-tm="draw">✏ Take off</button><button class="tb" data-tm="pan">✋ Move</button><button class="tb" data-tm="select">☝ Select</button><button class="tb" data-tm="scale">📐 Scale</button><button class="tb" data-tm="measure">📏 Measure</button><button class="tb" id="tkDone">✓ Finish</button><button class="tb" id="tkUndo">↶ Undo point</button><button class="tb" id="tkSnap">Snap: on</button><button class="tb" id="tkOrtho" title="Lock lines level / plumb (or hold Shift)" aria-pressed="false">⊥ Ortho</button><span class="tkseg" title="Area: click the corners, or drag a rectangle (+ Layout lays out joists / ACT grid / CRC &amp; furring). Linear: each click adds a corner until ✓ Finish. Segments: every 2 clicks make one straight piece. Count: each click counts one."><button class="tb" data-lm="area">Area</button><select class="tb tklay" id="tkLay" title="+ Layout: draw the area as a joist / ACT grid / CRC & furring layout (or right-click an area → Add layout)" aria-label="Layout"><option value="">+ Layout: Off</option><option value="joists">Layout: Joists</option><option value="act">Layout: ACT</option><option value="crc">Layout: CRC</option><option value="dwg">Layout: Drywall susp.</option></select><button class="tb" data-lm="run">Linear</button><button class="tb" data-lm="seg">Segments</button><button class="tb" data-lm="count">Count</button></span><button class="tb" id="tkWm" title="Draw takeoff lines thinner or thicker">Line: 1x</button><button class="tb" id="tkCopy">⧉ Copy to sheet…</button><button class="tb" id="tkFit">⤢ Fit</button></div></div>';
   $('#tkHomeB').onclick=goHome;$('#tkBack').onclick=()=>tkMenu();$('#tkFit').onclick=tkvFit;tkTabsBind($('#tkTabs'));
   $('#tkPrev').onclick=()=>tkStep(-1);$('#tkNext').onclick=()=>tkStep(1);
-  $$('[data-tm]',el).forEach(b=>b.onclick=()=>tkvMode(b.dataset.tm));
+  $$('[data-tm]',el).forEach(b=>b.onclick=()=>{if(b.dataset.tm==='draw')tkvTakeOffBtn();else{tkvMode(b.dataset.tm);tkvSide()}});
   $('#tkDone').onclick=tkvFinish;$('#tkUndo').onclick=tkvUndoPt;$('#tkHU').onclick=()=>tkHistStep(false);$('#tkHR').onclick=()=>tkHistStep(true);tkHistBtns();$('#tkCopy').onclick=tkvCopy;
   TKV.snap=lsGet('acv.tkSnap')!=='off';$('#tkSnap').onclick=()=>{TKV.snap=!TKV.snap;lsSet('acv.tkSnap',TKV.snap?null:'off');tkvTools()};
   TKV.ortho=tkdrGet().ortho;TKV.mods={};$('#tkOrtho').onclick=()=>{TKV.ortho=!TKV.ortho;tkvTools();tkvHover()};
@@ -6493,14 +6494,14 @@ function tkClose(noRender){
   tkFlush();tkpPush();if(S.view==='job'&&S.tab==='takeoff'){S.tab='plans';if(noRender!==true){window.scrollTo(0,0);render()}}
 }
 function tkStep(d){if(!TKV)return;tkGo(TKV.list[TKV.ni+d])}
-async function tkGo(n){if(!TKV||!n)return;if(n.id!==TKV.id&&!await tkDupOk(n.id))return;if(!TKV)return;tkTabSaveT();TKANC=tkAnch($('#tkSide'));tkShCarry(TKV.id,n.id);tkCtxClose();const it=TKV.item,hl=TKV.hl,last=TKV.last,md=TKV.mode;const el=$('#tkv');if(el)el.remove();window.removeEventListener('keydown',tkvKey);window.removeEventListener('keyup',tkvKeyUp);TKV={item:it,hl,last,mode:md};tkOpen(n.id,true)}
+async function tkGo(n){if(!TKV||!n)return;if(n.id!==TKV.id&&!await tkDupOk(n.id))return;if(!TKV)return;tkTabSaveT();TKANC=tkAnch($('#tkSide'));tkShCarry(TKV.id,n.id);tkCtxClose();const it=TKV.item,hl=TKV.hl,last=TKV.last,md=TKV.mode,am=TKV.arm;const el=$('#tkv');if(el)el.remove();window.removeEventListener('keydown',tkvKey);window.removeEventListener('keyup',tkvKeyUp);TKV={item:it,hl,last,mode:md,arm:am};tkOpen(n.id,true)}
 /* drawing mode: Linear ('run') / Segments (LF items), Area (SF items) or Count (EA items) (SF items); switching to the other kind picks the last item of that kind, or asks */
 async function tkvSetLm(m){
   if(!TKV)return;tkCtxClose();if(TKV.draft.length&&TKV.mode==='draw')tkvFinish();const it=tkItem(TKV.item),u=m==='area'?'SF':'LF';
-  if(m==='count'){if(!it||it.unit!=='EA'){const x=await tkvPickUnit('EA');if(!x||!TKV)return;TKV.item=x.id}TKV.dNext=false;TKV.mode='draw';tkvPaint();return}
-  if(m==='frame'||m.startsWith('frame:')){const pr=m.split(':')[1]||'';if(pr){await tkvSetLay(pr);return}if(!it||!it.fr){const x=await tkvPickFrame();if(!x||!TKV)return;TKV.item=x.id}TKV.lm='frame';TKV.dNext=false;TKV.mode='draw';tkvPaint();return}
+  if(m==='count'){if(!it||it.unit!=='EA'){const x=await tkvPickUnit('EA');if(!x||!TKV)return;TKV.item=x.id}TKV.dNext=false;TKV.mode='draw';TKV.arm=false;tkvPaint();return}
+  if(m==='frame'||m.startsWith('frame:')){const pr=m.split(':')[1]||'';if(pr){await tkvSetLay(pr);return}if(!it||!it.fr){const x=await tkvPickFrame();if(!x||!TKV)return;TKV.item=x.id}TKV.lm='frame';TKV.dNext=false;TKV.mode='draw';TKV.arm=false;tkvPaint();return}
   if(!it||it.unit!==u||it.fr){const x=await tkvPickUnit(u);if(!x||!TKV)return;TKV.item=x.id}
-  TKV.lm=m;TKV.dNext=false;lsSet('acv.tkLineMode',m==='run'?null:m);if(m!=='area')lsSet('acv.tkLineMode2',m==='seg'?'seg':null);TKV.mode='draw';tkvPaint();
+  TKV.lm=m;TKV.dNext=false;lsSet('acv.tkLineMode',m==='run'?null:m);if(m!=='area')lsSet('acv.tkLineMode2',m==='seg'?'seg':null);TKV.mode='draw';TKV.arm=false;tkvPaint();
 }
 /* the item to draw with for a unit: the last one used, the only one, or ask (with + New) */
 async function tkvPickUnit(u){
@@ -6524,32 +6525,49 @@ async function tkvSetLay(pre){
   if(!TKV)return;if(!pre){await tkvSetLm('area');tkvPaint();return}
   if(TKV.draft.length&&TKV.mode==='draw')tkvFinish();const it=tkItem(TKV.item);
   if(!(it&&it.fr&&tkLayPre(it.fr)===pre)){const x=await tkvPickFrame(pre);if(!x||!TKV){if(TKV)tkvPaint();return}TKV.item=x.id}
-  TKV.lm='frame';TKV.dNext=false;TKV.mode='draw';tkvPaint();
+  TKV.lm='frame';TKV.dNext=false;TKV.mode='draw';TKV.arm=false;tkvPaint();
 }
 /* make an item the active one; Area goes with SF and layout items, Linear/Segments with LF items */
 function tkvUseItem(id){const it=tkItem(id);if(!it)return;TKV.item=id;if(it.fr){TKV.lm='frame';TKV.dNext=false;return}if(it.unit==='SF')TKV.lm='area';else if(it.unit==='LF'&&(TKV.lm==='area'||TKV.lm==='frame'))TKV.lm=lsGet('acv.tkLineMode2')==='seg'?'seg':'run';if(it.unit!=='EA')lsSet('acv.tkLineMode',TKV.lm==='run'?null:TKV.lm);TKV.dNext=false}
 function tkvFit(){const V2=TKV;if(!V2||!V2.W)return;const r=V2.stage.getBoundingClientRect();const s=Math.min(r.width/V2.W,r.height/V2.H)*.97;V2.minS=s*.5;V2.t={s,x:(r.width-V2.W*s)/2,y:(r.height-V2.H*s)/2};tkvT()}
 function tkvT(){TKV.board.style.transform='translate('+TKV.t.x+'px,'+TKV.t.y+'px) scale('+TKV.t.s+')';{const xf=$('#tkXf');if(xf)xf.setAttribute('transform','translate('+TKV.t.x+' '+TKV.t.y+') scale('+TKV.t.s+')')}tkvWidths();tkvLive()}
 function tkvImg(cx,cy){const r=TKV.stage.getBoundingClientRect();return {x:(cx-r.left-TKV.t.x)/TKV.t.s,y:(cy-r.top-TKV.t.y)/TKV.t.s}}
+/* Take off has two states: ARMED (tool = Take off, item chosen and loaded, nothing is drawn: plan taps and drags act like Move) and RECORDING (taps place points). TKV.arm = armed, not recording. Picking an item only arms; the Take off button or the item's dot starts recording. */
+const tkvEM=()=>TKV.mode==='draw'&&TKV.arm?'pan':TKV.mode;
+const tkvRec=()=>!!TKV&&TKV.mode==='draw'&&!TKV.arm;
+/* pick an item: make it the active one with the Take off tool loaded; recording is left as it is (stays on if it was on, off otherwise) */
+function tkvArmItem(id){
+  if(!TKV)return;if(TKV.draft.length)tkvFinish();tkvUseItem(id);
+  if(TKV.mode!=='draw'){if(TKV.scb&&TKV.scb.k!=='set'&&TKV.scb.k!=='res')TKV.scb=null;TKV.mode='draw';TKV.arm=true;TKV.draft=[];TKV.sel=null;TKV.msel=[];tkScBar()}
+  tkvTools();
+}
+/* the Take off button: from another tool it starts recording; while armed it starts recording; while recording it pauses (armed again) */
+function tkvTakeOffBtn(){
+  if(!TKV)return;
+  if(TKV.mode==='draw'&&!TKV.arm){if(TKV.draft.length)tkvFinish();TKV.arm=true;tkvTools();tkvPaint();tkvSide();return}
+  if(TKV.mode==='draw'&&TKV.arm&&TKV.item){TKV.arm=false;tkvTools();tkvPaint();tkvSide();return}
+  tkvMode('draw');tkvSide();
+}
 function tkvMode(m){
   if(!TKV)return;if(TKV.draft.length&&m!==TKV.mode)tkvFinish();
+  if(m==='draw')TKV.arm=false;
   if(m==='draw'&&!TKV.item){toast('Pick or add a takeoff item first.');tkItemForm(null).then(it=>{if(it&&TKV){TKV.item=it.id;tkvMode('draw')}});return}
   if(m==='scale'){tkScPick(false);return}if(TKV.scb&&TKV.scb.k!=='set'&&TKV.scb.k!=='res')TKV.scb=null;
   TKV.mode=m;TKV.draft=[];TKV.sel=null;TKV.msel=[];tkScBar();tkvTools();tkvPaint();
 }
 function tkvTools(){
-  if(!TKV)return;$$('#tkv [data-tm]').forEach(b=>b.classList.toggle('on',b.dataset.tm===TKV.mode));
-  const it=tkItem(TKV.item);const draw=TKV.mode==='draw'||TKV.mode==='measure'||TKV.mode==='scale';
+  if(!TKV)return;$$('#tkv [data-tm]').forEach(b=>{b.classList.toggle('on',b.dataset.tm===TKV.mode);if(b.dataset.tm==='draw'){b.classList.toggle('rec',tkvRec());b.setAttribute('aria-pressed',String(tkvRec()))}});
+  const it=tkItem(TKV.item);const draw=tkvRec()||TKV.mode==='measure'||TKV.mode==='scale';
   const dn=$('#tkDone');if(dn)dn.style.display=draw&&(!it||it.unit!=='EA'||TKV.mode!=='draw')?'':'none';
   const un=$('#tkUndo');if(un)un.disabled=!TKV.draft.length;
   const sn=$('#tkSnap');if(sn)sn.textContent='Snap: '+(TKV.snap?'on':'off');
   const wm=$('#tkWm');if(wm){wm.textContent='Lines '+(TKV.wmul||1)+'x';wm.title='Screen only: draws every line '+(TKV.wmul||1)+' times its real width so thin lines are easier to see. Each item\'s real width is set on the item (tap the item, Line width).'}
   const ob=$('#tkOrtho');if(ob){ob.classList.toggle('on',!!TKV.ortho);ob.setAttribute('aria-pressed',String(!!TKV.ortho))}
-  if(TKV.stage){const cs=tkdrGet().cur;TKV.stage.classList.toggle('tkxh',draw&&cs!=='arrow');TKV.stage.classList.toggle('tkar',draw&&cs==='arrow');TKV.stage.dataset.m=TKV.gpick?'gpick':TKV.mode;if(TKV.mode!=='select'&&TKV.mode!=='pan')TKV.stage.dataset.h=''}
+  if(TKV.stage){const cs=tkdrGet().cur;TKV.stage.classList.toggle('tkxh',draw&&cs!=='arrow');TKV.stage.classList.toggle('tkar',draw&&cs==='arrow');TKV.stage.dataset.m=TKV.gpick?'gpick':tkvEM();if(TKV.mode!=='select'&&TKV.mode!=='pan')TKV.stage.dataset.h=''}
   $$('#tkv [data-lm]').forEach(b=>b.classList.toggle('on',TKV.mode==='draw'&&!!it&&b.dataset.lm===(it.unit==='EA'?'count':it.fr||it.unit==='SF'?'area':TKV.lm==='seg'?'seg':'run')));
   {const ls=$('#tkLay');if(ls){const on=TKV.mode==='draw'&&!!it&&(!!it.fr||it.unit==='SF');ls.hidden=!on;ls.value=it&&it.fr?tkLayPre(it.fr):'';ls.classList.toggle('on',!!(it&&it.fr));if(on&&!lsGet('acv.tipSeen.takeoffLayout')){clearTimeout(TKV.tipT);TKV.tipT=setTimeout(()=>{if(tkTipOk()&&!$('#tkLay').hidden)tipsFor('takeoffLayout')},1500)}}}
   tkScBan();const h=$('#tkHint');if(!h||!TKV.W)return;
-  h.textContent=TKV.mode==='draw'&&TKV.cont?'Extending the line: click each next corner · ✓ Finish, double-click or Enter saves it (Ctrl+Z takes the added corners back) · Esc cancels (the line stays as it was)':
+  h.textContent=TKV.mode==='draw'&&TKV.arm?(it?'Take off is loaded with '+it.code+' · nothing is drawn yet · press ✏ Take off (or the item\'s dot) to start recording · click a mark to select it · Drag to move · wheel or pinch to zoom':'Pick a takeoff item on the right'):TKV.mode==='draw'&&TKV.cont?'Extending the line: click each next corner · ✓ Finish, double-click or Enter saves it (Ctrl+Z takes the added corners back) · Esc cancels (the line stays as it was)':
     TKV.mode==='draw'?(it?(it.fr?(TKV.dNext||TKV.dDraft?'Opening: click its corners inside a layout area (or drag a rectangle) · ✓ Finish':'Layout ('+TK_LAY_NAME[tkLayPre(it.fr)]+'): click the area\'s corners (click the first one or ✓ Finish to close) or drag a rectangle · Alt+drag = opening · right-click a layout area to turn the '+TK_LAY_RUN[tkLayPre(it.fr)]+' or edit'):it.unit==='LF'?(TKV.lm==='seg'?'Segments: click both ends of each wall piece · right-click for more · drag to move':'Click each corner along the wall · double-click or ✓ Finish to end the linear · Shift = level/plumb · right-click for more · drag to move'):it.unit==='SF'?(TKV.dNext?'Deduct: click the corners of the cut-out (or drag a rectangle) · ✓ Finish':'Area: click the corners (click the first one or ✓ Finish to close) or drag a rectangle · Alt+drag/click = deduct · space+drag to move'):'Click each item to count it · drag to move'):'Pick a takeoff item on the right'):
     TKV.mode==='pan'?'Drag to move · wheel or pinch to zoom · click a mark to select it, then drag its points to reshape (Shift = connected points too)':TKV.mode==='select'?'Click a mark to select it · drag its points to reshape (Shift-drag = connected ends too) · double-click the middle of a side = arc · shift-click to pick several · right-click for more':TKV.mode==='scale'?'Click both ends of a dimension you know (they snap to line ends) · Shift = level/plumb':'Click points to measure (not saved) · ✓ Finish · Shift = level/plumb';
   h.style.display='block';
@@ -6682,7 +6700,7 @@ function tkpBindList(el,c,act,redraw){
 }
 function tkvSide(){
   tkvViewInit();tkTabsRender();const el=$('#tkSide');if(!el||!TK||!TKV)return;
-  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,hl:TKV.hl,hide:TKV.hide,draw:TKV.mode==='draw',pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);if($('#tkMenuB'))tkRenderBody();
+  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,hl:TKV.hl,hide:TKV.hide,draw:tkvRec(),pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);if($('#tkMenuB'))tkRenderBody();
   tkpPush();
 }
 /* panel actions in the plan window (from the docked panel or the pop-out) */
@@ -6691,15 +6709,15 @@ function tkpDo(a){
   if(a.t==='pop'){tkpPop();return}
   if(a.t==='undo'){tkHistStep(false);return}
   if(a.t==='by'){if(TKV)tkvSide();return}
-  if(a.t==='new'){tkItemForm(null).then(n=>{if(n&&TKV){TKV.item=n.id;tkvMode('draw');tkvSide()}});return}
+  if(a.t==='new'){tkItemForm(null).then(n=>{if(n&&TKV){tkvArmItem(n.id);tkvPaint();tkvSide()}});return}
   if(a.t==='edit'){if(it)tkItemMenu(it);return}
   if(a.t==='editf'){if(it){if(it.fr)tkFrameForm(it);else tkItemForm(it)}return}
   if(a.t==='color'){if(it&&/^#[0-9a-f]{6}$/i.test(a.c||'')&&it.color!==a.c){tkDo({t:'item',v:{id:it.id,color:a.c.toLowerCase()}});if(TKV)tkvPaint();else if(S.tab==='takeoff')tkRenderBody();tkpPush()}return}
   /* recording dot: arm this item on the sheet you're on; never switches sheets (only opens one when none is open) */
   if(a.t==='dip'){if(!it)return;const sid=(TKV&&TKV.id)||a.sheet||(tkItemSheets(it.id)[0]||{}).id||(tkSheets()[0]||{}).id;const s=sid&&tkSheets().find(x=>x.id===sid);if(!s)return;
-    if(!TKV||!TKV.id){TKV={item:it.id,hl:TKV&&TKV.hl||null,mode:'draw'};tkOpen(s.id);return}
-    if(TKV.mode==='draw'&&TKV.item===it.id&&s.id===TKV.id){if(TKV.draft.length)tkvFinish();tkvMode('pan');return}/* red dot clicked again = stop taking off (green) */
-    if(TKV.draft.length)tkvFinish();TKV.item=it.id;tkvUseItem(it.id);if(s.id!==TKV.id){TKV.mode='draw';tkGo(s);return}tkvMode('draw');return}
+    if(!TKV||!TKV.id){TKV={item:it.id,hl:TKV&&TKV.hl||null,mode:'draw',arm:false};tkOpen(s.id);return}
+    if(tkvRec()&&TKV.item===it.id&&s.id===TKV.id){if(TKV.draft.length)tkvFinish();tkvMode('pan');return}/* red dot clicked again = stop taking off (green) */
+    if(TKV.draft.length)tkvFinish();TKV.item=it.id;tkvUseItem(it.id);if(s.id!==TKV.id){TKV.mode='draw';TKV.arm=false;tkGo(s);return}tkvMode('draw');return}
   if(a.t==='blay'){if(it&&TK_LAY_NAME[a.pre])tkBulkLay(it.id,a.pre);return}
   if(a.t==='open'){const s=tkSheets().find(x=>x.id===a.sid);if(!s)return;if(TKV&&TKV.id)tkGo(s);else{TKV=null;tkOpen(s.id)}return}
   if(!TKV){if(a.t==='pick'&&it){if(a.sheet&&tkSheets().some(s=>s.id===a.sheet)){TKV={item:it.id,hl:it.id};tkOpen(a.sheet)}else tkShowItem(it.id)}return}
@@ -6710,8 +6728,8 @@ function tkpDo(a){
     TKV.hide=tkHideBulk(TKV.hide,ids,!!a.on);if(a.keep)TKV.hide=tkHideBulk(TKV.hide,a.keep,true);tkHideSave();tkvSide();tkvPaint();return}
   if(a.t==='eye'){if(a.solo){const all=(TK.data.items||[]).map(x=>x.id),only=all.every(id=>id===a.id||TKV.hide[id])&&!TKV.hide[a.id];TKV.hide={};if(!only)all.forEach(id=>{if(id!==a.id)TKV.hide[id]=true})}else TKV.hide[a.id]=!TKV.hide[a.id];tkHideSave();tkvSide();tkvPaint();return}
   if(a.t==='pick'&&it){if(TKV.draft.length)tkvFinish();
-    if(a.sheet&&a.sheet!==TKV.id){const s=TKV.list.find(x=>x.id===a.sheet)||tkSheets().find(x=>x.id===a.sheet);if(!s)return;TKV.item=it.id;TKV.hl=it.id;tkvUseItem(it.id);tkGo(s);return}
-    TKV.hl=a.on?it.id:TKV.hl===it.id&&TKV.item===it.id?null:it.id;tkvUseItem(it.id);if(TKV.mode!=='draw')TKV.mode='draw';tkvPaint()}
+    if(a.sheet&&a.sheet!==TKV.id){const s=TKV.list.find(x=>x.id===a.sheet)||tkSheets().find(x=>x.id===a.sheet);if(!s)return;TKV.hl=it.id;tkvArmItem(it.id);tkGo(s);return}
+    TKV.hl=a.on?it.id:TKV.hl===it.id&&TKV.item===it.id?null:it.id;tkvArmItem(it.id);tkvPaint()}
 }
 /* ---- pop-out: the panel in its own window (?tkpanel=<job>), kept in step over BroadcastChannel('acv-tk-'+job) ---- */
 let TKP=null;/* plan window side: {job,ch,win,live,sent,sentSh,poll} */
@@ -6729,7 +6747,7 @@ function tkpLive(on){if(!TKP||TKP.live===on)return;TKP.live=on;if(!on){clearInte
 const tkpPopped=()=>!!(TKP&&TKP.live&&TK&&TKP.job===TK.job);
 /* the plan window tells the pop-out what it shows: sheet, active item, highlight, hidden items, and the takeoff data when it changed */
 function tkpState(full){const T=TKP;if(!T||!TK||TK.job!==T.job)return;const sh=tkSheets();
-  const m={t:'state',sid:TKV&&TKV.id||null,item:TKV&&TKV.item||null,draw:!!(TKV&&TKV.mode==='draw'),hl:TKV&&TKV.hl||null,hide:TKV&&TKV.hide&&TKV.hj===(TK&&TK.job)?TKV.hide:tkHideGet(TK&&TK.job),hj:TK&&TK.job,rev:TK.rev,u:(tkHistTop(false)||{}).label||null,job:S.job&&S.job.name||'',tabs:TKT&&TKT.job===TK.job?TKT.ids.slice():null};
+  const m={t:'state',sid:TKV&&TKV.id||null,item:TKV&&TKV.item||null,draw:!!(TKV&&tkvRec()),hl:TKV&&TKV.hl||null,hide:TKV&&TKV.hide&&TKV.hj===(TK&&TK.job)?TKV.hide:tkHideGet(TK&&TK.job),hj:TK&&TK.job,rev:TK.rev,u:(tkHistTop(false)||{}).label||null,job:S.job&&S.job.name||'',tabs:TKT&&TKT.job===TK.job?TKT.ids.slice():null};
   if(full||T.sent!==TK.data){m.data=TK.data;T.sent=TK.data}if(full||T.sentSh!==sh){m.sheets=sh;T.sentSh=sh}
   try{T.ch.postMessage(m)}catch(e){}}
 function tkpPush(){if(TK)tkpChan(TK.job);if(TKP)debounce('tkp',()=>tkpState(),40)}
@@ -6931,7 +6949,7 @@ function tkvSnapPt(p,skip){
 }
 /* modifier keys while drawing: Shift = ortho, Ctrl/⌘ (Alt too, except in Area where Alt = deduct) = no snapping */
 function tkvMods(e){const area=TKV.mode==='draw'&&tkPolyIt(tkItem(TKV.item));TKV.mods={shift:!!e.shiftKey,off:!!(e.ctrlKey||e.metaKey||(e.altKey&&!area))}}
-function tkvDrawing(){return !!TKV&&(TKV.mode==='draw'||TKV.mode==='measure'||TKV.mode==='scale')}
+function tkvDrawing(){return !!TKV&&(tkvRec()||TKV.mode==='measure'||TKV.mode==='scale')}
 /* the pointer is over the sheet (TKV.aim, screen px in the stage): snap the point it would place, then redraw the live layer and overlay */
 function tkvHover(){
   if(!TKV||!TKV.W)return;const A=TKV.aim;
@@ -7007,9 +7025,9 @@ function tkvBind(){
     TKV.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});tkvMods(e);
     if(TKV.pts.size===2){const [a,b]=[...TKV.pts.values()];TKV.g={type:'pinch',d0:Math.max(1,dist(a,b)),c0:mid(a,b),t0:Object.assign({},TKV.t)};clearTimeout(TKV.aimT);TKV.magOn=false;TKV.aim=null;if(TKV.box||TKV.drag){TKV.box=null;TKV.drag=null;tkvPaint(true)}else tkvOverlay()}
     else if(TKV.pts.size===1){const it=tkItem(TKV.item),btn=TKV.space?1:e.ctrlKey&&tkMac()?2:e.button,sm=TKV.mode==='select'&&!TKV.space&&e.button===0;
-      const hm=(TKV.mode==='select'||TKV.mode==='pan')&&!TKV.space&&e.button===0,cs=hm&&TKV.sel?tkvShape(TKV.sel):null,ci=cs&&cs.k!=='count'&&cs.sheet===TKV.id?tkvNearCorner(cs,tkvImg(e.clientX,e.clientY),12):-1,ai=cs&&ci<0&&cs.k!=='count'&&cs.sheet===TKV.id?tkvNearArcMid(cs,tkvImg(e.clientX,e.clientY),12):-1;
+      const hm=(tkvEM()==='select'||tkvEM()==='pan')&&!TKV.space&&e.button===0,cs=hm&&TKV.sel?tkvShape(TKV.sel):null,ci=cs&&cs.k!=='count'&&cs.sheet===TKV.id?tkvNearCorner(cs,tkvImg(e.clientX,e.clientY),12):-1,ai=cs&&ci<0&&cs.k!=='count'&&cs.sheet===TKV.id?tkvNearArcMid(cs,tkvImg(e.clientX,e.clientY),12):-1;
       TKV.g={type:'pan',sx:e.clientX,sy:e.clientY,t0:Object.assign({},TKV.t),moved:false,time:Date.now(),btn,alt:e.altKey,shift:e.shiftKey,
-      rect:!TKV.space&&e.button===0&&!e.ctrlKey&&TKV.mode==='draw'&&tkPolyIt(it)&&!TKV.draft.length&&!!tkScaleOf(TKV.id),
+      rect:!TKV.space&&e.button===0&&!e.ctrlKey&&tkvRec()&&tkPolyIt(it)&&!TKV.draft.length&&!!tkScaleOf(TKV.id),
       arcm:ai>=0?{id:cs.id,seg:ai,arc:cs.arc.map(a=>a&&a.slice())}:null,corner:ci>=0?{id:cs.id,i:ci,p0:(cs.p||[]).slice(),sh:!!e.shiftKey,link:e.shiftKey?tkCoincident(TK.data.shapes,TKV.id,cs.id,ci,2e-4,TKV.hide).slice(1).map(t=>({id:t.id,i:t.i,p0:(tkvShape(t.id).p||[]).slice()})):[]}:null,box:sm&&ci<0&&ai<0&&(e.shiftKey||e.metaKey||e.ctrlKey||e.altKey||!!TKV.boxNext||!!TKV.lassoNext),lasso:sm&&ci<0&&ai<0&&(e.altKey||!!TKV.lassoNext)};
       if(sm&&ci<0&&ai<0&&!TKV.g.box){const hid=tkvHit(tkvImg(e.clientX,e.clientY)),ids=tkvSelIds();if(hid&&ids.includes(hid)){const m0={};ids.forEach(id=>{const x=tkvShape(id);if(x)m0[id]={p:(x.p||[]).slice(),o:x.o?x.o.map(q=>q.slice()):null,org:Array.isArray(x.org)?x.org.slice():null,arc:Array.isArray(x.arc)?x.arc.map(a=>a&&a.slice()):null}});TKV.g.mv={m0,a:tkvImg(e.clientX,e.clientY)}}}
       TKV.boxNext=false;TKV.lassoNext=false;
@@ -7057,7 +7075,7 @@ function tkvBind(){
   st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
   st.addEventListener('dblclick',e=>{e.preventDefault();if(!TKV)return;if(TKV.draft.length&&TKV.mode!=='select'){tkvFinish();return}
     /* double-click a mark (Select or Move) = edit its item */
-    if(!TKV.draft.length&&(TKV.mode==='select'||TKV.mode==='pan')&&Date.now()-(TKV.cornerAt||0)>600){const h=tkvHit(tkvImg(e.clientX,e.clientY)),s=h&&tkvShape(h),it=s&&tkItem(s.item);if(it){if(it.fr)tkFrameForm(it);else tkItemForm(it)}}});
+    if(!TKV.draft.length&&(tkvEM()==='select'||tkvEM()==='pan')&&Date.now()-(TKV.cornerAt||0)>600){const h=tkvHit(tkvImg(e.clientX,e.clientY)),s=h&&tkvShape(h),it=s&&tkItem(s.item);if(it){if(it.fr)tkFrameForm(it);else tkItemForm(it)}}});
   /* mouse right button: a quick click opens the menu; a right-drag pans and opens no menu (the menu waits for the release where the browser fires contextmenu on press) */
   st.addEventListener('pointerdown',e=>{if(!TKV)return;if(e.pointerType==='mouse'&&(e.button===2||(e.button===0&&e.ctrlKey&&tkMac())))TKV.rc={x:e.clientX,y:e.clientY,id:e.pointerId,down:true,moved:false,pend:null,at:Date.now()};else if(e.pointerType!=='mouse')TKV.rc=null});
   st.addEventListener('pointermove',e=>{const r=TKV&&TKV.rc;if(r&&r.down&&e.pointerId===r.id&&!r.moved&&Math.hypot(e.clientX-r.x,e.clientY-r.y)>5){r.moved=true;r.pend=null}});
@@ -7070,7 +7088,7 @@ function tkvBind(){
   /* cursors (CSS from data-m / data-h / data-g): hover in select mode (rAF-throttled) and the gesture under way */
   st.addEventListener('pointermove',e=>{if(!TKV||!TKV.W)return;const g=TKV.g;
     if(TKV.pts.has(e.pointerId)){st.dataset.g=!g?'':g.type==='box'?'box':g.type==='corner'||g.type==='arcm'?'corner':g.type==='move'||(g.type==='pan'&&g.moved)?'grab':'';return}
-    if(e.pointerType==='touch'||(TKV.mode!=='select'&&TKV.mode!=='pan')||TKV.gpick||TKV.hovF)return;const cx=e.clientX,cy=e.clientY;
+    if(e.pointerType==='touch'||(tkvEM()!=='select'&&tkvEM()!=='pan')||TKV.gpick||TKV.hovF)return;const cx=e.clientX,cy=e.clientY;
     TKV.hovF=requestAnimationFrame(()=>{if(!TKV)return;TKV.hovF=0;const p=tkvImg(cx,cy),cs=TKV.sel&&tkvShape(TKV.sel);let h='';
       if(cs&&cs.k!=='count'&&(tkvNearCorner(cs,p,12)>=0||tkvNearArcMid(cs,p,12)>=0))h='corner';else if(TKV.mode==='select'){const id=tkvHit(p);if(id)h=tkvSelIds().includes(id)?'sel':'mark'}
       if(st.dataset.h!==h)st.dataset.h=h})});
@@ -7117,11 +7135,11 @@ function tkvGridNudge(s,dx,dy){
   tkDo({t:'shape',v:{id:s.id,org:[r6((o[0]+dx/12)/r.kx),r6((o[1]+dy/12)/r.ky)]}});tkvPaint();
 }
 function tkvTap(cx,cy,alt,shift){
-  const p0=tkvImg(cx,cy);if(p0.x<0||p0.y<0||p0.x>TKV.W||p0.y>TKV.H)return;
+  const M=tkvEM(),p0=tkvImg(cx,cy);if(p0.x<0||p0.y<0||p0.x>TKV.W||p0.y>TKV.H)return;
   if(TKV.gpick){tkvGridPick(p0);return}
-  if(TKV.mode==='pan'){/* Move: a plain click on a mark selects and highlights it (nothing is drawn); a click on empty plan changes nothing */
+  if(M==='pan'){/* Move: a plain click on a mark selects and highlights it (nothing is drawn); a click on empty plan changes nothing */
     if(TKV.draft.length)return;const h=tkvHit(p0);if(h&&!(shift?false:tkvSelIds().length===1&&TKV.sel===h)){if(shift){const l=tkvSelIds().slice(),i=l.indexOf(h);if(i>=0)l.splice(i,1);else l.push(h);TKV.msel=l;TKV.sel=l.length===1?l[0]:null}else{TKV.sel=h;TKV.msel=[h]}tkvPaint()}return}
-  if(TKV.mode==='select'){tkvSelTap(p0,shift);return}
+  if(M==='select'){tkvSelTap(p0,shift);return}
   const it=tkItem(TKV.item);
   if(TKV.mode==='draw'){
     if(tkvEndTap(p0))return;
@@ -7219,7 +7237,7 @@ function tkvContinue(id,p0,which){
   const s=tkvShape(id);if(!s||s.k!=='line'||!tkItem(s.item))return;if(TKV.draft.length)tkvFinish();
   const W=TKV.W,H=TKV.H,q=s.p||[],n=Math.floor(q.length/2),pts=[];for(let i=0;i<n;i++)pts.push({x:q[2*i]*W,y:q[2*i+1]*H});if(n<2)return;
   const rev=which?which==='start':!!(p0&&Math.hypot(pts[0].x-p0.x,pts[0].y-p0.y)<Math.hypot(pts[n-1].x-p0.x,pts[n-1].y-p0.y));if(rev)pts.reverse();
-  TKV.mode='draw';TKV.contSel=TKV.sel===id||tkvSelIds().includes(id);TKV.sel=null;TKV.msel=[];tkvUseItem(s.item);TKV.cont=id;TKV.contN=n;TKV.contRev=rev;TKV.draft=pts;TKV.cur=null;tkvPaint();
+  TKV.mode='draw';TKV.arm=false;TKV.contSel=TKV.sel===id||tkvSelIds().includes(id);TKV.sel=null;TKV.msel=[];tkvUseItem(s.item);TKV.cont=id;TKV.contN=n;TKV.contRev=rev;TKV.draft=pts;TKV.cur=null;tkvPaint();
 }
 /* a left click in Take off on an end handle of the selected line picks it back up (Extend line); true when it did */
 function tkvEndTap(p0){
@@ -7263,7 +7281,7 @@ function tkvUndoPt(){if(!TKV||!TKV.draft.length||(TKV.cont&&TKV.draft.length<=TK
 function tkCtxClose(){const m=$('#tkCtx');if(m)m.remove();document.removeEventListener('pointerdown',tkCtxOut,true)}
 function tkCtxOut(e){const m=$('#tkCtx');if(!m||m.contains(e.target))return;if(TKV&&TKV.stage&&TKV.stage.contains(e.target))TKV.skipTap=true;tkCtxClose()}
 function tkCtx(cx,cy,sub){
-  if(!TKV||!TKV.W)return;tkCtxClose();TKV.ctxAt=Date.now();const p0=tkvImg(cx,cy),it=tkItem(TKV.item),dr=TKV.draft.length,draw=TKV.mode==='draw',sel=TKV.mode==='select'||TKV.mode==='pan';
+  if(!TKV||!TKV.W)return;tkCtxClose();TKV.ctxAt=Date.now();const p0=tkvImg(cx,cy),it=tkItem(TKV.item),dr=TKV.draft.length,draw=tkvRec(),sel=tkvEM()==='select'||tkvEM()==='pan';
   const hit=tkvHit(p0),hs=tkvShape(hit),hit_it=hs&&tkItem(hs.item),last=TKV.mine.slice().reverse().find(id=>TK.data.shapes.some(s=>s.id===id&&s.sheet===TKV.id));
   /* right-click on a mark selects it (same look as a left-click select) unless it is already part of the selection */
   if(!sub&&hit&&hs&&!dr&&!TKV.gpick&&!tkvSelIds().includes(hit)){TKV.sel=hit;TKV.msel=[hit];tkvPaint()}
@@ -7279,7 +7297,7 @@ function tkCtx(cx,cy,sub){
     {const U=undoCtx();A.push('<button data-c="hundo"'+(U?'':' disabled')+'><span>↶ Undo'+(U?': '+esc(U.label):'')+'</span><span class="kb">'+C+'Z</span></button>');sep()}
     if(TKV.gpick){add('gdone','✓ Done (keep the current direction)',!!TKV.gpick.a,'Esc');add('gcan','Cancel start grid',!TKV.gpick.a,'Esc');sep()}
     if(hs&&hit_it&&!dr)A.push('<div class="tkctxh tkctxi"><span class="sw" style="background:'+esc(hit_it.color)+'"></span><span>'+esc(hit_it.code)+' · '+esc(tkvQtyText(hs))+(hs.k==='line'&&+hs.h>0?' · @'+esc(tkFtIn(+hs.h)):'')+(hs.note?' · “'+esc(hs.note)+'”':'')+'</span></div>');
-    add('stop','■ Stop',TKV.mode==='draw'||TKV.mode==='measure'||TKV.mode==='scale'||dr>0||!!TKV.gpick,'Esc');
+    add('stop','■ Stop',tkvRec()||TKV.mode==='measure'||TKV.mode==='scale'||dr>0||!!TKV.gpick,'Esc');
     add('undo','↶ Undo last point',dr>(TKV.cont?TKV.contN:0),'Backspace');
     add('fin','Finish line (keep it)',dr>=2&&(!draw||!it||(it.unit==='LF'&&!it.fr)),'Enter');
     add('close','Close area',draw&&tkPolyIt(it)&&dr>=3,'Enter');
@@ -7347,7 +7365,7 @@ function tkCtx(cx,cy,sub){
     if(sub==='count'){tkvCountAt(id,p0);return}
     if(sub==='mark'){if(hit)tkDo({t:'shape',v:{id:hit,item:id}});tkvPaint();return}
     if(sub==='run'){tkvUseItem(id);tkvPaint();return}
-    if(TKV.draft.length&&TKV.mode==='draw')tkvFinish();tkvUseItem(id);TKV.mode='draw';tkvPaint()});
+    tkvArmItem(id);tkvPaint()});
   $$('[data-c]',m).forEach(b=>b.onclick=()=>{const c=b.dataset.c;
     const subs={items:'items',runit:'run',mitem:'mark',lay:'lay'};if(subs[c]||(c==='count'&&eas.length>1)){tkCtx(cx,cy,subs[c]||'count');return}
     if(c==='back'){tkCtx(cx,cy);return}
