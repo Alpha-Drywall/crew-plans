@@ -44,6 +44,9 @@ insert into public.admins values ('o1', 'Ken', '00000000-0000-4000-8000-00000000
 -- Turn in for (a foreman enters a receipt for a crew member): the new columns and the stricter own-row policies; loaded twice to prove it re-runs
 \ir ../../docs/expenses-on-behalf.sql
 \ir ../../docs/expenses-on-behalf.sql
+-- optional Cost code on a receipt; loaded twice to prove it re-runs
+\ir ../../docs/expenses-cost-code.sql
+\ir ../../docs/expenses-cost-code.sql
 insert into public.jobs (id, name, stage, bid_notes) values ('11111111-1111-4111-8111-111111111111', '330 - U OF U OR5', 'job', '[{"text":"Night work only"}]'),
   ('22222222-2222-4222-8222-222222222222', 'Spare job', 'job', null);
 insert into public.sheets (id, job_id, name, sort) values ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'A101', 1);
@@ -90,6 +93,10 @@ select public.chk('app: cannot enter an expense as someone else''s login', $q$in
 select public.chk('app: a payee needs entered_by', $q$insert into public.expenses (date, amount, vendor, category, user_name, payee_name) values ('2026-11-28', 20, 'Maverik', 'Gas', 'Mike', 'Mike')$q$, 'blocked');
 select public.chk('app: change the entered-for expense', $q$update public.expenses set note = 'fuel', payee_name = 'Dan', user_name = 'Dan' where payee_name = 'Mike'$q$, 'ok');
 select public.chk('app: cannot switch entered_by to another login', $q$update public.expenses set entered_by = '00000000-0000-4000-8000-00000000000b' where payee_name = 'Dan'$q$, 'blocked');
+select public.chk('app: expense with a cost code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '142')$q$, 'ok');
+select public.chk('app: change the cost code', $q$update public.expenses set cost_code = '112' where cost_code = '142'$q$, 'ok');
+select public.chk('app: clear the cost code', $q$update public.expenses set cost_code = null where cost_code = '112'$q$, 'ok');
+select public.chk('app: only a listed cost code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '999')$q$, 'blocked');
 select public.chk('app: turn an entered-for expense back into my own', $q$update public.expenses set payee_name = null, entered_by = null, entered_by_name = null where payee_name = 'Dan'$q$, 'ok');
 select public.chk('app: delete pin', $q$delete from public.pins where text = 'x'$q$, 'ok');
 select public.chk('app: delete job', $q$delete from public.jobs where id = '22222222-2222-4222-8222-222222222222'$q$, 'ok');
