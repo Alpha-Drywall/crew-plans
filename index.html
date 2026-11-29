@@ -81,7 +81,10 @@ button{cursor:pointer}
 .tcwx{position:static;flex:none;width:36px;height:36px;background:none;color:var(--muted);border:0;font-size:16px}
 .tcrate{min-height:44px;display:flex;align-items:center;font-weight:700}
 .tcpick{display:flex;flex-wrap:wrap;gap:8px;max-height:45vh;overflow:auto}
-.fvpill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:900;background:#6a1b9a;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.fvpill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:900;background:#6a1b9a;color:#fff;border:0;border-radius:18px;padding:10px 16px;font-weight:700;font-size:14px;line-height:1.25;text-align:center;white-space:normal;max-width:calc(100vw - 24px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.trow{display:flex;align-items:center;gap:12px}.tsw{display:flex;align-items:center;gap:8px;min-width:84px;height:44px;border-radius:22px;border:0;padding:4px 12px 4px 4px;background:#9aa3af;color:#fff;font-weight:700;font-size:14px;cursor:pointer;flex-direction:row}.tsw .tk{width:36px;height:36px;border-radius:50%;background:#fff;flex:0 0 auto;box-shadow:0 1px 3px rgba(0,0,0,.3)}.tsw.on{background:#2e7d32;flex-direction:row-reverse;padding:4px 4px 4px 12px}.tseg{display:grid;grid-template-columns:1fr 1fr;margin-top:6px;border:2px solid #1f2937;border-radius:12px;overflow:hidden}.tseg button{min-height:44px;border:0;background:#fff;font:inherit;font-weight:600;cursor:pointer;color:#1f2937}.tseg button.on{background:#1f2937;color:#fff}.tseg button.on::before{content:'\2713 '}
+.msec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 -2px;padding-top:8px;border-top:1px solid #e5e7eb}.msec:first-child{margin-top:0;padding-top:0;border-top:0}.mnote{margin:-4px 2px 0;font-size:13px;color:var(--muted);line-height:1.35}
+.vacard{border:1px solid #d6dae1;border-radius:12px;padding:10px 12px;display:grid;gap:6px;text-align:left}.vacard b{font-size:15px}.vacard .vabtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}button.vacard{background:#fff;font:inherit;color:inherit;cursor:pointer;width:100%}
 .dropon{outline:3px dashed var(--accent);outline-offset:-6px;background:#fff8e6}
 .tipov{position:fixed;inset:0;z-index:980}
 .tiphole{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);border:2px solid var(--accent);pointer-events:none;transition:all .15s}
@@ -1783,7 +1786,9 @@ async function msPanel(){
   const t=$('[data-t]',b);if(t)t.onclick=async()=>{t.disabled=true;t.textContent='Working…';try{const {data,error}=await sb.functions.invoke('crew-sync',{body:{action:'timecards'}});let msg='';if(error){try{const j=await error.context.json();msg=j.error}catch(e){msg=error.message}}else{const r2=await sb.functions.invoke('crew-sync',{body:{action:'reports'}});msg='Time cards: '+JSON.stringify(data.timecards||{})+(r2.data?' · Reports: '+JSON.stringify(r2.data.reports||{}):'')}modal('<h2>Test result</h2><pre style="white-space:pre-wrap;font-size:12px">'+esc(msg)+'</pre><div class="mbtns"><button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>')}catch(e){toast(errMsg(e))}t.disabled=false;t.textContent='Test now (file waiting time cards and reports)'};
   const d=$('[data-d]',b);if(d)d.onclick=async()=>{if(!await confirmBox('Disconnect Microsoft? Time cards and daily reports will stop copying to Shared Documents until someone connects again.','Disconnect'))return;await sb.functions.invoke('crew-sync',{body:{action:'ms_disconnect'}});m.close();toast('Disconnected.')};
 }
-function fieldPill(){if(document.getElementById('fvPill'))return;const b=document.createElement('button');b.id='fvPill';b.className='fvpill';b.textContent=(S.viewAs==='viewer'?'View-only view':'Field view')+' · back to office';if(S.viewAs==='viewer')b.style.background='#00695c';b.onclick=()=>setViewAs('office');document.body.appendChild(b)}
+/* menu/pill wording: English or Spanish (same language as Tips) */
+function vl(en,es){let e=false;try{e=tipLang()==='es'}catch(x){e=/^es/i.test(navigator.language||'')}return e?es:en}
+function fieldPill(){if(document.getElementById('fvPill'))return;const b=document.createElement('button');b.id='fvPill';b.className='fvpill';b.textContent=(S.viewAs==='viewer'?vl('View-only view','Vista solo lectura'):vl('Field view','Vista de campo'))+' · '+vl('Back to office','Volver a oficina');if(S.viewAs==='viewer')b.style.background='#00695c';b.onclick=()=>setViewAs('office');document.body.appendChild(b)}
 async function setViewAs(v,u){if(lsGet('acv.viewAs')==='person'){let o=null;try{o=JSON.parse(lsGet('acv.viewAsUser')||'null')}catch(e){}if(o&&o.practice)await prClear()}
   lsSet('acv.viewAsUser',v==='person'&&u?JSON.stringify(u):null);lsSet('acv.viewAs',v==='field'||v==='viewer'||v==='person'?v:null);if(!S.asUser){try{tcFlush()}catch(e){}}location.reload()}
 /* view as a real person, or practice as Test Foreman / Test Viewer: the app runs as that user id (S.me) on the office login; S.asUser marks it and offlineFetch blocks writes */
@@ -1791,13 +1796,24 @@ function asUserStart(u){const pr=!!u.practice,role=u.role==='viewer'?'viewer':'f
   S.asUser={id:pr?PRACTICE_ID:String(u.id),name:pr?(role==='viewer'?'Test Viewer':'Test Foreman'):String(u.name||'Crew member').slice(0,60),role,practice:pr};
   S.me={id:S.asUser.id,is_anonymous:pr?role==='viewer':!!u.anon,email:'',user_metadata:{full_name:S.asUser.name,pw_set:true},app_metadata:{}};
   S.people[S.me.id]=S.asUser.name;S.isAdmin=false;S.realAdmin=false;if(pr)prLoad();asPill()}
-function asPill(){if(document.getElementById('fvPill'))return;const b=document.createElement('button');b.id='fvPill';b.className='fvpill';b.style.cssText='background:'+(isPractice()?'#b45309':'#334155')+';max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis';
-  b.textContent=isPractice()?'Practice mode — nothing is saved · Exit':'Viewing as '+S.asUser.name+' (read-only) · Exit';b.onclick=()=>isPractice()?asMenu():setViewAs('office');document.body.appendChild(b)}
+function asPill(){if(document.getElementById('fvPill'))return;const b=document.createElement('button');b.id='fvPill';b.className='fvpill';b.style.cssText='background:'+(isPractice()?'#b45309':'#334155');
+  b.textContent=isPractice()?vl('Practice mode','Modo de práctica')+' · '+S.asUser.name+' · '+vl('Exit','Salir'):vl('Viewing as ','Viendo como ')+S.asUser.name+vl(' (read-only)',' (solo lectura)')+' · '+vl('Back to office','Volver a oficina');b.onclick=()=>isPractice()?asMenu():setViewAs('office');document.body.appendChild(b)}
 function asMenu(){const pr=isPractice(),n=esc(S.asUser.name);
   const m=modal('<h2>'+(pr?'Practice mode':'Viewing as '+n)+'</h2><p class="muted">'+(pr?'You’re practicing as <b>'+n+'</b> ('+(S.asUser.role==='viewer'?'view-only crew':'foreman')+') on the real jobs. Time cards, daily reports, markups and pins you make stay in this browser only. Nothing goes to the database, the office, the GC or SharePoint. Exit clears it.':'You see what <b>'+n+'</b> sees: their jobs, their time card and their daily reports. It’s read-only. Nothing can be changed while you’re viewing as them.')+'</p><div style="display:grid;gap:10px;margin-top:12px">'+
     (pr?'<button class="btn" data-reset>Reset practice data</button>':'')+'<button class="btn primary" data-exit>Exit to office view</button><button class="btn" data-x>Close</button></div>');
   $('[data-x]',m).onclick=()=>m.close();$('[data-exit]',m).onclick=()=>{m.close();setViewAs('office')};
   const r=$('[data-reset]',m);if(r)r.onclick=async()=>{m.close();if(!await confirmBox('Clear your practice time cards, reports, markups and pins and start over?','Reset'))return;await prClear();location.reload()}}
+/* the one View as… entry: a specific person, practice mode, or a quick role preview */
+function viewAsMenu(){
+  const m=modal('<h2>'+vl('View as…','Ver como…')+'</h2><div style="display:grid;gap:10px">'+
+    '<button class="vacard" data-vp><b>'+vl('A specific person (read-only)','Una persona (solo lectura)')+'</b><span class="muted small">'+vl('See the app the way one foreman or crew member does. Nothing can be changed.','Mira la app como la ve un capataz o miembro del equipo. No se puede cambiar nada.')+'</span></button>'+
+    '<div class="vacard"><b>'+vl('Practice mode (sandbox you can edit)','Modo de práctica (puedes editar)')+'</b><span class="muted small">'+vl('Try time cards, reports and markups. They stay in this browser only; exiting clears them.','Prueba tarjetas de tiempo, reportes y marcas. Solo quedan en este navegador; al salir se borran.')+'</span><div class="vabtns"><button class="btn" data-prac="foreman">Test Foreman</button><button class="btn" data-prac="viewer">Test Viewer</button></div></div>'+
+    '<div class="vacard"><b>'+vl('Quick role preview','Vista rápida por rol')+'</b><span class="muted small">'+vl('Your own office login, showing the screens a foreman or a view-only crew member gets.','Tu cuenta de oficina, mostrando las pantallas de un capataz o de solo lectura.')+'</span><div class="vabtns"><button class="btn" data-vas="field">'+vl('Foreman screens','Pantallas de capataz')+'</button><button class="btn" data-vas="viewer">'+vl('View-only screens','Pantallas solo lectura')+'</button></div></div>'+
+    '<button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button></div>');
+  $('[data-x]',m).onclick=()=>m.close();
+  $('[data-vp]',m).onclick=()=>{m.close();viewAsPicker()};
+  $$('[data-prac]',m).forEach(b=>b.onclick=()=>{m.close();setViewAs('person',{practice:true,role:b.dataset.prac})});
+  $$('[data-vas]',m).forEach(b=>b.onclick=()=>{m.close();setViewAs(b.dataset.vas)})}
 /* people the office can view as: foreman logins, time card owners and job members (office users left out) */
 async function viewAsPicker(){
   const pb=progressBox('Loading people…');let fa=[],mem=[],cards=[];
@@ -2767,16 +2783,18 @@ function tipsFor(key){
   show();return true;
 }
 function tipsMenu(){
-  const es=tipLang()==='es';
-  const m=modal('<h2>'+(es?'Consejos':'Tips')+'</h2><div style="display:grid;gap:10px">'+
-    '<button class="btn" data-t>'+(tipsOn()?(es?'Consejos: activados (tocar para apagar)':'Tips: on (tap to turn off)'):(es?'Consejos: apagados (tocar para activar)':'Tips: off (tap to turn on)'))+'</button>'+
-    '<button class="btn" data-r>'+(es?'Volver a ver los consejos':'Show the tips again')+'</button>'+
-    '<button class="btn" data-l>'+(es?'Language: English':'Idioma: Español')+'</button>'+
+  const es=tipLang()==='es',on=tipsOn();
+  const m=modal('<h2>'+(es?'Consejos e idioma':'Tips & language')+'</h2><div style="display:grid;gap:12px">'+
+    '<div class="trow"><div class="grow"><b>'+(es?'Consejos':'Tips')+'</b><div class="mnote" style="margin:2px 0 0">'+(es?'Globos de ayuda en cada pantalla.':'Help bubbles on each screen.')+'</div></div>'+
+    '<button class="tsw'+(on?' on':'')+'" role="switch" aria-checked="'+on+'" data-t aria-label="'+(es?'Consejos':'Tips')+'"><span class="tk"></span><span class="tl">'+(on?(es?'Sí':'On'):(es?'No':'Off'))+'</span></button></div>'+
+    '<div><b>'+(es?'Idioma':'Language')+'</b><div class="tseg" role="group" aria-label="'+(es?'Idioma':'Language')+'"><button data-lg="en" aria-pressed="'+!es+'" class="'+(es?'':'on')+'">English</button><button data-lg="es" aria-pressed="'+es+'" class="'+(es?'on':'')+'">Español</button></div>'+
+    '<div class="mnote" style="margin:6px 0 0">'+(es?'Idioma de los consejos y de algunas etiquetas (títulos del menú, medición de planos). El resto de la app sigue en inglés.':'Language for the tips and some labels (menu headings, takeoff). The rest of the app stays in English.')+'</div></div>'+
+    '<div><button class="btn" data-r style="width:100%">'+(es?'Volver a ver los consejos':'Show the tips again')+'</button><div class="mnote" style="margin:6px 0 0">'+(es?'Enciende los consejos y los muestra otra vez en esta pantalla.':'Turns tips on and plays them again for this screen.')+'</div></div>'+
     '<button class="btn" data-x>'+(es?'Cerrar':'Close')+'</button></div>');
   $('[data-x]',m).onclick=()=>m.close();
   $('[data-t]',m).onclick=()=>{lsSet('acv.tips',tipsOn()?'0':'1');m.close();toast(tipsOn()?(es?'Consejos activados.':'Tips on.'):(es?'Consejos apagados.':'Tips off.'))};
   $('[data-r]',m).onclick=()=>{Object.keys(TIPS).forEach(k=>lsSet('acv.tipSeen.'+k,null));lsSet('acv.tips','1');m.close();setTimeout(()=>{tipsFor(tipsKeyNow());tipsExtras()},300)};
-  $('[data-l]',m).onclick=()=>{lsSet('acv.lang',es?'en':'es');m.close();tipsMenu()};
+  $$('[data-lg]',m).forEach(bt=>bt.onclick=()=>{if(bt.dataset.lg===tipLang())return;lsSet('acv.lang',bt.dataset.lg);m.close();tipsMenu()});
 }
 function bindTc(){
   setTimeout(()=>{if(S.view==='tc'&&TC.card)tipsFor(TC.open>=0?'tcday':'tc')},700);
@@ -3301,8 +3319,13 @@ function bindJobs(){
   if(S.isAdmin&&!S.jobSize&&(lsGet('crewplans.jobSort')||'')==='size'&&!S.jobSizeT){S.jobSizeT=1;loadJobSizes()}
   $('#acct').onclick=()=>{
     if(S.asUser){asMenu();return}
+    const H=t=>'<div class="msec">'+t+'</div>',es=tipLang()==='es';
     const m=modal('<h2>Account</h2><p class="muted">'+(S.isAdmin?'Signed in as office: '+esc(S.me.email||who(S.me.id)):S.realAdmin?'Office login, looking at the field view.':isForeman()?'Signed in as foreman: '+esc(S.me.email||''):'Crew access on this phone. Your access comes from invite links; signing out would remove it from this phone.')+'</p><div style="display:grid;gap:10px;margin-top:12px">'+
-      (S.isAdmin?'<button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><button class="btn" data-users>Office users</button><button class="btn" data-pw>Change password</button><button class="btn" data-out>Sign out</button>':isForeman()?'<button class="btn" data-pw>Change password</button><button class="btn" data-out>Sign out</button>':'<button class="btn primary" data-fm>Make a foreman login</button><button class="btn" data-off>Office or foreman sign in on this device</button>')+(S.realAdmin?(S.isAdmin?'<button class="btn" data-vas="field">Test as a foreman (field view)</button><button class="btn" data-vas="viewer">Test as view-only crew</button><button class="btn" data-vap>View as a foreman or crew member (read-only)…</button><button class="btn" data-prac="foreman">Practice as Test Foreman</button><button class="btn" data-prac="viewer">Practice as Test Viewer</button>':'<button class="btn primary" data-vas="office">Switch back to office view</button>'):'')+'<button class="btn" data-disp>Display: text size &amp; high contrast</button>'+appBtns()+'<button class="btn" data-tips>'+(tipLang()==='es'?'Consejos / Idioma':'Tips / Español')+'</button><button class="btn" data-intro>▶ Play intro</button><button class="btn" data-x>Close</button></div>');
+      H(vl('Account','Cuenta'))+(S.isAdmin||isForeman()?'<button class="btn" data-pw>Change password</button><button class="btn" data-out>Sign out</button>':'<button class="btn primary" data-fm>Make a foreman login</button><button class="btn" data-off>Office or foreman sign in on this device</button>')+
+      (S.isAdmin?H(vl('Admin tools','Herramientas de administración'))+'<button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><div class="mnote">One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.</div><button class="btn" data-users>Office users</button>':'')+
+      (S.realAdmin?H(vl('View as','Ver como'))+(S.isAdmin?'<button class="btn" data-vam>'+vl('View as…','Ver como…')+'</button>':'<button class="btn primary" data-vas="office">'+vl('Switch back to office view','Volver a la vista de oficina')+'</button>'):'')+
+      H(vl('Display & app','Pantalla y app'))+'<button class="btn" data-disp>Display: text size &amp; high contrast</button>'+appBtns()+
+      H(vl('Help','Ayuda'))+'<button class="btn" data-tips>'+(es?'Consejos e idioma':'Tips & language')+'</button><button class="btn" data-intro>▶ Play intro</button><button class="btn" data-x>Close</button></div>');
     $('[data-x]',m).onclick=()=>m.close();
     const o=$('[data-out]',m);if(o)o.onclick=async()=>{if(!await okToSignOut())return;await sb.auth.signOut();await clearDeviceCache();lsSet('crewplans.lastJob',null);location.href=location.pathname+'?office'};
     $('[data-intro]',m).onclick=()=>{primeAudio();m.close();playSplash(true)};
@@ -3310,8 +3333,7 @@ function bindJobs(){
     appBind(m);
     $('[data-tips]',m).onclick=()=>{m.close();tipsMenu()};
     $$('[data-vas]',m).forEach(va=>va.onclick=()=>{m.close();setViewAs(va.dataset.vas)});
-    const vp=$('[data-vap]',m);if(vp)vp.onclick=()=>{m.close();viewAsPicker()};
-    $$('[data-prac]',m).forEach(b=>b.onclick=()=>{m.close();setViewAs('person',{practice:true,role:b.dataset.prac})});
+    const vam=$('[data-vam]',m);if(vam)vam.onclick=()=>{m.close();viewAsMenu()};
     const ou=$('[data-users]',m);if(ou)ou.onclick=()=>{m.close();officeUsers()};
     const msc=$('[data-msc]',m);if(msc)msc.onclick=()=>{m.close();msPanel()};
     const trk=$('[data-trk]',m);if(trk)trk.onclick=()=>{m.close();trkImport()};
