@@ -74,8 +74,8 @@ function parseHtml(html) {
 /* ---- the app's functions ---- */
 const names = ['esc', 'vl', 'lsGet', 'lsSet', 'num', 'r2', 'tcKey', 'isoAddD', 'TC_ANCHOR', 'TC_OFF', 'TC_CODES', 'TC_SAT', 'tcHrs', 'tcDayHrs', 'tcWHrs', 'tcRate', 'tcMoney',
   'tcJobNo', 'tcJobShort', 'tcLineNo', 'tcFmt', 'tcSameFrom', 'tcShowUpTo', 'TC_LOGO', 'isForeman', 'tcAllowed', 'tcJobOptions', 'tcLine', 'tcDoU',
-  'TC_VIEW_K', 'tcView', 'tcSetView', 'tcToggleHtml', 'tcSeeMoney', 'TC_CREW_K', 'tcCrewOpen', 'tcCrewSet', 'tcOwnIdx', 'tcCrewIdx', 'tcCrewHead',
-  'tcLineHtml', 'tcWorkerCard', 'tcAppWorkers', 'tcFormJobName', 'tcFormDays', 'tcFormSum', 'tcPaperHtml', 'tcFormWorkerIdx', 'tcSheetHtml', 'tcBindLines',
+  'TC_VIEW_K', 'tcView', 'tcSetView', 'tcToggleHtml', 'tcSeeMoney', 'TC_CREW_K', 'tcCrewOpen', 'tcCrewSet', 'tcOwnIdx', 'tcCrewIdx', 'tcCrewLabel', 'tcCrewHead',
+  'tcLineHtml', 'tcWorkerCard', 'tcAppWorkers', 'tcFormSection', 'tcTopCtl', 'tcFormJobName', 'tcFormDays', 'tcFormSum', 'tcPaperHtml', 'tcFormWorkerIdx', 'tcSheetHtml', 'tcBindLines',
   'tcCodeTotals', 'tcSideCodes', 'tcSideHtml'];
 const helpers = 'const $=(s,r=document)=>r.querySelector(s);\nconst $$=(s,r=document)=>[...r.querySelectorAll(s)];\n';
 const code = helpers + names.filter(x => x !== 'TC_OFF').map(grab).join('\n') + '\n;({' + names.join(',') + '})';
@@ -155,6 +155,35 @@ t('My crew fold in App view: own card always shown, crew cards only when open, S
   assert.ok(root.querySelector('[id="tcCrewTog"]').textContent.includes('My crew'));
   store['acv.lang'] = 'es'; assert.ok(parseHtml(T.tcAppWorkers(c, true, false, true)).querySelector('[id="tcCrewTog"]').textContent.includes('Mi cuadrilla')); delete store['acv.lang'];
   delete store['acv.tcCrewOpen'];
+});
+
+t('computer screens: My crew toggle, Crew list & rates, + Add worker, picker and Copy move to the name row (one of each), phones unchanged', () => {
+  delete store['acv.tcCrewOpen'];
+  ctx.TC.open = -1; ctx.TC.start = START; ctx.TC.fw = 1;
+  const c = { owner: 'u1', period_start: START, foreman: 'Jose Adame', workers: [{ name: 'Jose Adame', rate: '30', days: {} }, { name: 'Luis Mena', rate: '22', days: {} }] };
+  const count = (h, s) => parseHtml(h).querySelectorAll(s).length;
+  // App view
+  let body = T.tcAppWorkers(c, true, true, true), top = T.tcTopCtl(c, 'app');
+  assert.strictEqual(count(body, '[id="tcCrewTog"]'), 0, 'wide App view: no toggle in the crew section');
+  assert.strictEqual(count(top, '[id="tcCrewTog"]'), 1); assert.strictEqual(count(top, '[id="tcRosterBtn"]'), 1); assert.strictEqual(count(top, '[id="tcAddW"]'), 1);
+  assert.strictEqual(count(top, '[id="tcFW"]') + count(top, '[data-copyall]'), 0, 'App view keeps Copy on each worker card');
+  assert.ok(parseHtml(body).querySelector('.tccrewl').textContent.includes('My crew'), 'open crew section keeps a plain heading');
+  T.tcCrewSet(false);
+  assert.strictEqual(count(T.tcAppWorkers(c, true, true, true), '.tccrew'), 0, 'wide, folded: no empty crew section');
+  assert.strictEqual(parseHtml(T.tcTopCtl(c, 'app')).querySelector('[id="tcCrewTog"]').attrs['aria-expanded'], 'false');
+  T.tcCrewSet(true);
+  // Form view
+  body = T.tcFormSection(c, true, true, true); top = T.tcTopCtl(c, 'form');
+  assert.strictEqual(count(body, '[id="tcFW"]') + count(body, '[data-copyall]') + count(body, '[id="tcCrewTog"]'), 0, 'wide Form view: picker, Copy and toggle not in the card');
+  assert.strictEqual(parseHtml(top).querySelector('[id="tcFW"]').querySelectorAll('option').length, 2);
+  assert.strictEqual(parseHtml(top).querySelector('[data-copyall]').attrs['data-copyall'], '1', 'Copy is for the picked worker');
+  assert.strictEqual(count(body, '[data-rmw="1"]'), 1, 'Remove worker stays on the card');
+  assert.strictEqual(count(T.tcTopCtl({ owner: 'u1', foreman: 'A', workers: [{ name: 'A', days: {} }] }, 'form'), '[id="tcFW"]'), 0, 'no picker with one worker');
+  // phones: everything stays in the card / section
+  body = T.tcFormSection(c, true, false, true);
+  assert.strictEqual(count(body, '[id="tcFW"]') + count(body, '[data-copyall]') + count(body, '[id="tcCrewTog"]'), 3);
+  assert.strictEqual(count(T.tcAppWorkers(c, true, false, true), '[id="tcCrewTog"]'), 1);
+  ctx.TC.fw = 0; delete store['acv.tcCrewOpen'];
 });
 
 /* the card a day sheet / App view edits */

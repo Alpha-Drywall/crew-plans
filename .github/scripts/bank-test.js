@@ -78,7 +78,7 @@ El.prototype.focus = function () { log.focus = this.attrs.id || this.tagName; };
 /* ---- the app's functions ---- */
 const names = ['esc', 'vl', 'lsGet', 'lsSet', 'num', 'r2', 'tcKey', 'isoAddD', 'TC_ANCHOR', 'TC_OFF', 'TC_CODES', 'TC_SAT', 'tcHrs', 'tcDayHrs', 'tcWHrs', 'tcRate', 'tcMoney',
   'tcJobNo', 'tcJobShort', 'tcLineNo', 'tcFmt', 'tcSameFrom', 'tcShowUpTo', 'TC_LOGO', 'isForeman', 'tcAllowed', 'tcJobOptions', 'tcLine', 'tcDoU',
-  'TC_VIEW_K', 'tcView', 'tcSetView', 'tcToggleHtml', 'tcSeeMoney', 'TC_CREW_K', 'tcCrewOpen', 'tcCrewSet', 'tcOwnIdx', 'tcCrewIdx', 'tcCrewHead',
+  'TC_VIEW_K', 'tcView', 'tcSetView', 'tcToggleHtml', 'tcSeeMoney', 'TC_CREW_K', 'tcCrewOpen', 'tcCrewSet', 'tcOwnIdx', 'tcCrewIdx', 'tcCrewLabel', 'tcCrewHead',
   'tcLineHtml', 'tcWorkerCard', 'tcAppWorkers', 'tcFormJobName', 'tcFormDays', 'tcFormSum', 'tcPaperHtml', 'tcFormWorkerIdx', 'tcFormSection', 'tcSheetHtml', 'tcBindLines',
   'tcCodeTotals', 'tcSideCodes', 'tcSideHtml',
   'BANK_USERS', 'tcBankUser', 'tcBankCalc', 'TC_BANK_K', 'tcBankOpen', 'tcBankSetOpen', 'tcBankLine', 'tcBankBox', 'tcBankSum', 'tcBankBind', 'tcBankRedraw', 'tcBankRefresh'];
