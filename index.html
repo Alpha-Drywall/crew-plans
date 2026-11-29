@@ -323,6 +323,8 @@ html.hc .best,html.hc .bwk-s,html.hc .bwk-l,html.hc .bwk-c,html.hc .bwsh .bwrow{
 .bidc:focus-visible,.uprow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bidc .bchk{width:20px;height:20px;flex:none;margin:0;pointer-events:none;accent-color:var(--accent)}.bidc.bsel{outline:2px solid var(--accent);outline-offset:-2px}
 .bselbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:0;z-index:3;background:var(--bg,#fff);padding:8px 0}.bpdel{margin-top:18px}.bdel{margin:18px 0 8px;border:1px solid var(--line,#e2e6ea);border-radius:10px;padding:8px 12px}.bdel summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.bdelrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line,#e2e6ea)}
+.hsec button.hcont{flex:0 0 auto;min-width:64px;flex-direction:column;background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;margin:5px 2px;min-height:44px;padding:4px 10px;gap:1px}.hsec button.hcont svg{width:18px;height:18px;stroke:var(--accent-ink);fill:var(--accent-ink)}.hsec button.hcont .hcl{display:none;font-size:11px;font-weight:600;opacity:.85;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:700px){.hsec button.hcont{flex-direction:row;gap:8px;min-height:40px;margin:6px 4px;padding:4px 14px}.hsec button.hcont .hcw{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1.15}.hsec button.hcont .hcl{display:block}}
 .tkpr .tkpi{flex:none;width:68px;text-align:right}.tkpr .bgo{display:flex;align-items:center}
 .bidc .name{font-weight:700;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
 .bidc .due{color:#9a3412;font-weight:700}
@@ -2561,6 +2563,7 @@ const TIPS={
     ['#bidSelBtn',"Select: pick several bids, then mark them Didn't bid or delete them together.","Seleccionar: escoge varias licitaciones y márcalas No licitamos o bórralas juntas."],
     ['.hsec [data-bpane="pipe"]',"Summary: pick a year or All time. A year with every bid on record shows bids and win rate; All time and older years show won jobs and $ won only (no win rate). All time has a $ won by year chart.","Resumen: elige un año o Todo el tiempo. Un año con todas las licitaciones registradas muestra licitaciones y porcentaje ganado; Todo el tiempo y los años anteriores muestran solo trabajos y dólares ganados (sin porcentaje ganado). Todo el tiempo tiene una gráfica de lo ganado por año."],
     ['.hsec [data-bpane="tk"]',"Takeoff: pick a bid and it opens straight on its Takeoff tab. Bids are grouped: To take off, Takeoff started, and Submitted / past due (folded).","Takeoff: escoge una licitación y se abre directo en su pestaña de Takeoff. Se agrupan en: Por cuantificar, Takeoff iniciado y Enviadas / vencidas (cerrado)."],
+    ['.hsec [data-tkcont]',"Continue: jumps straight back into the takeoff you had open last (same bid, same sheet). It shows in all three Estimating tabs.","Continuar: te regresa directo al takeoff que tenías abierto al final (misma licitación, misma hoja). Se ve en las tres pestañas de Estimating."],
     ['#awCard',"Awarded: how many jobs we won and their total value. Pick the year or All time in the Year menu, tap to see the list; tap a job to open it. Jobs with no amount are counted but not added up. A bid copy of a numbered job is never counted twice.","Adjudicadas: cuántos trabajos ganamos y su valor total. Elige el año o Todo el tiempo en el menú Año, toca para ver la lista; toca un trabajo para abrirlo. Los trabajos sin monto se cuentan pero no se suman. La copia de licitación de un trabajo numerado nunca se cuenta dos veces."],
     ['#pipeCard',"All time chart: $ won by year, split by estimator, with the jobs won under each bar and a running total. Tap a year to open it.","Gráfica de Todo el tiempo: lo ganado por año, por estimador, con los trabajos ganados debajo de cada barra y un total acumulado. Toca un año para abrirlo."],
     ['#wrCard',"Win rate by estimator: won ÷ (won + lost). Dollars won per estimator are in the scoreboard above.","Porcentaje ganado por estimador: ganadas ÷ (ganadas + perdidas). Los dólares ganados por estimador están en el marcador de arriba."],
@@ -3257,6 +3260,7 @@ function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.que
   const w=document.createElement('div');w.className='jhead hhead';top.replaceWith(w);w.appendChild(top);w.insertAdjacentHTML('beforeend',homeBarHtml());
   const bk=top.querySelector('#tcBack,#dBack,#lkBack');if(bk&&!(S.view==='tc'&&TC.backJob))bk.style.visibility='hidden';
   $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{if(b.dataset.bpane==='tk'){S.tkPick=true;S.tkHasAt=0}else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}window.scrollTo(0,0);render()});$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
+  tkContBind(w);
   const on=$('.hsec .on',w);if(on&&on.scrollIntoView&&w.querySelector('.hsec')&&w.querySelector('.hsec').scrollWidth>w.clientWidth)on.scrollIntoView({block:'nearest',inline:'center'})}
 function homeGo(s){S.tkPick=false;if(!homeSecOk(s))s='jobs';lsSet('crewplans.homeSec',s);if(OPS_SECS.includes(s))lsSet('crewplans.opsSec',s);
   if(S.view==='tc'&&s!=='tc'){try{tcFlush()}catch(e){}TC.backJob=null}
@@ -3461,6 +3465,34 @@ function tkPickRows(){const td=today(),q=S.tkQ,has=S.tkHas;
   const searching=!!String(q||'').trim(),card=j=>'<div class="card bidc tkpr" data-tkp="'+esc(j.id)+'" tabindex="0" role="button" aria-label="Open takeoff for '+esc(j.name||'bid')+'">'+bidDateBlock(j.bid_date?String(j.bid_date).slice(0,10):'',td,false)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div><div class="muted small">'+(esc(bidGcs(j).map(g=>g.name).join(', '))||'No GC')+' · '+(bidStat(j,td)!=='open'&&bidStat(j,td)!=='rebid'?esc(bidStLabel(bidStat(j,td)))+' · ':'')+esc(tkDueTxt(j.bid_date?String(j.bid_date).slice(0,10):'',td))+'</div></div><span class="tkpi">'+(has.has(j.id)?'<span class="bpill s-open" title="This bid has a takeoff started">Takeoff</span>':'')+'</span><span class="bgo" aria-hidden="true">›</span></div>';
   return r.secs.map(s=>{const c=s.k==='past'&&!searching&&!S.tkPastOpen,n=s.items.length+' bid'+(s.items.length===1?'':'s');
     return (s.k==='past'?'<button type="button" class="bsh l1" data-tkcoll="1" aria-expanded="'+!c+'"><span class="bchv" aria-hidden="true">›</span><span class="bshn">'+s.label+'</span><span class="muted">'+n+'</span></button>':'<div class="bsh l1 solo"><span class="bshn">'+s.label+'</span><span class="muted">'+n+'</span></div>')+(c?'':s.items.map(card).join(''))}).join('')}
+/* Continue takeoff (top of the Takeoff tab): jumps back into the takeoff last open on this device. tkLast = {job,sheet,name} in localStorage ('acv.tkLast'), written whenever the viewer opens a sheet or changes sheet. Nothing stored (or its bid is gone): the bid whose takeoff this user saved most recently (takeoffs.updated_by = their email). Hidden when the bid is deleted / not in the list, or the user can't open takeoffs. The restored sheet is the per-job last sheet ('acv.tkTabs.<job>'), exactly as the viewer restores it. */
+const TK_LAST='acv.tkLast';
+function tkLastGet(){try{const o=JSON.parse(lsGet(TK_LAST)||'null');return o&&typeof o.job==='string'&&o.job?{job:o.job,sheet:typeof o.sheet==='string'?o.sheet:'',name:typeof o.name==='string'?o.name:''}:null}catch(e){return null}}
+function tkLastSet(job,sheet,name){if(!job||!sheet)return;lsSet(TK_LAST,JSON.stringify({job,sheet,name:String(name||'')}))}
+const tkShortSheet=n=>String(n||'').trim().split(/\s+[-–—]\s+/)[0].trim();
+/* pure: which bid + sheet to continue. last = stored {job,sheet,name}; bids = visible (not deleted) bids; rows = takeoffs [{job_id,updated_at,updated_by}]; me = this user's email */
+function tkContPick(last,bids,rows,me){
+  const ok=id=>(bids||[]).find(b=>b&&b.id===id);
+  if(last&&ok(last.job))return {job:last.job,sheet:last.sheet||'',sheetName:last.name||'',bid:ok(last.job),stored:true};
+  const mine=(rows||[]).filter(r=>r&&ok(r.job_id)&&me&&String(r.updated_by||'').toLowerCase()===String(me).toLowerCase()&&r.updated_at).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)));
+  return mine.length?{job:mine[0].job_id,sheet:'',sheetName:'',bid:ok(mine[0].job_id),stored:false}:null;
+}
+function tkContLabel(c,es){const sh=tkShortSheet(c.sheetName);return (es?'Continuar takeoff':'Continue takeoff')+' · '+(c.bid.name||(es?'Licitación':'Bid'))+(sh?' · '+sh:'')}
+const tkContOk=()=>!!(S.isAdmin&&!S.asUser&&!S.viewAs&&!isPractice());/* tkOk() needs a job open (S.role); on the office home it is the same test without the role */
+function tkContHtml(){
+  if(!tkContOk())return '';const c=tkContPick(tkLastGet(),S.bids,S.tkRows,S.me&&S.me.email);if(!c)return '';
+  const es=tipLang()==='es',l=tkContLabel(c,es),sh=tkShortSheet(c.sheetName);
+  return '<button type="button" class="hcont" data-tkcont="1" title="'+esc(l)+'" aria-label="'+esc(l)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span class="hcw"><span>'+(es?'Continuar':'Continue')+'</span><span class="hcl">'+esc((c.bid.name||'')+(sh?' · '+sh:''))+'</span></span></button>'}
+function tkContGo(){
+  const c=tkContPick(tkLastGet(),S.bids,S.tkRows,S.me&&S.me.email);if(!c)return;
+  if(c.sheet){let st={};try{st=JSON.parse(lsGet('acv.tkTabs.'+c.job)||'{}')||{}}catch(e){}if(st.act!==c.sheet){const ids=Array.isArray(st.ids)?st.ids.slice():[];if(!ids.includes(c.sheet))ids.push(c.sheet);lsSet('acv.tkTabs.'+c.job,JSON.stringify({ids,act:c.sheet}))}}
+  S.tkPick=false;window.scrollTo(0,0);openJob(c.job)}
+/* the button lives in the Estimating section bar (all three panes); the fallback needs the takeoff rows, loaded once here when the bar shows (the picker reuses them) */
+function tkContBind(w){const nav=$('.hsec[aria-label="Estimating sections"]',w);if(!nav)return;
+  const put=()=>{const old=$('[data-tkcont]',nav);if(old)old.remove();const tk=$('[data-bpane="tk"]',nav);if(!tk)return;tk.insertAdjacentHTML('afterend',tkContHtml());const b=$('[data-tkcont]',nav);if(b)b.onclick=tkContGo};
+  put();
+  if(tkContOk()&&S.jobsLoaded&&!S.tkRows&&!S.tkRowsBusy&&!tkLastGet()){S.tkRowsBusy=true;const ids=(S.bids||[]).filter(j=>j.stage==='bid').map(j=>j.id);
+    (ids.length?q(sb.from('takeoffs').select('job_id,updated_at,updated_by').in('job_id',ids)).catch(()=>[]):Promise.resolve([])).then(r=>{S.tkRows=r||[]}).catch(()=>{S.tkRows=[]}).finally(()=>{S.tkRowsBusy=false;if($('.hsec[aria-label="Estimating sections"]'))put()})}}
 function tkPickHtml(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',so=['name','gc'].includes(S.tkSort)?S.tkSort:'due';
   return bidScopeBar(true)+'<div class="bfil"><input type="search" id="tkQ" placeholder="Search bids" aria-label="Search bids for takeoff" value="'+esc(S.tkQ||'')+'" autocomplete="off"><select id="tkSort" aria-label="Sort bids" title="Sort within each section">'+[['due','Sort: Due date'],['name','Sort: Name'],['gc','Sort: GC']].map(x=>'<option value="'+x[0]+'"'+(so===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></div><div id="tkPick">'+tkPickRows()+'</div>'}
 function tkPickBind(){const t=$('#tkPick');if(!t)return;
@@ -3470,7 +3502,7 @@ function tkPickBind(){const t=$('#tkPick');if(!t)return;
   const cb=$('[data-tkcoll]',t);if(cb)cb.onclick=()=>{S.tkPastOpen=!S.tkPastOpen;re();const n=$('[data-tkcoll]',t);if(n)n.focus()};
   $$('[data-tkp]',t).forEach(el=>{const go=()=>{S.tkPick=false;openJob(el.dataset.tkp)};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
   if(!S.tkHasLoading&&!S.tkHasAt){S.tkHasLoading=true;const ids=(S.bids||[]).filter(j=>j.stage==='bid').map(j=>j.id);
-    (ids.length?q(sb.from('takeoffs').select('job_id').in('job_id',ids)):Promise.resolve([])).then(r=>{S.tkHas=new Set((r||[]).map(x=>x.job_id))}).catch(()=>{S.tkHas=new Set()}).finally(()=>{S.tkHasLoading=false;S.tkHasAt=Date.now();const t2=$('#tkPick');if(t2){t2.innerHTML=tkPickRows();tkPickBind()}})}}
+    (ids.length?q(sb.from('takeoffs').select('job_id,updated_at,updated_by').in('job_id',ids)).catch(()=>q(sb.from('takeoffs').select('job_id').in('job_id',ids))):Promise.resolve([])).then(r=>{S.tkRows=r||[];S.tkHas=new Set((r||[]).map(x=>x.job_id))}).catch(()=>{S.tkHas=new Set()}).finally(()=>{S.tkHasLoading=false;S.tkHasAt=Date.now();const t2=$('#tkPick');if(t2){t2.innerHTML=tkPickRows();tkPickBind()}})}}
 const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=='mine'||j.pm===S.myOfficeId)).length;
 function bidScopeBar(min){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
   return '<div class="hbar bscope"><div class="chips"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">My bids</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">All bids</button></div>'+(min?'</div>':densChip('home')+'<div class="row" style="gap:8px"><button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button></div></div>');}
@@ -6487,6 +6519,7 @@ function tkTabsSave(){if(!TKT)return;lsSet('acv.tkTabs.'+TKT.job,TKT.ids.length?
 function tkTabsInit(sid){
   if(!TKT||TKT.job!==TK.job){let st={};try{st=JSON.parse(lsGet('acv.tkTabs.'+TK.job)||'{}')||{}}catch(e){}TKT={job:TK.job,ids:Array.isArray(st.ids)?st.ids:[],act:st.act||null,t:{}}}
   const c=tkTabsClean(TKT,new Set(tkSheets().map(s=>s.id)));TKT.ids=tkTabOpen(c.ids,sid);TKT.act=sid;tkTabsSave();
+  {const sh=tkSheets().find(x=>x.id===sid);tkLastSet(TK.job,sid,sh&&sh.name)}
 }
 function tkTabSaveT(){if(TKT&&TKV&&TKV.id&&TKV.W&&TKV.t)TKT.t[TKV.id]={x:TKV.t.x,y:TKV.t.y,s:TKV.t.s}}
 function tkTabRestoreT(){const v=TKT&&TKV&&TKT.t[TKV.id];if(!v||!(v.s>0))return;TKV.t={x:v.x,y:v.y,s:Math.max(v.s,TKV.minS||0)};tkvT()}
