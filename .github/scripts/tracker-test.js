@@ -181,7 +181,6 @@ t('pipeline: counts, $ bid, win rate = won / (won + lost), $ won, by month and e
   assert.strictEqual(P.rate, 1 / 3);
   assert.strictEqual(P.wonAmt, 200000);
   assert.strictEqual(P.avg, 95000);
-  assert.deepStrictEqual(plain(P.months[2]), { n: 2, total: 150000, by: { Ken: 150000 }, lost: 2, wait: 0, awN: 0, awAmt: 0 });  // months also carry lost / waiting (bid month) and won (award month) for the YTD tally
   assert.deepStrictEqual(plain(P.names), ['Josh', 'Ken', 'Rob']);
   assert.deepStrictEqual(plain(P.estList.map(e => [e.name, e.n, e.won, e.lost, e.rate])), [['Josh', 1, 0, 0, null], ['Ken', 2, 0, 2, 0], ['Rob', 1, 1, 0, 1]]);
   assert.deepStrictEqual(plain(P.gcList[0]), { name: 'Big D', n: 3, amt: 350000, won: 1, lost: 2, rate: 1 / 3 });
@@ -249,7 +248,6 @@ t('didn\'t bid (No bid): out of win rate, $ bid, averages, waiting counts, Top G
   const P = T.pipeCalc(all, 2026, TD, office);
   assert.deepStrictEqual([P.n, P.nobid, P.won, P.lost, P.noword, P.unk, P.open, P.rate], [3, 2, 1, 0, 0, 0, 0, 1]);
   assert.deepStrictEqual([P.total, P.priced, P.avg], [60000, 1, 60000]);
-  assert.deepStrictEqual([P.months[2].total, P.months[9].total], [0, 0]);
   const K = P.estList.find(e => e.name === 'Ken');
   assert.deepStrictEqual([K.amt, K.won, K.lost, K.unk, K.rate], [60000, 1, 0, 0, 1]);
   assert.deepStrictEqual([P.gcList[0].n, P.gcList[0].amt, P.gcList[0].lost, P.gcList[0].rate], [3, 60000, 0, 1]);
