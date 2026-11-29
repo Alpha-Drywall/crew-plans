@@ -650,15 +650,19 @@ html.hc .tktab{border:2px solid #000;border-bottom:0;background:#fff;color:#000}
 html.hc .tkscb,html.hc .tkscbar{border:2px solid #000}
 @media (max-width:600px){.tkscbar{padding:6px 8px;gap:6px;font-size:13px}.tkscbar>b:first-child{display:none}.tkscbar button{padding:3px 8px}}
 #tkStage.tkar{cursor:crosshair}
-#tkStage[data-m=pan]{cursor:grab}
+#tkStage[data-m=pan]{cursor:default}
+#tkStage[data-m=pan][data-h=mark]{cursor:pointer}
+#tkStage.tkspace{cursor:grab!important}
 #tkStage[data-m=select]{cursor:default}
 #tkStage[data-m=select][data-h=mark]{cursor:pointer}
 #tkStage[data-m=select][data-h=sel]{cursor:move}
-#tkStage[data-m=select][data-h=corner],#tkStage[data-m=pan][data-h=corner]{cursor:crosshair}
+#tkStage[data-m=select][data-h=corner],#tkStage[data-m=pan][data-h=corner]{cursor:nwse-resize}
+#tkStage.tkarm[data-m=pan][data-h=corner]{cursor:nwse-resize}
 #tkStage[data-m=gpick]{cursor:crosshair}
 #tkStage.tkarm[data-m=pan],#tkStage.tkarm[data-m=pan][data-h=mark]{cursor:crosshair}
 #tkStage[data-g=box]{cursor:crosshair!important}
-#tkStage[data-g=corner]{cursor:crosshair!important}
+#tkStage[data-g=corner]{cursor:nwse-resize!important}
+#tkStage[data-g=move]{cursor:move!important}
 #tkStage[data-g=grab]:not(.tkxh){cursor:grabbing!important}
 #tkStage .hint,#tkStage .tkread{z-index:3}
 .tkov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2}
@@ -6974,6 +6978,14 @@ function tkvOutline(){const px={S:1,M:2,L:3.5}[tkdrGet().ol]*(document.documentE
 /* live drawing, rubber band to the cursor and the running length/area; corner handles of the selected mark; the selection box */
 /* a selected / highlighted mark, PlanSwift style: a red line along it with a dashed white line on top between its points, and white squares (dark edge) at the points; screen-constant.
    q = 0-1 points, closed = area / layout, hv = put data-hv (corner index) on the squares (grab handles of the selected mark) */
+/* hover: a thin blue outline on the mark under the mouse (nothing selected or changed) */
+function tkvHovSvg(q,closed,arc){
+  const t=TKV.t,W=TKV.W,H=TKV.H,f=v=>v.toFixed(1),sp=[];for(let i=0;i+1<q.length;i+=2)sp.push({x:t.x+q[i]*W*t.s,y:t.y+q[i+1]*H*t.s});
+  if(q.length<=2&&sp[0])return '<circle data-hov="1" cx="'+f(sp[0].x)+'" cy="'+f(sp[0].y)+'" r="9" fill="none" stroke="#1e88e5" stroke-width="2.4"/>';
+  if(sp.length<2)return '';const A=arc&&arc.some(Boolean)?arc.map(m=>m?{x:t.x+m[0]*W*t.s,y:t.y+m[1]*H*t.s}:null):null;
+  if(A)return '<path data-hov="1" d="'+tkArcD(sp,A,closed,f)+'" fill="none" stroke="#1e88e5" stroke-width="2.6" stroke-linejoin="round"/>';
+  return '<'+(closed?'polygon':'polyline')+' data-hov="1" points="'+sp.map(p=>f(p.x)+','+f(p.y)).join(' ')+'" fill="none" stroke="#1e88e5" stroke-width="2.6" stroke-linejoin="round"/>';
+}
 function tkvMarkHi(q,closed,hv,arc){
   /* drawn in screen px in the #tkSel layer above the sheet (not inside the zoomed, multiply-blended board): vector, crisp and the same width at every zoom and DPR.
      A dark casing under the red and the white dashes keeps it visible on red items; handle squares scale with the Line end size setting.
@@ -7014,6 +7026,7 @@ function tkvLive(){
   {const ids=(TKV.msel||[]).filter(id=>id!==TKV.sel);let o='';ids.forEach(id=>{const sh=tkvShape(id);if(sh&&sh.sheet===TKV.id&&!TKV.hide[sh.item])o+=tkvMarkHi(tkvMarkPts(sh),sh.k!=='line',false,tkvArcOf(sh))});
     if(TKV.sel&&!TKV.box){const sh=tkvShape(TKV.sel);if(sh&&sh.sheet===TKV.id)o+=tkvMarkHi(tkvMarkPts(sh),sh.k!=='line',(TKV.mode==='select'||TKV.mode==='pan')&&sh.k!=='count',tkvArcOf(sh))}
     if(o)hi+='<g data-selmk="1" pointer-events="none">'+o+'</g>'}
+  {const hv=TKV.hov&&(TKV.mode==='select'||tkvEM()==='pan')&&!tkvSelIds().includes(TKV.hov)?tkvShape(TKV.hov):null;if(hv&&hv.sheet===TKV.id&&!TKV.hide[hv.item])hi+='<g data-hovmk="1" pointer-events="none" opacity=".75">'+tkvHovSvg(tkvMarkPts(hv),hv.k!=='line',tkvArcOf(hv))+'</g>'}
   if(TKV.box&&TKV.box.l){const o=tkvOutline();s+='<polygon data-box="1" points="'+TKV.box.l.map(v=>v.x.toFixed(1)+','+v.y.toFixed(1)).join(' ')+'" fill="#1e88e5" fill-opacity=".08" stroke="#1e88e5" stroke-width="'+o.w+'" stroke-dasharray="'+o.d+'"/>'}
   else if(TKV.box){const a=TKV.box.a,b=TKV.box.b,o=tkvOutline();s+='<rect data-box="1" x="'+Math.min(a.x,b.x).toFixed(1)+'" y="'+Math.min(a.y,b.y).toFixed(1)+'" width="'+Math.abs(b.x-a.x).toFixed(1)+'" height="'+Math.abs(b.y-a.y).toFixed(1)+'" fill="#1e88e5" fill-opacity=".08" stroke="#1e88e5" stroke-width="'+o.w+'" stroke-dasharray="'+o.d+'"/>'}
   if(TKV.gpick&&TKV.gpick.a){const k=1/TKV.t.s,a=TKV.gpick.a,w=(1.6*k).toFixed(2);s+='<g data-gpick="1"><circle cx="'+a.x.toFixed(1)+'" cy="'+a.y.toFixed(1)+'" r="'+(7*k).toFixed(1)+'" fill="none" stroke="#ffab00" stroke-width="'+w+'"/>'+(TKV.cur?'<line x1="'+a.x.toFixed(1)+'" y1="'+a.y.toFixed(1)+'" x2="'+TKV.cur.x.toFixed(1)+'" y2="'+TKV.cur.y.toFixed(1)+'" stroke="#ffab00" stroke-width="'+w+'" stroke-dasharray="'+(6*k).toFixed(1)+' '+(4*k).toFixed(1)+'"/>':'')+'</g>'}
@@ -7129,7 +7142,7 @@ function tkvBind(){
       const hm=(tkvEM()==='select'||tkvEM()==='pan')&&!TKV.space&&e.button===0,cs=hm&&TKV.sel?tkvShape(TKV.sel):null,ci=cs&&cs.k!=='count'&&cs.sheet===TKV.id?tkvNearCorner(cs,tkvImg(e.clientX,e.clientY),12):-1,ai=cs&&ci<0&&cs.k!=='count'&&cs.sheet===TKV.id?tkvNearArcMid(cs,tkvImg(e.clientX,e.clientY),12):-1;
       TKV.g={type:'pan',sx:e.clientX,sy:e.clientY,t0:Object.assign({},TKV.t),moved:false,time:Date.now(),btn,alt:e.altKey,shift:e.shiftKey,
       rect:!TKV.space&&e.button===0&&!e.ctrlKey&&tkvRec()&&tkPolyIt(it)&&!TKV.draft.length&&!!tkScaleOf(TKV.id),
-      arcm:ai>=0?{id:cs.id,seg:ai,arc:cs.arc.map(a=>a&&a.slice())}:null,corner:ci>=0?{id:cs.id,i:ci,p0:(cs.p||[]).slice(),sh:!!e.shiftKey,link:e.shiftKey?tkCoincident(TK.data.shapes,TKV.id,cs.id,ci,2e-4,TKV.hide).slice(1).map(t=>({id:t.id,i:t.i,p0:(tkvShape(t.id).p||[]).slice()})):[]}:null,box:sm&&ci<0&&ai<0&&(e.shiftKey||e.metaKey||e.ctrlKey||e.altKey||!!TKV.boxNext||!!TKV.lassoNext),lasso:sm&&ci<0&&ai<0&&(e.altKey||!!TKV.lassoNext)};
+      arcm:ai>=0?{id:cs.id,seg:ai,arc:cs.arc.map(a=>a&&a.slice())}:null,corner:ci>=0?{id:cs.id,i:ci,p0:(cs.p||[]).slice(),sh:!!e.shiftKey,link:e.shiftKey?tkCoincident(TK.data.shapes,TKV.id,cs.id,ci,2e-4,TKV.hide).slice(1).map(t=>({id:t.id,i:t.i,p0:(tkvShape(t.id).p||[]).slice()})):[]}:null,box:sm&&ci<0&&ai<0&&(e.shiftKey||e.metaKey||e.ctrlKey||e.altKey||!!TKV.boxNext||!!TKV.lassoNext||(e.pointerType==='mouse'&&!tkvHit(tkvImg(e.clientX,e.clientY)))),lasso:sm&&ci<0&&ai<0&&(e.altKey||!!TKV.lassoNext)};
       if(sm&&ci<0&&ai<0&&!TKV.g.box){const hid=tkvHit(tkvImg(e.clientX,e.clientY)),ids=tkvSelIds();if(hid&&ids.includes(hid)){const m0={};ids.forEach(id=>{const x=tkvShape(id);if(x)m0[id]={p:(x.p||[]).slice(),o:x.o?x.o.map(q=>q.slice()):null,org:Array.isArray(x.org)?x.org.slice():null,arc:Array.isArray(x.arc)?x.arc.map(a=>a&&a.slice()):null}});TKV.g.mv={m0,a:tkvImg(e.clientX,e.clientY)}}}
       TKV.boxNext=false;TKV.lassoNext=false;
       /* touch / pen while drawing: hold still a moment to aim (magnifier, slide to adjust, lift to place); a quick drag still moves the sheet */
@@ -7169,10 +7182,10 @@ function tkvBind(){
     if(g.type==='box'){const b=TKV.box;TKV.box=null;if(b&&e.type!=='pointercancel'){if(b.l)tkvLassoSel(b.l,g.shift||e.shiftKey);else tkvBoxSel(b,g.shift||e.shiftKey)}else tkvLive();return}
     if(g.type==='rect'){const q=TKV.draft;if(e.type==='pointercancel'||q.length!==4||Math.abs(q[2].x-q[0].x)*TKV.t.s<6||Math.abs(q[2].y-q[0].y)*TKV.t.s<6){TKV.draft=[];TKV.dDraft=false;tkvLive();tkvTools()}else tkvFinish();return}
     if(g.type==='aim'){if(!g.long&&e.type!=='pointercancel')tkvTap(e.clientX,e.clientY,false,false);else tkvOverlay();return}
-    if(g.type==='pan'&&!g.moved&&!g.long&&e.type!=='pointercancel'&&g.btn!==2&&g.btn!==1)tkvTap(e.clientX,e.clientY,g.alt||e.altKey,g.shift||e.shiftKey||(TKV.mode==='select'&&!tkMac()&&e.ctrlKey));
+    if(g.type==='pan'&&!g.moved&&!g.long&&e.type!=='pointercancel'&&g.btn!==2&&g.btn!==1)tkvTap(e.clientX,e.clientY,g.alt||e.altKey,g.shift||e.shiftKey||((tkvEM()==='select'||tkvEM()==='pan')&&(tkMac()?e.metaKey:e.ctrlKey)));
     else tkvOverlay();
   };
-  st.addEventListener('pointerleave',e=>{if(!TKV||e.pointerType==='touch'||TKV.pts.has(e.pointerId))return;TKV.aim=null;TKV.snapHit=null;tkvOverlay()});
+  st.addEventListener('pointerleave',e=>{if(!TKV||e.pointerType==='touch'||TKV.pts.has(e.pointerId))return;if(TKV.hov){TKV.hov=null;tkvLive()}TKV.aim=null;TKV.snapHit=null;tkvOverlay()});
   st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
   st.addEventListener('dblclick',e=>{e.preventDefault();if(!TKV)return;if(TKV.draft.length&&TKV.mode!=='select'){tkvFinish();return}
     /* double-click a mark (Select or Move) = edit its item */
@@ -7188,10 +7201,11 @@ function tkvBind(){
   st.addEventListener('wheel',e=>{if(!TKV||!TKV.W)return;e.preventDefault();tkvZoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*.0015))},{passive:false});
   /* cursors (CSS from data-m / data-h / data-g): hover in select mode (rAF-throttled) and the gesture under way */
   st.addEventListener('pointermove',e=>{if(!TKV||!TKV.W)return;const g=TKV.g;
-    if(TKV.pts.has(e.pointerId)){st.dataset.g=!g?'':g.type==='box'?'box':g.type==='corner'||g.type==='arcm'?'corner':g.type==='move'||(g.type==='pan'&&g.moved)?'grab':'';return}
+    if(TKV.pts.has(e.pointerId)){st.dataset.g=!g?'':g.type==='box'?'box':g.type==='corner'||g.type==='arcm'?'corner':g.type==='move'?'move':g.type==='pan'&&g.moved?'grab':'';return}
     if(e.pointerType==='touch'||(tkvEM()!=='select'&&tkvEM()!=='pan')||TKV.gpick||TKV.hovF)return;const cx=e.clientX,cy=e.clientY;
-    TKV.hovF=requestAnimationFrame(()=>{if(!TKV)return;TKV.hovF=0;const p=tkvImg(cx,cy),cs=TKV.sel&&tkvShape(TKV.sel);let h='';
-      if(cs&&cs.k!=='count'&&(tkvNearCorner(cs,p,12)>=0||tkvNearArcMid(cs,p,12)>=0))h='corner';else if(TKV.mode==='select'){const id=tkvHit(p);if(id)h=tkvSelIds().includes(id)?'sel':'mark'}
+    const e0Mouse=e.pointerType==='mouse';TKV.hovF=requestAnimationFrame(()=>{if(!TKV)return;TKV.hovF=0;const p=tkvImg(cx,cy),cs=TKV.sel&&tkvShape(TKV.sel);let h='';
+      if(cs&&cs.k!=='count'&&(tkvNearCorner(cs,p,12)>=0||tkvNearArcMid(cs,p,12)>=0))h='corner';else if(TKV.mode==='select'||tkvEM()==='pan'){const id=tkvHit(p);if(id)h=TKV.mode==='select'&&tkvSelIds().includes(id)?'sel':'mark'}
+      const hv=(h==='mark'||h==='sel')&&e0Mouse?tkvHit(p):null;if((TKV.hov||null)!==(hv||null)){TKV.hov=hv||null;tkvLive()}
       if(st.dataset.h!==h)st.dataset.h=h})});
   const gEnd=()=>{st.dataset.g=''};st.addEventListener('pointerup',gEnd);st.addEventListener('pointercancel',gEnd);
   window.addEventListener('keydown',tkvKey);window.addEventListener('keyup',tkvKeyUp);
@@ -7199,7 +7213,7 @@ function tkvBind(){
 /* zoom by f keeping the screen point (cx,cy) still */
 function tkvZoomAt(cx,cy,f){if(!TKV||!TKV.W)return;const r=TKV.stage.getBoundingClientRect();const s=clamp(TKV.t.s*f,TKV.minS,6);const ix=(cx-r.left-TKV.t.x)/TKV.t.s,iy=(cy-r.top-TKV.t.y)/TKV.t.s;TKV.t={s,x:cx-r.left-ix*s,y:cy-r.top-iy*s};tkvT()}
 /* space held = pan with a drag, in any mode */
-function tkvKeyUp(e){if(TKV&&e.key===' ')TKV.space=false;if(TKV&&/^(Shift|Control|Meta|Alt)$/.test(e.key)){tkvMods(e);tkvHover()}}
+function tkvKeyUp(e){if(TKV&&e.key===' '){TKV.space=false;if(TKV.stage)TKV.stage.classList.remove('tkspace')}if(TKV&&/^(Shift|Control|Meta|Alt)$/.test(e.key)){tkvMods(e);tkvHover()}}
 function tkvKey(e){
   if(TKV&&/^(Shift|Control|Meta|Alt)$/.test(e.key)){tkvMods(e);tkvHover();return}
   if(!TKV||$('.mwrap')||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||''))return;
@@ -7208,7 +7222,7 @@ function tkvKey(e){
   if($('#tkPal'))return;
   const mod=e.ctrlKey||e.metaKey,k=String(e.key||'').toLowerCase();
   if((e.key==='Tab'&&e.ctrlKey)||(e.altKey&&!mod&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))){e.preventDefault();if(TKT&&TKT.ids.length>1)tkTabGo(tkTabStep(TKT.ids,TKV.id,e.key==='ArrowLeft'||e.shiftKey?-1:1));return}
-  if(e.key===' '){e.preventDefault();TKV.space=true;return}
+  if(e.key===' '){e.preventDefault();TKV.space=true;if(TKV.stage)TKV.stage.classList.add('tkspace');return}
   if(e.key==='Escape'&&TKV.gpick){e.preventDefault();tkvGridEnd(true);return}
   if(e.key==='Escape'&&TKV.scb&&!TKV.draft.length){e.preventDefault();tkScClose();return}
   if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)&&!mod&&!TKV.draft.length&&TKV.sel&&!TKV.msel.length){const sh=tkvShape(TKV.sel);if(sh&&sh.k==='frame'){e.preventDefault();const d=e.shiftKey?6:1;tkvGridNudge(sh,e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0,e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0);return}}
