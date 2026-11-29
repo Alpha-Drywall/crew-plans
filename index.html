@@ -6620,6 +6620,8 @@ function tkvImg(cx,cy){const r=TKV.stage.getBoundingClientRect();return {x:(cx-r
 const tkvEM=()=>TKV.mode==='draw'&&TKV.arm?'pan':TKV.mode;
 const tkvRec=()=>!!TKV&&TKV.mode==='draw'&&!TKV.arm;
 /* Take off tool is on but not recording: plan behaves like Move (click a mark selects, empty plan unselects) with the takeoff crosshair cursor */
+/* recording off: finish what is being drawn, keep the Take off tool on (armed), so marks can still be clicked */
+function tkvPauseRec(){if(!TKV)return;if(TKV.draft.length)tkvFinish();TKV.arm=true;tkvTools();tkvPaint()}
 const tkvArmedTool=()=>!!TKV&&TKV.mode==='draw'&&!!TKV.arm;
 /* pick an item: make it the active one with the Take off tool loaded; recording is left as it is (stays on if it was on, off otherwise) */
 function tkvArmItem(id){
@@ -6802,7 +6804,7 @@ function tkpDo(a){
   /* recording dot: arm this item on the sheet you're on; never switches sheets (only opens one when none is open) */
   if(a.t==='dip'){if(!it)return;const sid=(TKV&&TKV.id)||a.sheet||(tkItemSheets(it.id)[0]||{}).id||(tkSheets()[0]||{}).id;const s=sid&&tkSheets().find(x=>x.id===sid);if(!s)return;
     if(!TKV||!TKV.id){TKV={item:it.id,hl:TKV&&TKV.hl||null,mode:'draw',arm:false};tkOpen(s.id);return}
-    if(tkvRec()&&TKV.item===it.id&&s.id===TKV.id){if(TKV.draft.length)tkvFinish();tkvMode('pan');return}/* red dot clicked again = stop taking off (green) */
+    if(tkvRec()&&TKV.item===it.id&&s.id===TKV.id){tkvPauseRec();tkvSide();return}/* red dot clicked again = recording off; the Take off tool stays on (not Move) */
     if(TKV.draft.length)tkvFinish();TKV.item=it.id;tkvUseItem(it.id);if(s.id!==TKV.id){TKV.mode='draw';TKV.arm=false;tkGo(s);return}tkvMode('draw');return}
   if(a.t==='blay'){if(it&&TK_LAY_NAME[a.pre])tkBulkLay(it.id,a.pre);return}
   if(a.t==='open'){const s=tkSheets().find(x=>x.id===a.sid);if(!s)return;if(TKV&&TKV.id)tkGo(s);else{TKV=null;tkOpen(s.id)}return}
@@ -7472,7 +7474,7 @@ function tkCtx(cx,cy,sub){
     if(c==='hundo'){undoCtxRun();return}
     if(c==='gdone'||c==='gcan'){tkvGridEnd(c==='gdone');return}
     if(c==='undo')tkvUndoPt();
-    else if(c==='stop'){if(TKV.gpick)tkvGridEnd(false);if(TKV.draft.length>=2&&TKV.mode==='draw'){const ci=tkItem(TKV.item);if(ci&&ci.unit==='LF'&&!ci.fr)tkvFinish()}tkvCancel();tkvMode('pan')}
+    else if(c==='stop'){if(TKV.gpick)tkvGridEnd(false);if(TKV.draft.length>=2&&TKV.mode==='draw'){const ci=tkItem(TKV.item);if(ci&&ci.unit==='LF'&&!ci.fr)tkvFinish()}tkvCancel();if(TKV.mode==='draw')tkvPauseRec();else tkvMode('pan')}
     else if(c==='fin'||c==='close')tkvFinish();
     else if(c==='cancel')tkvCancel();
     else if(c==='deduct'){TKV.dNext=!TKV.dNext;tkvTools()}
