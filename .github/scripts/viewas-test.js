@@ -159,5 +159,37 @@ const PERSON = { id: '22222222-2222-4222-8222-222222222222', name: 'Mike Lopez',
     assert.strictEqual(got.length, 0);
   });
 
+  // the menu: View as… is one entry; pills say what you are viewing as; Tips & language is clear
+  await t('menu has one View as… entry and the picker holds the choices', async () => {
+    const full = fs.readFileSync('index.html', 'utf8');
+    const menu = full.slice(full.indexOf("const H=t=>'<div class=\"msec\">"), full.indexOf("$('[data-x]',m).onclick=()=>m.close();", full.indexOf("const H=t=>")));
+    assert.ok(menu.includes('data-vam') && menu.includes('data-vas="office"'), 'View as… + switch back in the menu');
+    assert.ok(!/data-prac|data-vap|data-vas="field"|data-vas="viewer"/.test(menu), 'old five buttons are gone from the menu');
+    const pick = full.slice(full.indexOf('function viewAsMenu()'), full.indexOf('async function viewAsPicker()'));
+    ['data-vp', 'data-prac="foreman"', 'data-prac="viewer"', 'data-vas="field"', 'data-vas="viewer"'].forEach(k => assert.ok(pick.includes(k), 'picker has ' + k));
+    ['Account', 'Admin tools', 'View as', 'Display & app', 'Help'].forEach(h => assert.ok(menu.includes("'" + h + "'"), 'group ' + h));
+    assert.ok(menu.includes('One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.'));
+    assert.ok(menu.indexOf('data-msc') < menu.indexOf('data-users') && menu.indexOf('Admin tools') < menu.indexOf('data-msc') && menu.indexOf('data-msc') > menu.indexOf('S.isAdmin?'), 'admin-only block order');
+    assert.ok(full.includes("Tips & language") && !full.includes('Tips / Español'));
+  });
+  await t('pill text says what you are viewing as', async () => {
+    const mk = () => { const el = { style: {}, className: '' }; return el; };
+    const run = (S, ls, fn) => {
+      let el; const document = { getElementById: () => null, createElement: () => (el = mk()), body: { appendChild() {} } };
+      const c = { S, document, navigator: { language: 'en-US' }, lsGet: k => ls[k] || null, isPractice: () => !!(S.asUser && S.asUser.practice), tipLang: () => ls['acv.lang'] || 'en', setViewAs() {}, asMenu() {} };
+      vm.runInNewContext(grab('vl') + '\n' + grab('fieldPill') + '\n' + grab('asPill') + '\n' + fn + '()', c); return el.textContent;
+    };
+    assert.strictEqual(run({ viewAs: 'field' }, {}, 'fieldPill'), 'Field view · Back to office');
+    assert.strictEqual(run({ viewAs: 'viewer' }, {}, 'fieldPill'), 'View-only view · Back to office');
+    assert.strictEqual(run({ asUser: { name: 'Mike Lopez', practice: false } }, {}, 'asPill'), 'Viewing as Mike Lopez (read-only) · Back to office');
+    assert.strictEqual(run({ asUser: { name: 'Test Foreman', practice: true } }, {}, 'asPill'), 'Practice mode · Test Foreman · Exit');
+    assert.strictEqual(run({ asUser: { name: 'Mike Lopez', practice: false } }, { 'acv.lang': 'es' }, 'asPill'), 'Viendo como Mike Lopez (solo lectura) · Volver a oficina');
+  });
+  await t('Tips & language modal keeps the same storage keys', async () => {
+    const full = fs.readFileSync('index.html', 'utf8');
+    const f = full.slice(full.indexOf('function tipsMenu()'), full.indexOf('function bindTc()'));
+    ['role="switch"', 'aria-checked', 'data-lg="en"', 'data-lg="es"', "lsSet('acv.tips'", "lsSet('acv.lang'", "'acv.tipSeen.'+k", 'Show the tips again', 'Volver a ver los consejos'].forEach(k => assert.ok(f.includes(k), k));
+  });
+
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
