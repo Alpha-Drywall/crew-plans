@@ -1,5 +1,5 @@
 // Tests for the in-app Help guide (☰ → Help → Help guide): who sees which topics (view-only crew, foreman, office), the search filter,
-// Spanish for every topic, no passwords / keys / links / dollar amounts in the text, the menu entry, and docs/HELP-GUIDE.md in sync.
+// Spanish for every topic, no passwords / keys / links / dollar amounts in the text, no banked hours text, the menu entry, and docs/HELP-GUIDE.md in sync.
 const fs = require('fs');
 const assert = require('assert');
 const { loadHelp, buildDoc, DOC } = require('./build-help-doc.js');
@@ -19,7 +19,7 @@ t('topics are well formed (unique ids, known audience, title and 1-7 steps)', ()
   }
   for (const id of ['plans', 'progress', 'photos', 'receipt', 'offline', 'update', 'signin']) assert.strictEqual(T.find(x => x.id === id).aud, 'field', id);
   for (const id of ['timecard', 'daily', 'turninfor']) assert.strictEqual(T.find(x => x.id === id).aud, 'foreman', id);
-  for (const id of ['tcoffice', 'expoffice', 'droffice', 'lookahead', 'bids', 'bank', 'claude']) assert.strictEqual(T.find(x => x.id === id).aud, 'office', id);
+  for (const id of ['tcoffice', 'expoffice', 'droffice', 'lookahead', 'bids', 'claude']) assert.strictEqual(T.find(x => x.id === id).aud, 'office', id);
   assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(H.HELP_UPDATED), 'Last updated is a date string');
 });
 
@@ -103,6 +103,17 @@ t('docs/HELP-GUIDE.md matches the topics (rebuild with node .github/scripts/buil
   const doc = fs.readFileSync(DOC, 'utf8');
   for (const x of T) assert.ok(doc.includes('{#' + x.id + '}'), 'doc has topic ' + x.id);
   assert.strictEqual(doc, buildDoc(H), 'docs/HELP-GUIDE.md is out of date: run node .github/scripts/build-help-doc.js');
+});
+
+t('no banked hours anywhere in Help (topics in English and Spanish, docs/HELP-GUIDE.md)', () => {
+  const bad = /bank|banco|banked|acumulad/i;
+  for (const x of T) {
+    assert.ok(!bad.test(x.id), x.id + ': id');
+    assert.ok(!bad.test(JSON.stringify(x)), x.id + ': topic text mentions banked hours');
+  }
+  assert.ok(!bad.test(fs.readFileSync(DOC, 'utf8')), 'docs/HELP-GUIDE.md mentions banked hours');
+  const block = html.slice(html.indexOf('/* ===== Help guide ('), html.indexOf('/* ===== end Help guide ===== */'));
+  assert.ok(block.length > 100 && !bad.test(block), 'the Help guide block of index.html mentions banked hours');
 });
 
 console.log(n + ' help guide tests passed');
