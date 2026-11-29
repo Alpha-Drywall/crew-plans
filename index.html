@@ -571,6 +571,60 @@ details.mpo>summary{list-style:none;cursor:pointer;align-items:center;flex-wrap:
 .mbar{height:8px;background:#e8ebef;border-radius:99px;overflow:hidden;margin:6px 0 4px}.mbar i{display:block;height:100%;border-radius:99px}
 canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;border-radius:10px;background:#fff;touch-action:none;margin:4px 0}
 .seg{display:flex;gap:16px;margin:4px 0}.seg label{display:flex;align-items:center;gap:6px;font-weight:600}.seg input{width:20px;height:20px}
+/* Daily report: Form view / App view switch, and Form view laid out like the paper daily report */
+.drhd{align-items:center;gap:8px;flex-wrap:wrap}
+.drvw{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.drvw button{border:0;background:#fff;color:var(--ink);padding:4px 10px;font-size:13px;font-weight:600;min-height:32px}
+.drvw button+button{border-left:1px solid var(--line)}.drvw button.on{background:var(--head);color:#fff}
+.drp{background:#fff;color:#000;font-size:12px;margin-top:10px;line-height:1.25}
+.drp input,.drp textarea{font:inherit;color:#000;background:#fff;box-sizing:border-box}
+.drp-logo{text-align:center;margin-bottom:4px}.drp-logo img{width:190px;max-width:52%;height:auto;background:#000}
+.drp-hd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 14px;margin:5px 0}
+.drp-f{display:flex;align-items:flex-end;gap:4px;min-width:0;margin:0}.drp-f>b{white-space:nowrap}
+.drp-u{flex:1;min-width:0;border:0;border-bottom:1px solid #000;font-weight:700;padding:0 2px;min-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drp input.drp-u{border-radius:0;height:22px;min-height:0;padding:0 2px;width:auto}
+.drp-box{display:grid;grid-template-columns:minmax(0,3fr) minmax(128px,1fr);border:1px solid #000;margin-top:8px}
+.drp-l{border-right:1px solid #000;min-width:0}.drp-r{min-width:0}
+.drp-sec{display:block;border-bottom:1px solid #000;margin:0;padding:2px 3px 0}.drp-sec:last-child{border-bottom:0}
+.drp-sec textarea{display:block;width:100%;border:0;border-radius:0;resize:vertical;padding:0 2px;line-height:20px;height:calc(20px * var(--r,4));min-height:40px;font-size:13px;
+  background:#fff repeating-linear-gradient(to bottom,transparent 0 19px,#c9c9c9 19px 20px);background-attachment:local}
+.drp-c{display:flex;align-items:center;gap:4px;border-bottom:1px solid #000;padding:0 3px;min-height:21px;margin:0}
+.drp-c>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drp-2{display:grid;grid-template-columns:minmax(0,1fr) 60px;padding:0;gap:0}.drp-sq{display:none}
+.drp-2>*{padding:1px 3px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;align-self:stretch;display:flex;align-items:center}
+.drp-2>:last-child{border-left:1px solid #000;justify-content:center}
+.drp .drp-2 input{border:0;border-radius:0;height:20px;min-height:0;width:100%;text-align:center;padding:0}
+.drp-w input{flex:1;min-width:0;border:0;border-radius:0;height:20px;min-height:0;padding:0 2px}
+.drp-gap{height:6px;border-bottom:1px solid #000}.drp-ctr{justify-content:center;text-align:center}
+.drp .drp-eq .lrow,.drp .drp-mat .lrow{margin:0;padding:0;gap:0;border:0;border-bottom:1px solid #000;display:grid;align-items:stretch}
+.drp .drp-eq .lrow{grid-template-columns:minmax(0,1fr) 42px 18px}
+.drp .drp-eq .lrow input{border:0;border-radius:0;height:22px;min-height:0;padding:0 3px;max-width:none!important;width:100%}
+.drp .drp-eq .lrow input+input{border-left:1px solid #000;text-align:center}
+.drp .drp-mat .lrow.mrow{grid-template-columns:repeat(3,minmax(0,1fr)) 18px}
+.drp .drp-mat .lrow.mrow input{min-height:0;height:22px;border:0;border-radius:0;font-size:12px;padding:0 3px;width:100%}
+.drp .drp-mat .lrow.mrow input[data-c=qty],.drp .drp-mat .lrow.mrow input[data-c=unit],.drp .drp-mat .lrow.mrow input[data-c=po],.drp .drp-mat .lrow.mrow input[data-c=note]{border-top:1px dotted #aaa}
+.drp .drp-mat .lrow.mrow input[data-c=unit],.drp .drp-mat .lrow.mrow input[data-c=po]{border-left:1px dotted #aaa}
+.drp .drp-mat .mshort{font-size:11px;font-weight:600;gap:4px;padding:1px 3px;border-top:1px dotted #aaa}.drp .drp-mat .lrow.mrow .mshort input{width:14px;height:14px;border:1px solid #000;padding:0}
+.drp-r .ico{min-width:0;min-height:0;width:18px;padding:0;font-size:11px;border-radius:0;color:#888}
+.drp-r [data-add]{margin:3px;font-size:11px;padding:2px 6px;min-height:24px}
+.drp-aw{border:1px solid #000;margin-top:8px}
+.drp-awh,.drp-awr{display:grid;grid-template-columns:42% 33% 25%}
+.drp-awh>*,.drp-awr>*{border-right:1px solid #000;padding:2px 4px;min-width:0;overflow-wrap:anywhere}.drp-awh>:last-child,.drp-awr>:last-child{border-right:0}
+.drp-awh{text-align:center;border-bottom:1px solid #000}.drp-awr{min-height:21px}
+.drp-awrow,.drp-empty{border-bottom:1px solid #000}.drp-awb{justify-content:flex-end;gap:6px;padding:2px 4px;flex-wrap:wrap}
+.drp-aw [data-tmadd]{margin:4px;font-size:12px;min-height:30px}
+.drp-sigrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px 14px;align-items:end;margin-top:14px}
+.drp-who{display:flex;flex-direction:column;align-items:center;margin:0}
+.drp .drp-who input{border:0;border-bottom:1px solid #000;border-radius:0;text-align:center;font-weight:700;font-size:14px;width:100%;height:28px;min-height:0;padding:0}
+.drp-who i{font-size:11px}
+.drp .drp-sg canvas.sig{height:90px;border:0;border-bottom:1px solid #000;border-radius:0;margin:2px 0}
+.drp-more{border:1px dashed #9aa4af;padding:4px 8px 0;margin:12px 0}.drp-more>b{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#555}
+.drp-more fieldset.codes{border:0;padding:2px 0 4px;margin:0}.drp-more legend{font-size:12px;padding:0}
+.drp .gcq{margin-top:4px}
+@media(max-width:420px){.drp{font-size:11px}.drp-box{grid-template-columns:minmax(0,1fr) minmax(118px,37%)}.drp-2{grid-template-columns:minmax(0,1fr) 34px}.drp-lq{display:none}.drp-sq{display:inline}
+  .drp .drp-eq .lrow{grid-template-columns:minmax(0,1fr) 34px 16px}.drp-hd{gap:4px 8px}.drp-sec textarea{font-size:12px}
+  .drp-sigrow{grid-template-columns:1fr}.drvw button{padding:4px 8px;font-size:12px}}
+@media(max-width:330px){.drp-box{grid-template-columns:1fr}.drp-l{border-right:0;border-bottom:1px solid #000}.drp-hd{grid-template-columns:1fr}}
 .snav{position:absolute;top:50%;transform:translateY(-50%);z-index:6;width:44px;height:64px;border:0;border-radius:12px;background:#1d232bcc;color:#fff;font-size:30px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0004}
 .snav:disabled{opacity:.25}
 #snPrev{left:8px}#snNext{right:8px}
@@ -5812,14 +5866,20 @@ async function tmPdfMenu(t,l){const name=fileSafe(jobNo()+' '+tmNo(t.no)+' '+((l
   $('[data-d]',m).onclick=()=>{const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove()};
   if(canShare)$('[data-s]',m).onclick=()=>navigator.share({files:[file],title:tmNo(t.no)}).catch(()=>{});
   $('[data-x]',m).onclick=()=>m.close()}
-function renderLogForm(){
-  const box=$('#logForm');if(!box)return;
-  if(!canWrite()){box.innerHTML='';return}
-  if(navigator.onLine!==false)loadPdfLib().catch(()=>{});
-  const j=S.job;const gce=gcEmails(j);
+/* ===== Daily report screen: App view (the phone form) or Form view (laid out like Alpha's paper / Excel daily report).
+   Both views have the same fields with the same names and data-* hooks inside one <form>, so filling, saving, offline, signing, send to GC and the PDF are shared.
+   The choice is per device (localStorage acv.drView), default App view. ===== */
+const DR_VIEW_K='acv.drView';
+function drView(){return lsGet(DR_VIEW_K)==='form'?'form':'app'}
+function drSetView(v){v=v==='form'?'form':'app';lsSet(DR_VIEW_K,v);return v}
+function drToggleHtml(v){return '<div class="drvw" role="group" aria-label="'+esc(vl('Report layout','Diseño del reporte'))+'">'+[['form',vl('Form view','Vista de formulario')],['app',vl('App view','Vista de la app')]].map(([k,l])=>'<button type="button" data-drv="'+k+'" aria-pressed="'+(v===k)+'"'+(v===k?' class="on"':'')+'>'+esc(l)+'</button>').join('')+'</div>'}
+function drGcHtml(gce,ad){return '<div class="field gcq"><span>Send to general contractor?</span>'+(gce.length?'<div class="seg"><label><input type="radio" name="gc" value="yes"> Yes</label><label><input type="radio" name="gc" value="no" checked> No</label></div><div class="muted small">'+esc(gce.join(', '))+'</div>'
+      :'<div class="muted small">No GC email on this job yet. '+(ad?'Add it under ⋯ → Edit job.':'Ask the office to add it.')+'</div>')+'</div>'}
+function drSubmitHtml(){return '<button class="btn primary block" type="submit">Save daily report</button><div class="muted small" data-st style="text-align:center;margin-top:6px">A PDF is saved to the job\'s Daily Reports folder.</div>'}
+/** App view: the phone form (unchanged). */
+function drAppHtml(j,gce,ad){
   const ta=(n,l,ph)=>'<label class="field"><span>'+l+'</span><textarea name="'+n+'" placeholder="'+esc(ph||'')+'"></textarea></label>';
-  box.innerHTML='<div class="card"><b style="font-size:17px">Daily report</b><div class="muted small">'+esc(j.gc_name?'For '+j.gc_name+' · ':'')+esc(j.name)+'</div><form style="margin-top:10px">'+
-    '<div class="two"><label class="field"><span>Date</span><input type="date" name="date" value="'+today()+'"></label><label class="field"><span>Weather</span><input name="weather" maxlength="80" placeholder="e.g. Sunny, 45°"></label></div>'+
+  return '<div class="two"><label class="field"><span>Date</span><input type="date" name="date" value="'+today()+'"></label><label class="field"><span>Weather</span><input name="weather" maxlength="80" placeholder="e.g. Sunny, 45°"></label></div>'+
     ta('work','Work performed today','e.g. Framed corridor 2nd floor, hung lids in 201–204')+
     '<fieldset class="codes"><legend>Workforce</legend><div class="wf">'+WORKFORCE.map(w=>'<label class="field"><span>'+esc(w)+'</span><input type="number" inputmode="numeric" min="0" step="1" data-wf="'+esc(w)+'" placeholder="0"></label>').join('')+'</div><div class="muted small" style="margin-top:2px">Total: <b data-wft>0</b></div></fieldset>'+
     '<fieldset class="codes"><legend>Hours</legend><div data-tch class="small"></div></fieldset>'+
@@ -5828,14 +5888,55 @@ function renderLogForm(){
     '<fieldset class="codes"><legend>Materials delivered (PO)</legend>'+matRowsEditor()+'</fieldset>'+
     '<fieldset class="codes"><legend>Additional work (T&amp;M tickets)</legend><div data-tm></div><button type="button" class="btn sm" data-tmadd>+ T&amp;M ticket for extra work</button><div class="muted small" style="margin:6px 0 8px">Extra work the GC asked for? Make a ticket and have the GC’s super sign it on this phone.</div></fieldset>'+
     '<label class="field"><span>Supervisor (print name)</span><input name="who" required maxlength="60" autocomplete="name" placeholder="Your name"></label>'+
-    '<div class="field"><span>Supervisor signature</span><canvas class="sig" data-sig></canvas><div class="row" style="justify-content:space-between"><span class="muted small">Sign with your finger</span><button type="button" class="btn sm" data-sigclr>Clear</button></div></div>'+
-    '<div class="field gcq"><span>Send to general contractor?</span>'+(gce.length?'<div class="seg"><label><input type="radio" name="gc" value="yes"> Yes</label><label><input type="radio" name="gc" value="no" checked> No</label></div><div class="muted small">'+esc(gce.join(', '))+'</div>'
-      :'<div class="muted small">No GC email on this job yet. '+(isAdminRole()?'Add it under ⋯ → Edit job.':'Ask the office to add it.')+'</div>')+'</div>'+
-    '<button class="btn primary block" type="submit">Save daily report</button><div class="muted small" data-st style="text-align:center;margin-top:6px">A PDF is saved to the job\'s Daily Reports folder.</div></form></div>';
+    '<div class="field"><span>Supervisor signature</span><canvas class="sig" data-sig></canvas><div class="row" style="justify-content:space-between"><span class="muted small">Sign with your finger</span><button type="button" class="btn sm" data-sigclr>Clear</button></div></div>'+drGcHtml(gce,ad)+drSubmitHtml()}
+/** Form view: the same fields laid out like the paper daily report (logo, Contractor / Date, Job Name / Job No., the boxed form, Additional Work, supervisor and signature). */
+function drFormHtml(j,gce,ad){
+  const ta=(n,l,r,ph)=>'<label class="drp-sec"><b>'+l+'</b><textarea name="'+n+'" style="--r:'+r+'" placeholder="'+esc(ph||'')+'"></textarea></label>';
+  const hd=(l,v)=>'<div class="drp-f"><b>'+l+'</b><span class="drp-u">'+esc(v||'')+'</span></div>';
+  const Q='<span class="drp-lq">Quantity</span><span class="drp-sq">Qty</span>';
+  const two=(a,b,cls)=>'<div class="drp-c drp-2'+(cls?' '+cls:'')+'"><b>'+a+'</b><b>'+b+'</b></div>';
+  return '<div class="drp-logo"><img src="'+LOGO_PNG+'" alt="Alpha Drywall"></div>'+
+    '<div class="drp-hd">'+hd('Contractor:',j.gc_name)+'<label class="drp-f"><b>Date:</b><input class="drp-u" type="date" name="date" value="'+today()+'"></label></div>'+
+    '<div class="drp-hd">'+hd('Job Name:',String(j.name||'').replace(/^\s*\d{3,}\s*[-–]\s*/,''))+hd('Job No.:',jobNo(j))+'</div>'+
+    '<div class="drp-box"><div class="drp-l">'+ta('work','Work Performed Today:',9,'e.g. Framed corridor 2nd floor, hung lids in 201–204')+ta('problems','Problems/Delays:',5,'e.g. Waiting on electrician in 205')+ta('subs','Subcontractor Progress:',4)+ta('damage','Trade Damage:',3)+'</div>'+
+    '<div class="drp-r"><div class="drp-c"><b>Day:</b><span data-drday>'+esc(dayName(today()))+'</span></div><label class="drp-c drp-w"><b>Weather:</b><input name="weather" maxlength="80" placeholder="Sunny, 45°"></label>'+
+    two('Workforce',Q,'drp-th')+WORKFORCE.map(w=>'<label class="drp-c drp-2"><span>'+esc(w)+'</span><input type="number" inputmode="numeric" min="0" step="1" data-wf="'+esc(w)+'" placeholder="0"></label>').join('')+
+    '<div class="drp-c drp-2 drp-th"><b>Total:</b><b data-wft>0</b></div>'+
+    '<div class="drp-gap"></div>'+two('Equipment',Q,'drp-th')+'<div class="drp-eq">'+rowsEditor('equip',[{k:'name',ph:'e.g. Scissor lift'},{k:'qty',ph:'Qty',num:1}])+'</div>'+
+    '<div class="drp-gap"></div><div class="drp-c drp-th drp-ctr"><b>Materials Delivered (PO)</b></div><div class="drp-mat">'+matRowsEditor()+'</div></div></div>'+
+    '<div class="drp-aw"><div class="drp-awh"><b>Additional Work</b><b>Authorized By</b><b>AWA #</b></div><div data-tm></div><button type="button" class="btn sm" data-tmadd>+ T&amp;M ticket for extra work</button></div>'+
+    '<div class="drp-sigrow"><label class="drp-who"><input name="who" required maxlength="60" autocomplete="name" placeholder="Your name"><i>(Print)</i></label>'+
+    '<div class="drp-sg"><b>Supervisor Signature:</b><canvas class="sig" data-sig></canvas><div class="row" style="justify-content:space-between"><span class="muted small">Sign with your finger</span><button type="button" class="btn sm" data-sigclr>Clear</button></div></div></div>'+
+    '<div class="drp-more"><b>'+esc(vl('More','Más'))+'</b><fieldset class="codes"><legend>Hours</legend><div data-tch class="small"></div></fieldset></div>'+
+    drGcHtml(gce,ad)+drSubmitHtml()}
+/** The whole Daily report card for a view. */
+function drHtml(view,j,gce,ad){const top='<div class="row drhd"><b style="font-size:17px">Daily report</b><span class="grow"></span>'+drToggleHtml(view)+'</div>';
+  if(view==='form')return '<div class="card drp-card">'+top+'<form class="drp">'+drFormHtml(j,gce,ad)+'</form></div>';
+  return '<div class="card">'+top+'<div class="muted small">'+esc(j.gc_name?'For '+j.gc_name+' · ':'')+esc(j.name)+'</div><form style="margin-top:10px">'+drAppHtml(j,gce,ad)+'</form></div>'}
+/** What the form holds (same in both views). */
+function drRead(form){const v=n=>{const e=$('[name="'+n+'"]',form);return e?String(e.value||''):''};const wf={};$$('[data-wf]',form).forEach(i=>{const x=num(i.value);if(x>0)wf[i.dataset.wf]=x});
+  const g=$$('[name=gc]',form).find(r=>r.checked);
+  return {date:v('date')||today(),name:v('who').trim().slice(0,60),weather:v('weather').trim().slice(0,80),work:v('work').trim().slice(0,3000),problems:v('problems').trim().slice(0,3000),
+    sub_progress:v('subs').trim().slice(0,3000),trade_damage:v('damage').trim().slice(0,3000),workforce:wf,equipment:readRows(form,'equip'),materials:readRows(form,'mat'),gc:g?g.value:''}}
+/** The logs row to save from what the form holds. x: {job_id,user_id,extra_work,signature,send,now}. */
+function drPayload(r,x){return {job_id:x.job_id,user_id:x.user_id,name:r.name,date:r.date,crew:Object.values(r.workforce).reduce((a,b)=>a+b,0),weather:r.weather,work:r.work,problems:r.problems,
+  sub_progress:r.sub_progress,trade_damage:r.trade_damage,workforce:r.workforce,equipment:r.equipment,materials:r.materials,extra_work:x.extra_work,
+  signature:x.signature,send_gc:!!x.send,filed_at:null,sent_at:null,file_error:null,updated_at:x.now}}
+function renderLogForm(keep){
+  const box=$('#logForm');if(!box)return;
+  if(!canWrite()){box.innerHTML='';return}
+  if(navigator.onLine!==false)loadPdfLib().catch(()=>{});
+  const j=S.job;const gce=gcEmails(j);const view=drView();
+  box.innerHTML=drHtml(view,j,gce,isAdminRole());
   const form=$('form',box);let touched=false;bindRows(form);
   form.addEventListener('input',e=>{const c=e.target.dataset&&e.target.dataset.c;if(c==='text'||c==='po')matLink(e.target.closest('[data-row]'))});const pad=sigPad($('[data-sig]',form));
   let tks=[];const tmBox=$('[data-tm]',form);
-  const drawTk=()=>{tmBox.innerHTML=tks.map((x,i)=>tmIs(x)?'<div class="tmt"><div class="row"><b>'+esc(tmNo(x.no))+'</b><span class="grow"></span>'+tmChip(x)+'</div><div class="small" style="margin:3px 0">'+esc(x.work||'')+(x.loc?' <span class="muted">@ '+esc(x.loc)+'</span>':'')+'</div><div class="row"><span class="muted small grow">'+f1(tmHrs(x))+' crew hrs'+(x.sig?' · signed by '+esc(x.by||'GC'):x.no_sig?' · '+esc(x.no_sig):'')+'</span><button type="button" class="btn sm" data-tmi="'+i+'">'+(TM_OFFICE.includes(x.status)?'View':x.sig?'Open':'Open / sign')+'</button></div></div>'
+  const paper=view==='form';
+  const drawTkPaper=()=>{tmBox.innerHTML=(tks.length?tks.map((x,i)=>'<div class="drp-awrow"><div class="drp-awr">'+tmCells(x).map(c=>'<span>'+esc(c)+'</span>').join('')+'</div><div class="row drp-awb">'+
+      (tmIs(x)?tmChip(x)+'<span class="muted small grow">'+f1(tmHrs(x))+' crew hrs'+(x.no_sig&&!x.sig?' · '+esc(x.no_sig):'')+'</span><button type="button" class="btn sm" data-tmi="'+i+'">'+(TM_OFFICE.includes(x.status)?'View':x.sig?'Open':'Open / sign')+'</button>'
+        :'<span class="grow"></span><button type="button" class="btn sm" data-tmi="'+i+'">Make T&amp;M ticket</button><button type="button" class="btn sm" data-tmrm="'+i+'" style="color:var(--danger)">Remove</button>')+'</div></div>').join('')
+      :'<div class="drp-awr drp-empty"><span></span><span></span><span></span></div>')};
+  const drawTk=()=>{if(paper)drawTkPaper();else tmBox.innerHTML=tks.map((x,i)=>tmIs(x)?'<div class="tmt"><div class="row"><b>'+esc(tmNo(x.no))+'</b><span class="grow"></span>'+tmChip(x)+'</div><div class="small" style="margin:3px 0">'+esc(x.work||'')+(x.loc?' <span class="muted">@ '+esc(x.loc)+'</span>':'')+'</div><div class="row"><span class="muted small grow">'+f1(tmHrs(x))+' crew hrs'+(x.sig?' · signed by '+esc(x.by||'GC'):x.no_sig?' · '+esc(x.no_sig):'')+'</span><button type="button" class="btn sm" data-tmi="'+i+'">'+(TM_OFFICE.includes(x.status)?'View':x.sig?'Open':'Open / sign')+'</button></div></div>'
       :'<div class="tmt"><div class="small">'+esc(tmText(x))+'</div><div class="row" style="justify-content:flex-end;gap:6px;margin-top:4px"><button type="button" class="btn sm" data-tmi="'+i+'">Make T&amp;M ticket</button><button type="button" class="btn sm" data-tmrm="'+i+'" style="color:var(--danger)">Remove</button></div></div>').join('');
     $$('[data-tmi]',tmBox).forEach(b=>b.onclick=()=>{const x=tks[+b.dataset.tmi];const d=form.date.value||today();const L=mine(d);
       if(tmIs(x)){if(TM_OFFICE.includes(x.status)&&L)tmView(L,x);else tmEditor(x,{date:d})}else tmEditor(Object.assign({},x,{tm:1,id:uuid(),no:tmNext(S.logs,tks)}),{date:d,isNew:true,orig:x})});
@@ -5851,24 +5952,26 @@ function renderLogForm(){
   const tcRef=async()=>{const d=form.date.value||today();tcX=null;tcBox.innerHTML='<span class="muted">Checking your time card\u2026</span>';const card=await tcCardFor(S.me.id,d);if((form.date.value||today())!==d||!S.job)return;
     const K=tcJobKey(S.job);tcX={d,card,r:card?tcJobDay([card],d,K[0],K[1]):null};tcBox.innerHTML=tcFeedHtml(tcX);
     {const T=tcX.r&&tcX.r.trades;const ins=$$('[data-wf]',form);if(T&&Object.keys(T).length&&ins.every(i=>!num(i.value))){ins.forEach(i=>i.value=T[i.dataset.wf]||'');wfTot();touched=true}}const b=$('[data-tcopen]',tcBox);if(b)b.onclick=()=>tcOpenDay(d)};
-  const fill=()=>{tcRef();const e=mine(form.date.value);form.who.value=(e&&e.name)||lsGet('crewplans.logName')||myName();
+  const dayBox=$('[data-drday]',form);
+  const fill=snap=>{tcRef();if(dayBox)dayBox.textContent=dayName(form.date.value||today());const e=snap||mine(form.date.value);form.who.value=(e&&e.name)||lsGet('crewplans.logName')||myName();
     form.weather.value=(e&&e.weather)||'';form.work.value=(e&&e.work)||'';form.problems.value=(e&&(e.problems||e.notes))||'';form.subs.value=(e&&e.sub_progress)||'';form.damage.value=(e&&e.trade_damage)||'';
     const wf=(e&&e.workforce)||{};$$('[data-wf]',form).forEach(i=>i.value=wf[i.dataset.wf]||'');wfTot();
     setRows('equip',e&&e.equipment);setRows('mat',(e&&e.materials)||(e&&e.deliveries?[{text:e.deliveries}]:null));tks=JSON.parse(JSON.stringify((e&&e.extra_work)||[]));drawTk();
-    pad.load(e&&e.signature);const g=$$('[name=gc]',form);g.forEach(r=>r.checked=r.value==='no')};
-  form.date.onchange=fill;form.addEventListener('input',e=>{if(e.target!==form.date)touched=true;if(e.target.dataset&&e.target.dataset.wf!=null)wfTot()});
-  $('[data-sig]',form).addEventListener('pointerdown',()=>touched=true);fill();
+    pad.load(e&&e.signature);const g=$$('[name=gc]',form);g.forEach(r=>r.checked=r.value===(snap&&snap.gc==='yes'?'yes':'no'))};
+  form.date.onchange=()=>fill();form.addEventListener('input',e=>{if(e.target!==form.date)touched=true;if(e.target.dataset&&e.target.dataset.wf!=null)wfTot()});
+  $('[data-sig]',form).addEventListener('pointerdown',()=>touched=true);
+  if(keep&&keep.snap){form.date.value=keep.snap.date;fill(keep.snap);touched=!!keep.touched}else fill();
+  /* Form view / App view: keep what's typed (not saved yet) when switching */
+  $$('[data-drv]',box).forEach(b=>b.onclick=()=>{if(b.dataset.drv===view)return;const r=drRead(form);const snap=Object.assign({},r,{extra_work:tks,signature:pad.get()});
+    drSetView(b.dataset.drv);renderLogForm({snap,touched});const nb=$('#logForm [data-drv="'+drView()+'"]');if(nb)nb.focus()});
   box._fillIfEmpty=()=>{if(!touched)fill()};
   box._edit=d=>{form.date.value=d;fill();$('[data-st]',form).textContent='Editing your saved report for this day. Change it and tap Save.';box.scrollIntoView({behavior:'smooth',block:'start'})};
   form.onsubmit=async e=>{e.preventDefault();const d=form.date.value||today();const nm=form.who.value.trim().slice(0,60);if(!nm){toast('Enter the supervisor name.');form.who.focus();return}lsSet('crewplans.logName',nm);
-    const wf={};$$('[data-wf]',form).forEach(i=>{const v=num(i.value);if(v>0)wf[i.dataset.wf]=v});const crew=Object.values(wf).reduce((a,b)=>a+b,0);
     const sig=pad.get();if(!sig&&!await confirmBox('No signature. Save the report anyway?','Save anyway',false))return;
     {const un=tks.filter(x=>tmIs(x)&&tmSt(x)==='unsigned'&&!x.no_sig);if(un.length){const v=await formBox(un.map(x=>tmNo(x.no)).join(', ')+' not signed by the GC',[{k:'r',label:'Why isn’t it signed?',type:'select',value:TM_REASONS[0],options:TM_REASONS.map(r=>[r,r])}],'Save report','Extra work needs the GC’s signature to get paid. Get it signed (Open / sign above), or give a reason. You’ll keep getting a reminder until it’s signed.');if(!v)return;
       const ids=new Set(un.map(x=>x.id));tks=tks.map(x=>ids.has(x.id)?Object.assign({},x,{no_sig:v.r}):x);drawTk()}}
-    const gcR=$('[name=gc]:checked',form);const send=!!(gcR&&gcR.value==='yes'&&gce.length);
-    const o={job_id:S.job.id,user_id:S.me.id,name:nm,date:d,crew,weather:form.weather.value.trim().slice(0,80),work:form.work.value.trim().slice(0,3000),problems:form.problems.value.trim().slice(0,3000),
-      sub_progress:form.subs.value.trim().slice(0,3000),trade_damage:form.damage.value.trim().slice(0,3000),workforce:wf,equipment:readRows(form,'equip'),materials:readRows(form,'mat'),extra_work:tmMerge(tks,((mine(d)||{}).extra_work)),
-      signature:sig,send_gc:send,filed_at:null,sent_at:null,file_error:null,updated_at:new Date().toISOString()};
+    const r=drRead(form);const send=!!(r.gc==='yes'&&gce.length);
+    const o=drPayload(r,{job_id:S.job.id,user_id:S.me.id,extra_work:tmMerge(tks,((mine(d)||{}).extra_work)),signature:sig,send,now:new Date().toISOString()});
     if(tcX&&tcX.d===d&&tcX.card){o.hours=tcX.r.hours;o.hours_by_code=tcX.r.by}
     const btn=$('button[type=submit]',form);btn.disabled=true;$('[data-st]',form).textContent='Making the PDF…';
     try{const blob=await reportPdf(o,S.job);o.pdf_path=await putFile(S.job.id+'/reports/'+d+'_'+S.me.id.slice(0,8)+'_'+Date.now()+'.pdf',blob,'application/pdf')}
