@@ -495,7 +495,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .exph{border:2px dashed var(--line);border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8f9fb;margin-bottom:10px}
 .exph img{max-width:100%;max-height:320px;display:block;cursor:default}
 .expph0{text-align:center;color:var(--muted);font-size:34px;padding:18px}.expph0 div{font-size:14px;font-weight:600;margin-top:4px}
-.expcam{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.expcam .btn{cursor:pointer}
+.expcam{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.expcam .btn{cursor:pointer}.expcam [hidden]{display:none!important}.expcam [data-exprm]{grid-column:1/-1}.expcancel{margin-top:10px}
 .expseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .expseg label{display:block;position:relative}.expseg input{position:absolute;opacity:0;pointer-events:none}
 .expseg span{display:flex!important;align-items:center;justify-content:center;text-align:center;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:6px 8px;font-weight:600;font-size:14px;background:#fff;cursor:pointer;color:var(--ink)!important;margin:0!important}
@@ -1959,6 +1959,7 @@ async function goHome(){
 /* ===== render ===== */
 function render(){
   if(!sb||!S.me)return;
+  if(S.view!=='exp'&&expHash)expHashDrop();
   if(S.sliding){S.pendingRender=true;return}
   const app=$('#app');
   if(S.view==='tc'){if(!TC.force&&tcTyping())return;TC.force=false;app.dataset.job='';app.innerHTML=renderTc();bindTc();homeMount();return}
@@ -2189,7 +2190,7 @@ const expSetupErr=e=>/PGRST205|PGRST200|42P01|relation .*expenses.* does not exi
 const expRoMsg=()=>isPractice()?vl('Practice mode: receipts are read-only here.','Modo de práctica: los recibos son solo lectura aquí.'):S.asUser?vl('Viewing as someone: receipts are read-only.','Viendo como otra persona: los recibos son solo lectura.'):vl('Switch back to the office view to turn in receipts.','Vuelve a la vista de oficina para entregar recibos.');
 function expSetupNote(){if(lsGet('crewplans.expSetupSeen'))return;lsSet('crewplans.expSetupSeen','1');
   const m=modal('<h2>'+vl('Expenses needs setup','Gastos necesita configuración')+'</h2><p>'+vl('Turning in receipts isn’t switched on in the database yet. Tell Ken: it needs the one-time setup (docs/expenses.sql).','Entregar recibos todavía no está activado en la base de datos. Avísale a Ken: necesita la configuración de una sola vez (docs/expenses.sql).')+'</p><div class="mbtns"><button class="btn primary" data-x>OK</button></div>');$('[data-x]',m).onclick=()=>m.close()}
-function openExp(pane){if(!expAccess(S).mine)return;S.view='exp';const A=expAccess(S);EXP.pane=pane||(A.submit?'new':'mine');if(EXP.pane==='all'&&!A.all)EXP.pane='mine';EXP.force=true;window.scrollTo(0,0);render();expLoad()}
+function openExp(pane){if(!expAccess(S).mine)return;S.view='exp';const A=expAccess(S);EXP.pane=pane||(A.submit?'new':'mine');if(EXP.pane==='all'&&!A.all)EXP.pane='mine';EXP.force=true;window.scrollTo(0,0);expHashPush();render();expLoad()}
 async function expLoad(){if(!sb||!S.me||EXP.loading)return;EXP.loading=true;EXP.err='';const A=expAccess(S);
   try{const mine=await q(sb.from('expenses').select('*').eq('user_id',S.me.id).is('deleted_at',null).order('date',{ascending:false}).limit(1000));
     EXP.rows=(mine||[]).filter(r=>!r.deleted_at);EXP.setup=true;
@@ -2205,7 +2206,7 @@ function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category||lsG
   const jobs=expJobs();const opt=(v,l,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(l)+'</option>';
   return '<form class="expf" novalidate>'+
     '<div class="exph"><img data-exprev alt="Receipt photo" hidden><div class="expph0" data-exp0>🧾<div>'+vl('Take a photo of the receipt','Toma una foto del recibo')+'</div></div></div>'+
-    '<div class="expcam"><label class="btn primary"><input type="file" accept="image/*" capture="environment" data-expcam hidden>📷 <span data-expcaml>'+vl('Take photo','Tomar foto')+'</span></label><label class="btn"><input type="file" accept="image/*" data-expcam hidden>🖼 '+vl('From photos','De fotos')+'</label></div>'+
+    '<div class="expcam"><label class="btn primary"><input type="file" accept="image/*" capture="environment" data-expcam hidden>📷 <span data-expcaml>'+vl('Take photo','Tomar foto')+'</span></label><label class="btn"><input type="file" accept="image/*" data-expcam hidden>🖼 '+vl('From photos','De fotos')+'</label><button type="button" class="btn" data-exprm hidden>🗑 '+vl('Remove photo','Quitar foto')+'</button></div>'+
     '<div class="two"><label class="field"><span>'+vl('Amount','Cantidad')+'</span><input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" value="'+esc(d.amount!=null&&d.amount!==''?(typeof d.amount==='number'?d.amount.toFixed(2):d.amount):'')+'"></label>'+
     '<label class="field"><span>'+vl('Date','Fecha')+'</span><input name="date" type="date" max="'+esc(isoAddD(td,1))+'" value="'+esc(d.date||td)+'"></label></div>'+
     '<label class="field"><span>'+vl('Store / vendor','Tienda / proveedor')+'</span><input name="vendor" maxlength="80" autocomplete="off" placeholder="'+esc(vl('e.g. Maverik, Home Depot','ej. Maverik, Home Depot'))+'" value="'+esc(d.vendor||'')+'"></label>'+
@@ -2214,33 +2215,47 @@ function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category||lsG
     '<label class="field"><span>'+vl('Job','Trabajo')+'</span><select name="job_id">'+opt('',vl('No job / shop','Sin trabajo / taller'),!job)+jobs.map(j=>opt(j.id,j.name||'Job',j.id===job)).join('')+(r&&r.job_id&&!jobs.some(j=>j.id===r.job_id)?opt(r.job_id,r.job_name||'Job',true):'')+'</select></label></div>'+
     '<label class="field"><span>'+vl('Note (optional)','Nota (opcional)')+'</span><textarea name="note" maxlength="500" placeholder="'+esc(vl('What it was for','Para qué fue'))+'">'+esc(d.note||'')+'</textarea></label>'+
     '<label class="field"'+(myName()?' hidden':'')+'><span>'+vl('Your name','Tu nombre')+'</span><input name="name" maxlength="60" autocomplete="name" value="'+esc(nm)+'"></label>'+
-    '<button class="btn primary block" type="submit" data-expgo>'+(r?vl('Save changes','Guardar cambios'):vl('Turn in receipt','Entregar recibo'))+'</button></form>'}
+    '<button class="btn primary block" type="submit" data-expgo>'+(r?vl('Save changes','Guardar cambios'):vl('Turn in receipt','Entregar recibo'))+'</button>'+(r?'':'<button type="button" class="btn block expcancel" data-expcancel>'+vl('Cancel','Cancelar')+'</button>')+'</form>'}
 function expRead(root){const g=n=>{const e=$('[name="'+n+'"]',root);return e?String(e.value||'').trim():''};const p=$('[name="paid_with"]:checked',root);
   return {amount:g('amount'),date:g('date'),vendor:g('vendor').slice(0,80),category:g('category'),paid_with:p?p.value:'',job_id:g('job_id'),note:g('note').slice(0,500),name:g('name').slice(0,60)}}
 async function expShrink(file){const img=await loadImageFile(file);const c=scaledCanvas(img,img.naturalWidth,img.naturalHeight,1600);URL.revokeObjectURL(img.src);const b=await toBlob(c,.7);c.width=c.height=0;return b}
 /* photo pick / retake / submit on a form (the Turn in pane, or the edit box); st keeps the picked file across re-draws */
+/* what the photo box shows: the picked photo, else the saved one (unless it was removed in this edit); has = there is a photo to retake / remove */
+function expPhotoState(st,old,urls){const rm=!!(st&&st.rm),saved=!!(old&&old.receipt_path&&!rm),u=(st&&st.url)||(saved?(urls&&urls[old.receipt_path])||'':'');
+  const has=!!(st&&(st.file||st.url))||saved;return {url:u,has,label:has?vl('Retake','Tomar otra'):vl('Take photo','Tomar foto')}}
+/* Remove photo: a picked photo is dropped first (back to the saved one, if any); otherwise the saved one is marked removed. Returns 'picked', 'saved' or '' */
+function expRemovePhoto(st,old){if(st.file||st.url){if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';return 'picked'}
+  if(old&&old.receipt_path&&!st.rm){st.rm=true;return 'saved'}return ''}
+/* the receipt_path to save: a new upload, else the saved one, else null when it was removed */
+function expReceiptPath(old,st,newPath){if(st&&st.file&&newPath)return newPath;if(old&&st&&st.rm)return null;return old?old.receipt_path||null:null}
+function expHasPhoto(old,st){return !!(st&&st.file)||!!(old&&old.receipt_path&&!(st&&st.rm))}
+/* anything worth a "Throw away?" question: a picked photo, or an amount / store / note typed in (date, category, paid with, job are just defaults) */
+function expHasDraft(v,st){return !!(st&&(st.file||st.url))||!!(v&&(String(v.amount||'').trim()||String(v.vendor||'').trim()||String(v.note||'').trim()))}
+function expClearDraft(st){if(st){if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';st.rm=false}EXP.draftV=null}
 function expBindForm(root,st,old,done){const f=$('form',root);if(!f)return;
-  const prev=$('[data-exprev]',root),ph0=$('[data-exp0]',root),camL=$('[data-expcaml]',root);
-  const show=()=>{const u=st.url||(old&&old.receipt_path&&S.urls[old.receipt_path])||'';prev.hidden=!u;ph0.hidden=!!u;if(u)prev.src=u;if(camL)camL.textContent=u?vl('Retake','Tomar otra'):vl('Take photo','Tomar foto')};
+  const prev=$('[data-exprev]',root),ph0=$('[data-exp0]',root),camL=$('[data-expcaml]',root),rmb=$('[data-exprm]',root);
+  const show=()=>{const ps=expPhotoState(st,old,S.urls),u=ps.url;prev.hidden=!u;ph0.hidden=!!u;if(u)prev.src=u;if(camL)camL.textContent=ps.label;if(rmb)rmb.hidden=!ps.has};
   if(!st.url&&old&&old.receipt_path)urlsFor([old.receipt_path]).then(show);show();
-  prev.onclick=()=>{if(!st.url&&old&&old.receipt_path)showPhoto(old.receipt_path)};
+  prev.onclick=()=>{if(!st.url&&old&&old.receipt_path&&!st.rm)showPhoto(old.receipt_path)};
   $$('[data-expcam]',root).forEach(inp=>inp.onchange=()=>{const fl=inp.files&&inp.files[0];inp.value='';if(!fl)return;const er=expFileErr(fl);if(er){toast(er);return}
     if(st.url)URL.revokeObjectURL(st.url);st.file=fl;st.url=URL.createObjectURL(fl);show()});
+  if(rmb)rmb.onclick=()=>{const k=expRemovePhoto(st,old);show();if(k==='saved')toast(vl('Photo removed.','Foto quitada.'),{fn:()=>{if(!st.rm)return;st.rm=false;if(root.isConnected)show()}})};
+  const cb=$('[data-expcancel]',root);if(cb)cb.onclick=()=>expLeave(false);
   f.onsubmit=e=>{e.preventDefault();expSubmit(root,st,old,done)}}
 async function expSubmit(root,st,old,done){
   if(EXP.busy)return;if(!expAccess(S).submit){toast(expRoMsg());return}
   if(EXP.setup===false){toast(vl('Expenses needs setup (tell Ken).','Gastos necesita configuración (avísale a Ken).'));return}
   const v=expRead(root);const er=expCheck(v,today());if(er){toast(er);return}
-  if(!st.file&&!(old&&old.receipt_path)&&!await confirmBox(vl('No photo of the receipt. Turn it in anyway?','No hay foto del recibo. ¿Entregarlo de todos modos?'),vl('Turn in','Entregar'),false))return;
+  if(!expHasPhoto(old,st)&&!await confirmBox(vl('No photo of the receipt. Turn it in anyway?','No hay foto del recibo. ¿Entregarlo de todos modos?'),vl('Turn in','Entregar'),false))return;
   const go=$('[data-expgo]',root),lab=go?go.textContent:'';EXP.busy=true;if(go){go.disabled=true;go.textContent=vl('Saving…','Guardando…')}
-  try{const id=old?old.id:uuid();let path=old?old.receipt_path||null:null;
-    if(st.file){const blob=await expShrink(st.file);path='expenses/'+S.me.id+'/'+id+(old?'-'+Date.now().toString(36):'')+'.jpg';await putFile(path,blob);S.urls[path]=URL.createObjectURL(blob)}
+  try{const id=old?old.id:uuid();let path=expReceiptPath(old,st,null);
+    if(st.file){const blob=await expShrink(st.file);path=expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id+(old?'-'+Date.now().toString(36):'')+'.jpg');await putFile(path,blob);S.urls[path]=URL.createObjectURL(blob)}
     const job=v.job_id?expJobs().find(j=>j.id===v.job_id)||(old&&old.job_id===v.job_id?{id:old.job_id,name:old.job_name}:null):null;
     const row={date:v.date,amount:expAmt(v.amount).v,vendor:v.vendor,category:v.category,paid_with:v.paid_with,job_id:job?job.id:null,job_name:job?String(job.name||'').slice(0,160):'',note:v.note,receipt_path:path,user_name:v.name};
     if(old)await q(sb.from('expenses').update(Object.assign({},row,{updated_at:new Date().toISOString()})).eq('id',old.id));
     else await q(sb.from('expenses').insert(Object.assign({id,user_id:S.me.id},row)));
     lsSet('crewplans.expCat',v.category);lsSet('crewplans.expPaid',v.paid_with);lsSet('crewplans.expJob',v.job_id||null);if(!myName())lsSet('crewplans.expName',v.name);
-    if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';
+    if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';st.rm=false;
     const saved=Object.assign({id,user_id:S.me.id,created_at:old?old.created_at:null},old||{},row);
     const rs=(EXP.rows||[]).filter(x=>x.id!==id);rs.unshift(saved);EXP.rows=rs;if(EXP.all){const al=EXP.all.filter(x=>x.id!==id);al.unshift(saved);EXP.all=al}
     const off=navigator.onLine===false||!OFF.online;
@@ -2278,8 +2293,20 @@ function expAllHtml(src){const f=EXP.f,rows=expFilter(src,f),t=expTotals(rows),p
     (Object.keys(own).length?'<div class="muted small" style="margin-top:4px">'+vl('Reimburse: ','Reembolsar: ')+Object.keys(own).sort().map(k=>esc(k)+' '+expMoney(own[k]/100)).join(' · ')+'</div>':'')+'</div></div>'+
     '<div class="expx"><button class="btn sm" data-exx="csv">⬇ QuickBooks CSV</button><button class="btn sm" data-exx="xlsx">⬇ Excel</button><button class="btn sm" data-exx="pdf">⬇ PDF</button></div></div>'+
     (rows.length?'<div class="card expl">'+rows.map(r=>expRowHtml(r,true)).join('')+'</div>':'<div class="empty">'+vl('No receipts match.','Ningún recibo coincide.')+'</div>')}
+/* backing out of Expenses: on the Turn in pane a typed-in or photographed receipt asks "Throw away?" first; the draft and picked photo are cleared; phone / browser back does the same (the #receipt history entry) */
+var expHash=false;
+function expHashPush(){try{if(location.hash!=='#receipt')location.hash='receipt';expHash=true}catch(e){}}
+function expHashDrop(){if(!expHash)return;expHash=false;try{if(location.hash==='#receipt')history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+async function expLeave(fromHash){const fm=$('#expForm');
+  if(EXP.pane==='new'&&fm&&!EXP.done&&expAccess(S).submit){
+    if(expHasDraft(expRead(fm),EXP.draft)&&!await confirmBox(vl('Throw away this receipt?','¿Tirar este recibo?'),vl('Throw away','Tirar'))){if(fromHash)expHashPush();return}
+    expClearDraft(EXP.draft)}
+  if(!fromHash&&expHash&&location.hash==='#receipt'){expHash=false;try{history.back()}catch(e){}}
+  expHash=false;S.view='jobs';render()}
+window.addEventListener('hashchange',()=>{if(!expHash||location.hash==='#receipt')return;expHash=false;if(S.view!=='exp')return;
+  const open=$$('.mwrap');if(open.length){open.forEach(m=>m.close());expHashPush();return}expLeave(true)});
 function bindExp(){
-  $('#exBack').onclick=()=>{S.view='jobs';render()};
+  $('#exBack').onclick=()=>expLeave(false);
   $('#exRef').onclick=()=>{EXP.done=null;expLoad()};
   $$('[data-expp]').forEach(b=>b.onclick=()=>{const fm=$('#expForm');if(fm)EXP.draftV=expRead(fm);EXP.pane=b.dataset.expp;EXP.done=null;EXP.force=true;window.scrollTo(0,0);render();if(EXP.pane!=='new'&&!EXP.loading&&(EXP.pane==='all'?!EXP.all:!EXP.rows))expLoad()});
   const ag=$('[data-exagain]');if(ag)ag.onclick=()=>{EXP.done=null;EXP.draftV=null;EXP.force=true;render();window.scrollTo(0,0)};
