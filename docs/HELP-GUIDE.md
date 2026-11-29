@@ -136,13 +136,6 @@ Who sees what in the app: view-only crew see Field topics; foremen see Field and
 5. Plans | Estimate shows every item in one table; Export To Excel saves it.
 6. ⋯ More on a bid: In for review, Didn't bid, Delete (Restore is under Deleted bids). Mark awarded asks for the job name with the job number first.
 
-### Banked hours switch {#bank}
-
-1. Only turned on for specific people (not every office login), on their own time card, and off until they turn it on.
-2. Turn on Use banked hours. The line shows Banked: hours left.
-3. Tap Details to set Bank at start (hrs), who gets your PDF in Teams, and Preview PDF. The phone remembers if Details is open.
-4. The summary shows Worked, Paid, From bank, To bank and Bank after.
-
 ### Claude connector {#claude}
 
 1. The Claude connector works with office logins only (each person signs in with their own app login); foremen and crew cannot use it.
