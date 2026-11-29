@@ -1150,7 +1150,7 @@ t('Picking an item arms Take off (tool + item loaded) but never starts recording
   // armed with no item: the button still goes through tkvMode (which asks to pick / add an item)
   c = mk('draw', true); c.TKV.item = null; c.f.tkvTakeOffBtn(); assert.ok(c.log.includes('mode:draw'));
   const html = fs.readFileSync('index.html', 'utf8');
-  assert.ok(/hl:TKV\.hl,hide:TKV\.hide,draw:tkvRec\(\)/.test(html), 'item list red dot = recording only');
+  assert.ok(/hl:TKV\.hl,ps:tkvSelItem\(\),hide:TKV\.hide,draw:tkvRec\(\)/.test(html), 'item list red dot = recording only');
   assert.ok(/if\(a\.t==='pick'&&it\)\{if\(TKV\.draft\.length\)tkvFinish\(\);[\s\S]{0,400}tkvArmItem\(it\.id\)/.test(html), 'pick arms, does not set mode=draw');
   assert.ok(!/tkvUseItem\(it\.id\);if\(TKV\.mode!=='draw'\)TKV\.mode='draw'/.test(html), 'old auto-record on pick removed');
   assert.ok(/r\.ondblclick=e=>\{[^}]*act\(\{t:'editf'/.test(html), 'double-click still opens the item box');
