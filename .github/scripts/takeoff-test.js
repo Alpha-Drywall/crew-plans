@@ -1121,4 +1121,39 @@ t('Auto scale button: this sheet reads the printed scale (OCR when not read yet)
   const html = fs.readFileSync('index.html', 'utf8');
   ['data-scb="auto"', 'data-scb="autoall"', 'Set scale by hand', 'data-autosc="all"', "a.t==='autoscale'"].forEach(k => assert(html.includes(k), 'wired: ' + k));
 });
+
+t('Picking an item arms Take off (tool + item loaded) but never starts recording; recording state is never changed by item picks', () => {
+  const mk = (mode, arm) => {
+    const log = [];
+    const ctx = { TKV: { mode, arm, draft: [], sel: 'm1', msel: ['m1'], item: 'a', scb: null }, log, tkvFinish: () => { log.push('finish'); ctx.TKV.draft = [] }, tkvTools: () => log.push('tools'), tkScBar: () => log.push('scbar'),
+      tkvPaint: () => log.push('paint'), tkvSide: () => log.push('side'), tkvMode: m => { log.push('mode:' + m); ctx.TKV.mode = m }, tkItem: id => ({ id, unit: 'LF' }), lsGet: () => null, lsSet: () => {} };
+    ctx.tkvUseItem = id => { ctx.TKV.item = id };
+    vm.runInNewContext(['tkvEM', 'tkvRec', 'tkvArmItem', 'tkvTakeOffBtn'].map(grab).join('\n') + '\nthis.f={tkvEM,tkvRec,tkvArmItem,tkvTakeOffBtn}', ctx);
+    return ctx;
+  };
+  // from Move / Select: tool becomes Take off, armed, not recording
+  ['pan', 'select'].forEach(m => {
+    const c = mk(m); c.f.tkvArmItem('b');
+    assert.strictEqual(c.TKV.mode, 'draw'); assert.strictEqual(c.TKV.item, 'b'); assert.strictEqual(c.TKV.arm, true, m + ': armed');
+    assert.strictEqual(c.f.tkvRec(), false, m + ': not recording'); assert.strictEqual(c.f.tkvEM(), 'pan', 'plan taps act like Move while armed'); assert.strictEqual(c.TKV.sel, null);
+  });
+  // already armed: stays armed, item switches
+  let c = mk('draw', true); c.f.tkvArmItem('b'); assert.strictEqual(c.TKV.arm, true); assert.strictEqual(c.TKV.item, 'b'); assert.strictEqual(c.f.tkvRec(), false);
+  // already recording: stays recording, item switches, a draft in progress is finished first
+  c = mk('draw', false); c.TKV.draft = [{ x: 1, y: 1 }]; c.f.tkvArmItem('b');
+  assert.strictEqual(c.f.tkvRec(), true, 'recording stays on'); assert.strictEqual(c.TKV.item, 'b'); assert.ok(c.log.includes('finish'));
+  assert.strictEqual(c.f.tkvEM(), 'draw');
+  // Take off button: Move -> recording; armed -> recording; recording -> paused (armed)
+  c = mk('pan'); c.f.tkvTakeOffBtn(); assert.ok(c.log.includes('mode:draw'), 'from Move calls tkvMode(draw)');
+  c = mk('draw', true); c.f.tkvTakeOffBtn(); assert.strictEqual(c.TKV.arm, false); assert.strictEqual(c.f.tkvRec(), true);
+  c = mk('draw', false); c.f.tkvTakeOffBtn(); assert.strictEqual(c.TKV.arm, true); assert.strictEqual(c.f.tkvRec(), false);
+  // armed with no item: the button still goes through tkvMode (which asks to pick / add an item)
+  c = mk('draw', true); c.TKV.item = null; c.f.tkvTakeOffBtn(); assert.ok(c.log.includes('mode:draw'));
+  const html = fs.readFileSync('index.html', 'utf8');
+  assert.ok(/hl:TKV\.hl,hide:TKV\.hide,draw:tkvRec\(\)/.test(html), 'item list red dot = recording only');
+  assert.ok(/if\(a\.t==='pick'&&it\)\{if\(TKV\.draft\.length\)tkvFinish\(\);[\s\S]{0,400}tkvArmItem\(it\.id\)/.test(html), 'pick arms, does not set mode=draw');
+  assert.ok(!/tkvUseItem\(it\.id\);if\(TKV\.mode!=='draw'\)TKV\.mode='draw'/.test(html), 'old auto-record on pick removed');
+  assert.ok(/r\.ondblclick=e=>\{[^}]*act\(\{t:'editf'/.test(html), 'double-click still opens the item box');
+  assert.ok(/Take off is loaded with/.test(html), 'armed hint');
+});
 Promise.all(pend).then(() => console.log(n + ' takeoff tests passed.')).catch(e => { console.error(e); process.exit(1); });
