@@ -65,4 +65,27 @@ t('row styling + panel wiring in the source', () => {
   assert(/\(cur&&c\.ps===it\.id\?' ps':''\)/.test(src), 'row renders ps');
   assert(/tkvSelSync\(\);\s*\n\}/.test(src), 'tkvPaint syncs the list');
 });
+t('Take off tool on but not recording: crosshair cursor class, selects like Move, never records', () => {
+  const w = world(); const f = vm.runInNewContext(grab('tkvArmedTool') + '\n;tkvArmedTool', w);
+  w.TKV.mode = 'draw'; w.TKV.arm = true; assert.strictEqual(f(), true);
+  w.TKV.arm = false; assert.strictEqual(f(), false, 'recording uses the draw crosshair already');
+  w.TKV.mode = 'pan'; w.TKV.arm = true; assert.strictEqual(f(), false, 'Move unchanged');
+  w.TKV.mode = 'select'; assert.strictEqual(f(), false);
+  assert(/classList\.toggle\('tkarm',tkvArmedTool\(\)\)/.test(src), 'tkvTools sets the class from the tool, not the item');
+  assert(/#tkStage\.tkarm\[data-m=pan\][^{]*\{cursor:crosshair\}/.test(html));
+  const g = world(); g.TKV.mode = 'draw'; g.TKV.arm = true; g.TKV.W = 100; g.TKV.H = 100; g.TKV.sel = 'a'; g.TKV.msel = ['a'];
+  g.tkvEM = () => (g.TKV.mode === 'draw' && g.TKV.arm ? 'pan' : g.TKV.mode); // same rule as tkvEM
+  g.hit = null; g.f.tkvTap(10, 10, false, false); assert.strictEqual(g.TKV.sel, null); assert.strictEqual(g.TKV.draft.length, 0);
+  g.hit = 'b'; g.f.tkvTap(10, 10, false, false); assert.strictEqual(g.TKV.sel, 'b'); assert.strictEqual(g.TKV.draft.length, 0); assert.strictEqual(g.TKV.arm, true);
+});
+t('recording off (red dot again / Stop) keeps the Take off tool on, armed, not Move', () => {
+  const w = world(); w.TKV.mode = 'draw'; w.TKV.arm = false; w.TKV.item = 'i1'; w.TKV.draft = [1, 2]; w.log = [];
+  w.tkvFinish = () => { w.TKV.draft = []; w.log.push('finish'); }; w.tkvTools = () => {}; w.tkvMode = m => { w.log.push('mode:' + m); w.TKV.mode = m; };
+  const f = vm.runInNewContext(grab('tkvPauseRec') + '\n;tkvPauseRec', w); f();
+  assert.strictEqual(w.TKV.mode, 'draw'); assert.strictEqual(w.TKV.arm, true); assert.strictEqual(w.TKV.item, 'i1'); assert.deepStrictEqual(w.log, ['finish']);
+  const rec = new Function('TKV', 'return !!TKV&&TKV.mode===\'draw\'&&!TKV.arm'); assert.strictEqual(rec(w.TKV), false);
+  assert(!/tkvRec\(\)&&TKV\.item===it\.id&&s\.id===TKV\.id\)\{[^}]*tkvMode\('pan'\)/.test(src), 'red dot no longer switches to Move');
+  assert(/tkvRec\(\)&&TKV\.item===it\.id&&s\.id===TKV\.id\)\{tkvPauseRec\(\)/.test(src));
+  assert(/tkvCancel\(\);if\(TKV\.mode==='draw'\)tkvPauseRec\(\);else tkvMode\('pan'\)/.test(src), 'context-menu Stop');
+});
 console.log(n + ' tests passed');
