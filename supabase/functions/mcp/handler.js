@@ -1,4 +1,5 @@
-// Alpha Operations connector for Claude: a remote MCP server (streamable HTTP, JSON responses), READ-ONLY.
+// Alpha Operations connector for Claude: a remote MCP server (streamable HTTP, JSON responses).
+// Read tools, plus write tools that only preview unless called with confirm=true (writes.js). Never deletes.
 // Plain JavaScript (ES module) so it runs on Supabase Edge Functions (Deno) and in the Node tests unchanged.
 //
 // Who can use it: office users only (a row in the admins table linked to their login), same as the app.
@@ -10,7 +11,8 @@ import { TOOLS, callTool } from './tools.js';
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 export const SERVER_INFO = { name: 'alpha-operations', title: 'Alpha Operations', version: '1.0.0' };
 const INSTRUCTIONS = 'Alpha Operations is Alpha Drywall\'s jobs, bids, takeoff, plans, daily report and time card app. ' +
-  'This connector is read-only: it never changes anything in the app. Jobs and bids can be named by id, by job number (e.g. "330") or by part of the name. ' +
+  'Tools that change the app (create_bid, add_sheets, set_takeoff, add_daily_report, add_change_order_note, add_expense) only show a preview unless called with confirm=true. ' +
+  'Always show the user the preview and get their OK before calling again with confirm=true. Nothing is ever deleted, emailed or sent to a GC. Jobs and bids can be named by id, by job number (e.g. "330") or by part of the name. ' +
   'Quantities from get_takeoff_rows are the app\'s own bid sheet rows (LF / SF rounded up, heights rounded up to the next even foot).';
 const MAX_BODY = 1024 * 1024;
 
@@ -83,8 +85,7 @@ export function createHandler(cfg) {
           capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS } };
       }
       case 'ping': return { jsonrpc: '2.0', id, result: {} };
-      case 'tools/list': return { jsonrpc: '2.0', id, result: { tools: TOOLS.map(t => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema,
-        annotations: { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } })) } };
+      case 'tools/list': return { jsonrpc: '2.0', id, result: { tools: TOOLS.map(t => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations })) } };
       case 'tools/call': {
         const name = p.name;
         if (!TOOLS.some(t => t.name === name)) return rpcErr(id, -32602, 'Unknown tool: ' + name);
@@ -92,7 +93,7 @@ export function createHandler(cfg) {
         const t0 = Date.now();
         try {
           const out = await callTool(name, p.arguments || {}, ctx);
-          log({ ev: 'tool', tool: name, user: who.user.id, office: who.office.name, ms: Date.now() - t0 });
+          log({ ev: 'tool', tool: name, user: who.user.id, office: who.office.name, confirm: !!(p.arguments && p.arguments.confirm === true), ms: Date.now() - t0 });
           return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out) }] } };
         } catch (e) {
           log({ ev: 'tool_error', tool: name, user: who.user.id, err: String(e && e.message || e) });
