@@ -7384,12 +7384,13 @@ function tkvLive(){
   const it=tkItem(TKV.item);const c=TKV.mode==='draw'&&it?it.color:TKV.mode==='scale'?'#c62828':'#1d232b';
   const pts=TKV.draft.slice();if(TKV.cur&&pts.length&&TKV.mode!=='select'&&TKV.mode!=='pan')pts.push(TKV.cur);
   let s='';
-  const sd=pts.length&&TKV.mode==='draw'?tkvSideD():0,AR=TKV.mode==='draw'?tkvDArcs(pts):null,hasA=!!(AR&&AR.some(Boolean));let dp=pts;
-  if(sd){let fp=pts;if(hasA){const f=tkFlat(pts.flatMap(p=>[p.x/W,p.y/H]),AR.map(a=>a?[a.x/W,a.y/H]:null),W,H,false,4);fp=[];for(let i=0;i+1<f.length;i+=2)fp.push({x:f[i]*W,y:f[i+1]*H})}dp=tkSideShape(fp,TKV.W,TKV.H,sd)}/* wall side Left / Right: preview where the line will really be drawn (an arc is offset as short straight pieces, like a finished mark) */
-  if(pts.length){const ps=dp.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '),gm=c=>hasA&&!sd?'path d="'+tkArcD(pts,AR,c)+'"':(c?'polygon':'polyline')+' points="'+ps+'"';
+  const sd=pts.length&&TKV.mode==='draw'?tkvSideD():0,AR=TKV.mode==='draw'?tkvDArcs(pts):null,hasA=!!(AR&&AR.some(Boolean));
+  let dp=sd?tkSideShape(pts,TKV.W,TKV.H,sd):pts;
+  if(sd&&hasA){{let fp=pts;{const f=tkFlat(pts.flatMap(p=>[p.x/W,p.y/H]),AR.map(a=>a?[a.x/W,a.y/H]:null),W,H,false,4);fp=[];for(let i=0;i+1<f.length;i+=2)fp.push({x:f[i]*W,y:f[i+1]*H})}dp=tkSideShape(fp,TKV.W,TKV.H,sd)}}/* wall side Left / Right: preview where the line will really be drawn (an arc is offset as short straight pieces, like a finished mark) */
+  if(pts.length){const ps=dp.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '),gm=c=>hasA&&!sd?'<path d="'+tkArcD(pts,AR,c)+'"':c?'<polygon points="'+ps+'"':'<polyline points="'+ps+'"';
     const poly=TKV.mode==='draw'&&tkPolyIt(it);
     const lf=TKV.mode==='draw'&&it&&it.unit==='LF',lw=lf?tkvLineW(it,1.5):sw,ol=tkvOutline();
-    s+=poly&&pts.length>2&&TKV.dDraft?'<'+gm(true)+' data-draft="1" fill="url(#tkHatch)" stroke="#c62828" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':poly&&pts.length>2?'<'+gm(true)+' data-draft="1" fill="'+c+'" fill-opacity=".18" stroke="'+c+'" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':'<'+gm(false)+' fill="none" stroke="'+c+'"'+(lf?' stroke-opacity="'+(TKV.cont?'.85':'.7')+'"':'')+' stroke-width="'+(lf?lw.toFixed(2):ol.w)+'" stroke-linecap="'+(lf?'butt':'round')+'" stroke-linejoin="'+(lf?'miter':'round')+'"/>';
+    s+=poly&&pts.length>2&&TKV.dDraft?gm(true)+' data-draft="1" fill="url(#tkHatch)" stroke="#c62828" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':poly&&pts.length>2?gm(true)+' data-draft="1" fill="'+c+'" fill-opacity=".18" stroke="'+c+'" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':gm(false)+' fill="none" stroke="'+c+'"'+(lf?' stroke-opacity="'+(TKV.cont?'.85':'.7')+'"':'')+' stroke-width="'+(lf?lw.toFixed(2):ol.w)+'" stroke-linecap="'+(lf?'butt':'round')+'" stroke-linejoin="'+(lf?'miter':'round')+'"/>';
     {const k=1/TKV.t.s,a=7*k,w=(1.4*k).toFixed(2);s+=TKV.draft.map((p0,i)=>{const p=p0,b=i===0&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2?a*1.6:a;return '<rect x="'+(p.x-b/2).toFixed(1)+'" y="'+(p.y-b/2).toFixed(1)+'" width="'+b.toFixed(1)+'" height="'+b.toFixed(1)+'" fill="none" stroke="#1d232b" stroke-width="'+w+'"/>'}).join('');
       {const am=TKV.draft.map((p,i)=>TKV.dArc[i]&&i<TKV.draft.length-1?TKV.dArc[i]:null).concat(TKV.arcP&&TKV.arcP.mid?[TKV.arcP.mid]:[]).filter(Boolean);/* the points ON the arcs (yellow dots, like a finished mark's) */
         s+=am.map(m=>'<circle cx="'+m.x.toFixed(1)+'" cy="'+m.y.toFixed(1)+'" r="'+(4*k).toFixed(2)+'" fill="#ffd54f" stroke="#1d232b" stroke-width="'+w+'"/>').join('')}}
@@ -7604,8 +7605,9 @@ function tkvKey(e){
   if(e.key==='Escape'&&TKV.scb&&!TKV.draft.length){e.preventDefault();tkScClose();return}
   if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)&&!mod&&!TKV.draft.length&&TKV.sel&&!TKV.msel.length){const sh=tkvShape(TKV.sel);if(sh&&sh.k==='frame'){e.preventDefault();const d=e.shiftKey?6:1;tkvGridNudge(sh,e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0,e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0);return}}
   if(e.key==='Escape'&&!TKV.draft.length&&!TKV.sel&&!TKV.msel.length&&TKV.hl){TKV.hl=null;tkvPaint();return}
+  if(e.key==='Escape'&&TKV.draft.length&&TKV.arcP){e.preventDefault();TKV.arcP=null;tkvLive();tkvTools();return}/* Esc while an arc is pending takes back just the arc step */
   if(e.key==='Enter'){e.preventDefault();tkvFinish()}
-  else if(e.key==='Escape'){if(TKV.draft.length&&TKV.arcP){TKV.arcP=null;tkvLive();tkvTools()}else if(TKV.draft.length)tkvCancel();else if(TKV.dNext){TKV.dNext=false;tkvTools()}else if(TKV.sel||TKV.msel.length){TKV.sel=null;TKV.msel=[];tkvPaint()}}
+  else if(e.key==='Escape'){if(TKV.draft.length)tkvCancel();else if(TKV.dNext){TKV.dNext=false;tkvTools()}else if(TKV.sel||TKV.msel.length){TKV.sel=null;TKV.msel=[];tkvPaint()}}
   else if(e.key==='Backspace'||e.key==='Delete'){if(TKV.draft.length){e.preventDefault();tkvUndoPt()}else if(tkvSelIds().length){e.preventDefault();tkvDelMarks(tkvSelIds())}}
   else if(k==='z'&&mod){e.preventDefault();if(e.shiftKey)tkvHistStep(true);else if(TKV.draft.length)tkvUndoPt();else tkvHistStep(false)}
   else if(k==='y'&&mod){e.preventDefault();tkvHistStep(true)}
