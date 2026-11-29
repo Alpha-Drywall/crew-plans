@@ -134,7 +134,7 @@ The server tells Claude to show the preview and get the user's OK first. The too
 | `draft_rfi_from_pin` | Returns RFI text built from a pin: project, GC, sheet, where on the sheet, question, who raised it and when. | Save or send anything. |
 | `add_daily_report` | Inserts a `logs` row for the caller on a day they have no report: supervisor, weather, work, problems, subs, damage, workforce, equipment, materials. `send_gc: false`. | Replace a report, email the GC, sign it, or make the PDF. Open it in the app and Save to make the PDF. |
 | `add_change_order_note` | Appends one note to the job's notes, e.g. `Change order #3 (submitted) $1,250.50: …` by "Ken (Claude)". This works the same way as Add note in the app. | Change the contract amount, the pay app or billing. |
-| `add_expense` | Previews an expense: date, amount, vendor, category, paid_with, job, note, user. With `confirm=true` it inserts into `expenses` **only if that table exists**. Otherwise it refuses and saves nothing. | (Stub) No Expenses branch or PR existed when this was written. The expected columns are `date, amount, vendor, category, paid_with, job_id, note, user_id` (`id` default). Make the tool match the real table when the Expenses feature lands. |
+| `add_expense` | Turns in an expense for the caller in the app's Expenses (`public.expenses`, from `docs/expenses.sql`): date, amount (0 to 50,000), vendor, category (Gas / Materials / Meals / Lodging / Tools / Other), `paid_with` `card` or `own`, job (`job_id` + `job_name`), note, and `user_name` = the office user. The database sets `user_id` and the times. The caller can change it in the app for 7 days. | Attach a receipt photo (add it in the app), turn one in for someone else, or edit or delete one. |
 
 Not included on purpose: Send to bid sheet (Ken presses it), any delete, and anything that emails or sends.
 
@@ -148,7 +148,7 @@ Not included on purpose: Send to bid sheet (Ken presses it), any delete, and any
     - `sheets`: insert current sheets only.
     - `takeoffs`: insert, or update `data`, `rev`, `updated_at` and `updated_by`. Never fewer items, marks or scales, and never Send to bid sheet.
     - `logs`: insert your own report only, with `send_gc` off.
-    - `expenses`: insert only.
+    - `expenses`: insert only (no edits, and so no app-style "Delete", which sets `deleted_at`).
     - Storage bucket `files`: upload `<job>/sheets/<id>.jpg` or `_t.jpg`. Never overwrite or delete.
   - Every other public table refuses inserts and updates from these tokens.
   - Normal app sign-ins are not affected. Every rule reads "allowed unless it's a Claude token".
@@ -165,7 +165,7 @@ Not included on purpose: Send to bid sheet (Ken presses it), any delete, and any
   5. Re-run the file after adding new tables, so they get the no-delete and no-write rules too.
   6. To undo: run the ROLLBACK section at the bottom of the file.
 
-  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 45 checks covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
+  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 62 checks (with the real `docs/expenses.sql` loaded) covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
   **Not verified against the live project:**
   - the real existing policies, triggers and column types (assumed: `bid_notes` and `takeoffs.data` are jsonb; `logs` has `user_id` and `send_gc`);
   - that Supabase OAuth tokens carry `client_id` and normal sessions don't;

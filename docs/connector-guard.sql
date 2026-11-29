@@ -25,7 +25,8 @@
 --   Supabase dashboard -> SQL Editor -> paste this whole file -> Run. Then run the CHECK query at the bottom.
 --   Before relying on it, connect Claude once and confirm the token really has the claim (see docs/CONNECTOR.md).
 --
--- NOT VERIFIED AGAINST THE LIVE PROJECT (tested on a local Postgres 16 with stand-ins, see supabase/tests/connector-guard-test.sql)
+-- NOT VERIFIED AGAINST THE LIVE PROJECT (tested on a local Postgres 16 with stand-ins plus the real docs/expenses.sql;
+--   see supabase/tests/connector-guard-test.sql)
 --   * The project's existing policies, column types and triggers were not visible from here. Assumed: bid_notes and
 --     takeoffs.data are jsonb, logs has user_id and send_gc, jobs has stage. The script skips a table that doesn't exist.
 --   * A table with row level security turned OFF ignores policies; the CHECK query lists any such public table.

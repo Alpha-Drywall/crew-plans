@@ -16,6 +16,8 @@ create table storage.objects (id uuid primary key default gen_random_uuid(), buc
 alter table storage.objects enable row level security;
 create policy files_all on storage.objects for all to authenticated using (bucket_id = 'files') with check (bucket_id = 'files');
 grant all on storage.objects to authenticated;
+create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+create function storage.extension(name text) returns text language sql immutable as $$ select split_part(name, '.', -1) $$;
 
 -- ---------- stand-in app tables and policies ----------
 create table public.admins (id text primary key, name text, user_id uuid);
@@ -26,11 +28,10 @@ create table public.logs (id uuid primary key default gen_random_uuid(), job_id 
 create table public.pins (id uuid primary key default gen_random_uuid(), job_id uuid, text text);
 create table public.timecards (id uuid primary key default gen_random_uuid(), owner uuid, workers jsonb);
 create table public.members (job_id uuid, user_id uuid, role text);
-create table public.expenses (id uuid primary key default gen_random_uuid(), date date, amount numeric, vendor text, user_id uuid);
 create table public.no_rls_table (id int);   -- RLS off: the check query must list it
 create function public.is_office() returns boolean language sql stable security definer as $$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
 do $$ declare t text; begin
-  foreach t in array array['admins','jobs','sheets','takeoffs','logs','pins','timecards','members','expenses'] loop
+  foreach t in array array['admins','jobs','sheets','takeoffs','logs','pins','timecards','members'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy office_all on public.%I for all to authenticated using (public.is_office()) with check (public.is_office())', t);
     execute format('grant all on public.%I to authenticated', t);
@@ -38,6 +39,8 @@ do $$ declare t text; begin
 create policy own_logs on public.logs for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());   -- foremen write their own reports
 
 insert into public.admins values ('o1', 'Ken', '00000000-0000-4000-8000-00000000000a');
+-- the app's real Expenses setup (table, stamp trigger, policies, storage rules) from main
+\ir ../../docs/expenses.sql
 insert into public.jobs (id, name, stage, bid_notes) values ('11111111-1111-4111-8111-111111111111', '330 - U OF U OR5', 'job', '[{"text":"Night work only"}]'),
   ('22222222-2222-4222-8222-222222222222', 'Spare job', 'job', null);
 insert into public.sheets (id, job_id, name, sort) values ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'A101', 1);
@@ -77,11 +80,17 @@ select public.chk('app: update sheet', $q$update public.sheets set name = 'A101 
 select public.chk('app: insert pin', $q$insert into public.pins (job_id, text) values ('11111111-1111-4111-8111-111111111111', 'x')$q$, 'ok');
 select public.chk('app: update time card', $q$update public.timecards set workers = '[{"name":"a"}]'$q$, 'ok');
 select public.chk('app: report with send_gc', $q$insert into public.logs (job_id, user_id, date, work, send_gc) values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000a', '2026-11-28', 'w', true)$q$, 'ok');
+select public.chk('app: turn in an expense', $q$insert into public.expenses (date, amount, vendor, category) values ('2026-11-28', 12.5, 'Maverik', 'Gas')$q$, 'ok');
+select public.chk('app: change own expense', $q$update public.expenses set note = 'fuel'$q$, 'ok');
 select public.chk('app: delete pin', $q$delete from public.pins where text = 'x'$q$, 'ok');
 select public.chk('app: delete job', $q$delete from public.jobs where id = '22222222-2222-4222-8222-222222222222'$q$, 'ok');
 select public.chk('app: upload anywhere in files', $q$insert into storage.objects (bucket_id, name) values ('files', 'x/reports/r.pdf')$q$, 'ok');
 select public.chk('app: delete a file', $q$delete from storage.objects where name = 'x/reports/r.pdf'$q$, 'ok');
-rollback;  -- put the data back for the Claude checks
+do $$ declare bad text; n int; begin
+  select string_agg(label, '; '), (select count(*) from public.results) into bad, n from public.results where want <> got;
+  if bad is not null then raise exception 'app login checks FAILED: %', bad; end if;
+  raise notice 'app login checks passed (%)', n; end $$;
+rollback;  -- put the data back for the Claude checks (the app results above are checked before this)
 
 -- ---------- 2) a Claude connector token for the same office user (client_id claim) ----------
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated","email":"ken@x.com","client_id":"9d5b1c7e-claude"}';
@@ -95,7 +104,7 @@ select public.chk('claude: add sheet', $q$insert into public.sheets (job_id, nam
 select public.chk('claude: add to takeoff', $q$update public.takeoffs set data = jsonb_set(data, '{shapes}', data->'shapes' || '[{"id":"c","by":"Claude"}]'), rev = rev + 1, updated_by = 'ken' where job_id = '11111111-1111-4111-8111-111111111111' and rev = 1$q$, 'ok');
 select public.chk('claude: new takeoff', $q$insert into public.takeoffs values ('22222222-2222-4222-8222-222222222222', '{"items":[{"id":"x"}]}', 1, now(), 'ken')$q$, 'ok');
 select public.chk('claude: own daily report', $q$insert into public.logs (job_id, user_id, date, work) values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000a', '2026-11-27', 'w')$q$, 'ok');
-select public.chk('claude: expense', $q$insert into public.expenses (date, amount, vendor, user_id) values ('2026-11-27', 84.17, 'Home Depot', '00000000-0000-4000-8000-00000000000a')$q$, 'ok');
+select public.chk('claude: expense', $q$insert into public.expenses (user_name, date, amount, vendor, category, paid_with, job_id, job_name, note) values ('Ken', '2026-11-27', 84.17, 'Home Depot', 'Tools', 'own', '11111111-1111-4111-8111-111111111111', '330 - U OF U OR5', 'Blades')$q$, 'ok');
 select public.chk('claude: upload sheet image', $q$insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/44444444-4444-4444-8444-444444444444.jpg')$q$, 'ok');
 select public.chk('claude: upload thumbnail', $q$insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/44444444-4444-4444-8444-444444444444_t.jpg')$q$, 'ok');
 -- never deletes
@@ -125,6 +134,8 @@ select public.chk('claude: report for someone else', $q$insert into public.logs 
 select public.chk('claude: report emailed to GC', $q$insert into public.logs (job_id, user_id, date, work, send_gc) values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000a', '2026-11-26', 'w', true)$q$, 'blocked');
 select public.chk('claude: edit a report', $q$update public.logs set work = 'changed'$q$, 'blocked');
 select public.chk('claude: edit an expense', $q$update public.expenses set amount = 1$q$, 'blocked');
+select public.chk('claude: app-style delete of an expense', $q$update public.expenses set deleted_at = now()$q$, 'blocked');
+select public.chk('claude: upload a receipt photo', $q$insert into storage.objects (bucket_id, name) values ('files', 'expenses/00000000-0000-4000-8000-00000000000a/r1.jpg')$q$, 'blocked');
 select public.chk('claude: insert pin', $q$insert into public.pins (job_id, text) values ('11111111-1111-4111-8111-111111111111', 'x')$q$, 'blocked');
 select public.chk('claude: edit time card', $q$update public.timecards set workers = '[{"name":"a"}]'$q$, 'blocked');
 select public.chk('claude: add office user', $q$insert into public.admins values ('o9', 'Eve', null)$q$, 'blocked');

@@ -254,23 +254,26 @@ export function registerWrites(tool, H) {
       return done(plan, { notes_on_job: arr.length });
     }, W);
 
-  /* ---------- add_expense (stub until the app's Expenses feature exists) ---------- */
-  const EXP_CATS = ['materials', 'tools', 'equipment rental', 'fuel', 'meals', 'lodging', 'travel', 'permits', 'office', 'other'];
+  /* ---------- add_expense (the app's Expenses: table public.expenses, docs/expenses.sql) ---------- */
+  const EXP_CATS = ['Gas', 'Materials', 'Meals', 'Lodging', 'Tools', 'Other'];
   tool('add_expense', 'Add an expense',
-    'Record an expense (date, amount, vendor, category, paid with, job, note) in Alpha Operations\' Expenses. confirm=false (default) previews. NOTE: if the app\'s Expenses feature is not live yet, confirm=true refuses and nothing is saved.',
-    { date: textArg('YYYY-MM-DD (default today).'), amount: { type: 'number', description: 'Dollars, e.g. 123.45.' }, vendor: textArg('Who was paid (e.g. FBM, LKL, Home Depot).', 120),
-      category: { type: 'string', enum: EXP_CATS, description: 'Category.' }, paid_with: textArg('How it was paid (e.g. company card ending 1234, cash, check #).', 80),
+    'Turn in an expense for yourself in Alpha Operations\' Expenses, like the app\'s receipt form: date, amount, vendor, category (Gas, Materials, Meals, Lodging, Tools, Other), paid with the company card or your own money, job, note. ' +
+    'No receipt photo is attached (add it in the app if needed). It shows under your name; you can change it in the app for 7 days. confirm=false (default) previews.',
+    { date: textArg('YYYY-MM-DD (default today).'), amount: { type: 'number', description: 'Dollars, more than 0 and up to 50,000, e.g. 123.45.' }, vendor: textArg('Who was paid (e.g. FBM, LKL, Maverik).', 80),
+      category: { type: 'string', enum: EXP_CATS, description: 'Category.' }, paid_with: { type: 'string', enum: ['card', 'own'], description: '"card" = company card (default), "own" = your own money (to be paid back).' },
       job: { type: 'string', description: 'The job it\'s for (optional): id, number or part of the name.' }, note: textArg('Note (optional).', 500), confirm: CONFIRM }, ['amount', 'vendor', 'category'],
     async (a, ctx) => {
-      if (!(a.amount > 0 && a.amount < 1e7)) throw new Error('amount must be more than 0.');
+      if (!(a.amount > 0 && a.amount <= 50000)) throw new Error('amount must be more than 0 and at most 50,000.');
       const d = day(a.date, 'date') || ctx.today; if (d > ctx.today) throw new Error('That date is in the future.');
+      const vendor = String(a.vendor).trim().slice(0, 80); if (!vendor) throw new Error('Missing vendor.');
       const j = a.job ? await findJob(ctx, a.job, 'job') : null;
-      const row = clean({ date: d, amount: Math.round(a.amount * 100) / 100, vendor: String(a.vendor).trim(), category: a.category, paid_with: a.paid_with && String(a.paid_with).trim(), job_id: j ? j.id : undefined, note: a.note && String(a.note).trim(), user_id: ctx.user.id });
-      const plan = { summary: 'Add expense $' + row.amount.toFixed(2) + ' to ' + row.vendor + ' (' + row.category + ') on ' + d + (j ? ' for ' + j.name : '') + '.', show: { row, job: j ? jobRef(j) : undefined } };
-      if (!a.confirm) return preview(plan, { note: 'Expenses is new in the app; this saves to its expenses table once that is live.' });
-      const probe = await ctx.db.from('expenses').select('id').limit(1);
-      if (probe.error) throw new Error('Expenses is not in Alpha Operations yet (' + probe.error.message + '). Nothing saved.');
-      const r = await one(ctx.db.from('expenses').insert(row).select('id').single());
-      return done(plan, { expense_id: r.id });
+      // user_id, created_at and updated_at are set by the database (expenses_stamp trigger) from the caller's login
+      const row = { user_name: String(ctx.office.name || '').slice(0, 60), date: d, amount: Math.round(a.amount * 100) / 100, vendor, category: a.category, paid_with: a.paid_with || 'card',
+        job_id: j ? j.id : null, job_name: j ? String(j.name || '').slice(0, 160) : '', note: a.note ? String(a.note).trim().slice(0, 500) : '' };
+      const plan = { summary: 'Turn in $' + row.amount.toFixed(2) + ' at ' + vendor + ' (' + row.category + ', ' + (row.paid_with === 'own' ? 'own money' : 'company card') + ') on ' + d + (j ? ' for ' + j.name : '') + ' as ' + (row.user_name || 'you') + '.', show: { row } };
+      if (!a.confirm) return preview(plan);
+      const r = await ctx.db.from('expenses').insert(row).select('id').single();
+      if (r.error) throw new Error(/expenses/.test(r.error.message) && /exist|schema cache/.test(r.error.message) ? 'Expenses is not set up in the database yet (run docs/expenses.sql). Nothing saved.' : r.error.message);
+      return done(plan, { expense_id: r.data.id });
     }, W);
 }

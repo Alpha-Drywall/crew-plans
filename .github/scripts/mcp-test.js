@@ -363,12 +363,14 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     const notes = DB.jobs.find(j => j.id === J330).bid_notes; assert.strictEqual(notes.length, before + 1); assert.deepStrictEqual(notes[notes.length - 1], p.note);
     assert.strictEqual(notes[0].text, 'Night work only');
   });
-  await t('add_expense: previews; refuses to save while the app has no Expenses table; saves the previewed row once it exists', async () => {
-    const args = { date: '2026-11-27', amount: 84.17, vendor: 'Home Depot', category: 'tools', paid_with: 'company card', job: '331', note: 'Blades' };
+  await t('add_expense: the app\'s expenses columns (user_name, category, paid_with card/own, job_name; user_id left to the database); refuses until the table exists', async () => {
+    const args = { date: '2026-11-27', amount: 84.17, vendor: 'Home Depot', category: 'Tools', paid_with: 'own', job: '331', note: 'Blades' };
     const p = await pv('add_expense', args);
-    assert.deepStrictEqual(p.row, { date: '2026-11-27', amount: 84.17, vendor: 'Home Depot', category: 'tools', paid_with: 'company card', job_id: J331, note: 'Blades', user_id: 'u-ken' });
-    const n0 = W0(); const r = await call('add_expense', Object.assign({}, args, { confirm: true })); assert(r.res.isError); assert.match(r.out, /not in Alpha Operations yet/); assert.strictEqual(W0(), n0);
-    DB.expenses = []; try { await go('add_expense', args); const row = Object.assign({}, DB.expenses[0]); delete row.id; assert.deepStrictEqual(row, p.row); } finally { delete DB.expenses; }
+    assert.deepStrictEqual(p.row, { user_name: 'Ken', date: '2026-11-27', amount: 84.17, vendor: 'Home Depot', category: 'Tools', paid_with: 'own', job_id: J331, job_name: '331 - NORDIC VALLEY WWTP', note: 'Blades' });
+    assert.deepStrictEqual((await pv('add_expense', { amount: 40, vendor: 'Maverik', category: 'Gas' })).row, { user_name: 'Ken', date: '2026-11-29', amount: 40, vendor: 'Maverik', category: 'Gas', paid_with: 'card', job_id: null, job_name: '', note: '' });
+    for (const bad of [{ amount: 0, vendor: 'x', category: 'Gas' }, { amount: 60000, vendor: 'x', category: 'Gas' }, { amount: 5, vendor: 'x', category: 'fuel' }, { amount: 5, vendor: 'x', category: 'Gas', paid_with: 'cash' }]) { const r = await call('add_expense', bad); assert(r.res.isError, JSON.stringify(bad)); }
+    const n0 = W0(); const r = await call('add_expense', Object.assign({}, args, { confirm: true })); assert(r.res.isError); assert.match(r.out, /not set up in the database yet/); assert.strictEqual(W0(), n0);
+    DB.expenses = []; try { const n1 = W0(); await go('add_expense', args); const row = Object.assign({}, writes[n1].rows[0]); delete row.id; assert.deepStrictEqual(row, p.row); assert(!('user_id' in row), 'user_id is set by the database'); } finally { delete DB.expenses; }
   });
   await t('no delete, upsert or storage remove was ever attempted', () => {
     assert.deepStrictEqual(writes.filter(w => w.forbidden), []);
