@@ -1,6 +1,6 @@
-# Alpha Operations connector for Claude (Phase 1: read-only)
+# Alpha Operations connector for Claude (Phase 1: read, Phase 2: writes with a confirm step)
 
-This lets office users (Josh, Rob, Tony, Ken) ask Claude about Alpha Operations data: jobs, bids, takeoff quantities, plan sheets, daily reports, time card hours and the awarded jobs scoreboard. Each person connects with **their own app login**. Foremen and crew can't use it. **Phase 1 never writes anything**: there are no tools that add, change or delete.
+This lets office users (Josh, Rob, Tony, Ken) ask Claude about Alpha Operations data: jobs, bids, takeoff quantities, plan sheets, daily reports, time card hours and the awarded jobs scoreboard. Each person connects with **their own app login**. Foremen and crew can't use it. Phase 1 tools only read. Phase 2 tools can add things, but each one only shows a preview unless it's called with `confirm=true`. Nothing is ever deleted, emailed or sent to a GC.
 
 ## How it works
 
@@ -25,7 +25,8 @@ Edge function "mcp" (supabase/functions/mcp)
    • checks the token with Supabase Auth (GET /auth/v1/user); expired / forged → 401 (Claude refreshes or reconnects)
    • crew (anonymous) login → 403; login with no row in admins → 403   ← on EVERY request
    • reads with a Supabase client that carries the person's own token, so RLS still applies
-   • only SELECTs (and the read-only office_names RPC); logs who called which tool
+   • read tools only SELECT (and call the read-only office_names RPC); write tools preview unless confirm=true, never delete
+   • logs who called which tool, and whether it was a confirmed write
 ```
 
 Files:
@@ -34,12 +35,15 @@ Files:
 | - | - |
 | `supabase/functions/mcp/index.ts` | Deno entry: reads env, starts the server |
 | `supabase/functions/mcp/handler.js` | MCP over streamable HTTP (JSON responses, no event stream), OAuth discovery, token + office check |
-| `supabase/functions/mcp/tools.js` | the 9 read-only tools |
+| `supabase/functions/mcp/tools.js` | the 9 read tools and the argument checks |
+| `supabase/functions/mcp/writes.js` | the Phase 2 tools (preview by default, `confirm=true` to write) |
 | `supabase/functions/mcp/app_lib.js` | **generated** copy of the app's own math from `index.html` (takeoff rows, bid status, awarded scoreboard, time card hours) so numbers match the app. Rebuild with `node .github/scripts/build-mcp-lib.js` |
 | `oauth-consent.html` | sign-in / consent page Supabase Auth sends people to (served by GitHub Pages) |
 | `.github/scripts/mcp-test.js` | tests (run in CI) |
 
-Tools: `list_jobs`, `get_job`, `list_bids`, `get_bid`, `get_takeoff_rows`, `list_sheets`, `get_daily_reports`, `time_card_summary`, `awarded_jobs_scoreboard`. Jobs and bids can be named by id, job number ("330") or part of the name. Time card summaries give hours only, never pay rates.
+Read tools: `list_jobs`, `get_job`, `list_bids`, `get_bid`, `get_takeoff_rows`, `list_sheets`, `get_daily_reports`, `time_card_summary`, `awarded_jobs_scoreboard`. Jobs and bids can be named by id, job number ("330") or part of the name. Time card summaries give hours only, never pay rates.
+
+Phase 2 tools (see "Phase 2" below): `create_bid`, `add_sheets`, `set_takeoff`, `draft_rfi_from_pin` (text only, saves nothing), `add_daily_report`, `add_change_order_note`, `add_expense`.
 
 ## One-time setup (Ken or whoever has the Supabase dashboard)
 
@@ -106,17 +110,72 @@ Disconnect any time in Claude's Connectors settings. Removing someone from ☰ �
 ## Security notes
 
 - **Office-only, twice:** the consent page refuses crew links and anyone with no row in `admins` linked to their login, and the function checks the same thing on every request (not cached). The function reads with the caller's own token, so RLS decides what each person sees, exactly as in the app.
-- **Read-only in code, not yet in the database.** The Claude token is a normal Supabase session for that person, with a `client_id` claim. The function only selects, but the token itself could write wherever that person's RLS allows if it ever leaked (Anthropic holds it). To make Claude tokens read-only in the database too, add to each write policy (insert / update / delete) a condition like `and (auth.jwt() ->> 'client_id') is null`. Recommended before Phase 2; not done here.
+- **Limits are in code, not yet in the database.** The Claude token is a normal Supabase session for that person, with a `client_id` claim. The function only does the writes above, but the token itself could write wherever that person's RLS allows if it ever leaked (Anthropic holds it). `docs/connector-guard.sql` enforces it in the database once Ken runs it: no deletes, and only the Phase 2 writes, for Claude tokens.
 - **No secrets in the repo.** Only the public anon key (already in `index.html`). No service role key anywhere.
 - **Tokens:** access tokens are short-lived; Supabase rotates refresh tokens. Sign-in codes expire in 10 minutes. Removing the office row or disconnecting in Claude stops access; to cut off a token right away, sign that user out of all sessions in Supabase (Authentication → Users).
-- **What Claude sees:** job and bid details, notes, GC emails, daily report text, crew names and hours. Not pay rates, signatures, photos or files.
+- **What Claude sees:** job and bid details, notes, GC emails, daily report text, pin text, crew names and hours. Not pay rates, signatures, photos or plan images.
 - **Consent page:** shows the app's name and where the sign-in goes back to, only sends it back to `https://claude.ai/api/mcp/auth_callback` or a `localhost` / `127.0.0.1` `/callback` (Claude Code), refuses to run inside a frame, and shows untrusted names as text only. "Use a different login" signs that browser out of the app too.
 - **Logs:** each call logs the user id, office name, tool name and time (no data) in the function logs.
 - **Supabase's OAuth 2.1 server is new (beta)**; check its status page / changelog before relying on it.
 
-## Phase 2 outline (writes, with a confirm step)
+## Phase 2: write tools with a confirm step
 
-1. Database first: the `client_id` read-only rule above, then open only the writes Phase 2 needs (e.g. `bid_notes` entries) to Claude tokens.
-2. Every write tool is two calls: `prepare_*` returns a summary of exactly what will change plus a one-time confirm code (stored server-side, tied to the user, the arguments and a 10-minute expiry); `confirm_*` applies it only with that code. Claude shows the summary and must get the user's "yes" before calling confirm. Mark write tools `destructiveHint` / `readOnlyHint: false` so Claude asks before running them.
-3. Start with the app's existing Claude actions (all already reversible in the app): Send to Claude status (`alphaBids.claudeStatus`), estimator credit (`setCredit`), link / unlink a bid, delete / restore a bid. Then takeoff edits using the same op format as `alphaTakeoff.apply`, with Undo in the app.
-4. Every write recorded with who, when, what (like `bid_notes` entries already are), and tested like Phase 1.
+Every write tool takes `confirm` (default `false`):
+- **`confirm=false`**: reads only and returns `{preview: true, nothing_changed: true, would: "…", …the exact row / note / ops…}`.
+- **`confirm=true`** writes exactly that. The preview and the write come from the same code. The tests check that the inserted row equals the previewed row.
+
+The server tells Claude to show the preview and get the user's OK first. The tools are marked `readOnlyHint: false`, so Claude asks before running them. `set_takeoff` is also marked `destructiveHint: true` because it can change an existing item or mark. All of them are office only and run with the user's own token, so RLS applies, the same as in the app. Each confirmed write is logged with who made it.
+
+| Tool | What it does | What it never does |
+| - | - | - |
+| `create_bid` | Adds a bid like the New bid button: name, GCs (`gc_name`; `gc_email` for one GC, `bid_gcs` for several with emails), bid date, BID TRANSFER folder name (defaults to the name), estimator (defaults to the caller), optional logged note. Warns about the same name and refuses it unless `allow_duplicate`. | Email the GC, or start Send to Claude. |
+| `add_sheets` | Two steps. `step:"upload"` with `confirm=true` returns a signed upload URL per page image and per thumbnail: `files/<job>/sheets/<id>.jpg` and `_t.jpg`, valid about 2 hours. Claude renders each PDF page to a JPEG itself and PUTs it. `step:"register"` checks every image arrived as a JPEG under 25 MB, then inserts the `sheets` rows (`rev 1`, current, at the end of the list, `group_id = id`). | Make sheet rows before the images exist, replace or supersede a sheet, or put a PDF through the function. |
+| `set_takeoff` | `item` / `shape` / `scale` ops in the same format as `alphaTakeoff.apply`, tidied by the app's own `tkApply`. Marks are saved with `by: 'Claude'`. Ops are checked: sections, units, colors, points 0 to 1, current sheets only, items must exist. The preview shows the bid sheet rows that change. The save is the app's `tkFlush`: re-read, apply, write only if `rev` hasn't moved, and retry. | `del_item`, `del_shape`, removing a scale, `sent` (Send to bid sheet stays Ken's button). |
+| `draft_rfi_from_pin` | Returns RFI text built from a pin: project, GC, sheet, where on the sheet, question, who raised it and when. | Save or send anything. |
+| `add_daily_report` | Inserts a `logs` row for the caller on a day they have no report: supervisor, weather, work, problems, subs, damage, workforce, equipment, materials. `send_gc: false`. | Replace a report, email the GC, sign it, or make the PDF. Open it in the app and Save to make the PDF. |
+| `add_change_order_note` | Appends one note to the job's notes, e.g. `Change order #3 (submitted) $1,250.50: …` by "Ken (Claude)". This works the same way as Add note in the app. | Change the contract amount, the pay app or billing. |
+| `add_expense` | Previews an expense: date, amount, vendor, category, paid_with, job, note, user. With `confirm=true` it inserts into `expenses` **only if that table exists**. Otherwise it refuses and saves nothing. | (Stub) No Expenses branch or PR existed when this was written. The expected columns are `date, amount, vendor, category, paid_with, job_id, note, user_id` (`id` default). Make the tool match the real table when the Expenses feature lands. |
+
+Not included on purpose: Send to bid sheet (Ken presses it), any delete, and anything that emails or sends.
+
+### Phase 2: what Ken / Supabase must allow
+
+- **RLS for office users** must already allow these, the same as in the app: insert into `jobs`, `sheets`, `logs` (with `user_id` = the caller), `expenses`; update `takeoffs` and `jobs.bid_notes`; insert into storage bucket `files` under `<job id>/sheets/` (signed upload URLs need storage insert permission for the caller).
+- **Database guard: `docs/connector-guard.sql` (run it before Josh adds the connector).** It adds rules that apply only to Claude connector tokens, which carry an OAuth `client_id` claim:
+  - They can never DELETE, in any public table or in file storage.
+  - They can only make the Phase 2 writes:
+    - `jobs`: insert with stage `bid` only; update only `bid_notes`, and only by adding notes at the end.
+    - `sheets`: insert current sheets only.
+    - `takeoffs`: insert, or update `data`, `rev`, `updated_at` and `updated_by`. Never fewer items, marks or scales, and never Send to bid sheet.
+    - `logs`: insert your own report only, with `send_gc` off.
+    - `expenses`: insert only.
+    - Storage bucket `files`: upload `<job>/sheets/<id>.jpg` or `_t.jpg`. Never overwrite or delete.
+  - Every other public table refuses inserts and updates from these tokens.
+  - Normal app sign-ins are not affected. Every rule reads "allowed unless it's a Claude token".
+  - It only adds `AS RESTRICTIVE` policies (ANDed with the existing ones), two column-guard triggers and one helper function. It changes no existing policy, is safe to run again, and has a rollback section.
+
+  **Steps for Ken (Supabase dashboard → SQL Editor):**
+  1. Paste all of `docs/connector-guard.sql` and Run. It runs in one transaction, so if anything doesn't match the real tables nothing changes and you see the error. Send that error to the developer.
+  2. Run the CHECK queries at the bottom of the file:
+     - the `connector_guard%` policies are listed;
+     - `table_without_rls` should be empty (on a table with RLS off, the guard does nothing there);
+     - `select public.is_connector_session();` run in the SQL editor gives `false`.
+  3. Use the app normally for a minute (open a job, save a takeoff mark, add a note). Nothing should change.
+  4. After connecting Claude, ask it to preview and then confirm one small thing, e.g. a change order note on a test bid. Then ask it to try something it shouldn't (it has no tool for that, so a refusal is expected).
+  5. Re-run the file after adding new tables, so they get the no-delete and no-write rules too.
+  6. To undo: run the ROLLBACK section at the bottom of the file.
+
+  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 45 checks covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
+  **Not verified against the live project:**
+  - the real existing policies, triggers and column types (assumed: `bid_notes` and `takeoffs.data` are jsonb; `logs` has `user_id` and `send_gc`);
+  - that Supabase OAuth tokens carry `client_id` and normal sessions don't;
+  - that signed upload URLs are checked against `storage.objects` insert policies;
+  - that the SQL editor role may add policies on `storage.objects`.
+
+### Phase 2: not tested yet (needs a deploy)
+
+- Real RLS and storage policies for each write.
+- `createSignedUploadUrl` and a real PUT from Claude. Claude on claude.ai can't PUT files from a chat. Claude Code, Cowork or Claude with a code sandbox can.
+- Whether crew-sync's report filing is happy with a report that has no `pdf_path` and no signature. The connector leaves those empty and `send_gc` false, so the office opens and saves it in the app to make the PDF.
+- Whether the `bid_gcs` column exists. If the insert fails on it, `create_bid` retries without it.
+- The open takeoff in someone's browser picks up Claude's save on their next save or reload. The connector doesn't send the app's live "saved" broadcast.

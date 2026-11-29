@@ -56,7 +56,7 @@ function signInForm(note){
   f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;msg.textContent='';
     const r=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.pw.value});
     if(r.error){b.disabled=false;msg.textContent=/Invalid login/i.test(r.error.message)?'Wrong email or password.':r.error.message;return}start()};
-  show(el('p',{className:'muted',textContent:note||'Sign in with your Alpha Operations office login. Claude will see jobs, bids and reports as you do, read-only.'}),f,msg);
+  show(el('p',{className:'muted',textContent:note||'Sign in with your Alpha Operations office login. Claude will see jobs, bids and reports as you do, and can only add things you OK.'}),f,msg);
 }
 async function start(){
   if(!authId){fail('This page opens from Claude when you connect Alpha Operations. Start from Claude\'s Connectors settings.');return}
@@ -83,7 +83,8 @@ async function start(){
   no.onclick=()=>{ok.disabled=no.disabled=true;deny('Not connected. You can close this page.')};
   other.onclick=async()=>{await sb.auth.signOut();signInForm()};
   show(el('p',{},[el('b',{textContent:cname}),document.createTextNode(' wants to use Alpha Operations as '),el('b',{textContent:user.email||'you'}),document.createTextNode('.')]),
-    el('div',{className:'box'},[document.createTextNode('It will be able to read, never change:'),el('ul',{},['Jobs and bids (names, GCs, amounts, notes, status)','Takeoff quantities and plan sheet lists','Daily reports and time card hours','The awarded jobs scoreboard'].map(t=>el('li',{textContent:t})))]),
+    el('div',{className:'box'},[document.createTextNode('It will be able to read:'),el('ul',{},['Jobs and bids (names, GCs, amounts, notes, status)','Takeoff quantities, plan sheets and pins','Daily reports and time card hours','The awarded jobs scoreboard'].map(t=>el('li',{textContent:t}))),
+      document.createTextNode('Only after it shows you a preview and you say OK, it can add: bids, plan sheets, takeoff items and marks, daily reports, change order notes and expenses. It never deletes anything, and never emails or sends to a GC.')]),
     el('p',{className:'muted',textContent:'Sign-in goes back to '+host+'. You can disconnect any time in Claude under Settings > Connectors.'}),
     el('div',{className:'row'},[ok,no,other]));
 }
