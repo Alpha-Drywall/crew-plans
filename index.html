@@ -699,6 +699,52 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkctxsep{border-top:1px solid var(--line);margin:3px 0}
 .tkctx .kb{margin-left:auto;padding-left:18px;color:var(--muted);font-size:12px;white-space:nowrap}
 .tkctxi{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;padding:6px 12px 4px}
+/* Estimate view (takeoff viewer: Plans | Estimate) */
+.tkvs{background:var(--head);padding:0 8px 6px;display:flex}
+.tkvs .hseg{background:#ffffff1f}.tkvs .hseg button{color:#fff;min-height:32px}.tkvs .hseg button.on{background:#fff;color:var(--ink)}
+.tkest{flex:1;min-height:0;display:none;flex-direction:column;background:#fff}
+.tkv.tkesto #tkPanT{display:none}.tkv.tkesto .tkest{display:flex}.tkv.tkesto .tkwrap,.tkv.tkesto .vtools,.tkv.tkesto .tktabs{display:none}
+.tkes-bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;flex:none;border-bottom:1px solid var(--line);background:#f6f7f9;align-items:center}
+.tkes-bar i{flex:0 0 1px;align-self:stretch;background:var(--line);margin:0 2px}
+.tkes-b{flex:none;white-space:nowrap;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 11px;font-weight:600;font-size:13px;min-height:36px}
+.tkes-b:disabled{opacity:.4}.tkes-b.on{background:var(--head);color:#fff;border-color:var(--head)}
+.tkes-q{display:flex;gap:10px;align-items:center;padding:8px;flex:none;flex-wrap:wrap}
+.tkes-q input{flex:1 1 200px;min-width:0;max-width:340px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.tkes-fp{padding:4px 8px 8px;flex:none;border-bottom:1px solid var(--line)}
+.tkes-fp .fr{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}.tkes-fp .fl{font-weight:700;font-size:12px;color:var(--muted);min-width:70px}
+.tkes-fp select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;max-width:60vw}.tkes-fp .cc{display:inline-flex;gap:4px;align-items:center;font-size:14px;margin-right:8px}
+.tkes-ph{display:none}
+.tkes-sc{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.tkes{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+.tkes th{position:sticky;top:0;z-index:2;background:#e9ecef;text-align:left;font-size:12px;font-weight:700;padding:8px 8px;border-bottom:1px solid var(--line);border-right:1px solid #fff;white-space:nowrap;cursor:pointer;user-select:none}
+.tkes th.r,.tkes td.r{text-align:right;font-variant-numeric:tabular-nums}.tkes th .so{margin-left:4px;font-size:10px}
+.tkes td{padding:6px 8px;border-bottom:1px solid #edf0f2;vertical-align:middle}
+.tkes .sw{width:40px;padding-left:10px;padding-right:2px}.tkes .swb{display:block;width:26px;height:14px;border-radius:3px;border:1px solid #0003;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tkes .c-name{min-width:170px;white-space:normal;word-break:break-word}.tkes .c-desc{min-width:140px}.tkes .c-qty{white-space:nowrap}
+.tkes tr.gh td{background:#dfe4e9;cursor:pointer;padding:7px 10px;position:sticky;top:33px;z-index:1}.tkes tr.gh .tkchev{display:inline-block;width:16px}
+.tkes tr.it{cursor:default}.tkes tr.it:hover td{background:#f6f7f9}.tkes tr.it.on td{background:#cfe3ff}
+.tkes tr.sub td{background:#fafbfc;font-size:13px;color:#38414b}.tkes tr.sub .c-name{padding-left:34px}
+.tkes .xb{border:0;background:none;width:24px;height:24px;margin-right:4px;font-size:13px;cursor:pointer;color:var(--muted);vertical-align:middle}
+.tkes .shl{border:0;background:none;color:#0b5cad;text-decoration:underline;font-size:13px;cursor:pointer;padding:2px 0;text-align:left}
+.tkes .cd{font-weight:600}.tkes td.emp{padding:28px;text-align:center;color:var(--muted)}.tkes tfoot td{position:sticky;bottom:0;background:#e9ecef;border-top:1px solid var(--line);padding:8px 10px}
+.tkes .sr{position:absolute;left:-9999px}
+@media (max-width:760px){.tkes-bar{flex-wrap:nowrap;overflow-x:auto}.tkes{font-size:13px}.tkes td,.tkes th{padding:6px 5px}.tkes .sw{width:30px;padding-left:6px}.tkes .swb{width:20px}.tkes .c-name{min-width:130px}.tkes tr.sub .c-name{padding-left:22px}}
+@media print{
+ @page{size:landscape;margin:10mm}
+ body.tkprint>*:not(#tkv){display:none!important}
+ body.tkprint,html:has(body.tkprint){overflow:visible!important;height:auto!important;background:#fff!important}
+ body.tkprint .tkv{position:static!important;display:block!important;background:#fff!important;height:auto!important}
+ body.tkprint .tkv>*:not(#tkEst){display:none!important}
+ body.tkprint .tkest{display:block!important;background:#fff}
+ body.tkprint .tkes-bar,body.tkprint .tkes-q,body.tkprint .tkes-fp{display:none!important}
+ body.tkprint .tkes-ph{display:block;font-weight:700;font-size:13pt;margin:0 0 8px}
+ body.tkprint .tkes-sc{overflow:visible!important}
+ body.tkprint .tkes th,body.tkprint .tkes tr.gh td,body.tkprint .tkes tfoot td{position:static!important}
+ body.tkprint .tkes{font-size:10pt}body.tkprint .tkes tr{break-inside:avoid}body.tkprint .tkes thead{display:table-header-group}
+ body.tkprint .tkes .xb{display:none}body.tkprint .tkes .shl{color:#000;text-decoration:none}
+ body.tkprint .tkes tr.it.on td{background:none}
+ body.tkprint .tkes .tkns{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 @media (max-width:760px){.tkwrap{flex-direction:column}.tkside{width:auto;max-height:34vh;border-left:0;border-top:1px solid var(--line)}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
@@ -6112,6 +6158,7 @@ function tkReadout(kind,pts,W,H,fpp,o){
 }
 const tkOk=()=>!!(isAdminRole()&&S.isAdmin&&!S.asUser&&!S.viewAs&&!isPractice());
 let TK=null;/* {job,data,rev,ops:[],t,saving,loaded} */
+let TKE={on:false,sort:'n',dir:1,q:'',secs:[],sheet:'',open:{},sel:null};/* Estimate view state (this window): sort key / direction, text + section + sheet filters, expanded items, selected item */
 function tkNew(jid){return {job:jid,data:tkApply({},[]),rev:-1,ops:[],t:0,saving:false,loaded:false,fail:0}}
 /* live sync: every open copy of a job's takeoff (another window, another PC, Claude) hears "saved rev N" on a broadcast channel and pulls the new version, keeping its own unsaved marks */
 let TK_CH=null;
@@ -6154,7 +6201,7 @@ function tkDo(ops,opt){
   const T=TK;if(!T)return;ops=[].concat(ops);opt=opt||{};let e=null;
   if(!opt.raw&&!opt.nohist&&ops.some(o=>o.t!=='sent')){const b=tkInv(T.data,ops);if(b.length){const H=T.hist||(T.hist={u:[],r:[]});e={b,a:ops,label:opt.label||tkOpLabel(T.data,ops),at:Date.now()};H.u.push(e);if(H.u.length>200)H.u.shift();H.r=[]}}
   T.ops.push(...ops);T.data=tkApply(T.data,ops);
-  clearTimeout(T.t);T.t=setTimeout(()=>tkFlush(T),700);tkDirty(true);tkHistBtns();return e;
+  clearTimeout(T.t);T.t=setTimeout(()=>tkFlush(T),700);tkDirty(true);tkHistBtns();tkEstDirty();return e;
 }
 function tkHistTop(redo){const H=TK&&TK.hist;const l=H&&(redo?H.r:H.u);return l&&l.length?l[l.length-1]:null}
 function tkHistBtns(){const u=tkHistTop(false),r=tkHistTop(true);$$('[data-hu]').forEach(b=>{b.disabled=!u;b.title=u?'Undo: '+u.label+' (Ctrl+Z)':'Nothing to undo'});$$('[data-hr]').forEach(b=>{b.disabled=!r;b.title=r?'Redo: '+r.label+' (Ctrl+Y)':'Nothing to redo'})}
@@ -6491,11 +6538,12 @@ async function tkOpen(sid,ok){
   {const tb=$('#tkBody');if(tb)tb.innerHTML='<div class="empty">The takeoff viewer is open.</div>'}
   const el=document.createElement('div');el.id='tkv';el.className='tkv';document.body.appendChild(el);document.body.classList.add('noscroll');
   const jn=(S.job&&S.job.id===TK.job&&S.job.name)||'';
-  el.innerHTML='<div class="vbar"><button id="tkHomeB" class="tkmb" title="Home: all jobs (saves the takeoff first)" aria-label="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="vlbl"> Home</span></button><button id="tkBack" class="tkmb" title="Takeoff menu: items, sheets, Send to bid sheet, Markup PDF, download rows" aria-label="Takeoff menu" aria-haspopup="dialog" aria-expanded="false"><span class="tkmi" aria-hidden="true">☰</span> Takeoff<span class="vlbl"> menu</span></button><div class="vt">'+(jn?'<div class="vtj" id="tkJob" title="'+esc(jn)+'">'+esc(jn)+'</div>':'')+'<div class="vtn" title="'+esc(sh.name||'Sheet')+'">'+tkvTitleHtml(sh,ni,list)+'</div></div><button id="tkPrev"'+(ni<=0?' disabled':'')+'>‹</button><button id="tkNext"'+(ni<0||ni>=list.length-1?' disabled':'')+'>›</button></div><div class="tktabs" id="tkTabs" role="tablist" aria-label="Open sheets"></div>'+
-    '<div class="tkwrap"><div id="tkStage"><div id="tkBoard"><img id="tkImg" alt="" draggable="false"></div><svg id="tkInk" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="tkHatch" patternUnits="userSpaceOnUse" width="24" height="24" patternTransform="rotate(45)"><rect width="24" height="24" fill="#fff" fill-opacity=".55"/><line x1="0" y1="0" x2="0" y2="24" stroke="#c62828" stroke-width="5" stroke-opacity=".6"/></pattern><clipPath id="tkClip"><rect id="tkClipR" width="1" height="1"/></clipPath></defs><g id="tkXf" clip-path="url(#tkClip)"><g id="tkShapes"></g><g id="tkLive"></g></g></svg><svg id="tkSel" class="tksel" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><canvas id="tkOv" class="tkov" aria-hidden="true"></canvas><canvas id="tkMag" class="tkmag" aria-hidden="true"></canvas><div class="tkcr" id="tkCr" aria-live="off"></div><div class="hint" id="tkHint">Loading sheet…</div><div class="tkread" id="tkRead"></div></div>'+
+  el.innerHTML='<div class="vbar"><button id="tkHomeB" class="tkmb" title="Home: all jobs (saves the takeoff first)" aria-label="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="vlbl"> Home</span></button><button id="tkBack" class="tkmb" title="Takeoff menu: items, sheets, Send to bid sheet, Markup PDF, download rows" aria-label="Takeoff menu" aria-haspopup="dialog" aria-expanded="false"><span class="tkmi" aria-hidden="true">☰</span> Takeoff<span class="vlbl"> menu</span></button><div class="vt">'+(jn?'<div class="vtj" id="tkJob" title="'+esc(jn)+'">'+esc(jn)+'</div>':'')+'<div class="vtn" title="'+esc(sh.name||'Sheet')+'">'+tkvTitleHtml(sh,ni,list)+'</div></div><button id="tkPrev"'+(ni<=0?' disabled':'')+'>‹</button><button id="tkNext"'+(ni<0||ni>=list.length-1?' disabled':'')+'>›</button></div><div class="tkvs" id="tkViews" role="group" aria-label="'+esc(tkeT('View','Vista'))+'"><div class="hseg sm"><button type="button" data-tkv="plans">'+esc(tkeT('Plans','Planos'))+'</button><button type="button" data-tkv="est" title="'+esc(tkeT('Every takeoff item in one table: quantities, sheets, export','Todas las partidas en una tabla: cantidades, hojas, exportar'))+'">'+esc(tkeT('Estimate','Estimado'))+'</button></div></div><div class="tktabs" id="tkTabs" role="tablist" aria-label="Open sheets"></div>'+
+    '<div class="tkest" id="tkEst" hidden></div><div class="tkwrap"><div id="tkStage"><div id="tkBoard"><img id="tkImg" alt="" draggable="false"></div><svg id="tkInk" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="tkHatch" patternUnits="userSpaceOnUse" width="24" height="24" patternTransform="rotate(45)"><rect width="24" height="24" fill="#fff" fill-opacity=".55"/><line x1="0" y1="0" x2="0" y2="24" stroke="#c62828" stroke-width="5" stroke-opacity=".6"/></pattern><clipPath id="tkClip"><rect id="tkClipR" width="1" height="1"/></clipPath></defs><g id="tkXf" clip-path="url(#tkClip)"><g id="tkShapes"></g><g id="tkLive"></g></g></svg><svg id="tkSel" class="tksel" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><canvas id="tkOv" class="tkov" aria-hidden="true"></canvas><canvas id="tkMag" class="tkmag" aria-hidden="true"></canvas><div class="tkcr" id="tkCr" aria-live="off"></div><div class="hint" id="tkHint">Loading sheet…</div><div class="tkread" id="tkRead"></div></div>'+
     '<div class="tkside" id="tkSide"></div></div>'+
     '<div class="vtools"><div class="trow"><span class="undobar"><button class="tb" id="tkHU" data-hu aria-label="Undo">↶ Undo</button><button class="tb" id="tkHR" data-hr aria-label="Redo">↷ Redo</button></span><button class="tb" data-tm="draw">✏ Take off</button><button class="tb" data-tm="pan">✋ Move</button><button class="tb" data-tm="select">☝ Select</button><button class="tb" data-tm="scale">📐 Scale</button><button class="tb" data-tm="measure">📏 Measure</button><button class="tb" id="tkDone">✓ Finish</button><button class="tb" id="tkUndo">↶ Undo point</button><button class="tb" id="tkSnap">Snap: on</button><button class="tb" id="tkOrtho" title="Lock lines level / plumb (or hold Shift)" aria-pressed="false">⊥ Ortho</button><span class="tkseg" title="Area: click the corners, or drag a rectangle (+ Layout lays out joists / ACT grid / CRC &amp; furring). Linear: each click adds a corner until ✓ Finish. Segments: every 2 clicks make one straight piece. Count: each click counts one."><button class="tb" data-lm="area">Area</button><select class="tb tklay" id="tkLay" title="+ Layout: draw the area as a joist / ACT grid / CRC & furring layout (or right-click an area → Add layout)" aria-label="Layout"><option value="">+ Layout: Off</option><option value="joists">Layout: Joists</option><option value="act">Layout: ACT</option><option value="crc">Layout: CRC</option><option value="dwg">Layout: Drywall susp.</option></select><button class="tb" data-lm="run">Linear</button><button class="tb" data-lm="seg">Segments</button><button class="tb" data-lm="count">Count</button></span><button class="tb" id="tkWm" title="Draw takeoff lines thinner or thicker">Line: 1x</button><button class="tb" id="tkCopy">⧉ Copy to sheet…</button><button class="tb" id="tkFit">⤢ Fit</button></div></div>';
   $('#tkHomeB').onclick=goHome;$('#tkBack').onclick=()=>tkMenu();$('#tkFit').onclick=tkvFit;tkTabsBind($('#tkTabs'));
+  $$('[data-tkv]',el).forEach(b=>b.onclick=()=>tkEstSet(b.dataset.tkv==='est'));tkEstApply();
   $('#tkPrev').onclick=()=>tkStep(-1);$('#tkNext').onclick=()=>tkStep(1);
   $$('[data-tm]',el).forEach(b=>b.onclick=()=>{if(b.dataset.tm==='draw')tkvTakeOffBtn();else{tkvMode(b.dataset.tm);tkvSide()}});
   $('#tkDone').onclick=tkvFinish;$('#tkUndo').onclick=tkvUndoPt;$('#tkHU').onclick=()=>tkHistStep(false);$('#tkHR').onclick=()=>tkHistStep(true);tkHistBtns();$('#tkCopy').onclick=tkvCopy;
@@ -6578,7 +6626,7 @@ function tkTabsBind(b){
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
 }
 function tkClose(noRender){
-  tkTabSaveT();tkCtxClose();const el=$('#tkv');if(el)el.remove();TKV=null;document.body.classList.remove('noscroll');window.removeEventListener('keydown',tkvKey);window.removeEventListener('keyup',tkvKeyUp);
+  TKE.on=false;tkTabSaveT();tkCtxClose();const el=$('#tkv');if(el)el.remove();TKV=null;document.body.classList.remove('noscroll');window.removeEventListener('keydown',tkvKey);window.removeEventListener('keyup',tkvKeyUp);
   tkFlush();tkpPush();if(S.view==='job'&&S.tab==='takeoff'){S.tab='plans';if(noRender!==true){window.scrollTo(0,0);render()}}
 }
 function tkStep(d){if(!TKV)return;tkGo(TKV.list[TKV.ni+d])}
@@ -6672,6 +6720,40 @@ function tkSheetQty(data,sheets){
     const q=tkShapeQty(s,sheet,(data.scales||{})[s.sheet],it);t.marks++;if(q==null)t.unscaled++;else t.qty+=q});
   (sheets||[]).forEach(s=>{const m=sh[s.id];if(m)Object.keys(m).forEach(k=>items[k].push({id:s.id,qty:m[k].qty,marks:m[k].marks,unscaled:m[k].unscaled}))});
   return {sheets:sh,items};
+}
+/* ===== Estimate view: every takeoff item in one table (like PlanSwift's Estimating tab). The math is tkTotals / tkSheetQty; these pure helpers only shape rows for the table. ===== */
+const TK_EST_COLS=[['desc','Description'],['sec','Section'],['h','Height'],['sheets','Sheets'],['shapes','Shapes'],['wsf','Wall SF']];
+/* rows: one per item {id,n,sec,code,desc,unit,color,fr,h,qty,shapes,sheets,unscaled,wsf,per:[{id,name,qty,marks,unscaled}]}. With a sheet id: only items marked on that sheet, with that sheet's qty / marks (and only that sheet in the breakdown). */
+function tkEstRows(data,sheets,sid){
+  const tot=tkTotals(data,sheets),SQ=tkSheetQty(data,sheets),nm={};(sheets||[]).forEach(s=>nm[s.id]=s.name||'Sheet');const rows=[];
+  (data.items||[]).forEach(it=>{const t=tot[it.id];if(!t)return;const per=(SQ.items[it.id]||[]).map(s=>({id:s.id,name:nm[s.id],qty:s.qty,marks:s.marks,unscaled:s.unscaled}));const one=sid?per.find(p=>p.id===sid):null;if(sid&&!one)return;
+    rows.push({id:it.id,n:+it.n||0,sec:TK_SECS.includes(it.sec)?it.sec:'INTERIOR',code:String(it.code||''),desc:String(it.desc||''),unit:it.unit||'LF',color:it.color,fr:!!it.fr,h:it.unit==='EA'||it.fr||!(+it.h>0)?0:+it.h,
+      qty:one?one.qty:t.qty,shapes:one?one.marks:t.shapes,sheets:one?1:t.sheets,unscaled:one?one.unscaled:t.unscaled,wsf:one?0:t.wallSf,per:one?[one]:per})});
+  return rows;
+}
+/* f = {q (text in code / description / section), secs ([] = every section)} */
+function tkEstFilter(rows,f){
+  const q=String((f&&f.q)||'').trim().toLowerCase(),secs=(f&&f.secs)||[];
+  return rows.filter(r=>(!secs.length||secs.includes(r.sec))&&(!q||(r.code+' '+r.desc+' '+r.sec).toLowerCase().includes(q)));
+}
+/* new sorted copy; key = n (item order, default) | name | desc | sec | unit | h | qty | sheets | shapes | wsf; dir 1 / -1; ties keep item order */
+function tkEstSort(rows,key,dir){
+  const d=dir<0?-1:1,txt={name:'code',desc:'desc',sec:'sec',unit:'unit'},nk=txt[key]||(['h','qty','sheets','shapes','wsf'].includes(key)?key:'n');
+  return rows.slice().sort((a,b)=>{let c=txt[key]?String(a[nk]).localeCompare(String(b[nk]),undefined,{numeric:true,sensitivity:'base'}):(+a[nk]||0)-(+b[nk]||0);return c*d||(a.n-b.n)});
+}
+/* section groups in TK_SECS order, rows keep their order; sums = quantity per unit (only LF / SF / EA add up in one number) */
+function tkEstGroups(rows){
+  return TK_SECS.map(sec=>{const l=rows.filter(r=>r.sec===sec),sums={};l.forEach(r=>sums[r.unit]=(sums[r.unit]||0)+(r.qty||0));return {sec,rows:l,sums}}).filter(g=>g.rows.length);
+}
+/* "216 LF · 5,120 SF" for rows (same text as the other lists) */
+function tkEstSumText(rows){const tot={};rows.forEach(r=>tot[r.id]={qty:r.qty});return tkSumText(rows,tot)}
+/* the export: {head,rows} for the visible columns (+ Section) in table order, and {head,rows} item by sheet */
+function tkEstTable(groups,cols){
+  const L={name:'Name (code)',desc:'Description',sec:'Section',h:'Height',qty:'Qty',unit:'Units',sheets:'Sheets',shapes:'Shapes',wsf:'Wall SF'},ord=['name','desc','sec','h','qty','unit','sheets','shapes','wsf'];
+  const use=ord.filter(k=>k==='name'||k==='qty'||k==='unit'||k==='sec'||cols.includes(k)),r2=v=>v==null?null:Math.round(v*100)/100;
+  const val=(r,k)=>k==='name'?r.code:k==='h'?(r.h?r.h:null):k==='qty'||k==='wsf'?(k==='wsf'&&!r.wsf?null:r2(r[k])):r[k];
+  const rows=[],by=[];groups.forEach(g=>g.rows.forEach(r=>{rows.push(use.map(k=>val(r,k)));r.per.forEach(p=>by.push([r.code,p.name,r2(p.qty),r.unit,p.marks,p.unscaled?'No scale':'']))}));
+  return {head:use.map(k=>L[k]),rows,by:{head:['Name (code)','Sheet','Qty','Units','Shapes','Note'],rows:by}};
 }
 let TKQ='';/* search text in the items panel (this window) */
 /* expand / collapse everything in the items panel: By sheet = every sheet; By item = every section and each item's sheet list */
@@ -6801,7 +6883,7 @@ function tkpDo(a){
   if(a.t==='pop'){tkpPop();return}
   if(a.t==='undo'){tkHistStep(false);return}
   if(a.t==='by'){if(TKV)tkvSide();return}
-  if(a.t==='new'){tkItemForm(null).then(n=>{if(n&&TKV){tkvArmItem(n.id);tkvPaint();tkvSide()}});return}
+  if(a.t==='new'){tkItemForm(null,a.pre).then(n=>{if(n&&TKV){tkvArmItem(n.id);tkvPaint();tkvSide()}});return}
   if(a.t==='edit'){if(it)tkItemMenu(it);return}
   if(a.t==='editf'){if(it){if(it.fr)tkFrameForm(it);else tkItemForm(it)}return}
   if(a.t==='color'){if(it&&/^#[0-9a-f]{6}$/i.test(a.c||'')&&it.color!==a.c){tkDo({t:'item',v:{id:it.id,color:a.c.toLowerCase()}});if(TKV)tkvPaint();else if(S.tab==='takeoff')tkRenderBody();tkpPush()}return}
@@ -6822,6 +6904,127 @@ function tkpDo(a){
   if(a.t==='pick'&&it){if(TKV.draft.length)tkvFinish();
     if(a.sheet&&a.sheet!==TKV.id){const s=TKV.list.find(x=>x.id===a.sheet)||tkSheets().find(x=>x.id===a.sheet);if(!s)return;TKV.hl=it.id;tkvArmItem(it.id);tkGo(s);return}
     TKV.hl=a.on?it.id:TKV.hl===it.id&&TKV.item===it.id?null:it.id;tkvArmItem(it.id);tkvPaint()}
+}
+/* ---- Estimate view (in the takeoff viewer, next to the plans): one table of every item, sections, per-sheet breakdown, sort / filter / columns, Excel, Print ---- */
+const tkeT=(en,es)=>tipLang()==='es'?es:en;
+const TKE_N={name:['Name','Nombre'],desc:['Description','Descripción'],sec:['Section','Sección'],h:['Height','Altura'],qty:['Qty','Cant.'],unit:['Units','Unidades'],sheets:['Sheets','Hojas'],shapes:['Shapes','Marcas'],wsf:['Wall SF','SF de pared']};
+const tkEstLbl=k=>tkeT(TKE_N[k][0],TKE_N[k][1]);
+const tkEstQ=(q,u)=>q==null?'—':(u==='EA'?Math.round(q):Math.round(q*10)/10).toLocaleString();
+function tkEstCols(){let c=null;try{c=JSON.parse(lsGet('acv.tkEstCols')||'null')}catch(e){}const ok=TK_EST_COLS.map(x=>x[0]);return Array.isArray(c)?c.filter(k=>ok.includes(k)):tkvwNarrow()?['sheets']:['desc','sheets','shapes']}
+/* everything the table shows, computed once per refresh */
+function tkEstView(){
+  const d=TK.data,sheets=tkSheets();let rows=tkEstRows(d,sheets,TKE.sheet);const all=rows.length;
+  rows=tkEstSort(tkEstFilter(rows,{q:TKE.q,secs:TKE.secs}),TKE.sort,TKE.dir);
+  return {rows,all,groups:tkEstGroups(rows),sheets,cols:tkEstCols()};
+}
+function tkEstTblHtml(V){
+  const sh=k=>V.cols.includes(k),cols=['name'].concat(['desc','sec','h'].filter(sh),['qty','unit'],['sheets','shapes','wsf'].filter(sh)),nc=cols.length+1,R=['qty','h','sheets','shapes','wsf'];
+  const ns=(n,m)=>n?' <span class="tkns" title="'+esc(m)+'">!</span>':'';
+  let h='<table class="tkes" id="tkEsT"><thead><tr><th class="sw"><span class="sr">Color</span></th>'+cols.map(k=>'<th class="c-'+k+(R.includes(k)?' r':'')+'" data-sort="'+k+'" tabindex="0" aria-sort="'+(TKE.sort===k?(TKE.dir>0?'ascending':'descending'):'none')+'" title="'+esc(tkeT('Click to sort','Clic para ordenar'))+'">'+esc(tkEstLbl(k))+(TKE.sort===k?'<span class="so">'+(TKE.dir>0?'▲':'▼')+'</span>':'')+'</th>').join('')+'</tr></thead>';
+  if(!V.rows.length)h+='<tbody><tr><td colspan="'+nc+'" class="emp">'+esc(V.all?tkeT('No items match the filter.','Ninguna partida coincide con el filtro.'):tkeT('No takeoff items yet. Use New Area, New Linear or New Count.','Aún no hay partidas. Usa Nueva área, Nuevo lineal o Nuevo conteo.'))+'</td></tr></tbody>';
+  V.groups.forEach(g=>{const k='es:'+g.sec,c=tkIsColl(k);
+    h+='<tbody><tr class="gh'+(c?' shut':'')+'" data-sec="'+esc(k)+'" tabindex="0" role="button" aria-expanded="'+!c+'"><td colspan="'+nc+'"><span class="tkchev">'+(c?'▸':'▾')+'</span><b>'+esc(g.sec)+'</b><span class="muted"> · '+g.rows.length+' '+esc(tkeT(g.rows.length===1?'item':'items',g.rows.length===1?'partida':'partidas'))+' · '+esc(tkEstSumText(g.rows)||'—')+'</span></td></tr>';
+    if(!c)g.rows.forEach(r=>{const x=!!TKE.open[r.id],cell=k2=>k2==='name'?'<td class="c-name"><button class="xb" data-xr="'+esc(r.id)+'" aria-expanded="'+x+'" title="'+esc(tkeT('Quantity on each sheet','Cantidad en cada hoja'))+'" aria-label="'+esc(tkeT('Sheets for ','Hojas de ')+r.code)+'">'+(x?'▾':'▸')+'</button><span class="cd">'+esc(r.code||'(no code)')+'</span>'+ns(r.unscaled,r.unscaled+' '+tkeT('mark(s) on a sheet with no scale (not counted)','marca(s) en una hoja sin escala (no contadas)'))+'</td>'
+        :k2==='desc'?'<td class="c-desc">'+esc(r.desc)+'</td>':k2==='sec'?'<td class="c-sec">'+esc(r.sec)+'</td>':k2==='h'?'<td class="c-h r">'+esc(r.h?tkFtIn(r.h):'')+'</td>':k2==='qty'?'<td class="c-qty r"><b>'+esc(tkEstQ(r.qty,r.unit))+'</b></td>':k2==='unit'?'<td class="c-unit">'+esc(r.unit)+'</td>':k2==='sheets'?'<td class="c-sheets r">'+r.sheets+'</td>':k2==='shapes'?'<td class="c-shapes r">'+r.shapes+'</td>':'<td class="c-wsf r">'+(r.wsf?Math.round(r.wsf).toLocaleString():'')+'</td>';
+      h+='<tr class="it" data-id="'+esc(r.id)+'"><td class="sw"><span class="swb" style="background:'+esc(r.color)+'" title="'+esc(tkColorName(r.color))+'"></span></td>'+cols.map(cell).join('')+'</tr>';
+      if(x)h+=r.per.length?r.per.map(p=>'<tr class="sub" data-sid="'+esc(p.id)+'"><td class="sw"></td>'+cols.map(k2=>k2==='name'?'<td class="c-name"><button class="shl" data-go="'+esc(p.id)+'" data-gi="'+esc(r.id)+'" title="'+esc(tkeT('Open this sheet with the item selected','Abrir esta hoja con la partida seleccionada'))+'">'+esc(p.name)+'</button>'+ns(p.unscaled,tkeT('No scale on this sheet: ','Sin escala en esta hoja: ')+p.unscaled+' '+tkeT('mark(s) not counted','marca(s) no contadas'))+'</td>':k2==='qty'?'<td class="c-qty r">'+esc(tkEstQ(p.qty,r.unit))+'</td>':k2==='unit'?'<td class="c-unit">'+esc(r.unit)+'</td>':k2==='shapes'?'<td class="c-shapes r">'+p.marks+'</td>':'<td class="c-'+k2+'"></td>').join('')+'</tr>').join(''):'<tr class="sub"><td class="sw"></td><td colspan="'+(nc-1)+'" class="muted">'+esc(tkeT('No marks yet','Aún sin marcas'))+'</td></tr>'});
+    h+='</tbody>'});
+  h+='<tfoot><tr><td class="sw"></td><td colspan="'+(nc-1)+'"><b>'+esc(tkeT('Total','Total'))+'</b> · '+V.rows.length+' '+esc(tkeT(V.rows.length===1?'item':'items',V.rows.length===1?'partida':'partidas'))+' · <b>'+esc(tkEstSumText(V.rows)||'—')+'</b></td></tr></tfoot></table>';
+  return h;
+}
+function tkEstChrome(V){
+  const el=$('#tkEst');if(!el)return;const sel=tkItem(TKE.sel),act=!!(TKE.q||TKE.secs.length||TKE.sheet);
+  const del=$('[data-eb=del]',el);if(del)del.disabled=!sel;const f=$('[data-eb=filt]',el);if(f)f.classList.toggle('on',act||!$('#tkEsFP',el).hidden);
+  const cb=$('[data-eb=cols]',el);if(cb)cb.classList.toggle('on',!$('#tkEsCP',el).hidden);
+  const sn=TKE.sheet&&V.sheets.find(s=>s.id===TKE.sheet),nsc=V.rows.reduce((a,r)=>a+(r.unscaled?1:0),0);
+  $('#tkEsInfo',el).innerHTML=esc(V.rows.length+' / '+V.all+' '+tkeT('items','partidas'))+(sn?' · '+esc(tkeT('quantities on ','cantidades en ')+(sn.name||'Sheet')):'')+(nsc?' · <span class="tkns">!</span> '+esc(nsc+' '+tkeT('with marks on sheets with no scale','con marcas en hojas sin escala')):'');
+  $('#tkEsPH',el).textContent=((S.job&&S.job.name)||'')+' — '+tkeT('Takeoff estimate','Presupuesto del takeoff')+' · '+new Date().toLocaleDateString()+(sn?' · '+(sn.name||''):'')+(TKE.secs.length?' · '+TKE.secs.join(', '):'')+(TKE.q?' · "'+TKE.q+'"':'');
+}
+function tkEstRender(){
+  const el=$('#tkEst');if(!el||!TKE.on||!TK||!TKV||el.hidden)return;if(!tkItem(TKE.sel))TKE.sel=null;
+  const V=tkEstView(),sc=$('#tkEsSc',el),st=sc.scrollTop,sl=sc.scrollLeft,fk=document.activeElement&&sc.contains(document.activeElement)?document.activeElement.dataset.sec||document.activeElement.dataset.sort:null;
+  const html=tkEstTblHtml(V);if(html!==TKE.html){TKE.html=html;sc.innerHTML=html;sc.scrollTop=st;sc.scrollLeft=sl}/* same table = leave the rows alone, so a double-click is not broken by a refresh between its clicks */
+  tkEstMarkSel();tkEstChrome(V);
+  if(fk){const n=[...$$('[data-sec],[data-sort]',sc)].find(e=>(e.dataset.sec||e.dataset.sort)===fk);if(n)n.focus({preventScroll:true})}
+}
+function tkEstMarkSel(){$$('#tkEsSc tr.it').forEach(r=>{const on=r.dataset.id===TKE.sel;r.classList.toggle('on',on);r.setAttribute('aria-selected',String(on))})}
+const tkEstDirty=()=>{if(TKE.on)debounce('tkest',tkEstRender,60)};
+/* filter + columns panels (rebuilt when opened or changed, not on every refresh) */
+function tkEstPanels(){
+  const el=$('#tkEst');if(!el)return;const d=TK.data,sheets=tkSheets().filter(s=>d.shapes.some(x=>x.sheet===s.id));
+  $('#tkEsFP',el).innerHTML='<div class="fr"><span class="fl">'+esc(tkeT('Sections','Secciones'))+'</span>'+TK_SECS.map(s=>'<button type="button" class="chip'+(TKE.secs.includes(s)?' on':'')+'" data-fs="'+s+'" aria-pressed="'+TKE.secs.includes(s)+'">'+s+'</button>').join('')+'</div><div class="fr"><label class="fl" for="tkEsSh">'+esc(tkeT('Sheet','Hoja'))+'</label><select id="tkEsSh" aria-label="'+esc(tkeT('Filter by sheet','Filtrar por hoja'))+'"><option value="">'+esc(tkeT('All sheets','Todas las hojas'))+'</option>'+sheets.map(s=>'<option value="'+esc(s.id)+'"'+(TKE.sheet===s.id?' selected':'')+'>'+esc(s.name||'Sheet')+'</option>').join('')+'</select><button type="button" class="btn sm" data-fclr>'+esc(tkeT('Clear filters','Quitar filtros'))+'</button></div>';
+  const C=tkEstCols();$('#tkEsCP',el).innerHTML='<div class="fr"><span class="fl">'+esc(tkeT('Show columns','Mostrar columnas'))+'</span><label class="cc"><input type="checkbox" checked disabled> '+esc(tkEstLbl('name'))+'</label>'+TK_EST_COLS.map(c=>'<label class="cc"><input type="checkbox" data-cc="'+c[0]+'"'+(C.includes(c[0])?' checked':'')+'> '+esc(tkEstLbl(c[0]))+'</label>').join('')+'<label class="cc"><input type="checkbox" checked disabled> '+esc(tkEstLbl('qty'))+' / '+esc(tkEstLbl('unit'))+'</label></div>';
+}
+function tkEstShell(el){
+  if(el._es)return;el._es=1;TKE.html='';const B=(k,t,tt)=>'<button type="button" class="tkes-b" data-eb="'+k+'" title="'+esc(tt||t)+'"><span>'+esc(t)+'</span></button>';
+  el.innerHTML='<div class="tkes-bar" role="toolbar" aria-label="'+esc(tkeT('Estimate','Presupuesto'))+'">'+B('area','+ '+tkeT('New Area','Nueva área'),tkeT('New area item (SF)','Nueva partida de área (SF)'))+B('lin','+ '+tkeT('New Linear','Nuevo lineal'),tkeT('New linear item (LF)','Nueva partida lineal (LF)'))+B('cnt','+ '+tkeT('New Count','Nuevo conteo'),tkeT('New count item (EA)','Nueva partida de conteo (EA)'))+'<i></i>'+B('del','🗑 '+tkeT('Delete','Eliminar'),tkeT('Delete the selected item and its marks (Undo brings it back)','Eliminar la partida seleccionada y sus marcas (Deshacer la recupera)'))+B('undo','↶ '+tkeT('Undo','Deshacer'))+'<i></i>'+B('print','🖨 '+tkeT('Print','Imprimir'))+B('cols','▦ '+tkeT('Columns','Columnas'))+B('filt','⛛ '+tkeT('Filter','Filtrar'))+B('xall','▾▾ '+tkeT('Expand All','Expandir todo'))+B('call','▸▸ '+tkeT('Collapse All','Contraer todo'))+'<i></i>'+B('xls','⇩ '+tkeT('Export To Excel','Exportar a Excel'))+B('bid',tkeT('Send to bid sheet','Enviar a la hoja de licitación'))+B('pdf','▤ '+tkeT('Markup PDF','PDF de marcas'))+'</div>'+
+    '<div class="tkes-q"><input type="search" id="tkEsQ" placeholder="'+esc(tkeT('Search name or description','Buscar nombre o descripción'))+'" aria-label="'+esc(tkeT('Search items','Buscar partidas'))+'" autocomplete="off"><span id="tkEsInfo" class="small muted"></span></div><div class="tkes-fp" id="tkEsFP" hidden></div><div class="tkes-fp" id="tkEsCP" hidden></div><div class="tkes-ph" id="tkEsPH"></div><div class="tkes-sc" id="tkEsSc" tabindex="-1"></div>';
+  const sc=$('#tkEsSc',el),R=()=>tkEstRender(),open=(id,other)=>{const p=$('#'+id,el),o=$('#'+other,el);o.hidden=true;p.hidden=!p.hidden;if(!p.hidden)tkEstPanels();R()};
+  $('#tkEsQ',el).oninput=e=>{TKE.q=e.target.value;R()};
+  el.onclick=e=>{const b=e.target.closest('[data-eb]');if(!b)return;const k=b.dataset.eb;
+    if(k==='area')tkpDo({t:'new',pre:{unit:'SF',sec:'CEILINGS'}});else if(k==='lin')tkpDo({t:'new',pre:{unit:'LF',sec:'INTERIOR'}});else if(k==='cnt')tkpDo({t:'new',pre:{unit:'EA',sec:'HMDFS'}});
+    else if(k==='del')tkEstDelete();else if(k==='undo')tkHistStep(false);else if(k==='print')tkEstPrint();else if(k==='cols')open('tkEsCP','tkEsFP');else if(k==='filt')open('tkEsFP','tkEsCP');
+    else if(k==='xall'||k==='call'){const op=k==='xall';TK_SECS.forEach(s=>{const c=tkIsColl('es:'+s);if(op===c)tkToggleColl('es:'+s)});TKE.open={};if(op)tkEstView().rows.forEach(r=>TKE.open[r.id]=1);R()}
+    else if(k==='xls')tkEstExport();else if(k==='bid')tkSendBid();else if(k==='pdf')tkMarkupPdf()};
+  $('#tkEsFP',el).onclick=e=>{const c=e.target.closest('[data-fs]');if(c){const s=c.dataset.fs,i=TKE.secs.indexOf(s);if(i>=0)TKE.secs.splice(i,1);else TKE.secs.push(s);tkEstPanels();R();return}if(e.target.closest('[data-fclr]')){TKE.secs=[];TKE.sheet='';TKE.q='';$('#tkEsQ',el).value='';tkEstPanels();R()}};
+  $('#tkEsFP',el).onchange=e=>{if(e.target.id==='tkEsSh'){TKE.sheet=e.target.value;R()}};
+  $('#tkEsCP',el).onchange=e=>{if(!e.target.dataset.cc)return;const l=$$('[data-cc]',$('#tkEsCP',el)).filter(i=>i.checked).map(i=>i.dataset.cc);lsSet('acv.tkEstCols',JSON.stringify(l));R()};
+  sc.onclick=e=>{const t=e.target;let n;
+    if((n=t.closest('[data-go]'))){tkEstGo(n.dataset.gi,n.dataset.go);return}
+    if((n=t.closest('[data-xr]'))){const id=n.dataset.xr;if(TKE.open[id])delete TKE.open[id];else TKE.open[id]=1;R();return}
+    if((n=t.closest('[data-sec]'))){tkToggleColl(n.dataset.sec);R();return}
+    if((n=t.closest('[data-sort]'))){tkEstSortBy(n.dataset.sort);return}
+    if((n=t.closest('tr.it')))tkEstSelect(n.dataset.id)};
+  sc.ondblclick=e=>{const n=e.target.closest('tr.it');if(!n||e.target.closest('button'))return;e.preventDefault();tkEstSelect(n.dataset.id);tkpDo({t:'editf',id:n.dataset.id})};
+  sc.onkeydown=e=>{const n=e.target.closest('[data-sec],[data-sort]');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.click();return}tkEstKey(e)};
+  el.onkeydown=e=>{if(e.target===el||!sc.contains(e.target))tkEstKey(e)};
+}
+function tkEstSortBy(k){if(TKE.sort!==k){TKE.sort=k;TKE.dir=1}else if(TKE.dir>0)TKE.dir=-1;else{TKE.sort='n';TKE.dir=1}tkEstRender()}
+function tkEstKey(e){
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
+  const rows=$$('#tkEsSc tr.it'),i=rows.findIndex(r=>r.dataset.id===TKE.sel);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const r=rows[Math.max(0,Math.min(rows.length-1,i<0?0:i+(e.key==='ArrowDown'?1:-1)))];if(r){tkEstSelect(r.dataset.id);const n=$('#tkEsSc tr.it.on');if(n)n.scrollIntoView({block:'nearest'})}}
+  else if(e.key==='Enter'&&TKE.sel){e.preventDefault();tkpDo({t:'editf',id:TKE.sel})}
+  else if((e.key==='Delete'||e.key==='Backspace')&&TKE.sel){e.preventDefault();e.stopPropagation();tkEstDelete()}
+}
+/* single click = the same selection as clicking the item in the plans list (highlights its marks, loads it for Take off) */
+function tkEstSelect(id){const it=tkItem(id);if(!it)return;TKE.sel=id;if(TKV&&!(TKV.hl===id&&TKV.item===id))tkpDo({t:'pick',id});tkEstMarkSel();tkEstChrome(tkEstView())}
+async function tkEstDelete(){
+  const it=tkItem(TKE.sel);if(!it){toast(tkeT('Click an item first.','Haz clic en una partida primero.'));return}
+  const n=TK.data.shapes.filter(s=>s.item===it.id).length;
+  if(!await confirmBox(tkeT('Delete "'+it.code+'"'+(n?' and its '+n+' mark'+(n===1?'':'s'):'')+'?','¿Eliminar "'+it.code+'"'+(n?' y sus '+n+' marca'+(n===1?'':'s'):'')+'?'),tkeT('Delete','Eliminar')))return;
+  if(!tkItem(it.id))return;const e=tkDo({t:'del_item',id:it.id});if(TKV){if(TKV.item===it.id)TKV.item=null;if(TKV.hl===it.id)TKV.hl=null;}TKE.sel=null;delete TKE.open[it.id];if(TKV)tkvPaint();tkEstRender();tkUndoToast('Deleted "'+it.code+'"'+(n?' and its '+n+' mark'+(n===1?'':'s'):'')+'.',e);
+}
+/* a sheet name in the breakdown: back to the plans on that sheet with the item's marks selected and highlighted */
+async function tkEstGo(iid,sid){
+  if(!TKV||!tkItem(iid))return;const s=tkSheets().find(x=>x.id===sid);if(!s)return;
+  if(TKV.draft&&TKV.draft.length)tkvFinish();TKE.on=false;TKE.sel=iid;
+  const ids=TK.data.shapes.filter(x=>x.sheet===sid&&x.item===iid).map(x=>x.id);
+  TKV.item=iid;TKV.hl=iid;tkvUseItem(iid);if(s.id!==TKV.id)await tkGo(s);
+  if(!TKV||TKV.id!==sid)return;TKV.msel=ids;TKV.sel=ids.length===1?ids[0]:null;tkEstApply();tkvSide();tkvPaint();
+}
+/* Plans | Estimate: show one of the two inside the viewer */
+function tkEstApply(){
+  const el=$('#tkv');if(!el)return;const on=!!(TKE.on&&tkOk());el.classList.toggle('tkesto',on);
+  $$('[data-tkv]',el).forEach(b=>{const a=(b.dataset.tkv==='est')===on;b.classList.toggle('on',a);b.setAttribute('aria-pressed',String(a))});
+  const e=$('#tkEst',el);if(!e)return;e.hidden=!on;
+  if(on){if(TKV&&!TKV.W)TKV.estW0=true;tkEstShell(e);tkEstRender()}
+  else if(TKV&&TKV.estW0&&TKV.W){TKV.estW0=false;tkvFit();tkTabRestoreT();tkvPaint()}
+}
+function tkEstSet(on){if(!!TKE.on===!!on)return;if(on&&TKV&&TKV.draft&&TKV.draft.length)tkvFinish();TKE.on=!!on;tkEstApply();if(!on&&TKV)tkvPaint()}
+function tkEstPrint(){
+  const done=()=>{document.body.classList.remove('tkprint');window.removeEventListener('afterprint',done)};
+  document.body.classList.add('tkprint');window.addEventListener('afterprint',done);setTimeout(()=>{try{window.print()}catch(e){done()}},60);
+}
+/* Export To Excel: the table as shown (visible columns + Section, in table order) and a BY SHEET tab */
+async function tkEstExport(){
+  if(!TK)return;const V=tkEstView();if(!V.rows.length){toast(tkeT('Nothing to export.','Nada que exportar.'));return}
+  const pb=progressBox(tkeT('Building the Excel file…','Creando el archivo de Excel…'));
+  try{await loadExcel();const T=tkEstTable(V.groups,V.cols),wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('TAKEOFF ESTIMATE'),w2=wb.addWorksheet('BY SHEET');
+    ws.addRow(T.head).font={bold:true};T.rows.forEach(r=>ws.addRow(r));w2.addRow(T.by.head).font={bold:true};T.by.rows.forEach(r=>w2.addRow(r));
+    T.head.forEach((h,i)=>ws.getColumn(i+1).width=h==='Name (code)'?44:h==='Description'?40:12);[44,32,10,8,8,10].forEach((w,i)=>w2.getColumn(i+1).width=w);
+    await tkSaveXlsx(wb,' TAKEOFF ESTIMATE.xlsx');pb.close();
+  }catch(e){pb.close();toast(errMsg(e))}
 }
 /* ---- pop-out: the panel in its own window (?tkpanel=<job>), kept in step over BroadcastChannel('acv-tk-'+job) ---- */
 let TKP=null;/* plan window side: {job,ch,win,live,sent,sentSh,poll} */
@@ -6931,7 +7134,7 @@ function tkvSelSync(){
   if(first&&first.scrollIntoView)first.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function tkvPaint(fast){
-  if(!TKV||!TKV.W||!TK)return;const g=$('#tkShapes');if(!g)return;if(!fast)debounce('tktabs',tkTabsRender,250);const W=TKV.W,H=TKV.H,M=Math.max(W,H),sw=M*.004;
+  tkEstDirty();if(!TKV||!TKV.W||!TK)return;const g=$('#tkShapes');if(!g)return;if(!fast)debounce('tktabs',tkTabsRender,250);const W=TKV.W,H=TKV.H,M=Math.max(W,H),sw=M*.004;
   const its={};TK.data.items.forEach(i=>its[i.id]=i);
   const on={};TK.data.shapes.forEach(s=>{if(s.sheet===TKV.id&&its[s.item])on[s.id]=1});TKV.msel=(TKV.msel||[]).filter(id=>on[id]);if(TKV.sel&&!on[TKV.sel])TKV.sel=null;
   const hl=TKV.hl&&its[TKV.hl]?TKV.hl:null;{const ci=its[TKV.item];if(ci){TKV.last[ci.fr?'FR':ci.unit]=ci.id;if(ci.fr)TKV.last['FR:'+tkLayPre(ci.fr)]=ci.id}}
@@ -7217,6 +7420,7 @@ function tkvKeyUp(e){if(TKV&&e.key===' '){TKV.space=false;if(TKV.stage)TKV.stage
 function tkvKey(e){
   if(TKV&&/^(Shift|Control|Meta|Alt)$/.test(e.key)){tkvMods(e);tkvHover();return}
   if(!TKV||$('.mwrap')||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||''))return;
+  if(TKE.on&&/^(Delete|Backspace)$/.test(e.key))return;/* the Estimate table handles those itself */
   if($('#tkCtx')){if(e.key==='Escape'){e.preventDefault();tkCtxClose()}return}
   if($('#tkMenu')){if(e.key==='Escape'){e.preventDefault();tkMenuClose()}return}
   if($('#tkPal'))return;
@@ -7708,9 +7912,13 @@ async function tkDownloadRows(){
     ws.addRow(['Name (code)','Description','Qty','Units','Height','Section']).font={bold:true};
     rows.forEach(r=>ws.addRow([r.code,r.desc,r.qty,r.unit,r.h,r.sec]));
     [44,40,10,8,8,12].forEach((w,i)=>ws.getColumn(i+1).width=w);
-    const buf=await wb.xlsx.writeBuffer();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-    a.download=fileSafe(S.job.name)+' TAKEOFF ROWS.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);pb.close();
+    await tkSaveXlsx(wb,' TAKEOFF ROWS.xlsx');pb.close();
   }catch(e){pb.close();toast(errMsg(e))}
+}
+/* download a built ExcelJS workbook as "<job name><suffix>" */
+async function tkSaveXlsx(wb,suffix){
+  const buf=await wb.xlsx.writeBuffer();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download=fileSafe(S.job.name)+suffix;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);
 }
 async function tkSendBid(){
   if(!TK)return;await tkFlush();const rows=tkRows(TK.data,tkSheets());if(!rows.length){toast('Nothing measured yet.');return}
