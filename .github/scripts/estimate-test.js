@@ -17,7 +17,7 @@ const names = ['tkDupText', 'tkOffsetLine', 'tkSideOff', 'TK_SECS', 'TK_PAPER', 
   'tkSnapVerts', 'tkEndPick', 'tkExtendLine', 'tkNearVertex', 'tkOrtho', 'tkSnapPick', 'tkEnds', 'tkEndMark', 'tkReadout', 'tkScaleRead', 'tkAutoScale', 'tkSideShape', 'tkSideInv', 'tkSideVerts',
   'TK_FR_DEF', 'tkFrRot', 'tkFrUn', 'tkFrIv', 'tkFrUnion', 'tkFrClip', 'tkFrSwap', 'tkFrExt', 'tkFrAuto', 'tkFrAngle', 'tkFrPc', 'tkFrame', 'tkFrSum', 'tkFrameOf', 'tkFrRows', 'tkFrItem',
   'TK_LAY_DEF', 'TK_LAY_NAME', 'tkLayPre', 'tkLayF', 'tkLayArea', 'tkLayPos', 'tkLayCut', 'tkLayWires', 'tkLayAct', 'tkLayCrc', 'tkLayRc', 'tkLayDwg', 'tkLayAt', 'tkLayOrg', 'tkEdNear', 'tkEdRuns', 'tkEdAt',
-  'tkInPoly', 'tkMemFlangeIn', 'tkBulkLayOps', 'tkEndCol', 'tkTabOpen', 'tkTabClose', 'tkTabMove', 'tkTabStep', 'tkTabsClean', 'tkHideBulk', 'tkHideAnyOn', 'TK_PAL', 'TK_COLORS', 'tkNextColor', 'tkColorName', 'tkColorOpts', 'tkFmtQty', 'tkSumText', 'TK_EST_COLS', 'tkEstRows', 'tkEstFilter', 'tkEstSort', 'tkEstGroups', 'tkEstSumText', 'tkEstTable'];
+  'tkInPoly', 'tkMemFlangeIn', 'tkBulkLayOps', 'tkEndCol', 'tkTabOpen', 'tkTabClose', 'tkTabMove', 'tkTabStep', 'tkTabsClean', 'tkHideBulk', 'tkHideAnyOn', 'TK_PAL', 'TK_COLORS', 'tkNextColor', 'tkColorName', 'tkColorOpts', 'tkFmtQty', 'tkSumText', 'TK_EST_COLS', 'tkEstRows', 'tkEstFilter', 'tkEstSort', 'tkEstGroups', 'tkEstSumText', 'tkEstTable', 'tkEstColOrder'];
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { Math, Date, String, Number, Set, Object, Array, JSON, isFinite, parseFloat, NaN, Infinity });
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
 const eq = (a, b, m) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)), m);
@@ -120,6 +120,20 @@ t('tkEstTable: export rows follow the table order and the visible columns, alway
   assert.strictEqual(X2.rows[3][3], null, 'no height for SF items'); assert.strictEqual(X2.rows[3][8], null);
   eq(X.by.head, ['Name (code)', 'Sheet', 'Qty', 'Units', 'Shapes', 'Note']);
   eq(X.by.rows.filter(r => r[0].startsWith('362')), [['362S162-25 FF14 G28', 'A1 - FLOOR PLAN', 15, 'LF', 2, ''], ['362S162-25 FF14 G28', 'A2 - ENLARGED', 0, 'LF', 1, 'No scale']]);
+});
+t('tkEstColOrder: wide = Qty/Units after Height; phone = Qty/Units last so they stay pinned at the right', () => {
+  const on = ['desc', 'sheets', 'h'];
+  eq(T.tkEstColOrder(on, false), ['name', 'desc', 'h', 'qty', 'unit', 'sheets']);
+  eq(T.tkEstColOrder(on, true), ['name', 'desc', 'h', 'sheets', 'qty', 'unit']);
+  eq(T.tkEstColOrder([], true), ['name', 'qty', 'unit']); eq(T.tkEstColOrder([], false), ['name', 'qty', 'unit']);
+  eq(T.tkEstColOrder(['wsf', 'shapes', 'sec'], true).slice(-2), ['qty', 'unit']);
+});
+t('phone layout: Qty/Units pinned (sticky right), table scroller pans both ways, ribbon scrolls, subtotals stay in view', () => {
+  const css = src.slice(0, 0) + fs.readFileSync('index.html', 'utf8');
+  assert.ok(/\.tkes-sc\{[^}]*touch-action:pan-x pan-y/.test(css), 'table scroller allows touch panning');
+  assert.ok(/max-width:760px\)\{\.tkes-bar\{[^}]*overflow-x:auto[^}]*touch-action:pan-x/.test(css), 'ribbon scrolls sideways on phones');
+  assert.ok(/\.tkes \.c-qty,\.tkes \.c-unit\{position:sticky/.test(css) && /\.tkes \.c-qty\{right:38px/.test(css) && /\.tkes \.c-unit\{right:0/.test(css), 'Qty and Units are pinned at the right');
+  assert.ok(/class="gi"/.test(src) && /\.tkes \.gi\{position:sticky;left:0/.test(css), 'section subtotals and the total stay in view when scrolled sideways');
 });
 t('the Estimate view is wired to the takeoff access check and the app\'s own Undo / selection / edit flows', () => {
   const html = src;

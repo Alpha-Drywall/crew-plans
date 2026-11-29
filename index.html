@@ -720,21 +720,30 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkes-fp .fr{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}.tkes-fp .fl{font-weight:700;font-size:12px;color:var(--muted);min-width:70px}
 .tkes-fp select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;max-width:60vw}.tkes-fp .cc{display:inline-flex;gap:4px;align-items:center;font-size:14px;margin-right:8px}
 .tkes-ph{display:none}
-.tkes-sc{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.tkes-sc{flex:1;min-height:0;min-width:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+.tkest{min-width:0;max-width:100%}
+.tkes .gi{position:sticky;left:0;width:calc(var(--esw,100%) - 20px);box-sizing:border-box}.tkes tfoot .gi{width:calc(var(--esw,100%) - 60px)}
 .tkes{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .tkes th{position:sticky;top:0;z-index:2;background:#e9ecef;text-align:left;font-size:12px;font-weight:700;padding:8px 8px;border-bottom:1px solid var(--line);border-right:1px solid #fff;white-space:nowrap;cursor:pointer;user-select:none}
 .tkes th.r,.tkes td.r{text-align:right;font-variant-numeric:tabular-nums}.tkes th .so{margin-left:4px;font-size:10px}
 .tkes td{padding:6px 8px;border-bottom:1px solid #edf0f2;vertical-align:middle}
 .tkes .sw{width:40px;padding-left:10px;padding-right:2px}.tkes .swb{display:block;width:26px;height:14px;border-radius:3px;border:1px solid #0003;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tkes .c-name{min-width:170px;white-space:normal;word-break:break-word}.tkes .c-desc{min-width:140px}.tkes .c-qty{white-space:nowrap}
-.tkes tr.gh td{background:#dfe4e9;cursor:pointer;padding:7px 10px;position:sticky;top:33px;z-index:1}.tkes tr.gh .tkchev{display:inline-block;width:16px}
+.tkes tr.gh td{background:#dfe4e9;cursor:pointer;padding:7px 10px;position:sticky;top:33px;z-index:3}.tkes tr.gh .tkchev{display:inline-block;width:16px}
 .tkes tr.it{cursor:default}.tkes tr.it:hover td{background:#f6f7f9}.tkes tr.it.on td{background:#cfe3ff}
 .tkes tr.sub td{background:#fafbfc;font-size:13px;color:#38414b}.tkes tr.sub .c-name{padding-left:34px}
 .tkes .xb{border:0;background:none;width:24px;height:24px;margin-right:4px;font-size:13px;cursor:pointer;color:var(--muted);vertical-align:middle}
 .tkes .shl{border:0;background:none;color:#0b5cad;text-decoration:underline;font-size:13px;cursor:pointer;padding:2px 0;text-align:left}
 .tkes .cd{font-weight:600}.tkes td.emp{padding:28px;text-align:center;color:var(--muted)}.tkes tfoot td{position:sticky;bottom:0;background:#e9ecef;border-top:1px solid var(--line);padding:8px 10px}
 .tkes .sr{position:absolute;left:-9999px}
-@media (max-width:760px){.tkes-bar{flex-wrap:nowrap;overflow-x:auto}.tkes{font-size:13px}.tkes td,.tkes th{padding:6px 5px}.tkes .sw{width:30px;padding-left:6px}.tkes .swb{width:20px}.tkes .c-name{min-width:130px}.tkes tr.sub .c-name{padding-left:22px}}
+@media (max-width:760px){.tkes-bar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain}.tkes{font-size:13px}.tkes td,.tkes th{padding:6px 5px}.tkes .sw{width:30px;padding-left:6px}.tkes .swb{width:20px}.tkes .c-name{min-width:max(110px,calc(var(--esw,100vw) - 30px - 56px - 38px - 24px));width:max(110px,calc(var(--esw,100vw) - 30px - 56px - 38px - 24px))}.tkes tr.sub .c-name{padding-left:22px}
+/* phone: Name takes what is left, Qty + Units are the last two columns and stay pinned at the right edge; the other columns slide under them */
+.tkes .c-qty,.tkes .c-unit{position:sticky;z-index:2;background:#fff;box-sizing:border-box}
+.tkes .c-qty{right:38px;width:56px;min-width:56px;max-width:56px;box-shadow:-6px 0 6px -6px #0003}.tkes .c-unit{right:0;width:38px;min-width:38px;max-width:38px}
+.tkes th.c-qty,.tkes th.c-unit{background:#e9ecef;z-index:5}
+.tkes tr.it:hover td.c-qty,.tkes tr.it:hover td.c-unit{background:#f6f7f9}.tkes tr.it.on td.c-qty,.tkes tr.it.on td.c-unit{background:#cfe3ff}
+.tkes tr.sub td.c-qty,.tkes tr.sub td.c-unit{background:#fafbfc}
+.tkes tfoot td{z-index:4}}
 @media print{
  @page{size:landscape;margin:10mm}
  body.tkprint>*:not(#tkv){display:none!important}
@@ -3201,7 +3210,7 @@ function tkvViewPop(btn){vpopOpen(btn,()=>{const o=tkvwGet(),nw=tkvwNarrow(),cw=
     foot:'<div class="vpfoot"><button type="button" class="btn sm" data-vreset>Reset to default</button></div>',
     bind:(el,redraw)=>{$('[data-vreset]',el).onclick=()=>{lsSet('acv.view.takeoff',null);lsSet('acv.view.tkdraw',null);lsSet('acv.tkSnap',null);if(typeof TKV!=='undefined'&&TKV){TKV.snap=true;TKV.ortho=false}tkvViewApply();tkdrSet({});redraw()}}}})}
 window.addEventListener('keydown',e=>{if(e.key!=='\\'||e.ctrlKey||e.metaKey||e.altKey||!$('#tkv')||$('.mwrap')||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||'')||(e.target&&e.target.isContentEditable))return;e.preventDefault();tkvwSet({hidden:!tkvwGet().hidden})});
-window.addEventListener('resize',()=>{if($('#tkv'))tkvViewApply(false)});
+window.addEventListener('resize',()=>{if($('#tkv')){tkvViewApply(false);if(typeof tkEstDirty==='function')tkEstDirty()}});
 dispApply();
 
 function renderJobs(){
@@ -6939,19 +6948,21 @@ function tkEstView(){
   rows=tkEstSort(tkEstFilter(rows,{q:TKE.q,secs:TKE.secs}),TKE.sort,TKE.dir);
   return {rows,all,groups:tkEstGroups(rows),sheets,cols:tkEstCols()};
 }
+/* wide screens: Name, Description, Section, Height, Qty, Units, Sheets...; phone: Qty and Units go last so they can be pinned at the right edge (CSS) and the extras scroll under them */
+function tkEstColOrder(on,narrow){const sh=k=>on.includes(k);return narrow?['name'].concat(['desc','sec','h','sheets','shapes','wsf'].filter(sh),['qty','unit']):['name'].concat(['desc','sec','h'].filter(sh),['qty','unit'],['sheets','shapes','wsf'].filter(sh))}
 function tkEstTblHtml(V){
-  const sh=k=>V.cols.includes(k),cols=['name'].concat(['desc','sec','h'].filter(sh),['qty','unit'],['sheets','shapes','wsf'].filter(sh)),nc=cols.length+1,R=['qty','h','sheets','shapes','wsf'];
+  const cols=tkEstColOrder(V.cols,tkvwNarrow()),nc=cols.length+1,R=['qty','h','sheets','shapes','wsf'];
   const ns=(n,m)=>n?' <span class="tkns" title="'+esc(m)+'">!</span>':'';
   let h='<table class="tkes" id="tkEsT"><thead><tr><th class="sw"><span class="sr">Color</span></th>'+cols.map(k=>'<th class="c-'+k+(R.includes(k)?' r':'')+'" data-sort="'+k+'" tabindex="0" aria-sort="'+(TKE.sort===k?(TKE.dir>0?'ascending':'descending'):'none')+'" title="'+esc(tkeT('Click to sort','Clic para ordenar'))+'">'+esc(tkEstLbl(k))+(TKE.sort===k?'<span class="so">'+(TKE.dir>0?'▲':'▼')+'</span>':'')+'</th>').join('')+'</tr></thead>';
   if(!V.rows.length)h+='<tbody><tr><td colspan="'+nc+'" class="emp">'+esc(V.all?tkeT('No items match the filter.','Ninguna partida coincide con el filtro.'):tkeT('No takeoff items yet. Use New Area, New Linear or New Count.','Aún no hay partidas. Usa Nueva área, Nuevo lineal o Nuevo conteo.'))+'</td></tr></tbody>';
   V.groups.forEach(g=>{const k='es:'+g.sec,c=tkIsColl(k);
-    h+='<tbody><tr class="gh'+(c?' shut':'')+'" data-sec="'+esc(k)+'" tabindex="0" role="button" aria-expanded="'+!c+'"><td colspan="'+nc+'"><span class="tkchev">'+(c?'▸':'▾')+'</span><b>'+esc(g.sec)+'</b><span class="muted"> · '+g.rows.length+' '+esc(tkeT(g.rows.length===1?'item':'items',g.rows.length===1?'partida':'partidas'))+' · '+esc(tkEstSumText(g.rows)||'—')+'</span></td></tr>';
+    h+='<tbody><tr class="gh'+(c?' shut':'')+'" data-sec="'+esc(k)+'" tabindex="0" role="button" aria-expanded="'+!c+'"><td colspan="'+nc+'"><div class="gi"><span class="tkchev">'+(c?'▸':'▾')+'</span><b>'+esc(g.sec)+'</b><span class="muted"> · '+g.rows.length+' '+esc(tkeT(g.rows.length===1?'item':'items',g.rows.length===1?'partida':'partidas'))+' · '+esc(tkEstSumText(g.rows)||'—')+'</span></div></td></tr>';
     if(!c)g.rows.forEach(r=>{const x=!!TKE.open[r.id],cell=k2=>k2==='name'?'<td class="c-name"><button class="xb" data-xr="'+esc(r.id)+'" aria-expanded="'+x+'" title="'+esc(tkeT('Quantity on each sheet','Cantidad en cada hoja'))+'" aria-label="'+esc(tkeT('Sheets for ','Hojas de ')+r.code)+'">'+(x?'▾':'▸')+'</button><span class="cd">'+esc(r.code||'(no code)')+'</span>'+ns(r.unscaled,r.unscaled+' '+tkeT('mark(s) on a sheet with no scale (not counted)','marca(s) en una hoja sin escala (no contadas)'))+'</td>'
         :k2==='desc'?'<td class="c-desc">'+esc(r.desc)+'</td>':k2==='sec'?'<td class="c-sec">'+esc(r.sec)+'</td>':k2==='h'?'<td class="c-h r">'+esc(r.h?tkFtIn(r.h):'')+'</td>':k2==='qty'?'<td class="c-qty r"><b>'+esc(tkEstQ(r.qty,r.unit))+'</b></td>':k2==='unit'?'<td class="c-unit">'+esc(r.unit)+'</td>':k2==='sheets'?'<td class="c-sheets r">'+r.sheets+'</td>':k2==='shapes'?'<td class="c-shapes r">'+r.shapes+'</td>':'<td class="c-wsf r">'+(r.wsf?Math.round(r.wsf).toLocaleString():'')+'</td>';
       h+='<tr class="it" data-id="'+esc(r.id)+'"><td class="sw"><span class="swb" style="background:'+esc(r.color)+'" title="'+esc(tkColorName(r.color))+'"></span></td>'+cols.map(cell).join('')+'</tr>';
       if(x)h+=r.per.length?r.per.map(p=>'<tr class="sub" data-sid="'+esc(p.id)+'"><td class="sw"></td>'+cols.map(k2=>k2==='name'?'<td class="c-name"><button class="shl" data-go="'+esc(p.id)+'" data-gi="'+esc(r.id)+'" title="'+esc(tkeT('Open this sheet with the item selected','Abrir esta hoja con la partida seleccionada'))+'">'+esc(p.name)+'</button>'+ns(p.unscaled,tkeT('No scale on this sheet: ','Sin escala en esta hoja: ')+p.unscaled+' '+tkeT('mark(s) not counted','marca(s) no contadas'))+'</td>':k2==='qty'?'<td class="c-qty r">'+esc(tkEstQ(p.qty,r.unit))+'</td>':k2==='unit'?'<td class="c-unit">'+esc(r.unit)+'</td>':k2==='shapes'?'<td class="c-shapes r">'+p.marks+'</td>':'<td class="c-'+k2+'"></td>').join('')+'</tr>').join(''):'<tr class="sub"><td class="sw"></td><td colspan="'+(nc-1)+'" class="muted">'+esc(tkeT('No marks yet','Aún sin marcas'))+'</td></tr>'});
     h+='</tbody>'});
-  h+='<tfoot><tr><td class="sw"></td><td colspan="'+(nc-1)+'"><b>'+esc(tkeT('Total','Total'))+'</b> · '+V.rows.length+' '+esc(tkeT(V.rows.length===1?'item':'items',V.rows.length===1?'partida':'partidas'))+' · <b>'+esc(tkEstSumText(V.rows)||'—')+'</b></td></tr></tfoot></table>';
+  h+='<tfoot><tr><td class="sw"></td><td colspan="'+(nc-1)+'"><div class="gi"><b>'+esc(tkeT('Total','Total'))+'</b> · '+V.rows.length+' '+esc(tkeT(V.rows.length===1?'item':'items',V.rows.length===1?'partida':'partidas'))+' · <b>'+esc(tkEstSumText(V.rows)||'—')+'</b></div></td></tr></tfoot></table>';
   return h;
 }
 function tkEstChrome(V){
@@ -6964,7 +6975,7 @@ function tkEstChrome(V){
 }
 function tkEstRender(){
   const el=$('#tkEst');if(!el||!TKE.on||!TK||!TKV||el.hidden)return;if(!tkItem(TKE.sel))TKE.sel=null;
-  const V=tkEstView(),sc=$('#tkEsSc',el),st=sc.scrollTop,sl=sc.scrollLeft,fk=document.activeElement&&sc.contains(document.activeElement)?document.activeElement.dataset.sec||document.activeElement.dataset.sort:null;
+  const V=tkEstView(),sc=$('#tkEsSc',el);if(sc.clientWidth)sc.style.setProperty('--esw',sc.clientWidth+'px');const st=sc.scrollTop,sl=sc.scrollLeft,fk=document.activeElement&&sc.contains(document.activeElement)?document.activeElement.dataset.sec||document.activeElement.dataset.sort:null;
   const html=tkEstTblHtml(V);if(html!==TKE.html){TKE.html=html;sc.innerHTML=html;sc.scrollTop=st;sc.scrollLeft=sl}/* same table = leave the rows alone, so a double-click is not broken by a refresh between its clicks */
   tkEstMarkSel();tkEstChrome(V);
   if(fk){const n=[...$$('[data-sec],[data-sort]',sc)].find(e=>(e.dataset.sec||e.dataset.sort)===fk);if(n)n.focus({preventScroll:true})}
