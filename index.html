@@ -686,7 +686,9 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkit>.tkeye,.tksh>.tkshe{order:20;margin-left:2px}
 .tkit.on{border-color:var(--head);background:#f6f7f9}
 .tkit .sw{width:14px;height:14px;border-radius:4px;flex:0 0 auto}
-.tkit .c{font-weight:700;font-size:13px;word-break:break-word}
+.tkit .c{font-weight:700;font-size:13px;word-break:break-word;overflow-wrap:anywhere}
+.tkit>.grow{flex:1 1 6em;min-width:0}.tkv:not(.tvc) .tkit{flex-wrap:wrap}.tkit .q{flex:0 0 auto;max-width:42%}.tkit .small{overflow-wrap:anywhere}
+.tkv .tkside{overflow-x:hidden}.tkxs button{min-width:0;max-width:100%}
 .tkit .q{text-align:right;font-size:13px;font-weight:700;white-space:nowrap}
 .tkeye,.tkdot{border:0;background:none;font-size:14px;padding:2px 4px;color:var(--muted)}
 .tkxa{padding:2px 7px;letter-spacing:-2px}
@@ -3155,9 +3157,9 @@ function installHelp(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(
 function displayBox(){
   const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">Display</span><button class="ico" data-close aria-label="Close">✕</button></h2><p class="muted" style="margin-top:0">Only changes how the app looks on this device.</p><div id="dispRows"></div><div class="mbtns"><button class="btn" data-reset>Reset</button><button class="btn primary" data-x>Done</button></div>');
   const draw=()=>{const d=dispGet();$('#dispRows',m).innerHTML=
-    '<div class="vprow"><div class="vplab">Text size<span>Whole app; the takeoff sheet has its own under ⚙ View</span></div><div class="hseg">'+[['S','Small'],['M','Medium'],['L','Large']].map(x=>'<button type="button" data-ts="'+x[0]+'"'+(d.text===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>'+
+    '<div class="vprow"><div class="vplab">Text size<span>'+vl('Whole app, and the takeoff sheet unless you pick its own under ⚙ View','Toda la app, y la hoja de cuantificación salvo que elijas la suya en ⚙ Vista')+'</span></div><div class="hseg">'+[['S','Small'],['M','Medium'],['L','Large']].map(x=>'<button type="button" data-ts="'+x[0]+'"'+(d.text===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>'+
     '<div class="vprow"><div class="vplab">High contrast<span>Darker text and thicker lines for bright sunlight</span></div><div class="hseg">'+[[false,'Off'],[true,'On']].map(x=>'<button type="button" data-hc="'+x[0]+'"'+(d.hc===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>';
-    $$('[data-ts]',m).forEach(b=>b.onclick=()=>{viewSet('app',{text:b.dataset.ts},DISP_DEF);dispApply();draw()});
+    $$('[data-ts]',m).forEach(b=>b.onclick=()=>{viewSet('app',{text:b.dataset.ts},DISP_DEF);dispApply();if($('#tkv'))tkvViewApply(false);draw()});
     $$('[data-hc]',m).forEach(b=>b.onclick=()=>{viewSet('app',{hc:b.dataset.hc==='true'},DISP_DEF);dispApply();draw()})};
   draw();$('[data-x]',m).onclick=()=>m.close();$('[data-close]',m).onclick=()=>m.close();
   $('[data-reset]',m).onclick=()=>{lsSet('acv.view.app',null);dispApply();draw()};
@@ -3185,12 +3187,17 @@ function vwApply(){const el=$('#viewer');if(!el)return;el.classList.toggle('vtr'
 function mkHideSet(on){const el=$('#viewer');if(!el)return;el.classList.toggle('nomk',!!on);const b=$('#mkHide');if(b){b.classList.toggle('on',!!on);b.setAttribute('aria-pressed',String(!!on));b.textContent=on?'🙈 Markups hidden':'👁 Markups'}}
 
 /* ---- takeoff sheet viewer: items panel ---- */
-const TKVW_DEF={side:'right',width:290,hidden:false,style:'detail',text:'M',big:'auto',narrow:'sheet',sheetH:0,by:'item',tabs:'top'};
-function tkvwGet(){const o=viewGet('takeoff',TKVW_DEF);return {side:vpick(o.side,['left','right'],'right'),width:clamp(Math.round(num(o.width,290)),200,2000),hidden:o.hidden===true,style:vpick(o.style,['detail','compact'],'detail'),text:vpick(o.text,['S','M','L'],'M'),big:vpick(o.big,['auto','on','off'],'auto'),narrow:vpick(o.narrow,['sheet','drawer'],'sheet'),sheetH:Math.max(0,Math.round(num(o.sheetH,0))),by:vpick(o.by,['item','sheet'],'item'),tabs:vpick(o.tabs,['top','bottom','hidden'],'top')}}
+/* Defaults depend on the device, and only fill in what the user has not saved: desktop / laptop (fine pointer + hover, 1024px+) = Compact, small text, 320 wide, no big buttons; phones and tablets keep Detailed, Medium, 290, Auto. text 'auto' = not chosen: follows the whole-app Text size (tkvwTextEff). */
+const tkvwDesktop=(fine,hover,w)=>!!fine&&!!hover&&w>=1024;
+function tkvwEnv(){const q=s=>{try{return matchMedia(s).matches}catch(e){return false}};return tkvwDesktop(q('(pointer:fine)'),q('(hover:hover)'),innerWidth)}
+function tkvwDefaults(desk){if(desk===undefined)desk=tkvwEnv();return {side:'right',width:desk?320:290,hidden:false,style:desk?'compact':'detail',text:'auto',big:desk?'off':'auto',narrow:'sheet',sheetH:0,by:'item',tabs:'top'}}
+/* the takeoff text size: its own ⚙ View choice if made; else the whole-app Text size if that was chosen; else small on a desktop, medium on a phone / tablet */
+const tkvwTextEff=(own,app,desk)=>['S','M','L'].includes(own)?own:['S','M','L'].includes(app)?app:desk?'S':'M';
+function tkvwGet(){const desk=tkvwEnv(),D=tkvwDefaults(desk),o=viewGet('takeoff',D);return {side:vpick(o.side,['left','right'],'right'),width:clamp(Math.round(num(o.width,D.width)),200,2000),hidden:o.hidden===true,style:vpick(o.style,['detail','compact'],D.style),textOwn:['S','M','L'].includes(o.text),text:tkvwTextEff(o.text,vpick(viewGet('app').text,['S','M','L'],''),desk),big:vpick(o.big,['auto','on','off'],D.big),narrow:vpick(o.narrow,['sheet','drawer'],'sheet'),sheetH:Math.max(0,Math.round(num(o.sheetH,0))),by:vpick(o.by,['item','sheet'],'item'),tabs:vpick(o.tabs,['top','bottom','hidden'],'top')}}
 const tkvwMaxW=()=>Math.max(200,Math.round(innerWidth*(tkvwNarrow()&&tkvwGet().narrow==='drawer'?.86:.6)));
 const tkvwNarrow=()=>innerWidth<760;
 const tkvwCoarse=()=>{try{return matchMedia('(pointer:coarse)').matches}catch(e){return false}};
-function tkvwSet(p,keepStage){const o=viewSet('takeoff',p,TKVW_DEF);tkvViewApply(keepStage);return o}
+function tkvwSet(p,keepStage){const o=viewSet('takeoff',p,tkvwDefaults());tkvViewApply(keepStage);return o}
 /* adds the panel button, ⚙ View and the resize handle to an open takeoff viewer (called from tkvSide, once per viewer) */
 function tkvViewInit(){
   const el=$('#tkv');if(!el||el._vw)return;const side=$('#tkSide',el),bar=$('.vbar',el);if(!side||!bar)return;el._vw=1;
@@ -3222,7 +3229,7 @@ function tkvGripBind(g){
     if(TKV&&TKV.W){const r1=st.getBoundingClientRect();if(r0.left!==r1.left){TKV.t.x+=r0.left-r1.left;tkvT()}}});
   const up=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;g.classList.remove('drag');try{g.releasePointerCapture(e.pointerId)}catch(_){}if(d.w)tkvwSet(d.v?{sheetH:d.w}:{width:d.w},false)};
   g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up);
-  g.addEventListener('dblclick',e=>{e.preventDefault();tkvwSet(vert()?{sheetH:0}:{width:TKVW_DEF.width})});
+  g.addEventListener('dblclick',e=>{e.preventDefault();tkvwSet(vert()?{sheetH:0}:{width:tkvwDefaults().width})});
   g.addEventListener('keydown',e=>{const o=tkvwGet();if(vert()){const d=e.key==='ArrowUp'?24:e.key==='ArrowDown'?-24:0;if(!d)return;e.preventDefault();const cur=$('#tkSide',el).getBoundingClientRect().height;tkvwSet({sheetH:Math.round(clamp(cur+d,110,innerHeight*.75))});return}
     const d=e.key==='ArrowLeft'?(o.side==='left'?-20:20):e.key==='ArrowRight'?(o.side==='left'?20:-20):0;if(!d)return;e.preventDefault();tkvwSet({width:clamp(Math.min(o.width,tkvwMaxW())+d,200,tkvwMaxW())})});
 }
@@ -3279,11 +3286,11 @@ function tkvViewPop(btn){vpopOpen(btn,()=>{const o=tkvwGet(),nw=tkvwNarrow(),cw=
     nw&&o.narrow!=='drawer'?null:{label:'Width',v:wopts.some(x=>x[0]===cw)?cw:'',opts:wopts,set:v=>tkvwSet({width:+v,hidden:false}),note:nw?'':'Or drag the panel edge; double-click it to reset'},
     {label:'Style',v:o.style,opts:[['detail','Detailed','Code, height, width, totals on this sheet and all sheets'],['compact','Compact','Color, code and this sheet’s total']],set:v=>tkvwSet({style:v})},
     {label:'Sheet tabs',v:o.tabs,opts:[['top','Top'],['bottom','Bottom'],['hidden','Hidden']],set:v=>tkvwSet({tabs:v}),note:'One tab per open sheet. Ctrl+Tab or Alt+← / → switches; middle-click or × closes; drag to reorder'},
-    {label:'Text size',v:o.text,opts:[['S','S'],['M','M'],['L','L']],set:v=>tkvwSet({text:v}),note:'Items list and tool buttons'},
+    {label:'Text size',v:o.text,opts:[['S','S'],['M','M'],['L','L']],set:v=>tkvwSet({text:v}),note:vl('Items list and tool buttons. Overrides the app Text size when set','Lista de partidas y botones. Reemplaza el tamaño de texto de la app si lo eliges')},
     {label:'Big buttons for touch',v:o.big,opts:[['auto','Auto'],['on','On'],['off','Off']],set:v=>tkvwSet({big:v}),note:'Auto = on for iPads and phones'},
     nw?{label:'On this small screen',v:o.narrow,opts:[['sheet','Bottom sheet'],['drawer','Side drawer']],set:v=>tkvwSet({narrow:v}),note:o.narrow==='sheet'?'Drag the bar above the list to make it taller':'Slides over the sheet from the '+o.side}:null].concat(tkdrRows()),
-    foot:'<div class="vpfoot"><button type="button" class="btn sm" data-vreset>Reset to default</button></div>',
-    bind:(el,redraw)=>{$('[data-vreset]',el).onclick=()=>{lsSet('acv.view.takeoff',null);lsSet('acv.view.tkdraw',null);lsSet('acv.tkSnap',null);if(typeof TKV!=='undefined'&&TKV){TKV.snap=true;TKV.ortho=false}tkvViewApply();tkdrSet({});redraw()}}}})}
+    foot:'<div class="vpfoot"><button type="button" class="btn sm" data-vreset>'+vl('Reset view to defaults','Restablecer vista')+'</button></div>',
+    bind:(el,redraw)=>{$('[data-vreset]',el).onclick=()=>{try{lsSet('acv.view.takeoff',null);lsSet('acv.view.tkdraw',null);lsSet('acv.tkSnap',null)}catch(e){}if(typeof TKV!=='undefined'&&TKV){TKV.snap=true;TKV.ortho=false}tkvViewApply();tkdrSet({});redraw()}}}})}
 window.addEventListener('keydown',e=>{if(e.key!=='\\'||e.ctrlKey||e.metaKey||e.altKey||!$('#tkv')||$('.mwrap')||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||'')||(e.target&&e.target.isContentEditable))return;e.preventDefault();tkvwSet({hidden:!tkvwGet().hidden})});
 window.addEventListener('resize',()=>{if($('#tkv')){tkvViewApply(false);if(typeof tkEstDirty==='function')tkEstDirty()}});
 dispApply();
@@ -5778,6 +5785,29 @@ function tkArcSplitLine(p,arc,seg,x,y,W,H){
   const n=Math.floor((p||[]).length/2);if(!(seg>=0&&seg<n-1))return null;const r=tkArcInsert(p,arc,seg,x,y,W,H),o=r.arc||[],a1=o.slice(0,seg+1).concat([null]),a2=o.slice(seg+1);
   const f=a=>a.some(Boolean)?a:null;return [{p:r.p.slice(0,2*(seg+2)),arc:f(a1)},{p:r.p.slice(2*(seg+1)),arc:f(a2.slice(0,Math.floor((r.p.length-2*(seg+1))/2)))}];
 }
+/* ---- drawing an arc segment (right-click while drawing → Arc to next point). The pen state is st = {draft:[{x,y} px], dArc:[{x,y}|null], arcP:null|'want'|{mid}}: dArc[i] = the point ON the arc of the segment from draft point i to i+1;
+   arcP 'want' = the next click is the arc's middle point, {mid} = it is placed and the next click is the segment's end. ---- */
+/* three points make a real arc: not (nearly) in a line, within a pixel or 0.2% of the chord of straight */
+function tkArcOk(a,m,b){const ch=Math.hypot(b.x-a.x,b.y-a.y);if(!(ch>0)||!tkArcGeo(a,m,b))return false;return Math.abs((b.x-a.x)*(m.y-a.y)-(b.y-a.y)*(m.x-a.x))/ch>=Math.max(1,.002*ch)}
+/* one click while drawing: -> 'point' (corner added), 'mid' (arc middle placed), 'arc' (end placed, the segment is an arc) or 'flat' (end placed but the three points were in a line: straight) */
+function tkArcClick(st,p){
+  const d=st.draft;st.dArc=st.dArc||[];
+  if(st.arcP==='want'&&d.length){st.arcP={mid:{x:p.x,y:p.y}};return 'mid'}
+  if(st.arcP&&st.arcP.mid&&d.length){const m=st.arcP.mid,a=d[d.length-1];st.arcP=null;
+    if(tkArcOk(a,m,p)){st.dArc[d.length-1]={x:m.x,y:m.y};d.push(p);return 'arc'}d.push(p);return 'flat'}
+  st.arcP=null;d.push(p);return 'point';
+}
+/* Backspace / Ctrl+Z / Undo last point: takes back the arc's end-point step first (middle point, then the wish for an arc), else the last corner (and the arc into it); min = corners that stay (Extend line). -> what was undone ('' = nothing) */
+function tkArcUndo(st,min){
+  if(st.arcP&&st.arcP.mid){st.arcP='want';return 'mid'}
+  if(st.arcP){st.arcP=null;return 'want'}
+  if(st.draft.length<=(min||0))return '';
+  st.draft.pop();st.dArc=(st.dArc||[]).slice(0,Math.max(0,st.draft.length-1));return 'point';
+}
+/* the draft's arcs as a normalized list, one per point (null = straight; an area's last entry = its closing segment), rounded like the points */
+function tkArcDraftNorm(dArc,n,W,H){const o=[];for(let i=0;i<n;i++){const a=dArc&&dArc[i];o.push(a?[Math.round(a.x/W*1e4)/1e4,Math.round(a.y/H*1e4)/1e4]:null)}return o}
+/* the arcs of the k corners added by Extend line (cN corners were there): entry j = the arc of the segment that ends at added corner j */
+function tkArcAdded(dArc,cN,k,W,H){const o=[];for(let j=0;j<k;j++){const a=dArc&&dArc[cN-1+j];o.push(a?[Math.round(a.x/W*1e4)/1e4,Math.round(a.y/H*1e4)/1e4]:null)}return o}
 /* pixel length of a polyline (normalized points on a W x H image); arc = its arcs: true arc length on those segments */
 function tkLenPx(p,W,H,arc){
   let L=0;const A=tkArcPx(arc,W,H);for(let i=2;i+1<p.length;i+=2){const a={x:p[i-2]*W,y:p[i-1]*H},b={x:p[i]*W,y:p[i+1]*H},g=A&&A[i/2-1]?tkArcGeo(a,A[i/2-1],b):null;L+=g?g.len:Math.hypot(b.x-a.x,b.y-a.y)}return L;
@@ -6238,14 +6268,14 @@ function tkEndPick(p,W,H,pt,tol){
   if(a>tol&&b>tol)return null;return a<b?'start':'end';
 }
 /* Extend line: the line's points (0-1 pairs) and arcs after added corners (0-1 pairs, in the order they were drawn away from that end) are joined on at its start or end. Same points, same arcs on the old segments (shifted when corners go on the front); consecutive duplicate corners dropped. -> {p,arc,added} */
-function tkExtendLine(p,arc,added,atStart){
-  const q=(p||[]).map(Number),n=Math.floor(q.length/2),ad=[];
-  for(let i=0;i+1<(added||[]).length;i+=2){const x=+added[i],y=+added[i+1],px=ad.length?ad[ad.length-2]:atStart?q[0]:q[2*n-2],py=ad.length?ad[ad.length-1]:atStart?q[1]:q[2*n-1];if(Math.abs(x-px)<1e-6&&Math.abs(y-py)<1e-6)continue;ad.push(x,y)}
+function tkExtendLine(p,arc,added,atStart,addArc){
+  const q=(p||[]).map(Number),n=Math.floor(q.length/2),ad=[],aa=[];/* aa[j] = the arc point of the segment that ends at added point j (addArc[j]) or null */
+  for(let i=0;i+1<(added||[]).length;i+=2){const x=+added[i],y=+added[i+1],px=ad.length?ad[ad.length-2]:atStart?q[0]:q[2*n-2],py=ad.length?ad[ad.length-1]:atStart?q[1]:q[2*n-1];if(Math.abs(x-px)<1e-6&&Math.abs(y-py)<1e-6)continue;ad.push(x,y);const m=addArc&&addArc[i/2];aa.push(Array.isArray(m)&&isFinite(+m[0])&&isFinite(+m[1])?[+m[0],+m[1]]:null)}
   const k=ad.length/2,old=[];for(let i=0;i<n-1;i++)old.push(arc&&arc[i]?[arc[i][0],arc[i][1]]:null);
   if(!k)return {p:q.slice(),arc:arc||null,added:0};
   let np,na;
-  if(atStart){const r=[];for(let i=ad.length-2;i>=0;i-=2)r.push(ad[i],ad[i+1]);np=r.concat(q);na=new Array(k).fill(null).concat(old)}
-  else{np=q.concat(ad);na=old.concat(new Array(k).fill(null))}
+  if(atStart){const r=[];for(let i=ad.length-2;i>=0;i-=2)r.push(ad[i],ad[i+1]);np=r.concat(q);na=aa.slice().reverse().concat(old)}
+  else{np=q.concat(ad);na=old.concat(aa)}
   na.push(null);return {p:np,arc:na.some(Boolean)?na:null,added:k};
 }
 /* the mark at one end e: 'ticks' = a short line square across the end (half = its half length), 'arrows' = a filled arrowhead pointing out, 'dots' = a small dot,
@@ -6261,11 +6291,11 @@ function tkEndMark(e,style,half){
    kind 'line' | 'area' | 'scale' -> {main,sub} or null (fewer than 2 points) */
 function tkReadout(kind,pts,W,H,fpp,o){
   o=o||{};const n=(pts||[]).length;if(n<2)return null;
-  const a=pts[n-2],b=pts[n-1],seg=Math.hypot(b.x-a.x,b.y-a.y),np=[];pts.forEach(q=>np.push(q.x/W,q.y/H));
+  const a=pts[n-2],b=pts[n-1],np=[];pts.forEach(q=>np.push(q.x/W,q.y/H));const ar=Array.isArray(o.arc)&&o.arc.some(Boolean)?o.arc:null,lm=ar&&ar[n-2],lg=lm?tkArcGeo(a,{x:lm[0]*W,y:lm[1]*H},b):null,seg=lg?lg.len:Math.hypot(b.x-a.x,b.y-a.y);/* o.arc = the arcs of pts (normalized, one per point): the last segment and the totals are the true arc */
   if(kind==='scale')return {main:Math.round(seg).toLocaleString('en-US')+' px',sub:fpp>0?'now '+tkFtIn(seg*fpp)+' · click the other end':'click the other end, then type its length'};
   if(!(fpp>0))return {main:'No scale yet',sub:'set the scale to see feet'};
-  if(kind==='area'){if(n<3)return {main:tkFtIn(seg*fpp),sub:o.deduct?'deduct · side':'side'};return {main:(o.deduct?'−':'')+Math.round(tkAreaPx(np,W,H)*fpp*fpp).toLocaleString('en-US')+' SF',sub:'side '+tkFtIn(seg*fpp)}}
-  return {main:tkFtIn(seg*fpp),sub:n>2?'linear '+tkFtIn(tkLenPx(np,W,H)*fpp):''};
+  if(kind==='area'){if(n<3)return {main:tkFtIn(seg*fpp),sub:o.deduct?'deduct · side':'side'};return {main:(o.deduct?'−':'')+Math.round(tkAreaPx(np,W,H,ar)*fpp*fpp).toLocaleString('en-US')+' SF',sub:(lg?'arc ':'side ')+tkFtIn(seg*fpp)}}
+  return {main:tkFtIn(seg*fpp),sub:n>2?(lg?'arc · ':'')+'linear '+tkFtIn(tkLenPx(np,W,H,ar)*fpp):lg?'arc':''};
 }
 const tkOk=()=>!!(isAdminRole()&&S.isAdmin&&!S.asUser&&!S.viewAs&&!isPractice());
 let TK=null;/* {job,data,rev,ops:[],t,saving,loaded} */
@@ -6641,7 +6671,7 @@ async function tkOpen(sid,ok){
   if(!ok&&!await tkDupOk(sid)){if(!$('#tkv')){TKV=null;if(S.view==='job'&&S.tab==='takeoff'){S.tab='plans';window.scrollTo(0,0);render()}}return}
   tkTabsInit(sid);
   const list=tkSheets();const ni=list.findIndex(s=>s.id===sid);
-  TKV={id:sid,sh,list,ni,W:0,H:0,t:{x:0,y:0,s:1},minS:.05,arm:!!(TKV&&TKV.mode&&TKV.arm),mode:TKV&&TKV.mode||'pan'/* opens in Move so nothing gets drawn or picked by accident; sheet switches keep the current mode */,item:TKV&&TKV.item||null,draft:[],cur:null,pts:new Map(),g:null,sel:null,hide:{},wmul:tkWmulGet(),hl:TKV&&TKV.hl||null,mine:[],lm:['seg','area'].includes(lsGet('acv.tkLineMode'))?lsGet('acv.tkLineMode'):'run',last:TKV&&TKV.last||{},dNext:false,msel:[],cont:null,contN:0,drag:null,box:null};
+  TKV={id:sid,sh,list,ni,W:0,H:0,t:{x:0,y:0,s:1},minS:.05,arm:!!(TKV&&TKV.mode&&TKV.arm),mode:TKV&&TKV.mode||'pan'/* opens in Move so nothing gets drawn or picked by accident; sheet switches keep the current mode */,item:TKV&&TKV.item||null,draft:[],dArc:[],arcP:null,cur:null,pts:new Map(),g:null,sel:null,hide:{},wmul:tkWmulGet(),hl:TKV&&TKV.hl||null,mine:[],lm:['seg','area'].includes(lsGet('acv.tkLineMode'))?lsGet('acv.tkLineMode'):'run',last:TKV&&TKV.last||{},dNext:false,msel:[],cont:null,contN:0,drag:null,box:null};
   if(TKV.hl&&!tkItem(TKV.hl))TKV.hl=null;tkAutoApply();
   if(!TKV.item||!tkItem(TKV.item)){const f=TK.data.items[0];TKV.item=f?f.id:null}
   {const ci=tkItem(TKV.item);if(ci&&ci.fr)TKV.lm='frame';else if(ci&&ci.unit==='SF')TKV.lm='area';else if(ci&&ci.unit==='LF'&&TKV.lm==='area')TKV.lm='run'}
@@ -6776,7 +6806,7 @@ async function tkvSetLay(pre){
   TKV.lm='frame';TKV.dNext=false;TKV.mode='draw';TKV.arm=false;tkvPaint();
 }
 /* make an item the active one; Area goes with SF and layout items, Linear/Segments with LF items */
-function tkvUseItem(id){const it=tkItem(id);if(!it)return;TKV.item=id;if(it.fr){TKV.lm='frame';TKV.dNext=false;return}if(it.unit==='SF')TKV.lm='area';else if(it.unit==='LF'&&(TKV.lm==='area'||TKV.lm==='frame'))TKV.lm=lsGet('acv.tkLineMode2')==='seg'?'seg':'run';if(it.unit!=='EA')lsSet('acv.tkLineMode',TKV.lm==='run'?null:TKV.lm);TKV.dNext=false}
+function tkvUseItem(id){const it=tkItem(id);if(!it)return;TKV.item=id;tkvPinSync();if(it.fr){TKV.lm='frame';TKV.dNext=false;return}if(it.unit==='SF')TKV.lm='area';else if(it.unit==='LF'&&(TKV.lm==='area'||TKV.lm==='frame'))TKV.lm=lsGet('acv.tkLineMode2')==='seg'?'seg':'run';if(it.unit!=='EA')lsSet('acv.tkLineMode',TKV.lm==='run'?null:TKV.lm);TKV.dNext=false}
 function tkvFit(){const V2=TKV;if(!V2||!V2.W)return;const r=V2.stage.getBoundingClientRect();const s=Math.min(r.width/V2.W,r.height/V2.H)*.97;V2.minS=s*.5;V2.t={s,x:(r.width-V2.W*s)/2,y:(r.height-V2.H*s)/2};tkvT()}
 function tkvT(){TKV.board.style.transform='translate('+TKV.t.x+'px,'+TKV.t.y+'px) scale('+TKV.t.s+')';{const xf=$('#tkXf');if(xf)xf.setAttribute('transform','translate('+TKV.t.x+' '+TKV.t.y+') scale('+TKV.t.s+')')}tkvWidths();tkvLive()}
 function tkvImg(cx,cy){const r=TKV.stage.getBoundingClientRect();return {x:(cx-r.left-TKV.t.x)/TKV.t.s,y:(cy-r.top-TKV.t.y)/TKV.t.s}}
@@ -6873,7 +6903,7 @@ function tkpCollAll(c,open){const co=tkColl();
   if(tkpBy()==='sheet')(c.sheets||[]).forEach(s=>{if(s.id===c.sid){if(open)delete co['vs:'+s.id];else co['vs:'+s.id]=1}else{if(open)co['vo:'+s.id]=1;else delete co['vo:'+s.id]}});
   else{TK_SECS.forEach(k=>{if(open)delete co['v:'+k];else co['v:'+k]=1});((c.d&&c.d.items)||[]).forEach(it=>{if(open)co['xi:'+it.id]=1;else delete co['xi:'+it.id]})}
   lsSet('acv.tkCollapsed',Object.keys(co).length?JSON.stringify(co):null)}
-const tkpBy=()=>vpick(viewGet('takeoff',TKVW_DEF).by,['item','sheet'],'item');
+const tkpBy=()=>vpick(viewGet('takeoff',tkvwDefaults()).by,['item','sheet'],'item');
 /* sheet groups in By sheet: the open sheet starts expanded, the rest collapsed; each remembered on this device */
 function tkpShOpen(c,sid){return sid===c.sid?!tkIsColl('vs:'+sid):tkIsColl('vo:'+sid)}
 function tkpShKey(c,sid){return (sid===c.sid?'vs:':'vo:')+sid}
@@ -6911,20 +6941,31 @@ function tkpRow(c,it,o){
     h+='<div class="tkxs">'+(qs.length?qs.map(s=>'<button class="'+(s.id===c.sid?'cur':'')+'" data-go="'+esc(s.id)+'" data-gi="'+esc(it.id)+'" title="'+(s.id===c.sid?'This sheet':'Open this sheet')+'"><span class="nm">'+(s.id===c.sid?'● ':'')+esc(nm[s.id])+'</span><span>'+esc(tkFmtQty(s.qty,it.unit))+(s.unscaled?' <span class="tkns">!</span>':'')+'</span></button>').join(''):'<div class="small muted">No marks yet</div>')+'</div>'}
   return h;
 }
+/* items pinned to the open sheet's By sheet group even with 0 marks there: the armed item and any item added / armed while this sheet is open; kept in TKV.pin (memory only) and dropped when the viewer opens another sheet */
+function tkvPinSync(){if(!TKV||!TKV.id)return [];const fresh=!TKV.pin||TKV.pin.sid!==TKV.id;if(fresh)TKV.pin={sid:TKV.id,ids:[]};const p=TKV.pin;if(TKV.item&&TK&&TK.data.items.some(i=>i.id===TKV.item)&&!p.ids.includes(TKV.item)){p.ids.push(TKV.item);if(!fresh)TKV.pinScroll=TKV.item}return p.ids.filter(id=>TK&&TK.data.items.some(i=>i.id===id))}
+/* item list order: Entered (item n, oldest first, default), A-Z (code), On this sheet first (marked here first, each by entered order); kept on this device */
+const TKP_SORTS=['entered','az','here'];
+function tkpSort(){let v=null;try{v=lsGet('acv.tkSort')}catch(e){}return TKP_SORTS.includes(v)?v:'entered'}
+function tkpSortLbl(k){return k==='az'?vl('A–Z','A–Z'):k==='here'?vl('On this sheet first','Primero en esta hoja'):vl('Entered','Orden de entrada')}
+function tkpCmp(cur){const m=tkpSort(),byN=(a,b)=>(a.n||0)-(b.n||0);cur=cur||{};
+  if(m==='az')return (a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true,sensitivity:'base'})||byN(a,b);
+  if(m==='here')return (a,b)=>(cur[a.id]?0:1)-(cur[b.id]?0:1)||byN(a,b);
+  return byN}
+function tkpPinned(c,sid,m){return sid===c.sid?(c.pin||[]).filter((k,i,a)=>a.indexOf(k)===i&&!m[k]):[]}
 function tkpList(c){
-  const d=c.d,q=TKQ.trim().toLowerCase(),SQ=tkSheetQty(d,c.sheets),all=tkTotals(d,c.sheets),cur=SQ.sheets[c.sid]||{};let h='';
+  const d=c.d,q=TKQ.trim().toLowerCase(),SQ=tkSheetQty(d,c.sheets),all=tkTotals(d,c.sheets),cur=SQ.sheets[c.sid]||{},cmp=tkpCmp(cur);let h='';
   /* By sheet lists EVERY current sheet (plan order), marked or not, even before the job has any items; By item has nothing to list without items */
   if(!d.items.length&&tkpBy()!=='sheet')return '<div class="small muted">No items yet. Tap + Item.</div>';
   if(tkpBy()==='sheet'){
     const its={};d.items.forEach(it=>its[it.id]=it);/* keep plan order so rows don't jump under your cursor when the sheet changes (the open sheet is highlighted, not moved) */const order=c.sheets.slice();
-    order.forEach(s=>{const m=SQ.sheets[s.id]||{},nmHit=q&&(s.name||'').toLowerCase().includes(q);let ids=Object.keys(m).filter(k=>its[k]).sort((a,b)=>(its[a].n||0)-(its[b].n||0));const n=ids.length,marked=n>0;/* only marked sheets expand: unmarked ones are plain rows (tap or Open ›) with no arrow and no empty text */
+    order.forEach(s=>{const m=SQ.sheets[s.id]||{},nmHit=q&&(s.name||'').toLowerCase().includes(q);let ids=Object.keys(m).concat(tkpPinned(c,s.id,m)).filter(k=>its[k]).sort((a,b)=>cmp(its[a],its[b]));const ids0=ids.slice(),n=ids.length,marked=n>0;/* only marked sheets expand: unmarked ones are plain rows (tap or Open ›) with no arrow and no empty text */
       if(q&&!nmHit){ids=ids.filter(k=>tkpMatch(its[k],q));if(!ids.length)return}
-      const open=marked&&(q?true:tkpShOpen(c,s.id)),un=ids.some(k=>m[k].unscaled);
-      h+='<div class="tksh'+(s.id===c.sid?' cur':'')+(marked?'':' um')+'" data-xs="'+esc(s.id)+'"'+(marked?'':' data-um="1"')+' role="button" tabindex="0"'+(marked?' aria-expanded="'+open+'"':'')+'><span class="tkchev">'+(marked?open?'▾':'▸':'')+'</span><span class="nm" title="'+esc(s.name||'Sheet')+'">'+esc(s.name||'Sheet')+'</span>'+(un?'<span class="tkns" title="No scale on this sheet">!</span>':'<span class="tksc" title="'+esc(tkScaleTag(d.scales[s.id],s.scale_text))+'">'+esc((d.scales[s.id]&&d.scales[s.id].label||'no scale').replace(/ = 1'-0"$/,''))+'</span>')+'<span class="ct">'+n+' item'+(n===1?'':'s')+'</span>'+(n?(()=>{const on=tkHideAnyOn(c.hide,Object.keys(m).filter(k=>its[k]));return '<button class="tkeye tkshe'+(on?'':' off')+'" data-sheye="'+esc(s.id)+'" data-on="'+(on?0:1)+'" title="'+(on?'Turn off every item on this sheet':'Turn on every item on this sheet')+'" aria-pressed="'+on+'">💡</button>'})():'')+(s.id===c.sid?'<span class="tkhere">open</span>':'<button class="op" data-open="'+esc(s.id)+'" title="Open this sheet">Open ›</button>')+'</div>';
-      if(open)h+=ids.map(k=>tkpRow(c,its[k],{t:m[k],sheet:s.id})).join('')});
+      const open=marked&&(q?true:tkpShOpen(c,s.id)),un=ids.some(k=>(m[k]||{}).unscaled);
+      h+='<div class="tksh'+(s.id===c.sid?' cur':'')+(marked?'':' um')+'" data-xs="'+esc(s.id)+'"'+(marked?'':' data-um="1"')+' role="button" tabindex="0"'+(marked?' aria-expanded="'+open+'"':'')+'><span class="tkchev">'+(marked?open?'▾':'▸':'')+'</span><span class="nm" title="'+esc(s.name||'Sheet')+'">'+esc(s.name||'Sheet')+'</span>'+(un?'<span class="tkns" title="No scale on this sheet">!</span>':'<span class="tksc" title="'+esc(tkScaleTag(d.scales[s.id],s.scale_text))+'">'+esc((d.scales[s.id]&&d.scales[s.id].label||'no scale').replace(/ = 1'-0"$/,''))+'</span>')+'<span class="ct">'+n+' item'+(n===1?'':'s')+'</span>'+(n?(()=>{const on=tkHideAnyOn(c.hide,ids0.filter(k=>its[k]));return '<button class="tkeye tkshe'+(on?'':' off')+'" data-sheye="'+esc(s.id)+'" data-on="'+(on?0:1)+'" title="'+(on?'Turn off every item on this sheet':'Turn on every item on this sheet')+'" aria-pressed="'+on+'">💡</button>'})():'')+(s.id===c.sid?'<span class="tkhere">open</span>':'<button class="op" data-open="'+esc(s.id)+'" title="Open this sheet">Open ›</button>')+'</div>';
+      if(open)h+=ids.map(k=>tkpRow(c,its[k],{t:m[k]||{qty:0,marks:0},sheet:s.id})).join('')});
     return (d.items.length?'':'<div class="small muted" style="margin:0 0 6px">No items yet. Tap + Item.</div>')+(h||(c.sheets.length?'<div class="small muted">Nothing matches “'+esc(TKQ)+'”.</div>':'<div class="small muted">No sheets yet. Upload the plans on the Plans tab.</div>'));
   }
-  TK_SECS.forEach(sec=>{let its=d.items.filter(it=>(TK_SECS.includes(it.sec)?it.sec:'INTERIOR')===sec).sort((a,b)=>(a.n||0)-(b.n||0));const k='v:'+sec;const tot={};its.forEach(it=>tot[it.id]=cur[it.id]||{});
+  TK_SECS.forEach(sec=>{let its=d.items.filter(it=>(TK_SECS.includes(it.sec)?it.sec:'INTERIOR')===sec).sort(cmp);const k='v:'+sec;const tot={};its.forEach(it=>tot[it.id]=cur[it.id]||{});
     if(q)its=its.filter(it=>tkpMatch(it,q));if(!its.length)return;
     h+=tkGroupHd(k,sec.charAt(0)+sec.slice(1).toLowerCase(),its.length+' · '+esc(tkSumText(its,tot)||'—'),'tksec');
     if(q||!tkIsColl(k))h+=its.map(it=>tkpRow(c,it,{t:cur[it.id],a:all[it.id],qs:SQ.items[it.id]})).join('')});
@@ -6937,6 +6978,7 @@ function tkpHtml(c){
   return '<div class="tkhd"><b>Items</b><span class="tkhdb">'+(c.pop?'':'<button class="btn sm tkpob" id="tkPop" title="Open this list in its own window: drag it to a second monitor">⧉ Pop out</button>')+(c.d.items.length?(()=>{const on=tkHideAnyOn(c.hide,c.d.items.map(i=>i.id));return '<button class="btn sm tkalle'+(on?'':' off')+'" id="tkAllEye" data-on="'+(on?0:1)+'" title="'+(on?'Hide every item on the plans':'Show every item on the plans')+'">💡 All '+(on?'off':'on')+'</button>'})():'')+'<button class="btn sm tkxa" id="tkXAll" title="Expand all" aria-label="Expand all">▾▾</button><button class="btn sm tkxa" id="tkCAll" title="Collapse all" aria-label="Collapse all">▸▸</button><button class="btn sm" id="tkNew">+ Item</button></span></div>'+
     (c.sid?'<div class="small muted" style="margin:0 0 8px">'+(sc?'Scale '+esc(tkScaleTag(sc))+' · <a href="#" id="tkSc">change</a>':'<span style="color:#c62828">No scale</span> · <a href="#" data-autosc="this" title="Read the printed scale off this sheet">Auto scale</a> · <a href="#" data-autosc="all" title="Read the printed scale off every sheet that has none">All sheets</a> · <a href="#" id="tkSc">Set by hand</a>')+'</div>':'<div class="small muted" style="margin:0 0 8px">No sheet open · pick an item or open a sheet</div>')+
     '<div class="hseg sm tkpseg" role="group" aria-label="List items">'+[['item','By item'],['sheet','By sheet']].map(x=>'<button type="button" data-by="'+x[0]+'"'+(by===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div>'+
+    '<label class="small muted tkpsort" style="display:flex;align-items:center;gap:6px;margin:0 0 6px">'+vl('Sort','Ordenar')+'<select id="tkSort" aria-label="'+vl('Sort items','Ordenar elementos')+'">'+TKP_SORTS.map(k=>'<option value="'+k+'"'+(tkpSort()===k?' selected':'')+'>'+esc(tkpSortLbl(k))+'</option>').join('')+'</select></label>'+
     '<input class="tkq" id="tkQ" type="search" placeholder="Search items or sheets" aria-label="Search items or sheets" value="'+esc(TKQ)+'" autocomplete="off">'+
     '<div id="tkpL">'+tkpList(c)+'</div>'+tkpFoot(c);
 }
@@ -6957,8 +6999,9 @@ function tkpRender(root,c,act){
   qi.oninput=()=>{TKQ=qi.value;const l=$('#tkpL',root);l.innerHTML=tkpList(c);tkpBindList(l,c,act,redraw)};
   qi.onkeydown=e=>{if(e.key==='Escape'&&qi.value){e.stopPropagation();qi.value='';qi.oninput()}};
   $('#tkNew',root).onclick=()=>act({t:'new'});{const xa=$('#tkXAll',root),ca=$('#tkCAll',root),rd=()=>tkpRender(root,c,act);if(xa)xa.onclick=()=>{tkpCollAll(c,true);rd()};if(ca)ca.onclick=()=>{tkpCollAll(c,false);rd()}}const ae=$('#tkAllEye',root);if(ae)ae.onclick=()=>act({t:'eyes',on:ae.dataset.on==='1'});const sc=$('#tkSc',root);if(sc)sc.onclick=e=>{e.preventDefault();act({t:'scale'})};$$('[data-autosc]',root).forEach(a=>a.onclick=e=>{e.preventDefault();act({t:'autoscale',all:a.dataset.autosc==='all'})});
+  const so=$('#tkSort',root);if(so)so.onchange=()=>{try{lsSet('acv.tkSort',so.value==='entered'?null:so.value)}catch(e){}redraw()};
   const pb=$('#tkPop',root);if(pb){pb.hidden=!tkpCan();pb.onclick=()=>act({t:'pop'})}
-  $$('[data-by]',root).forEach(b=>b.onclick=()=>{viewSet('takeoff',{by:b.dataset.by},TKVW_DEF);act({t:'by',v:b.dataset.by});redraw()});
+  $$('[data-by]',root).forEach(b=>b.onclick=()=>{viewSet('takeoff',{by:b.dataset.by},tkvwDefaults());act({t:'by',v:b.dataset.by});redraw()});
   tkpBindList($('#tkpL',root),c,act,redraw);
 }
 /* right-click an item in the items panel (docked or popped out) */
@@ -6970,7 +7013,7 @@ function tkpItemCtx(id,cx,cy,c,act,redraw){const o=document.getElementById('tkCt
   const bind=()=>$$('[data-ic]',m).forEach(b=>b.onclick=()=>{const k=b.dataset.ic;
     if(k==='blay'){m.innerHTML='<div class="tkctxh">Add layout to all its areas</div>'+Object.keys(TK_LAY_NAME).map(p=>'<button data-ic="blay:'+p+'">'+TK_LAY_NAME[p]+'</button>').join('')+'<button data-ic="back">‹ Back</button>';bind();return}
     if(k==='back'){close();tkpItemCtx(id,cx,cy,c,act,redraw);return}
-    close();if(k==='undo'){act({t:'undo'});return}if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},TKVW_DEF);lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
+    close();if(k==='undo'){act({t:'undo'});return}if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},tkvwDefaults());lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
 function tkpBindList(el,c,act,redraw){
   $$('[data-it]',el).forEach(r=>{r.onclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;act({t:'pick',id:r.dataset.it,sheet:r.dataset.its||null})};r.ondblclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;e.preventDefault();act({t:'editf',id:r.dataset.it})};r.oncontextmenu=e=>{e.preventDefault();tkpItemCtx(r.dataset.it,e.clientX,e.clientY,c,act,redraw)}});
   $$('[data-rec]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();act({t:'dip',id:b.dataset.rec,sheet:b.dataset.recs||null})});
@@ -6986,7 +7029,7 @@ function tkpBindList(el,c,act,redraw){
 }
 function tkvSide(){
   tkvViewInit();tkTabsRender();const el=$('#tkSide');if(!el||!TK||!TKV)return;
-  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,hl:TKV.hl,ps:tkvSelItem(),hide:TKV.hide,draw:tkvRec(),pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);if($('#tkMenuB'))tkRenderBody();
+  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,pin:tkvPinSync(),hl:TKV.hl,ps:tkvSelItem(),hide:TKV.hide,draw:tkvRec(),pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);if(TKV.pinScroll){const r=$$('.tkit[data-it]',el).find(x=>x.dataset.it===TKV.pinScroll&&(!x.dataset.its||x.dataset.its===TKV.id));TKV.pinScroll=null;if(r&&r.scrollIntoView){r.scrollIntoView({block:'nearest',inline:'nearest'});const ft=$('.tkpfoot',el);if(ft){const ov=r.getBoundingClientRect().bottom-ft.getBoundingClientRect().top;if(ov>-6)el.scrollTop+=ov+6}}}if($('#tkMenuB'))tkRenderBody();
   tkpPush();
 }
 /* panel actions in the plan window (from the docked panel or the pop-out) */
@@ -7157,7 +7200,7 @@ function tkpLive(on){if(!TKP||TKP.live===on)return;TKP.live=on;if(!on){clearInte
 const tkpPopped=()=>!!(TKP&&TKP.live&&TK&&TKP.job===TK.job);
 /* the plan window tells the pop-out what it shows: sheet, active item, highlight, hidden items, and the takeoff data when it changed */
 function tkpState(full){const T=TKP;if(!T||!TK||TK.job!==T.job)return;const sh=tkSheets();
-  const m={t:'state',sid:TKV&&TKV.id||null,item:TKV&&TKV.item||null,draw:!!(TKV&&tkvRec()),hl:TKV&&TKV.hl||null,ps:TKV?tkvSelItem():null,hide:TKV&&TKV.hide&&TKV.hj===(TK&&TK.job)?TKV.hide:tkHideGet(TK&&TK.job),hj:TK&&TK.job,rev:TK.rev,u:(tkHistTop(false)||{}).label||null,job:S.job&&S.job.name||'',tabs:TKT&&TKT.job===TK.job?TKT.ids.slice():null};
+  const m={t:'state',sid:TKV&&TKV.id||null,item:TKV&&TKV.item||null,pin:tkvPinSync(),draw:!!(TKV&&tkvRec()),hl:TKV&&TKV.hl||null,ps:TKV?tkvSelItem():null,hide:TKV&&TKV.hide&&TKV.hj===(TK&&TK.job)?TKV.hide:tkHideGet(TK&&TK.job),hj:TK&&TK.job,rev:TK.rev,u:(tkHistTop(false)||{}).label||null,job:S.job&&S.job.name||'',tabs:TKT&&TKT.job===TK.job?TKT.ids.slice():null};
   if(full||T.sent!==TK.data){m.data=TK.data;T.sent=TK.data}if(full||T.sentSh!==sh){m.sheets=sh;T.sentSh=sh}
   try{T.ch.postMessage(m)}catch(e){}}
 function tkpPush(){if(TK)tkpChan(TK.job);if(TKP)debounce('tkp',()=>tkpState(),40)}
@@ -7196,7 +7239,7 @@ function tkpwMsg(m){const W=TKPW;if(!m||!W)return;
   if(m.t==='gone'){W.linked=false;tkpwNote(true);return}
   if(m.t!=='state')return;
   if(!W.linked){W.linked=true;tkpwNote(false)}
-  if(m.data){W.data=m.data}if(m.sheets)W.sheets=m.sheets;W.sid=m.sid;W.item=m.item;W.hl=m.hl;W.ps=m.ps||null;W.draw=!!m.draw;W.hide=m.hide||{};W.name=m.job||W.name;W.u=m.u||null;
+  if(m.data){W.data=m.data}if(m.sheets)W.sheets=m.sheets;W.sid=m.sid;W.item=m.item;W.pin=m.pin||[];W.hl=m.hl;W.ps=m.ps||null;W.draw=!!m.draw;W.hide=m.hide||{};W.name=m.job||W.name;W.u=m.u||null;
   if(W.data)tkpwRender();
 }
 function tkpwAct(a){const W=TKPW;if(!W)return;if(!W.linked){toast('Open this job\'s takeoff in the plan window first.');return}
@@ -7205,7 +7248,7 @@ function tkpwAct(a){const W=TKPW;if(!W)return;if(!W.linked){toast('Open this job
 function tkpwRender(){const W=TKPW,el=$('#tkpSide'),root=$('#tkpw');if(!W||!el||!W.data)return;
   const o=tkvwGet();root.classList.toggle('tvc',o.style==='compact');root.classList.toggle('tvbig',o.big==='on');root.dataset.tt=o.text;
   const sh=W.sheets.find(s=>s.id===W.sid);$('#tkpwJob').textContent=W.name||'Takeoff items';$('#tkpwSh').textContent=sh?(sh.name||'Sheet'):'No sheet open';document.title=(sh?(sh.name||'Sheet')+' · ':'')+'Takeoff items';
-  tkpRender(el,{d:W.data,sheets:W.sheets,sid:W.sid,item:W.item,hl:W.hl,ps:W.ps,hide:W.hide,draw:!!W.draw,pop:true,get u(){return W.u||null}},tkpwAct)}
+  tkpRender(el,{d:W.data,sheets:W.sheets,sid:W.sid,item:W.item,pin:W.pin||[],hl:W.hl,ps:W.ps,hide:W.hide,draw:!!W.draw,pop:true,get u(){return W.u||null}},tkpwAct)}
 /* end marks of one line in the markup PDF, like on screen: crosshair color with a white edge, drawn normally (not multiplied, so the white shows); squares also on inside corners */
 function tkPdfEnds(g,p,W,H,M,style,half){
   if(style==='none')return;
@@ -7328,17 +7371,29 @@ function tkvHlSvg(){
   TK.data.shapes.forEach(sh=>{if(sh.sheet!==TKV.id||sh.item!==it.id||sh.id===TKV.cont)return;o+=tkvMarkHi(tkvMarkPts(sh),sh.k!=='line',false,tkvArcOf(sh))});
   return o?'<g data-hlmk="1" pointer-events="none">'+o+'</g>':'';
 }
+/* the arcs of the points being drawn (draft + the cursor) as image px, one per point: [{x,y}|null]; the segment to the cursor is an arc once its middle point is placed */
+function tkvDArcs(pts){
+  const n=TKV.draft.length,A=[];for(let i=0;i<pts.length;i++)A.push(i<n-1&&TKV.dArc[i]?TKV.dArc[i]:null);
+  if(TKV.arcP&&TKV.arcP.mid&&pts.length>n&&n>0)A[n-1]=TKV.arcP.mid;
+  return A;
+}
+/* the arc state belongs to the draft: no points = no arcs; arc entries only for segments that exist */
+function tkvArcSync(){if(!TKV)return;if(!TKV.dArc)TKV.dArc=[];if(!TKV.draft.length){TKV.dArc=[];TKV.arcP=null}else if(TKV.dArc.length>TKV.draft.length-1)TKV.dArc=TKV.dArc.slice(0,TKV.draft.length-1)}
 function tkvLive(){
-  if(!TKV||!TKV.W)return;const g=$('#tkLive');if(!g)return;const W=TKV.W,H=TKV.H,M=Math.max(W,H),sw=M*.003;
+  if(!TKV||!TKV.W)return;tkvArcSync();const g=$('#tkLive');if(!g)return;const W=TKV.W,H=TKV.H,M=Math.max(W,H),sw=M*.003;
   const it=tkItem(TKV.item);const c=TKV.mode==='draw'&&it?it.color:TKV.mode==='scale'?'#c62828':'#1d232b';
   const pts=TKV.draft.slice();if(TKV.cur&&pts.length&&TKV.mode!=='select'&&TKV.mode!=='pan')pts.push(TKV.cur);
   let s='';
-  const sd=pts.length&&TKV.mode==='draw'?tkvSideD():0,dp=sd?tkSideShape(pts,TKV.W,TKV.H,sd):pts;/* wall side Left / Right: preview where the line will really be drawn */
-  if(pts.length){const ps=dp.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+  const sd=pts.length&&TKV.mode==='draw'?tkvSideD():0,AR=TKV.mode==='draw'?tkvDArcs(pts):null,hasA=!!(AR&&AR.some(Boolean));
+  let dp=sd?tkSideShape(pts,TKV.W,TKV.H,sd):pts;
+  if(sd&&hasA){{let fp=pts;{const f=tkFlat(pts.flatMap(p=>[p.x/W,p.y/H]),AR.map(a=>a?[a.x/W,a.y/H]:null),W,H,false,4);fp=[];for(let i=0;i+1<f.length;i+=2)fp.push({x:f[i]*W,y:f[i+1]*H})}dp=tkSideShape(fp,TKV.W,TKV.H,sd)}}/* wall side Left / Right: preview where the line will really be drawn (an arc is offset as short straight pieces, like a finished mark) */
+  if(pts.length){const ps=dp.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '),gm=c=>hasA&&!sd?'<path d="'+tkArcD(pts,AR,c)+'"':c?'<polygon points="'+ps+'"':'<polyline points="'+ps+'"';
     const poly=TKV.mode==='draw'&&tkPolyIt(it);
     const lf=TKV.mode==='draw'&&it&&it.unit==='LF',lw=lf?tkvLineW(it,1.5):sw,ol=tkvOutline();
-    s+=poly&&pts.length>2&&TKV.dDraft?'<polygon data-draft="1" points="'+ps+'" fill="url(#tkHatch)" stroke="#c62828" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':poly&&pts.length>2?'<polygon data-draft="1" points="'+ps+'" fill="'+c+'" fill-opacity=".18" stroke="'+c+'" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':'<polyline points="'+ps+'" fill="none" stroke="'+c+'"'+(lf?' stroke-opacity="'+(TKV.cont?'.85':'.7')+'"':'')+' stroke-width="'+(lf?lw.toFixed(2):ol.w)+'" stroke-linecap="'+(lf?'butt':'round')+'" stroke-linejoin="'+(lf?'miter':'round')+'"/>';
-    {const k=1/TKV.t.s,a=7*k,w=(1.4*k).toFixed(2);s+=TKV.draft.map((p0,i)=>{const p=p0,b=i===0&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2?a*1.6:a;return '<rect x="'+(p.x-b/2).toFixed(1)+'" y="'+(p.y-b/2).toFixed(1)+'" width="'+b.toFixed(1)+'" height="'+b.toFixed(1)+'" fill="none" stroke="#1d232b" stroke-width="'+w+'"/>'}).join('')}
+    s+=poly&&pts.length>2&&TKV.dDraft?gm(true)+' data-draft="1" fill="url(#tkHatch)" stroke="#c62828" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':poly&&pts.length>2?gm(true)+' data-draft="1" fill="'+c+'" fill-opacity=".18" stroke="'+c+'" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':gm(false)+' fill="none" stroke="'+c+'"'+(lf?' stroke-opacity="'+(TKV.cont?'.85':'.7')+'"':'')+' stroke-width="'+(lf?lw.toFixed(2):ol.w)+'" stroke-linecap="'+(lf?'butt':'round')+'" stroke-linejoin="'+(lf?'miter':'round')+'"/>';
+    {const k=1/TKV.t.s,a=7*k,w=(1.4*k).toFixed(2);s+=TKV.draft.map((p0,i)=>{const p=p0,b=i===0&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2?a*1.6:a;return '<rect x="'+(p.x-b/2).toFixed(1)+'" y="'+(p.y-b/2).toFixed(1)+'" width="'+b.toFixed(1)+'" height="'+b.toFixed(1)+'" fill="none" stroke="#1d232b" stroke-width="'+w+'"/>'}).join('');
+      {const am=TKV.draft.map((p,i)=>TKV.dArc[i]&&i<TKV.draft.length-1?TKV.dArc[i]:null).concat(TKV.arcP&&TKV.arcP.mid?[TKV.arcP.mid]:[]).filter(Boolean);/* the points ON the arcs (yellow dots, like a finished mark's) */
+        s+=am.map(m=>'<circle cx="'+m.x.toFixed(1)+'" cy="'+m.y.toFixed(1)+'" r="'+(4*k).toFixed(2)+'" fill="#ffd54f" stroke="#1d232b" stroke-width="'+w+'"/>').join('')}}
   }
   let hi='';if(TKV.hl)hi+=tkvHlSvg();
   {const ids=(TKV.msel||[]).filter(id=>id!==TKV.sel);let o='';ids.forEach(id=>{const sh=tkvShape(id);if(sh&&sh.sheet===TKV.id&&!TKV.hide[sh.item])o+=tkvMarkHi(tkvMarkPts(sh),sh.k!=='line',false,tkvArcOf(sh))});
@@ -7354,12 +7409,12 @@ function tkvLive(){
     const id=TKV.g.type==='arcm'?TKV.g.arcm.id:TKV.drag.m?TKV.g.corner.id:TKV.drag.id,sh0=tkvShape(id),n=TKV.drag.m?Object.keys(TKV.drag.m).length:1;
     if(sh0){rd.textContent=tkvQtyText({...sh0,p:tkvMarkPts(sh0),arc:tkvArcOf(sh0)})+(n>1?' · +'+(n-1)+' connected':'');rd.style.display='block';return}}
   if(!pts.length||(TKV.mode!=='draw'&&TKV.mode!=='measure'&&TKV.mode!=='scale')){rd.style.display='none';return}
-  const np=[];pts.forEach(p=>np.push(p.x/W,p.y/H));let txt='';
+  const np=[];pts.forEach(p=>np.push(p.x/W,p.y/H));let txt='';const dAr=TKV.mode==='draw'?tkvDArcs(pts):null,aN=dAr&&dAr.some(Boolean)?dAr.map(a=>a?[a.x/W,a.y/H]:null):null;
   if(TKV.mode==='scale')txt=Math.round(tkLenPx(np,W,H))+' px — click the other end, then ✓ Finish';
   else if(!sc)txt='Set the scale to see feet';
-  else if(TKV.mode==='draw'&&tkPolyIt(it))txt=(pts.length>2?(TKV.dDraft?'Deduct −':'')+Math.round(tkAreaPx(np,W,H)*sc.fpp*sc.fpp).toLocaleString()+' SF':TKV.dDraft?'Deduct…':'…');
+  else if(TKV.mode==='draw'&&tkPolyIt(it))txt=(pts.length>2?(TKV.dDraft?'Deduct −':'')+Math.round(tkAreaPx(np,W,H,aN)*sc.fpp*sc.fpp).toLocaleString()+' SF':TKV.dDraft?'Deduct…':'…');
   else if(TKV.mode==='draw'&&it&&it.unit==='EA')txt='';
-  else{const L=tkLenPx(np,W,H)*sc.fpp;const last=pts.length>1?Math.hypot(pts[pts.length-1].x-pts[pts.length-2].x,pts[pts.length-1].y-pts[pts.length-2].y)*sc.fpp:0;txt=(TKV.cont?'Continuing: ':'')+tkFtIn(L)+(pts.length>2?'  (this leg '+tkFtIn(last)+')':'')}
+  else{const L=tkLenPx(np,W,H,aN)*sc.fpp,lg=aN&&pts.length>1&&aN[pts.length-2]?tkArcGeo(pts[pts.length-2],{x:aN[pts.length-2][0]*W,y:aN[pts.length-2][1]*H},pts[pts.length-1]):null;const last=pts.length>1?(lg?lg.len:Math.hypot(pts[pts.length-1].x-pts[pts.length-2].x,pts[pts.length-1].y-pts[pts.length-2].y))*sc.fpp:0;txt=(TKV.cont?'Continuing: ':'')+tkFtIn(L)+(pts.length>2?'  (this leg '+tkFtIn(last)+')':'')}
   rd.textContent=txt;rd.style.display=txt?'block':'none';
 }
 /* snap (tkSnapPick): to a corner/end of a mark on this sheet (or an earlier point of this drawing) within the Snap distance in screen px,
@@ -7367,7 +7422,7 @@ function tkvLive(){
    Ctrl / ⌘ (or Alt outside Area) held = no snapping. Sets TKV.snapHit / TKV.snapHow for the overlay. */
 function tkvSnapPt(p,skip){
   const m=TKV.mods||{},d=tkdrGet(),off=!TKV.snap||!!m.off;
-  const a=skip?skip.base||null:TKV.draft[TKV.draft.length-1]||null;
+  const a=skip?skip.base||null:TKV.arcP==='want'?null:TKV.draft[TKV.draft.length-1]||null;/* an arc's middle point is free: no level / plumb lock from the last corner (corners still snap) */
   const sd=0;/* wall side is a look only: the cursor, snap and points stay on the clicked edge */
   if(sd&&!off){/* wall side Left / Right: the cursor sits on the offset line, so it snaps to where other marks' corners are drawn (the click point is then worked back from it) */
     const dl=Math.hypot(p.x-a.x,p.y-a.y),q=dl?{x:p.x-(p.y-a.y)/dl*sd,y:p.y+(p.x-a.x)/dl*sd}:p;
@@ -7417,7 +7472,8 @@ function tkvOverlay(){
   let ro=null;
   if(cr&&A&&drawing&&d.read&&TKV.draft.length&&TKV.cur){const it=tkItem(TKV.item),sc=tkScaleOf(TKV.id);
     const kind=TKV.mode==='scale'?'scale':TKV.mode==='draw'&&tkPolyIt(it)?'area':TKV.mode==='draw'&&it&&it.unit==='EA'?'':'line';
-    if(kind)ro=tkReadout(kind,TKV.draft.concat([TKV.cur]),TKV.W,TKV.H,sc&&+sc.fpp>0?+sc.fpp:0,{deduct:TKV.dDraft})}
+    if(kind){const P=TKV.draft.concat([TKV.cur]),AA=TKV.mode==='draw'?tkvDArcs(P):null;ro=tkReadout(kind,P,TKV.W,TKV.H,sc&&+sc.fpp>0?+sc.fpp:0,{deduct:TKV.dDraft,arc:AA&&AA.some(Boolean)?AA.map(a=>a?[a.x/TKV.W,a.y/TKV.H]:null):null})}
+    if(ro&&TKV.arcP==='want')ro={main:vl('Arc: click a point ON the curve','Arco: clic en un punto SOBRE la curva'),sub:vl('then click the end point','luego clic en el punto final')}}
   if(cr){if(!ro){cr.style.display='none'}else{
     const tag=TKV.snapHow==='vertex'?'on a corner':TKV.snapHow==='ortho'?'⊥ ortho':'';
     cr.innerHTML='<b>'+esc(ro.main)+'</b>'+(ro.sub||tag?'<small>'+esc([ro.sub,tag].filter(Boolean).join(' · '))+'</small>':'');cr.style.display='block';
@@ -7445,8 +7501,8 @@ function tkvMag(mg,A,P,d,r,col){
     x.beginPath();{const AR=tkArcPx(tkvArcOf(sh),W,H);if(AR){const pp=[];for(let i=0;i+1<q.length;i+=2)pp.push({x:q[i]*W,y:q[i+1]*H});tkArcCanvas(x,pp,AR,sh.k==='poly'||sh.k==='frame')}else for(let i=0;i+1<q.length;i+=2){if(i)x.lineTo(q[i]*W,q[i+1]*H);else x.moveTo(q[i]*W,q[i+1]*H)}}
     if(sh.k==='poly'||sh.k==='frame'){x.closePath();x.globalAlpha=.16;x.fill();x.globalAlpha=.8;x.lineWidth=1.5/k;x.stroke();return}
     x.globalAlpha=.45;x.lineWidth=Math.max(tkvLineW(it,0),1.5/k);x.stroke()});
-  if(TKV.draft.length&&(TKV.cur||TKV.draft.length>1)){const it=tkItem(TKV.item),c=TKV.mode==='draw'&&it?it.color:TKV.mode==='scale'?'#c62828':'#1d232b';const pts=TKV.draft.concat(TKV.cur?[TKV.cur]:[]);
-    x.globalAlpha=.9;x.strokeStyle=c;x.lineWidth=1.6/k;x.beginPath();pts.forEach((q,i)=>i?x.lineTo(q.x,q.y):x.moveTo(q.x,q.y));x.stroke()}
+  if(TKV.draft.length&&(TKV.cur||TKV.draft.length>1)){const it=tkItem(TKV.item),c=TKV.mode==='draw'&&it?it.color:TKV.mode==='scale'?'#c62828':'#1d232b';const pts=TKV.draft.concat(TKV.cur?[TKV.cur]:[]),AM=TKV.mode==='draw'?tkvDArcs(pts):null;
+    x.globalAlpha=.9;x.strokeStyle=c;x.lineWidth=1.6/k;x.beginPath();if(AM&&AM.some(Boolean))tkArcCanvas(x,pts,AM,false);else pts.forEach((q,i)=>i?x.lineTo(q.x,q.y):x.moveTo(q.x,q.y));x.stroke()}
   x.restore();x.globalAlpha=1;x.globalCompositeOperation='source-over';
   tkXhair(x,S/2,S/2,16,5,col,false,TK_XW[d.xW]||1);if(TKV.snapHit)tkSnapBox(x,S/2,S/2,8);
 }
@@ -7549,6 +7605,7 @@ function tkvKey(e){
   if(e.key==='Escape'&&TKV.scb&&!TKV.draft.length){e.preventDefault();tkScClose();return}
   if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)&&!mod&&!TKV.draft.length&&TKV.sel&&!TKV.msel.length){const sh=tkvShape(TKV.sel);if(sh&&sh.k==='frame'){e.preventDefault();const d=e.shiftKey?6:1;tkvGridNudge(sh,e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0,e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0);return}}
   if(e.key==='Escape'&&!TKV.draft.length&&!TKV.sel&&!TKV.msel.length&&TKV.hl){TKV.hl=null;tkvPaint();return}
+  if(e.key==='Escape'&&TKV.draft.length&&TKV.arcP){e.preventDefault();TKV.arcP=null;tkvLive();tkvTools();return}/* Esc while an arc is pending takes back just the arc step */
   if(e.key==='Enter'){e.preventDefault();tkvFinish()}
   else if(e.key==='Escape'){if(TKV.draft.length)tkvCancel();else if(TKV.dNext){TKV.dNext=false;tkvTools()}else if(TKV.sel||TKV.msel.length){TKV.sel=null;TKV.msel=[];tkvPaint()}}
   else if(e.key==='Backspace'||e.key==='Delete'){if(TKV.draft.length){e.preventDefault();tkvUndoPt()}else if(tkvSelIds().length){e.preventDefault();tkvDelMarks(tkvSelIds())}}
@@ -7587,9 +7644,12 @@ function tkvTap(cx,cy,alt,shift){
   const p=tkvSnapPt(p0);
   const segs=TKV.mode==='draw'&&it&&it.unit==='LF'&&TKV.lm==='seg'&&!TKV.cont;
   if(TKV.mode==='draw'&&tkPolyIt(it)&&!TKV.draft.length)TKV.dDraft=!!(alt||TKV.dNext);
-  if(segs&&TKV.draft.length===1&&Math.hypot(TKV.draft[0].x-p.x,TKV.draft[0].y-p.y)<4/TKV.t.s)return;
-  if(it&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2){const f=TKV.draft[0];if(Math.hypot(f.x-p.x,f.y-p.y)<12/TKV.t.s){tkvFinish();return}}
-  TKV.draft.push(p);TKV.cur=null;
+  tkvArcSync();
+  if(segs&&!TKV.arcP&&TKV.draft.length===1&&Math.hypot(TKV.draft[0].x-p.x,TKV.draft[0].y-p.y)<4/TKV.t.s)return;
+  if(it&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2&&TKV.arcP!=='want'){const f=TKV.draft[0];if(Math.hypot(f.x-p.x,f.y-p.y)<12/TKV.t.s){
+    if(TKV.arcP&&TKV.arcP.mid){const L=TKV.draft[TKV.draft.length-1];if(tkArcOk(L,TKV.arcP.mid,f))TKV.dArc[TKV.draft.length-1]={x:TKV.arcP.mid.x,y:TKV.arcP.mid.y};else toast(vl('Those three points are in a line, so the closing side stays straight.','Los tres puntos están en línea, así que el lado de cierre queda recto.'));TKV.arcP=null}/* an arc as the closing side of an area */
+    tkvFinish();return}}
+  {const r=tkArcClick(TKV,p);TKV.cur=null;if(r==='mid'){tkvLive();tkvTools();return}if(r==='flat')toast(vl('Those three points are in a line, so the segment stays straight.','Los tres puntos están en línea, así que el tramo queda recto.'))}
   if(TKV.mode==='scale'&&TKV.draft.length===2){tkvFinish();return}
   if(segs&&TKV.draft.length===2){tkvFinish();return}
   tkvLive();tkvTools();
@@ -7674,14 +7734,14 @@ function tkvContinue(id,p0,which){
   const s=tkvShape(id);if(!s||s.k!=='line'||!tkItem(s.item))return;if(TKV.draft.length)tkvFinish();
   const W=TKV.W,H=TKV.H,q=s.p||[],n=Math.floor(q.length/2),pts=[];for(let i=0;i<n;i++)pts.push({x:q[2*i]*W,y:q[2*i+1]*H});if(n<2)return;
   const rev=which?which==='start':!!(p0&&Math.hypot(pts[0].x-p0.x,pts[0].y-p0.y)<Math.hypot(pts[n-1].x-p0.x,pts[n-1].y-p0.y));if(rev)pts.reverse();
-  TKV.mode='draw';TKV.arm=false;TKV.contSel=TKV.sel===id||tkvSelIds().includes(id);TKV.sel=null;TKV.msel=[];tkvUseItem(s.item);TKV.cont=id;TKV.contN=n;TKV.contRev=rev;TKV.draft=pts;TKV.cur=null;tkvPaint();
+  TKV.mode='draw';TKV.arm=false;TKV.contSel=TKV.sel===id||tkvSelIds().includes(id);TKV.sel=null;TKV.msel=[];tkvUseItem(s.item);TKV.cont=id;TKV.contN=n;TKV.contRev=rev;TKV.draft=pts;TKV.arcP=null;TKV.dArc=[];for(let i=0;i<n-1;i++){const a=s.arc&&s.arc[rev?n-2-i:i];TKV.dArc.push(a?{x:a[0]*W,y:a[1]*H}:null)}/* the line's own arcs show while extending */TKV.cur=null;tkvPaint();
 }
 /* a left click in Take off on an end handle of the selected line picks it back up (Extend line); true when it did */
 function tkvEndTap(p0){
   const s=TKV.sel&&!TKV.draft.length&&!TKV.cont?tkvShape(TKV.sel):null;if(!s||s.k!=='line'||s.sheet!==TKV.id||!tkItem(s.item)||TKV.hide[s.item])return false;
   const w=tkEndPick(tkvMarkPts(s),TKV.W,TKV.H,p0,12/TKV.t.s);if(!w)return false;tkvContinue(s.id,p0,w);return true;
 }
-function tkvCancel(){if(!TKV)return;const c=TKV.cont,sl=TKV.contSel;TKV.draft=[];TKV.cur=null;TKV.dDraft=false;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;if(c){if(sl&&tkvShape(c)){TKV.sel=c;TKV.msel=[c]}tkvPaint()}else{tkvLive();tkvTools()}}
+function tkvCancel(){if(!TKV)return;const c=TKV.cont,sl=TKV.contSel;TKV.draft=[];TKV.dArc=[];TKV.arcP=null;TKV.cur=null;TKV.dDraft=false;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;if(c){if(sl&&tkvShape(c)){TKV.sel=c;TKV.msel=[c]}tkvPaint()}else{tkvLive();tkvTools()}}
 function tkvCountAt(iid,p0){const it=tkItem(iid);if(!it)return;const id=uuid();tkDo({t:'shape',v:{id,item:iid,sheet:TKV.id,k:'count',p:[r4(p0.x/TKV.W),r4(p0.y/TKV.H)],by:'office',at:new Date().toISOString()}});TKV.mine.push(id);tkvPaint()}
 function tkvDelMarks(ids){if(!ids.length)return;const e=tkDo(ids.map(id=>({t:'del_shape',id})));TKV.mine=TKV.mine.filter(x=>!ids.includes(x));TKV.sel=null;TKV.msel=[];tkvPaint();tkUndoToast(ids.length>1?ids.length+' marks deleted.':'Mark deleted.',e)}
 /* copied marks, kept when you go to another sheet */
@@ -7713,7 +7773,7 @@ function tkvQtyText(s){const it=tkItem(s.item),q=tkShapeQty(s,TKV.sh,tkScaleOf(T
 /* point / move edits: tkDo records them for Ctrl+Z / Ctrl+Y (kept as a name for the callers) */
 function tkvEditDo(ops){tkDo([].concat(ops))}
 function tkvHistStep(redo){tkHistStep(redo)}
-function tkvUndoPt(){if(!TKV||!TKV.draft.length||(TKV.cont&&TKV.draft.length<=TKV.contN))return;TKV.draft.pop();tkvLive();tkvTools()}
+function tkvUndoPt(){if(!TKV)return;tkvArcSync();if(!TKV.draft.length||!tkArcUndo(TKV,TKV.cont?TKV.contN:0))return;tkvLive();tkvTools()}
 /* right-click (or long-press on a tablet) menu on the sheet, at the cursor. Never adds a point. Only shows what applies here; sub = a list of items to pick from. */
 function tkCtxClose(){const m=$('#tkCtx');if(m)m.remove();document.removeEventListener('pointerdown',tkCtxOut,true)}
 function tkCtxOut(e){const m=$('#tkCtx');if(!m||m.contains(e.target))return;if(TKV&&TKV.stage&&TKV.stage.contains(e.target))TKV.skipTap=true;tkCtxClose()}
@@ -7735,9 +7795,12 @@ function tkCtx(cx,cy,sub){
     if(TKV.gpick){add('gdone','✓ Done (keep the current direction)',!!TKV.gpick.a,'Esc');add('gcan','Cancel start grid',!TKV.gpick.a,'Esc');sep()}
     if(hs&&hit_it&&!dr)A.push('<div class="tkctxh tkctxi"><span class="sw" style="background:'+esc(hit_it.color)+'"></span><span>'+esc(hit_it.code)+' · '+esc(tkvQtyText(hs))+(hs.k==='line'&&+hs.h>0?' · @'+esc(tkFtIn(+hs.h)):'')+(hs.note?' · “'+esc(hs.note)+'”':'')+'</span></div>');
     add('stop','■ Stop',tkvRec()||TKV.mode==='measure'||TKV.mode==='scale'||dr>0||!!TKV.gpick,'Esc');
-    add('undo','↶ Undo last point',dr>(TKV.cont?TKV.contN:0),'Backspace');
+    add('undo','↶ Undo last point',dr>(TKV.cont?TKV.contN:0)||!!TKV.arcP,'Backspace');
     add('fin','Finish line (keep it)',dr>=2&&(!draw||!it||(it.unit==='LF'&&!it.fr)),'Enter');
     add('close','Close area',draw&&tkPolyIt(it)&&dr>=3,'Enter');
+    {const arcOn=draw&&TKV.mode==='draw'&&dr>0&&!!it&&it.unit!=='EA';/* Arc to next point: the next segment is a 3-point arc (click ON the arc, then the end) */
+     if(arcOn&&TKV.arcP)add('darcx',vl('Cancel arc','Cancelar arco'),true,'Esc');
+     else if(arcOn){add('darc',vl('Arc to next point','Arco al siguiente punto'));A.push('<div class="tkctxh">'+esc(vl('Click a point ON the curve, then the end point.','Clic en un punto SOBRE la curva y luego en el punto final.'))+'</div>')}}
     add('cancel','✕ Cancel drawing',dr>0,'Esc');
     add('runit','Change item for this linear ▸',draw&&dr>0&&!!it&&it.unit!=='EA'&&TK.data.items.some(x=>x.id!==it.id&&tkSameKind(x,it)));
     sep();
@@ -7812,6 +7875,8 @@ function tkCtx(cx,cy,sub){
     if(c==='undo')tkvUndoPt();
     else if(c==='stop'){if(TKV.gpick)tkvGridEnd(false);if(TKV.draft.length>=2&&TKV.mode==='draw'){const ci=tkItem(TKV.item);if(ci&&ci.unit==='LF'&&!ci.fr)tkvFinish()}tkvCancel();if(TKV.mode==='draw')tkvPauseRec();else tkvMode('pan')}
     else if(c==='fin'||c==='close')tkvFinish();
+    else if(c==='darc'){if(TKV.mode==='draw'&&TKV.draft.length){TKV.arcP='want';tkvLive();tkvTools();toast(vl('Arc: click a point ON the curve, then click the segment\'s end point. Esc cancels.','Arco: haz clic en un punto SOBRE la curva y luego en el punto final del tramo. Esc cancela.'))}}
+    else if(c==='darcx'){TKV.arcP=null;tkvLive();tkvTools()}
     else if(c==='cancel')tkvCancel();
     else if(c==='deduct'){TKV.dNext=!TKV.dNext;tkvTools()}
     else if(c==='newm'){if(TKV.draft.length)tkvFinish();if(!tkScaleOf(TKV.id)){tkScaleBox();return}const ci=tkItem(TKV.item);TKV.dDraft=!!(tkPolyIt(ci)&&TKV.dNext);TKV.draft=[tkvSnapPt(p0)];TKV.cur=null;tkvLive();tkvTools()}
@@ -7846,12 +7911,12 @@ function tkCtx(cx,cy,sub){
   });
 }
 async function tkvFinish(){
-  if(!TKV)return;const d=TKV.draft,cont=TKV.cont,cN=TKV.contN,cRev=TKV.contRev,cSel=TKV.contSel;TKV.draft=[];TKV.cur=null;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;tkvLive();tkvTools();
+  if(!TKV)return;tkvArcSync();const d=TKV.draft,dA=TKV.dArc||[],cont=TKV.cont,cN=TKV.contN,cRev=TKV.contRev,cSel=TKV.contSel;TKV.draft=[];TKV.dArc=[];TKV.arcP=null;TKV.cur=null;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;tkvLive();tkvTools();
   const np=[];d.forEach(p=>np.push(r4(p.x/TKV.W),r4(p.y/TKV.H)));
   if(TKV.mode==='scale'){if(d.length<2)return;tkScaleBox(tkLenPx(d.flatMap(p=>[p.x/TKV.W,p.y/TKV.H]),TKV.W,TKV.H));return}
   if(TKV.mode==='measure'){if(d.length<2)return;const sc=tkScaleOf(TKV.id);toast(sc?'Measured '+tkFtIn(tkLenPx(np,TKV.W,TKV.H)*sc.fpp):'Set the scale first.');return}
   if(TKV.mode!=='draw'){if(cont)tkvPaint();return}const it=tkItem(TKV.item);if(!it){if(cont)tkvPaint();return}
-  if(cont&&it.unit==='LF'&&tkvShape(cont)&&d.length>=2){const sh=tkvShape(cont),ex=tkExtendLine(sh.p,sh.arc,np.slice(2*cN),cRev);
+  if(cont&&it.unit==='LF'&&tkvShape(cont)&&d.length>=2){const sh=tkvShape(cont),ex=tkExtendLine(sh.p,sh.arc,np.slice(2*cN),cRev,tkArcAdded(dA,cN,d.length-cN,TKV.W,TKV.H));
     if(!ex.added){if(cSel){TKV.sel=cont;TKV.msel=[cont]}tkvPaint();return}
     const v={id:cont,p:ex.p.map(r4)};if(ex.arc||sh.arc)v.arc=ex.arc;tkvEditDo({t:'shape',v});/* same mark, one undo step: Ctrl+Z takes the added corners back */
     TKV.mine=TKV.mine.filter(x=>x!==cont);TKV.mine.push(cont);TKV.sel=cont;TKV.msel=[cont];tkvPaint();toast('Line extended · Ctrl+Z undoes');return}
@@ -7862,9 +7927,10 @@ async function tkvFinish(){
     if(!host){toast('Draw the opening inside a layout area.');tkvPaint();return}
     tkDo({t:'shape',v:{id:host.id,o:(host.o||[]).concat([np])}});{const F=tkLayF(tkItem(host.item).fr);toast(F.preset==='act'?'Opening added: tiles taken off.':F.preset==='crc'?'Opening added: CRC and furring cut, furring trim around it.':F.preset==='rc'?'Opening added: RC cut.':F.preset==='dwg'?'Opening added: mains and cross tees cut.':'Opening added: joists cut, headers'+(F.king?' and king joists':'')+' added.')}tkvPaint();return}
   const v={id:uuid(),item:it.id,sheet:TKV.id,k:it.fr?'frame':it.unit==='SF'?'poly':'line',p:np,by:'office',at:new Date().toISOString()};if(it.fr)v.dir='auto';if(v.k==='line'){const sd=tkdrGet().side;if(sd!=='C')v.al=sd}
+  {const na=tkArcClean(tkArcDraftNorm(dA,d.length,TKV.W,TKV.H),d.length,v.k);if(na)v.arc=na}/* arcs drawn with Arc to next point: one entry per point, none on a line's last */
   if(it.unit==='SF'&&TKV.dDraft){v.deduct=true;let cx=0,cy=0;d.forEach(p=>{cx+=p.x;cy+=p.y});const c={x:cx/d.length,y:cy/d.length};
     const host=TK.data.shapes.find(s=>s.sheet===TKV.id&&s.k==='poly'&&!s.deduct&&tkItem(s.item)&&tkItem(s.item).unit==='SF'&&tkInPoly(c,s.p||[],TKV.W,TKV.H));if(host)v.item=host.item;
-    TKV.dNext=false;toast('Deducted '+(tkScaleOf(TKV.id)?Math.round(tkAreaPx(np,TKV.W,TKV.H)*tkScaleOf(TKV.id).fpp**2).toLocaleString()+' SF ':'')+'from '+(tkItem(v.item)||it).code)}
+    TKV.dNext=false;toast('Deducted '+(tkScaleOf(TKV.id)?Math.round(tkAreaPx(np,TKV.W,TKV.H,v.arc)*tkScaleOf(TKV.id).fpp**2).toLocaleString()+' SF ':'')+'from '+(tkItem(v.item)||it).code)}
   TKV.dDraft=false;tkDo({t:'shape',v});TKV.mine.push(v.id);tkvPaint();
 }
 /* the mark at image point p: nearest edge / count within reach, else the area it is inside (a layout area over a plain area wins) */
