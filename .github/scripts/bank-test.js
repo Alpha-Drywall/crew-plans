@@ -1,5 +1,6 @@
-// Tests for the banked hours box on the time card (office card only): hidden behind one slim "Use banked hours" switch,
-// the switch is the same bank on/off setting as before, a one-line bank balance when on, and a Details fold remembered per device.
+// Tests for the banked hours box on the time card (only for the sign-in emails in BANK_USERS, on their own office card): hidden behind
+// one slim "Use banked hours" switch, the switch is the same bank on/off setting as before, a one-line bank balance when on, a Details
+// fold remembered per device, and for everyone not in BANK_USERS nothing shows and a saved bank setting is ignored (kept, not deleted).
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
@@ -80,13 +81,13 @@ const names = ['esc', 'vl', 'lsGet', 'lsSet', 'num', 'r2', 'tcKey', 'isoAddD', '
   'TC_VIEW_K', 'tcView', 'tcSetView', 'tcToggleHtml', 'tcSeeMoney', 'TC_CREW_K', 'tcCrewOpen', 'tcCrewSet', 'tcOwnIdx', 'tcCrewIdx', 'tcCrewHead',
   'tcLineHtml', 'tcWorkerCard', 'tcAppWorkers', 'tcFormJobName', 'tcFormDays', 'tcFormSum', 'tcPaperHtml', 'tcFormWorkerIdx', 'tcFormSection', 'tcSheetHtml', 'tcBindLines',
   'tcCodeTotals', 'tcSideCodes', 'tcSideHtml',
-  'tcBankCalc', 'TC_BANK_K', 'tcBankOpen', 'tcBankSetOpen', 'tcBankLine', 'tcBankBox', 'tcBankSum', 'tcBankBind', 'tcBankRedraw', 'tcBankRefresh'];
+  'BANK_USERS', 'tcBankUser', 'tcBankCalc', 'TC_BANK_K', 'tcBankOpen', 'tcBankSetOpen', 'tcBankLine', 'tcBankBox', 'tcBankSum', 'tcBankBind', 'tcBankRedraw', 'tcBankRefresh'];
 const helpers = 'const $=(s,r=document)=>r.querySelector(s);\nconst $$=(s,r=document)=>[...r.querySelectorAll(s)];\n';
 const code = helpers + names.filter(x => x !== 'TC_OFF').map(grab).join('\n') + '\n;({' + names.join(',') + '})';
 const store = {};
 const log = { changed: 0, toasts: [], focus: null };
 const ctx = {
-  S: { me: { id: 'u1', is_anonymous: false }, isAdmin: true, jobs: [{ id: 'j330', name: '330 - U OF U OR5 HYBRID ROOM UPGRADE' }, { id: 'j331', name: '331 - NORDIC VALLEY WWTP' }] },
+  S: { me: { id: 'u1', is_anonymous: false, email: 'ken@alpha-drywall.com' }, isAdmin: true, jobs: [{ id: 'j330', name: '330 - U OF U OR5 HYBRID ROOM UPGRADE' }, { id: 'j331', name: '331 - NORDIC VALLEY WWTP' }] },
   TC: { start: '2026-11-25', open: 0, fw: 0, card: null },
   Math, Date, String, Number, Set, Map, Object, Array, JSON, isFinite, parseFloat, Error, Promise, Infinity, navigator: { language: 'en-US' }, document: null,
   localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
@@ -231,14 +232,107 @@ t('only the office user\'s own card has it, in App view, Form view and the side 
   ctx.S.isAdmin = false;
   assert.ok(!has(T.tcWorkerCard(c, 0, true, false, true)) && !has(T.tcFormSection(c, true, false, true)) && !has(T.tcSideHtml(c, true, true)), 'foremen never see it');
   ctx.S.isAdmin = true;
+  ctx.S.me.email = 'owner@alpha-drywall.com';
+  assert.ok(!has(T.tcWorkerCard(c, 0, true, false, true)) && !has(T.tcFormSection(c, true, false, true)) && !has(T.tcSideHtml(c, true, true)), 'other office users never see it');
+  ctx.S.me.email = 'ken@alpha-drywall.com';
   // side panel: no separate "Banked hours" heading, just the slim row
   assert.ok(!parseHtml(T.tcSideHtml(kenCard(), true, true)).textContent.includes('Banked hours'));
 });
 
 t('math, PDF, submit and crew sync are not touched by the fold', () => {
   ['tcBankCalc', 'tcPdf', 'tcFlush'].forEach(f => assert.ok(!/tcBankOpen|TC_BANK_K|tcBankLine/.test(grab(f)), f + ' does not read the fold'));
-  assert.ok(/w0&&w0\.bank&&c\.owner===S\.me\.id\)\{const x=tcBankCalc\(w0\)/.test(src), 'submit still uses the same bank setting');
+  assert.ok(/w0&&w0\.bank&&c\.owner===S\.me\.id&&tcBankUser\(\)\)\{const x=tcBankCalc\(w0\)/.test(src), 'submit still uses the same bank setting, for BANK_USERS only');
   assert.ok(/tcBankBind\(c\);\n\s*tcBindLines\(c,document\);/.test(src), 'the time card screen binds the bank box');
+});
+
+/** Log in as someone: email (any case), office or not. */
+function as(email, office) { ctx.S.me = { id: 'u1', is_anonymous: false, email }; ctx.S.isAdmin = !!office; }
+/** The submit step's bank part from index.html, run on a card: returns {up, w0, pdf, put}. */
+const SUBMIT = (src.match(/\n(\s*if\(w0&&w0\.bank&&c\.owner===S\.me\.id[^\n]*\n[^\n]*\n\s*else if\(w0\)\{delete w0\.paid;delete w0\.bankRes\})/) || [])[1];
+async function submit(c) {
+  assert.ok(SUBMIT, 'submit bank step not found in index.html');
+  const calls = { pdf: 0, put: 0 };
+  const fn = vm.runInNewContext('(async(c,up)=>{const w0=c.workers[0];' + SUBMIT + '\nreturn up})', Object.assign({}, ctx, T, {
+    tcPdf: async () => { calls.pdf++; return {}; }, putFile: async () => { calls.put++; return 'p.pdf'; }, toast: () => {} }));
+  const up = await fn(c, { status: 'submitted' });
+  return Object.assign(calls, { up, w0: c.workers[0] });
+}
+/** The new-period carry-forward of each worker's bank from index.html. */
+const CARRY = (src.match(/workers:\(p\.workers\|\|\[\]\)\.map\((w=>\{const o=\{name:[\s\S]*?return o\})\)/) || [])[1];
+function carry(p) { assert.ok(CARRY, 'carry-forward not found in index.html'); return vm.runInNewContext('(p=>(p.workers||[]).map(' + CARRY + '))', Object.assign({}, ctx, T))(p); }
+
+t('BANK_USERS is one list of sign-in emails, Ken only, matched in any capital letters, office logins only', () => {
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(T.BANK_USERS)), ['ken@alpha-drywall.com']);
+  assert.ok(/\/\*[^\n]*add an email here to turn banked hours on for someone else[^\n]*\*\/\nconst BANK_USERS=/i.test(src), 'the list has its how-to comment');
+  as('ken@alpha-drywall.com', true); assert.strictEqual(T.tcBankUser(), true, 'Ken');
+  as('Ken@Alpha-Drywall.COM', true); assert.strictEqual(T.tcBankUser(), true, 'Ken, capital letters');
+  as(' KEN@alpha-drywall.com ', true); assert.strictEqual(T.tcBankUser(), true, 'Ken, spaces');
+  as('owner@alpha-drywall.com', true); assert.strictEqual(T.tcBankUser(), false, 'another office user');
+  as('ken@alpha-drywall.com.evil', true); assert.strictEqual(T.tcBankUser(), false, 'look-alike email');
+  as('ken@alpha-drywall.com', false); assert.strictEqual(T.tcBankUser(), false, 'not an office login (foreman, view-as)');
+  as('foreman@alpha-drywall.com', false); assert.strictEqual(T.tcBankUser(), false, 'a foreman');
+  as('', true); assert.strictEqual(T.tcBankUser(), false, 'no email (crew link, practice)');
+  ctx.S.me = null; assert.strictEqual(T.tcBankUser(), false, 'signed out');
+  // adding an email turns it on for that person
+  T.BANK_USERS.push('Owner@Alpha-Drywall.com'); as('owner@alpha-drywall.com', true); assert.strictEqual(T.tcBankUser(), true, 'added email');
+  T.BANK_USERS.pop();
+  as('ken@alpha-drywall.com', true);
+});
+
+t('Ken sees it on his own card, another office user and a foreman do not (App view, Form view, side panel)', () => {
+  delete store['acv.tcBankOpen'];
+  ctx.TC.start = START; ctx.TC.open = 0; ctx.TC.fw = 0;
+  const has = h => !!parseHtml(h).querySelector('.tcbank');
+  const views = c => [T.tcWorkerCard(c, 0, true, false, true), T.tcFormSection(c, true, false, true), T.tcSideHtml(c, true, true)];
+  as('KEN@alpha-drywall.com', true);
+  views(kenCard({ on: true, start: '3' })).forEach((h, i) => assert.ok(has(h), 'Ken view ' + i));
+  views(kenCard()).forEach((h, i) => assert.ok(has(h), 'Ken, no bank yet, view ' + i));
+  for (const [email, office, who] of [['owner@alpha-drywall.com', true, 'another office user'], ['foreman@alpha-drywall.com', false, 'a foreman']]) {
+    as(email, office);
+    views(kenCard({ on: true, start: '3' })).forEach((h, i) => {
+      assert.ok(!has(h), who + ' view ' + i + ' has no bank box');
+      const txt = parseHtml(h).textContent;
+      ['Use banked hours', 'Banked:', 'Bank after', 'Preview PDF', 'Send my PDF in Teams'].forEach(w => assert.ok(!txt.includes(w), who + ' view ' + i + ' shows no ' + w));
+    });
+  }
+  as('ken@alpha-drywall.com', true);
+});
+
+t('a saved bank on for someone not listed is ignored (no binding, no bank line, no PDF, no paid hours, no Teams send) and kept', async () => {
+  as('owner@alpha-drywall.com', true);
+  // the handlers do nothing even if a bank box were on the page
+  const c = kenCard({ on: true, start: '12.5' }); c.teams_to = 'office@alpha-drywall.com';
+  const root = parseHtml('<main>' + T.tcBankBox(c, c.workers[0]) + '</main>'); ctx.document = root; ctx.TC.card = c;
+  T.tcBankBind(c);
+  assert.ok(!q(root, 'tcBankOn').onchange && !q(root, 'tcBankTog').onchange && !q(root, 'tcBankTog').onclick, 'nothing wired');
+  const before = q(root, 'tcBankLine').innerHTML; T.tcBankRefresh();
+  assert.strictEqual(q(root, 'tcBankLine').innerHTML, before, 'bank line not recalculated');
+  // submit: no bank math, no PDF, no Teams, stale paid hours cleared, the saved setting itself kept
+  c.workers[0].paid = { 0: [] }; c.workers[0].bankRes = { end: 1 };
+  let r = await submit(c);
+  assert.strictEqual(r.pdf, 0, 'no PDF'); assert.strictEqual(r.put, 0, 'nothing uploaded');
+  assert.ok(!('pdf_path' in r.up) && !('teams_sent_at' in r.up), 'nothing goes to Teams');
+  assert.ok(!('paid' in r.w0) && !('bankRes' in r.w0), 'paid hours and bank summary not saved (worked hours are filed)');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.w0.bank)), { on: true, start: '12.5' }, 'saved bank setting kept as is');
+  // a foreman with a saved bank: same
+  as('foreman@alpha-drywall.com', false);
+  r = await submit(kenCard({ on: true, start: '4' }));
+  assert.ok(r.pdf === 0 && !('paid' in r.w0) && !('bankRes' in r.w0) && r.w0.bank.on === true);
+  // next period: the saved setting is carried as is, with no bank math on the start
+  as('owner@alpha-drywall.com', true);
+  const prev = kenCard({ on: true, start: '12.5' }); prev.status = 'submitted'; prev.workers[0].bankRes = { end: 99 };
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(carry(prev)[0].bank)), { on: true, start: '12.5' });
+  assert.ok(!('bank' in carry(prev)[1]));
+  // Ken, any capital letters: the same card does the bank math, the PDF and the Teams send as before
+  as('Ken@Alpha-Drywall.com', true);
+  const k = kenCard({ on: true, start: '12.5' }); k.teams_to = 'office@alpha-drywall.com';
+  r = await submit(k);
+  assert.strictEqual(r.pdf, 1); assert.strictEqual(r.up.pdf_path, 'p.pdf'); assert.strictEqual(r.up.teams_sent_at, null);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.w0.bankRes)), { on: true, start: 12.5, worked: 100, paid: 80, fromBank: 0, toBank: 20, end: 32.5 });
+  assert.ok(r.w0.paid, 'paid hours saved for Ken');
+  assert.strictEqual(carry(prev)[0].bank.start, 99, 'Ken: submitted bank after carries forward');
+  const draft = kenCard({ on: true, start: '12.5' });
+  assert.strictEqual(carry(draft)[0].bank.start, 32.5, 'Ken: draft bank math carries forward');
 });
 
 (async () => {

@@ -1533,7 +1533,7 @@ const HELP_TOPICS=[
     ['Plans | Estimate shows every item in one table; Export To Excel saves it.','Plans | Estimate muestra todos los artículos en una tabla; Export To Excel la guarda.'],
     ['⋯ More on a bid: In for review, Didn\'t bid, Delete (Restore is under Deleted bids). Mark awarded asks for the job name with the job number first.','⋯ More en una licitación: In for review, Didn\'t bid, Delete (Restore está en Deleted bids). Mark awarded pide el nombre con el número de trabajo primero.']]},
   {id:'bank',aud:'office',t:['Banked hours switch','Horas acumuladas (banco)'],s:[
-    ['Only on an office person\'s own time card, and off until you turn it on.','Solo en la tarjeta propia de una persona de oficina, y apagado hasta que lo prendas.'],
+    ['Only turned on for specific people (not every office login), on their own time card, and off until they turn it on.','Solo está activado para ciertas personas (no para todas las cuentas de oficina), en su propia tarjeta, y apagado hasta que lo prendan.'],
     ['Turn on Use banked hours. The line shows Banked: hours left.','Prende Use banked hours. La línea muestra Banked: las horas que quedan.'],
     ['Tap Details to set Bank at start (hrs), who gets your PDF in Teams, and Preview PDF. The phone remembers if Details is open.','Toca Details para poner Bank at start (hrs), a quién le llega tu PDF en Teams, y Preview PDF. El teléfono recuerda si Details está abierto.'],
     ['The summary shows Worked, Paid, From bank, To bank and Bank after.','El resumen muestra Worked, Paid, From bank, To bank y Bank after.']]},
@@ -2943,7 +2943,11 @@ const tcDayHrs=(w,d)=>((w.days&&w.days[d])||[]).reduce((a,l)=>a+tcHrs(l),0);
 const tcWHrs=w=>{let s=0;for(let d=0;d<12;d++)s+=tcDayHrs(w,d);return Math.round(s*100)/100};
 const tcRate=w=>{const n=parseFloat(w.rate);return isFinite(n)?n:0};
 const tcMoney=n=>'$'+(Math.round(n*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
-/* ===== banked hours (office card only): pay a normal 80-hour period, using or adding to the bank ===== */
+/* ===== banked hours (only for the people in BANK_USERS, on their own card): pay a normal 80-hour period, using or adding to the bank ===== */
+/* Who has banked hours: sign-in emails, any capital letters. Add an email here to turn banked hours on for someone else. */
+const BANK_USERS=['ken@alpha-drywall.com'];
+/** True only when the signed-in office login's email is in BANK_USERS. Everyone else sees no switch and gets no bank math (a saved bank setting is kept but ignored). */
+function tcBankUser(){const e=String(S.me&&S.me.email||'').trim().toLowerCase();return !!e&&!!S.isAdmin&&BANK_USERS.some(x=>String(x||'').trim().toLowerCase()===e)}
 const TC_SAT=[3,9],TC_TARGET=80,TC_DAY=8,TC_MAXDAY=10;
 const r2=n=>Math.round(n*100)/100;
 /* ===== time cards feed daily reports, the Labor tab and progress reminders (hours are entered once, on the time card) ===== */
@@ -3026,7 +3030,7 @@ const TC_BANK_K='acv.tcBankOpen';
 function tcBankOpen(){return lsGet(TC_BANK_K)==='1'}
 function tcBankSetOpen(on){lsSet(TC_BANK_K,on?'1':'0');return !!on}
 function tcBankLine(x){return esc(vl('Banked','Acumuladas'))+': <b>'+x.end+'</b> h'}
-/** Banked hours (office card only): one slim row with the switch; when on, the bank balance and a Details fold with the full box. */
+/** Banked hours (BANK_USERS only, own card): one slim row with the switch; when on, the bank balance and a Details fold with the full box. */
 function tcBankBox(c,w){
   const b=w.bank||{},on=!!b.on,open=on&&tcBankOpen(),x=tcBankCalc(w);
   let h='<div class="tcbank'+(on?' on':'')+(open?' open':'')+'"><div class="tcbankh"><label class="tcbanksw"><input type="checkbox" role="switch" id="tcBankOn"'+(on?' checked':'')+'><b>'+esc(vl('Use banked hours','Usar horas acumuladas'))+'</b></label>';
@@ -3039,7 +3043,7 @@ function tcBankBox(c,w){
 }
 /** Wire the banked hours box (the switch, the Details fold and, when open, its fields). */
 function tcBankBind(c){
-  if(!$('#tcBankOn'))return;const w0=c.workers[0];w0.bank=w0.bank||{on:false,start:''};
+  if(!tcBankUser()||!$('#tcBankOn'))return;const w0=c.workers[0];w0.bank=w0.bank||{on:false,start:''};
   $('#tcBankOn').onchange=e=>{w0.bank.on=e.target.checked;if(w0.bank.on&&!c.teams_to)c.teams_to='office@alpha-drywall.com';tcBankRedraw(c,'#tcBankOn');tcChanged()};
   if($('#tcBankTog'))$('#tcBankTog').onclick=()=>{tcBankSetOpen(!tcBankOpen());tcBankRedraw(c,'#tcBankTog')};
   if($('#tcBankStart'))$('#tcBankStart').oninput=e=>{w0.bank.start=e.target.value.trim();tcBankRefresh();tcChanged()};
@@ -3109,7 +3113,7 @@ async function loadTc(){
       const prev=await q(sb.from('timecards').select('*').eq('owner',me).lt('period_start',TC.start).order('period_start',{ascending:false}).limit(1));
       const p=(prev&&prev[0])||{};let fm=p.foreman||(S.me.user_metadata||{}).full_name||myName()||'';
       if(!fm){try{fm=(((await q(sb.from('members').select('name').eq('user_id',me).order('joined_at',{ascending:false}).limit(1)))||[])[0]||{}).name||''}catch(e){}}
-      mine={id:null,owner:me,period_start:TC.start,foreman:fm,folder:p.folder||tcFirst(fm),status:'draft',teams_to:p.teams_to||null,workers:(p.workers||[]).map(w=>{const o={name:w.name||'',rate:w.rate||'',days:{}};if(w.bank)o.bank={on:!!w.bank.on,start:w.bankRes&&w.bankRes.end!=null&&p.status==='submitted'?w.bankRes.end:tcBankCalc(w).end};return o})};
+      mine={id:null,owner:me,period_start:TC.start,foreman:fm,folder:p.folder||tcFirst(fm),status:'draft',teams_to:p.teams_to||null,workers:(p.workers||[]).map(w=>{const o={name:w.name||'',rate:w.rate||'',days:{}};if(w.bank)o.bank=tcBankUser()?{on:!!w.bank.on,start:w.bankRes&&w.bankRes.end!=null&&p.status==='submitted'?w.bankRes.end:tcBankCalc(w).end}:{on:!!w.bank.on,start:w.bank.start==null?'':w.bank.start};return o})};
       if(isPractice()&&!mine.workers.length)mine.workers=['Sample Framer','Sample Hanger','Sample Taper'].map(n=>({name:n,rate:'',days:{}}));
       if(fm){const k=tcKey(fm),i=mine.workers.findIndex(w=>tcKey(w.name)===k);if(i>0)mine.workers.unshift(mine.workers.splice(i,1)[0]);else if(i<0)mine.workers.unshift({name:fm,rate:'',days:{}})}
     }
@@ -3202,7 +3206,7 @@ function tcWorkerCard(c,i,mine,wide,money){
   const w=c.workers[i],open=TC.open===i;let h='';
   h+='<div class="card tcw'+(open?' open':'')+'" data-w="'+i+'"><div class="tcwh" data-tog="'+i+'"><div class="grow"><b>'+esc(w.name||'New worker')+'</b><div class="muted small"><span data-wh="'+i+'">'+tcWHrs(w)+'</span> hrs'+(money&&tcRate(w)?' · <span data-wd="'+i+'">'+tcMoney(tcWHrs(w)*tcRate(w))+'</span>':'')+'</div></div><button class="ico tcwx" data-rmw="'+i+'" aria-label="Remove worker">✕</button><span class="chev">'+(open?'▾':'›')+'</span></div>';
   if(open){
-    h+='<div class="tcwb">'+(i===0&&mine&&S.isAdmin&&!wide?tcBankBox(c,w):'')+'<div class="tcwf"><label class="field"><span>Name</span><input data-name="'+i+'" value="'+esc(w.name||'')+'"></label>'+(money?'<label class="field" style="max-width:110px"><span>Rate $/hr</span><input data-rate="'+i+'" inputmode="decimal" value="'+esc(w.rate==null?'':String(w.rate))+'"></label>':'')+'</div>';
+    h+='<div class="tcwb">'+(i===0&&mine&&S.isAdmin&&!wide&&tcBankUser()?tcBankBox(c,w):'')+'<div class="tcwf"><label class="field"><span>Name</span><input data-name="'+i+'" value="'+esc(w.name||'')+'"></label>'+(money?'<label class="field" style="max-width:110px"><span>Rate $/hr</span><input data-rate="'+i+'" inputmode="decimal" value="'+esc(w.rate==null?'':String(w.rate))+'"></label>':'')+'</div>';
     const upTo=tcShowUpTo(c,TC.start);
     for(let d=0;d<=upTo;d++){
       const iso=isoAddD(TC.start,TC_OFF[d]),lines=(w.days&&w.days[d])||[];
@@ -3258,7 +3262,7 @@ function tcFormSection(c,mine,wide,money){
   if(!c.workers.length)return crewSec(-1);
   const i=tcFormWorkerIdx(c),w=c.workers[i];let h='<div class="card tcfw">';
   if(c.workers.length>1)h+='<label class="field tcfsel"><span>'+esc(vl('Worker','Trabajador'))+'</span><select id="tcFW">'+c.workers.map((x,k)=>'<option value="'+k+'"'+(k===i?' selected':'')+'>'+esc((x.name||'New worker')+' · '+tcWHrs(x)+' hrs')+'</option>').join('')+'</select></label>';
-  h+=(i===0&&mine&&S.isAdmin&&!wide?tcBankBox(c,w):'')+'<div class="tcwf"><label class="field"><span>Name</span><input data-name="'+i+'" value="'+esc(w.name||'')+'"></label>'+(money?'<label class="field" style="max-width:110px"><span>Rate $/hr</span><input data-rate="'+i+'" inputmode="decimal" value="'+esc(w.rate==null?'':String(w.rate))+'"></label>':'')+'</div>';
+  h+=(i===0&&mine&&S.isAdmin&&!wide&&tcBankUser()?tcBankBox(c,w):'')+'<div class="tcwf"><label class="field"><span>Name</span><input data-name="'+i+'" value="'+esc(w.name||'')+'"></label>'+(money?'<label class="field" style="max-width:110px"><span>Rate $/hr</span><input data-rate="'+i+'" inputmode="decimal" value="'+esc(w.rate==null?'':String(w.rate))+'"></label>':'')+'</div>';
   h+='<div class="muted small tcftap">'+esc(vl('Tap a day to fill in or change its hours.','Toca un día para llenar o cambiar sus horas.'))+'</div>';
   h+='<div id="tcPaper" data-i="'+i+'">'+tcPaperHtml(c,i,money,S.jobs)+'</div>';
   h+='<div class="tcdb" style="justify-content:space-between"><button class="btn sm" data-copyall="'+i+'">Copy these days to whole crew</button><button class="btn sm danger" data-rmw="'+i+'">Remove worker</button></div></div>';
@@ -3287,11 +3291,11 @@ function tcBindPaper(){$$('[data-fday]').forEach(el=>{const go=e=>{const [i,d]=e
 function tcCodeTotals(c){const m={};((c&&c.workers)||[]).forEach(w=>{for(let d=0;d<12;d++)((w.days&&w.days[d])||[]).forEach(l=>{const h=tcHrs(l);if(!h)return;const k=l.kind==='vac'?'Vacation':String(l.code||'').trim()||'No code';m[k]=r2((m[k]||0)+h)})});return m}
 function tcSideCodes(c){const m=tcCodeTotals(c),ks=Object.keys(m).sort();
   return ks.length?ks.map(k=>'<div class="tcsrow"><span>'+esc((TC_CODES.find(o=>o[0]===k)||[0,k])[1])+'</span><b>'+m[k]+'</b></div>').join(''):'<div class="muted small">'+esc(vl('No hours yet.','Sin horas todavía.'))+'</div>'}
-/** The side panel on computer screens: period totals, hours by code, banked hours (office card). */
+/** The side panel on computer screens: period totals, hours by code, banked hours (BANK_USERS only). */
 function tcSideHtml(c,mine,money){const tot=Math.round(c.workers.reduce((a,w)=>a+tcWHrs(w),0)*100)/100,dol=c.workers.reduce((a,w)=>a+tcWHrs(w)*tcRate(w),0);
   return '<div class="tcsidec"><div class="tcsk">'+esc(vl('This pay period','Este periodo de pago'))+'</div><div class="tcsbig"><b id="tcTot">'+tot+'</b> hrs</div>'+(money?'<div class="tcsdol" id="tcDol">'+tcMoney(dol)+'</div>':'')+
     '<div class="muted small">'+c.workers.length+' workers</div><div class="tcsk">'+esc(vl('Hours by code','Horas por código'))+'</div><div id="tcByCode">'+tcSideCodes(c)+'</div>'+
-    (mine&&S.isAdmin&&c.workers[0]?'<div class="tcsbank">'+tcBankBox(c,c.workers[0])+'</div>':'')+'<div class="tcsdens">'+densChip('tc')+'</div></div>'}
+    (mine&&S.isAdmin&&tcBankUser()&&c.workers[0]?'<div class="tcsbank">'+tcBankBox(c,c.workers[0])+'</div>':'')+'<div class="tcsdens">'+densChip('tc')+'</div></div>'}
 /** After a change that doesn't redraw the page: redraw the printed card and the side panel's hours by code. */
 function tcLiveRefresh(){const c=TC.card;if(!c)return;const p=$('#tcPaper');
   if(p){const i=+p.dataset.i;p.innerHTML=tcPaperHtml(c,i,tcSeeMoney(),S.jobs);tcBindPaper();const o=$('#tcFW option[value="'+i+'"]'),w=c.workers[i];if(o&&w)o.textContent=(w.name||'New worker')+' · '+tcWHrs(w)+' hrs'}
@@ -3368,7 +3372,7 @@ function tcTotals(i,d){
   set('#tcTot',Math.round(c.workers.reduce((a,x)=>a+tcWHrs(x),0)*100)/100);set('#tcDol',tcMoney(c.workers.reduce((a,x)=>a+tcWHrs(x)*tcRate(x),0)));
   tcLiveRefresh();
 }
-function tcBankRefresh(){const e=$('#tcBankSum'),l=$('#tcBankLine'),w=TC.card&&TC.card.workers[0];if(!w||!w.bank||!(e||l))return;const x=tcBankCalc(w);if(e)e.innerHTML=tcBankSum(x);if(l)l.innerHTML=tcBankLine(x)}
+function tcBankRefresh(){const e=$('#tcBankSum'),l=$('#tcBankLine'),w=TC.card&&TC.card.workers[0];if(!w||!w.bank||!(e||l)||!tcBankUser())return;const x=tcBankCalc(w);if(e)e.innerHTML=tcBankSum(x);if(l)l.innerHTML=tcBankLine(x)}
 /* a time card change that can be taken back: snapshot the workers, apply fn, save as usual, show an Undo toast (restores the snapshot and saves it) */
 function tcDoU(c,msg,fn){const snap=JSON.stringify(c.workers);fn();tcChanged(true);toast(msg,{fn:()=>{if(!TC||TC.card!==c){toast('That time card is closed now.');return}c.workers=JSON.parse(snap);TC.open=-1;tcChanged(true)}})}
 function tcChanged(rerender){TC.card.dirty=true;tcSchedule();if(rerender){const y=window.scrollY;TC.force=true;render();window.scrollTo(0,y)}else tcLiveRefresh()}
@@ -3688,7 +3692,7 @@ function bindTc(){
     const none=c.workers.filter(w=>!tcWHrs(w)).map(w=>w.name||'A worker');
     if(none.length&&!await confirmBox(none.join(', ')+(none.length>1?' have':' has')+' no hours this period. Submit anyway?','Submit',false))return;
     const w0=c.workers[0],up={status:'submitted',file_error:null,file_tries:0};
-    if(w0&&w0.bank&&c.owner===S.me.id){const x=tcBankCalc(w0);w0.paid=x.days;w0.bankRes={on:x.on,start:x.start,worked:x.worked,paid:x.paid,fromBank:x.fromBank,toBank:x.toBank,end:x.end};
+    if(w0&&w0.bank&&c.owner===S.me.id&&tcBankUser()){const x=tcBankCalc(w0);w0.paid=x.days;w0.bankRes={on:x.on,start:x.start,worked:x.worked,paid:x.paid,fromBank:x.fromBank,toBank:x.toBank,end:x.end};
       if(c.teams_to){try{const blob=await tcPdf(c,w0,x);up.pdf_path=await putFile(S.me.id+'/timecards/'+c.period_start+'_'+Date.now()+'.pdf',blob,'application/pdf');up.teams_sent_at=null;up.teams_error=null;up.teams_tries=0}catch(e){toast("Couldn't make the PDF: "+errMsg(e));return}}}
     else if(w0){delete w0.paid;delete w0.bankRes}
     c.dirty=true;await tcFlush();if(!c.id)return;
