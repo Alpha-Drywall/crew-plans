@@ -110,7 +110,7 @@ Disconnect any time in Claude's Connectors settings. Removing someone from ☰ �
 ## Security notes
 
 - **Office-only, twice:** the consent page refuses crew links and anyone with no row in `admins` linked to their login, and the function checks the same thing on every request (not cached). The function reads with the caller's own token, so RLS decides what each person sees, exactly as in the app.
-- **Limits are in code, not yet in the database.** The Claude token is a normal Supabase session for that person, with a `client_id` claim. The function only does the writes above, but the token itself could write wherever that person's RLS allows if it ever leaked (Anthropic holds it). See the hardening note under Phase 2: refuse deletes for Claude tokens and limit their writes to the tables above. Not done here.
+- **Limits are in code, not yet in the database.** The Claude token is a normal Supabase session for that person, with a `client_id` claim. The function only does the writes above, but the token itself could write wherever that person's RLS allows if it ever leaked (Anthropic holds it). `docs/connector-guard.sql` enforces it in the database once Ken runs it: no deletes, and only the Phase 2 writes, for Claude tokens.
 - **No secrets in the repo.** Only the public anon key (already in `index.html`). No service role key anywhere.
 - **Tokens:** access tokens are short-lived; Supabase rotates refresh tokens. Sign-in codes expire in 10 minutes. Removing the office row or disconnecting in Claude stops access; to cut off a token right away, sign that user out of all sessions in Supabase (Authentication → Users).
 - **What Claude sees:** job and bid details, notes, GC emails, daily report text, pin text, crew names and hours. Not pay rates, signatures, photos or plan images.
@@ -141,7 +141,36 @@ Not included on purpose: Send to bid sheet (Ken presses it), any delete, and any
 ### Phase 2: what Ken / Supabase must allow
 
 - **RLS for office users** must already allow these, the same as in the app: insert into `jobs`, `sheets`, `logs` (with `user_id` = the caller), `expenses`; update `takeoffs` and `jobs.bid_notes`; insert into storage bucket `files` under `<job id>/sheets/` (signed upload URLs need storage insert permission for the caller).
-- **Database-level hardening (recommended):** Claude tokens carry a `client_id` claim. Write policies can let Claude tokens do only these writes: `(auth.jwt() ->> 'client_id') is null or <this is one of the allowed tables>`. Deletes should be refused outright for Claude tokens: `(auth.jwt() ->> 'client_id') is null` on every delete policy. Not done here (no live changes).
+- **Database guard: `docs/connector-guard.sql` (run it before Josh adds the connector).** It adds rules that apply only to Claude connector tokens, which carry an OAuth `client_id` claim:
+  - They can never DELETE, in any public table or in file storage.
+  - They can only make the Phase 2 writes:
+    - `jobs`: insert with stage `bid` only; update only `bid_notes`, and only by adding notes at the end.
+    - `sheets`: insert current sheets only.
+    - `takeoffs`: insert, or update `data`, `rev`, `updated_at` and `updated_by`. Never fewer items, marks or scales, and never Send to bid sheet.
+    - `logs`: insert your own report only, with `send_gc` off.
+    - `expenses`: insert only.
+    - Storage bucket `files`: upload `<job>/sheets/<id>.jpg` or `_t.jpg`. Never overwrite or delete.
+  - Every other public table refuses inserts and updates from these tokens.
+  - Normal app sign-ins are not affected. Every rule reads "allowed unless it's a Claude token".
+  - It only adds `AS RESTRICTIVE` policies (ANDed with the existing ones), two column-guard triggers and one helper function. It changes no existing policy, is safe to run again, and has a rollback section.
+
+  **Steps for Ken (Supabase dashboard → SQL Editor):**
+  1. Paste all of `docs/connector-guard.sql` and Run. It runs in one transaction, so if anything doesn't match the real tables nothing changes and you see the error. Send that error to the developer.
+  2. Run the CHECK queries at the bottom of the file:
+     - the `connector_guard%` policies are listed;
+     - `table_without_rls` should be empty (on a table with RLS off, the guard does nothing there);
+     - `select public.is_connector_session();` run in the SQL editor gives `false`.
+  3. Use the app normally for a minute (open a job, save a takeoff mark, add a note). Nothing should change.
+  4. After connecting Claude, ask it to preview and then confirm one small thing, e.g. a change order note on a test bid. Then ask it to try something it shouldn't (it has no tool for that, so a refusal is expected).
+  5. Re-run the file after adding new tables, so they get the no-delete and no-write rules too.
+  6. To undo: run the ROLLBACK section at the bottom of the file.
+
+  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 45 checks covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
+  **Not verified against the live project:**
+  - the real existing policies, triggers and column types (assumed: `bid_notes` and `takeoffs.data` are jsonb; `logs` has `user_id` and `send_gc`);
+  - that Supabase OAuth tokens carry `client_id` and normal sessions don't;
+  - that signed upload URLs are checked against `storage.objects` insert policies;
+  - that the SQL editor role may add policies on `storage.objects`.
 
 ### Phase 2: not tested yet (needs a deploy)
 
