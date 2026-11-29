@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; connect-src https://fgdjqhkrpbxjsuobyhwl.supabase.co; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<title>Connect Claude to Alpha Operations</title>
+<link rel="icon" href="icon-192.png">
+<style>
+body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#1d232b;color:#1d232b}
+main{max-width:460px;margin:6vh auto;padding:0 16px}
+.card{background:#fff;border-radius:14px;padding:22px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+h1{font-size:20px;margin:0 0 12px}
+.muted{color:#56606b;font-size:14px}
+label{display:block;margin:10px 0}label span{display:block;font-size:14px;margin-bottom:4px}
+input{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #b9c0c8;border-radius:8px}
+button{font:inherit;padding:10px 16px;border-radius:8px;border:1px solid #b9c0c8;background:#f3f5f7;cursor:pointer}
+button.primary{background:#1565c0;color:#fff;border-color:#1565c0}
+button:disabled{opacity:.6;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+ul{padding-left:20px;margin:8px 0}
+.err{color:#b71c1c}
+.box{background:#f3f5f7;border-radius:8px;padding:10px 12px;margin:12px 0;font-size:14px;word-break:break-word}
+</style>
+</head>
+<body>
+<main><div class="card" id="c"><h1>Connect Claude to Alpha Operations</h1><p class="muted">Loading…</p></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script>
+"use strict";
+/* Sign-in and consent page for the Alpha Operations connector in Claude (Supabase Auth OAuth 2.1 server, "Authorization path").
+   Office users only: a login that is not on the office list is refused here, and the connector (edge function "mcp") checks again on every call.
+   Same Supabase project and public anon key as the app (index.html); the app's saved sign-in on this browser is reused. Never asks for or stores any secret. */
+const SB_URL='https://fgdjqhkrpbxjsuobyhwl.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZnZGpxaGtycGJ4anN1b2J5aHdsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NzA5NjYsImV4cCI6MjExMDU0Njk2Nn0.-K_MLnctOyAvjZ9F5Zkw_MW9CfMZt3m_cocrLk4G9ik';
+/* where a sign-in may be sent back to: Claude (web, desktop, mobile, Cowork) and Claude Code on this computer. Anything else is refused. */
+function redirectAllowed(u){try{const x=new URL(u);
+  if(x.protocol==='https:'&&x.hostname==='claude.ai'&&x.pathname==='/api/mcp/auth_callback')return true;
+  if(x.protocol==='http:'&&(x.hostname==='localhost'||x.hostname==='127.0.0.1')&&x.pathname==='/callback')return true;
+  return false}catch(e){return false}}
+const $=s=>document.querySelector(s);
+const el=(t,a,kids)=>{const e=document.createElement(t);Object.assign(e,a||{});(kids||[]).forEach(k=>e.append(k));return e};
+function show(...nodes){const c=$('#c');c.replaceChildren(el('h1',{textContent:'Connect Claude to Alpha Operations'}),...nodes)}
+function fail(msg){show(el('p',{className:'err',textContent:msg}))}
+if(window.top!==window.self){document.body.textContent='This page cannot be shown inside another page.';throw new Error('framed')}
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'crewplans-auth'}});
+const authId=new URLSearchParams(location.search).get('authorization_id')||'';
+async function deny(why){const r=await sb.auth.oauth.denyAuthorization(authId,{skipBrowserRedirect:true});
+  const u=r&&r.data&&r.data.redirect_url;if(u&&redirectAllowed(u)){location.assign(u);return}fail(why||'Not connected. You can close this page.')}
+function signInForm(note){
+  const f=el('form',{},[el('label',{},[el('span',{textContent:'Email'}),el('input',{name:'email',type:'email',autocomplete:'username',required:true})]),
+    el('label',{},[el('span',{textContent:'Password'}),el('input',{name:'pw',type:'password',autocomplete:'current-password',required:true})]),
+    el('div',{className:'row'},[el('button',{className:'primary',type:'submit',textContent:'Sign in'})])]);
+  const msg=el('p',{className:'err'});
+  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;msg.textContent='';
+    const r=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.pw.value});
+    if(r.error){b.disabled=false;msg.textContent=/Invalid login/i.test(r.error.message)?'Wrong email or password.':r.error.message;return}start()};
+  show(el('p',{className:'muted',textContent:note||'Sign in with your Alpha Operations office login. Claude will see jobs, bids and reports as you do, read-only.'}),f,msg);
+}
+async function start(){
+  if(!authId){fail('This page opens from Claude when you connect Alpha Operations. Start from Claude\'s Connectors settings.');return}
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session||!session.user||session.user.is_anonymous){signInForm(session&&session.user&&session.user.is_anonymous?'Crew invite links cannot connect Claude. Sign in with an office login.':'');return}
+  const user=session.user;
+  const off=await sb.from('admins').select('id,name').eq('user_id',user.id).limit(1);
+  if(off.error||!off.data||!off.data.length){
+    const b=el('button',{textContent:'Back to Claude'});b.onclick=()=>deny('Not connected: '+(user.email||'this login')+' is not an office user.');
+    const o=el('button',{textContent:'Use a different login'});o.onclick=async()=>{await sb.auth.signOut();signInForm()};
+    show(el('p',{className:'err',textContent:(user.email||'This login')+' is not on the office list. Alpha Operations in Claude is for office users only.'}),el('div',{className:'row'},[b,o]));return}
+  const det=await sb.auth.oauth.getAuthorizationDetails(authId);
+  if(det.error||!det.data){fail('This sign-in request is not valid or has expired (they last 10 minutes). Start again from Claude. '+(det.error?det.error.message:''));return}
+  const d=det.data;
+  if(!('authorization_id' in d)&&d.redirect_url){if(redirectAllowed(d.redirect_url)){location.assign(d.redirect_url);return}fail('That app is not allowed to connect.');return}
+  const cname=(d.client&&(d.client.name||d.client.client_name))||'An app';
+  if(!redirectAllowed(d.redirect_uri)){const b=el('button',{textContent:'Refuse'});b.onclick=()=>deny('Refused.');
+    show(el('p',{className:'err',textContent:'"'+cname+'" wants to connect and send your sign-in to '+String(d.redirect_uri||'?')+'. Only Claude may connect to Alpha Operations.'}),el('div',{className:'row'},[b]));return}
+  const host=new URL(d.redirect_uri).host;
+  const ok=el('button',{className:'primary',textContent:'Allow'}),no=el('button',{textContent:'Deny'}),other=el('button',{textContent:'Use a different login'});
+  ok.onclick=async()=>{ok.disabled=no.disabled=true;const r=await sb.auth.oauth.approveAuthorization(authId,{skipBrowserRedirect:true});
+    const u=r&&r.data&&r.data.redirect_url;if(r.error||!u){ok.disabled=no.disabled=false;fail('Could not connect: '+(r.error?r.error.message:'no answer'));return}
+    if(!redirectAllowed(u)){fail('That app is not allowed to connect.');return}location.assign(u)};
+  no.onclick=()=>{ok.disabled=no.disabled=true;deny('Not connected. You can close this page.')};
+  other.onclick=async()=>{await sb.auth.signOut();signInForm()};
+  show(el('p',{},[el('b',{textContent:cname}),document.createTextNode(' wants to use Alpha Operations as '),el('b',{textContent:user.email||'you'}),document.createTextNode('.')]),
+    el('div',{className:'box'},[document.createTextNode('It will be able to read, never change:'),el('ul',{},['Jobs and bids (names, GCs, amounts, notes, status)','Takeoff quantities and plan sheet lists','Daily reports and time card hours','The awarded jobs scoreboard'].map(t=>el('li',{textContent:t})))]),
+    el('p',{className:'muted',textContent:'Sign-in goes back to '+host+'. You can disconnect any time in Claude under Settings > Connectors.'}),
+    el('div',{className:'row'},[ok,no,other]));
+}
+start().catch(e=>fail('Something went wrong: '+(e&&e.message||e)));
+</script>
+</body>
+</html>
