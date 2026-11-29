@@ -87,7 +87,7 @@ jobs:
         run: node .github/scripts/tcform-test.js
       - name: Test the offline save problem report (what each dropped change was, HTTP status and server reason without links or tokens, permission vs refused wording, Spanish, last 20 kept)
         run: node .github/scripts/outbox-fail-test.js
-      - name: Test the banked hours switch on the time card (hidden by default, one Use banked hours switch on the same setting, bank line, Details fold remembered per device, office card only)
+      - name: Test the banked hours switch on the time card (only for the emails in BANK_USERS in any capital letters, not other office users or foremen, a saved bank ignored for everyone else, hidden by default, same setting, bank line, Details fold remembered per device)
         run: node .github/scripts/bank-test.js
       - name: Test the big screen layouts (no sideways scroll at 360 / 390 / 820 / 1180 / 1440, lookahead full width on computers, TV mode with large type, view only, refresh and exit)
         run: node .github/scripts/wide-test.js
