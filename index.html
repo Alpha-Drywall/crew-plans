@@ -3137,8 +3137,16 @@ const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 function fsEnter(){const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(!f||fsOn())return;try{const p=f.call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{})}catch(e){}}
 function fsExit(){const f=document.exitFullscreen||document.webkitExitFullscreen;if(f&&fsOn()){try{const p=f.call(document);if(p&&p.catch)p.catch(()=>{})}catch(e){}}}
 /* browsers only allow full screen after a tap, so with the setting on, the first tap after opening goes full screen */
-document.addEventListener('pointerup',()=>{if(lsGet('crewplans.fullscreen')==='1'&&fsCan()&&!fsOn())fsEnter()},true);
-function appBtns(){return (appInstalled()?'':'<button class="btn" data-inst>Install as an app (no browser bar)</button>')+(fsCan()?'<button class="btn" data-fs>Full screen: '+(lsGet('crewplans.fullscreen')==='1'?'On':'Off')+'</button>':'')}
+/* the installed app (standalone) has no browser bar and no Android 'exit full screen' message, so Full screen is hidden and never auto-entered there. Not appInstalled(): that also matches display-mode fullscreen, which is true while the page itself is full screen. */
+const fsStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+const fsShown=(can,sa)=>!!can&&!sa;
+const fsAutoOk=(flag,can,on,sa)=>flag==='1'&&!!can&&!on&&!sa;
+const instPrimary=(mob,installed)=>!!mob&&!installed;
+const fsPhone=()=>{const ua=navigator.userAgent||'';return /iPhone|iPad|iPod|Android/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)};
+document.addEventListener('pointerup',()=>{if(fsAutoOk(lsGet('crewplans.fullscreen'),fsCan(),fsOn(),fsStandalone()))fsEnter()},true);
+function appInstBtn(){return '<button class="btn" data-inst>'+vl('Install as an app (no browser bar)','Instalar como app (sin barra del navegador)')+'</button>'}
+function appInstTop(){return instPrimary(fsPhone(),appInstalled())?appInstBtn().replace('class="btn"','class="btn primary"'):''}
+function appBtns(){return (appInstalled()||instPrimary(fsPhone(),false)?'':appInstBtn())+(fsShown(fsCan(),fsStandalone())?'<button class="btn" data-fs>Full screen: '+(lsGet('crewplans.fullscreen')==='1'?'On':'Off')+'</button><div class="mnote">'+vl('Android shows a "to exit full screen" message each time. Installing the app avoids it.','Android muestra un aviso de "salir de pantalla completa" cada vez. Instalar la app lo evita.')+'</div>':'')}
 function appBind(m){const i=$('[data-inst]',m);if(i)i.onclick=async()=>{m.close();if(APP_PROMPT){APP_PROMPT.prompt();try{await APP_PROMPT.userChoice}catch(e){}APP_PROMPT=null;return}installHelp()};
   const f=$('[data-fs]',m);if(f)f.onclick=()=>{const on=lsGet('crewplans.fullscreen')!=='1';lsSet('crewplans.fullscreen',on?'1':'0');f.textContent='Full screen: '+(on?'On':'Off');if(on)fsEnter();else fsExit();toast(on?'Full screen is on. It comes back on with your first tap each time you open the app.':'Full screen is off.')}}
 function installHelp(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/.test(ua);
@@ -3324,7 +3332,7 @@ function bindJobs(){
       H(vl('Account','Cuenta'))+(S.isAdmin||isForeman()?'<button class="btn" data-pw>Change password</button><button class="btn" data-out>Sign out</button>':'<button class="btn primary" data-fm>Make a foreman login</button><button class="btn" data-off>Office or foreman sign in on this device</button>')+
       (S.isAdmin?H(vl('Admin tools','Herramientas de administración'))+'<button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><div class="mnote">One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.</div><button class="btn" data-users>Office users</button>':'')+
       (S.realAdmin?H(vl('View as','Ver como'))+(S.isAdmin?'<button class="btn" data-vam>'+vl('View as…','Ver como…')+'</button>':'<button class="btn primary" data-vas="office">'+vl('Switch back to office view','Volver a la vista de oficina')+'</button>'):'')+
-      H(vl('Display & app','Pantalla y app'))+'<button class="btn" data-disp>Display: text size &amp; high contrast</button>'+appBtns()+
+      H(vl('Display & app','Pantalla y app'))+appInstTop()+'<button class="btn" data-disp>Display: text size &amp; high contrast</button>'+appBtns()+
       H(vl('Help','Ayuda'))+'<button class="btn" data-tips>'+(es?'Consejos e idioma':'Tips & language')+'</button><button class="btn" data-intro>▶ Play intro</button><button class="btn" data-x>Close</button></div>');
     $('[data-x]',m).onclick=()=>m.close();
     const o=$('[data-out]',m);if(o)o.onclick=async()=>{if(!await okToSignOut())return;await sb.auth.signOut();await clearDeviceCache();lsSet('crewplans.lastJob',null);location.href=location.pathname+'?office'};
