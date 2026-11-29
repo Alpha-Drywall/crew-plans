@@ -271,7 +271,7 @@ t('Turn in for: shows as Entered by in the list helpers; own receipts show nothi
   assert.strictEqual(T.expEnteredBy(OB), 'Ken Foreman'); assert.strictEqual(T.expEnteredBy(R[0]), '');
   assert.strictEqual(T.expEnteredBy(Object.assign({}, OB, { entered_by_name: null })), 'someone');
   assert.strictEqual(T.expForOther({ payee_name: 'x' }), false, 'a payee without entered_by is not shown as entered for');
-  assert.ok(html.includes("(expEnteredBy(r)?' · '+esc(vl('Entered by ','Ingresado por '))+esc(expEnteredBy(r)):'')"), 'office / my list row says Entered by (Spanish pair)');
+  assert.ok(html.includes("(expEnteredBy(r)?'<i> · </i>'+esc(vl('Entered by ','Ingresado por '))+esc(expEnteredBy(r)):'')"), 'office / my list row says Entered by (Spanish pair)');
   assert.ok(html.includes("[vl('Entered by','Ingresado por'),expEnteredBy(r)]"), 'receipt details say Entered by');
 });
 t('Turn in for: exports list the receipt under the crew member and add Entered by (CSV, Excel use the same rows)', () => {

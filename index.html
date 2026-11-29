@@ -146,6 +146,14 @@ button{cursor:pointer}
   .tabs.tabs2 button{flex:0 1 auto;min-width:0;min-height:42px;padding:8px 14px;font-size:14px}
   .tabs.tabs2 button.on{background:#ffffff14;border-radius:8px 8px 0 0}}
 main{padding:14px 14px calc(30px + env(safe-area-inset-bottom));max-width:860px;margin:0 auto}
+/* page widths. Phones (<700) and iPads (700–1099) keep the 860 px column; on computers / TVs (1100+) pages opt in:
+   main.mw-form = forms (--w-form), main.mw-wide = lists and tables, the window wide with side padding (--w-wide). */
+:root{--w-read:860px;--w-form:1100px;--w-wide:1920px;--pad-wide:clamp(16px,2.4vw,40px)}
+ html.t-wd main.mw-form{max-width:var(--w-form)}
+ html.t-wd main.mw-wide{max-width:var(--w-wide);padding-left:var(--pad-wide);padding-right:var(--pad-wide)}
+/* card grids: one column on phones, two from iPad width, as many ~380 px columns as fit in a wide page */
+html.t-md .cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+html.t-wd .mw-wide .cgrid{grid-template-columns:repeat(auto-fill,minmax(380px,1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .row{display:flex;align-items:center;gap:10px}
 .grow{flex:1;min-width:0}
@@ -687,38 +695,36 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .tcsheet .tchq button{min-width:48px;height:48px;font-size:16px}.tcsheet .tcl .ico{width:44px;height:44px}.tcsheet .tcdb .btn{min-height:48px}.tcshe{margin:10px 2px}
 @media(max-width:420px){.tcp{font-size:10px;padding:4px 3px 6px}.tcp-h>*{font-size:7.5px}.tcp-r{grid-template-columns:16% 10% minmax(0,1fr) 11% 12% 12%}.tcp-day>span{padding:0 1px}.tcp-sr>span{padding:0 2px}.tcp-wk{font-size:9.5px;gap:5px}}
 /* computer screens: one bar for pay period / status / submit, the card on the left, a sticky side panel on the right */
-@media(min-width:900px){
-  main.tcm.wide{max-width:1100px;padding-top:8px}
-  .tcm.wide .tchd{margin:0 0 6px}.tcm.wide .tchd h2{font-size:22px}
-  .tcbar{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin:0 0 10px}
-  .tcm.wide .tcnote{margin:0 0 8px}
-  .tctop{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:0 0 10px}
-  .tctopn{flex:1 1 240px;min-width:0;max-width:340px}.tctop .tchead .field{max-width:none;flex:1 1 auto;margin:0}.tctop .field>span{margin-bottom:2px}.tctop .tchead .field input{min-height:38px}
-  .tcfold{margin:2px 0 0}
-  .tctopc{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex:1 1 480px;min-width:0}
-  .tctopc .btn{min-height:38px;height:38px;white-space:nowrap}.tctopc .tcaddw{width:auto;padding:6px 12px}
-  .tctopc .tcfsel{margin:0;display:flex;align-items:center;gap:6px;min-width:0;max-width:240px}.tctopc .tcfsel>span{margin:0;white-space:nowrap}.tctopc .tcfsel select{min-height:38px;height:38px;padding:4px 8px;max-width:100%}
-  .tccrewt{display:inline-flex;align-items:center;gap:6px}.tccrewt .chev{color:var(--muted);font-size:12px}
-  .tccrewl{display:flex;align-items:center;gap:8px;font-size:15px;margin:4px 2px 8px}
-  .tcm.wide .tccrew{margin:8px 0}
-  .tcm.wide .tcw{margin-bottom:8px}
-  .tcbar .tcper{margin:0;flex:0 0 auto;gap:8px}.tcbar .tcper .btn{min-height:36px;min-width:36px;padding:4px 8px}
-  .tcbar-st{flex:1;min-width:0}.tcbar-st #tcStat{margin:0!important}
-  .tcbar #tcSubmit{flex:none;min-height:40px;padding:8px 18px}
-  .tcgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
-  .tcside{position:sticky;top:12px}
-  .tcsidec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-  .tcsk{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:12px 0 4px}.tcsk:first-child{margin-top:0}
-  .tcsbig{font-size:16px}.tcsbig b{font-size:28px}.tcsdol{font-size:17px;font-weight:700;margin:2px 0}
-  .tcsrow{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
-  .tcsbank{margin-top:12px}.tcside .tcbank{margin:0}.tcside .tcbank .tcwf{flex-direction:column;gap:6px}.tcside .tcbank .field{max-width:none!important}
-  .tcsdens{margin-top:10px}
-  .tcm.wide .tchead .field{max-width:360px;flex:0 1 360px}
-  .tcm.wide .tcwf .field{max-width:320px}
-  .tcm.wide input,.tcm.wide select{font-size:14px}
-  .tcm.wide .tcp{font-size:12.5px;padding:10px 12px 12px}.tcm.wide .tcp-h>*{font-size:10.5px}.tcm.wide .tcp-day{grid-template-rows:repeat(3,20px)}.tcm.wide .tcp-day>span{line-height:20px}.tcm.wide .tcp-sr>span{line-height:19px}
-  .tcm.wide .tcp-logo img{width:170px}
-}
+  html.t-tc main.tcm.wide{max-width:1100px;padding-top:8px}
+  html.t-tc .tcm.wide .tchd{margin:0 0 6px}html.t-tc .tcm.wide .tchd h2{font-size:22px}
+  html.t-tc .tcbar{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin:0 0 10px}
+  html.t-tc .tcm.wide .tcnote{margin:0 0 8px}
+  html.t-tc .tctop{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:0 0 10px}
+  html.t-tc .tctopn{flex:1 1 240px;min-width:0;max-width:340px}html.t-tc .tctop .tchead .field{max-width:none;flex:1 1 auto;margin:0}html.t-tc .tctop .field>span{margin-bottom:2px}html.t-tc .tctop .tchead .field input{min-height:38px}
+  html.t-tc .tcfold{margin:2px 0 0}
+  html.t-tc .tctopc{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex:1 1 480px;min-width:0}
+  html.t-tc .tctopc .btn{min-height:38px;height:38px;white-space:nowrap}html.t-tc .tctopc .tcaddw{width:auto;padding:6px 12px}
+  html.t-tc .tctopc .tcfsel{margin:0;display:flex;align-items:center;gap:6px;min-width:0;max-width:240px}html.t-tc .tctopc .tcfsel>span{margin:0;white-space:nowrap}html.t-tc .tctopc .tcfsel select{min-height:38px;height:38px;padding:4px 8px;max-width:100%}
+  html.t-tc .tccrewt{display:inline-flex;align-items:center;gap:6px}html.t-tc .tccrewt .chev{color:var(--muted);font-size:12px}
+  html.t-tc .tccrewl{display:flex;align-items:center;gap:8px;font-size:15px;margin:4px 2px 8px}
+  html.t-tc .tcm.wide .tccrew{margin:8px 0}
+  html.t-tc .tcm.wide .tcw{margin-bottom:8px}
+  html.t-tc .tcbar .tcper{margin:0;flex:0 0 auto;gap:8px}html.t-tc .tcbar .tcper .btn{min-height:36px;min-width:36px;padding:4px 8px}
+  html.t-tc .tcbar-st{flex:1;min-width:0}html.t-tc .tcbar-st #tcStat{margin:0!important}
+  html.t-tc .tcbar #tcSubmit{flex:none;min-height:40px;padding:8px 18px}
+  html.t-tc .tcgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+  html.t-tc .tcside{position:sticky;top:12px}
+  html.t-tc .tcsidec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  html.t-tc .tcsk{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:12px 0 4px}html.t-tc .tcsk:first-child{margin-top:0}
+  html.t-tc .tcsbig{font-size:16px}html.t-tc .tcsbig b{font-size:28px}html.t-tc .tcsdol{font-size:17px;font-weight:700;margin:2px 0}
+  html.t-tc .tcsrow{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+  html.t-tc .tcsbank{margin-top:12px}html.t-tc .tcside .tcbank{margin:0}html.t-tc .tcside .tcbank .tcwf{flex-direction:column;gap:6px}html.t-tc .tcside .tcbank .field{max-width:none!important}
+  html.t-tc .tcsdens{margin-top:10px}
+  html.t-tc .tcm.wide .tchead .field{max-width:360px;flex:0 1 360px}
+  html.t-tc .tcm.wide .tcwf .field{max-width:320px}
+  html.t-tc .tcm.wide input,html.t-tc .tcm.wide select{font-size:14px}
+  html.t-tc .tcm.wide .tcp{font-size:12.5px;padding:10px 12px 12px}html.t-tc .tcm.wide .tcp-h>*{font-size:10.5px}html.t-tc .tcm.wide .tcp-day{grid-template-rows:repeat(3,20px)}html.t-tc .tcm.wide .tcp-day>span{line-height:20px}html.t-tc .tcm.wide .tcp-sr>span{line-height:19px}
+  html.t-tc .tcm.wide .tcp-logo img{width:170px}
 .snav{position:absolute;top:50%;transform:translateY(-50%);z-index:6;width:44px;height:64px;border:0;border-radius:12px;background:#1d232bcc;color:#fff;font-size:30px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0004}
 .snav:disabled{opacity:.25}
 #snPrev{left:8px}#snNext{right:8px}
@@ -786,40 +792,70 @@ body:has(#fvPill) .mcard{padding-bottom:72px}#tmLog{scroll-margin-top:140px}
 .lkjobs .chip i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.lkjobs .chip span{font-weight:500;font-size:13px}
 .lksel{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff;font-size:15px;margin-top:10px}
 .lkwarn summary{cursor:pointer;font-size:14px}.lkwh{font-weight:700;margin:8px 0 2px}
+/* bid cards: one column up to iPad width (each card has amount, status and menu); 520 px columns on wide pages */
+html:not(.t-wd) .cgrid.bgrid{display:block}
+html.t-wd .mw-wide .cgrid.bgrid{grid-template-columns:repeat(auto-fill,minmax(520px,1fr))}
+/* receipts: a table with columns on wide pages; phones and iPads keep the two-line rows */
+.expmeta>i{font-style:normal}.exphd{display:none}
+ html.t-wd .mw-wide .expt{padding:0 14px;overflow-x:auto}
+ html.t-wd .mw-wide .expt .exphd,html.t-wd .mw-wide .expt .exprow{display:grid;grid-template-columns:44px minmax(110px,1.3fr) 134px 92px minmax(120px,2.2fr) minmax(90px,1fr) 184px 92px;column-gap:10px;min-width:916px;align-items:center}
+ html.t-wd .mw-wide .expt .exphd{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:10px 0 8px;border-bottom:1px solid var(--line)}
+ html.t-wd .mw-wide .expt .exphd span:last-child{text-align:right}
+ html.t-wd .mw-wide .expt .exprow{min-height:56px;padding:8px 0}
+ html.t-wd .mw-wide .expt .exprow .grow,html.t-wd .mw-wide .expt .expmeta{display:contents}
+ html.t-wd .mw-wide .expt .expmeta>i{display:none}
+ html.t-wd .mw-wide .expt .expmeta>span{font-size:14px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ html.t-wd .mw-wide .expt .expmeta>.exd,html.t-wd .mw-wide .expt .expmeta>.exw{color:var(--muted)}
+ html.t-wd .mw-wide .expt .exv{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ html.t-wd .mw-wide .expt:not(.who) .exprow .exw{display:none}
+ html.t-wd .mw-wide .expt:not(.who) .exprow::after{content:'';grid-column:6;grid-row:1}
+ html.t-wd .mw-wide .expt .exprow .exv{grid-column:2}html.t-wd .mw-wide .expt .exd{grid-column:3}html.t-wd .mw-wide .expt .exc{grid-column:4}html.t-wd .mw-wide .expt .exj{grid-column:5}html.t-wd .mw-wide .expt .exw{grid-column:6}
+ html.t-wd .mw-wide .expt .expst{grid-column:7}html.t-wd .mw-wide .expt .expamt{grid-column:8;text-align:right}
+ html.t-wd .mw-wide .expt .exprow>img,html.t-wd .mw-wide .expt .exprow>.expnoimg{grid-column:1;grid-row:1}
+ html.t-wd .mw-wide .expt .exprow>*{grid-row:1}
+ html.t-wd .mw-wide .expflt{grid-template-columns:repeat(5,minmax(0,1fr)) auto;align-items:end}
+ html.t-wd .mw-wide .expflt .expchk{grid-column:auto;margin-bottom:8px}
+/* crew time cards on the wide time card page: two columns */
+html.t-wd .tcm.wide .tcrows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+/* job Plans tab on computers: bigger thumbnails across the window */
+html.t-wd #tabBody.tb-plans .grid:not(.gS):not(.gL):not(.lst){grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+ html.t-wd #tabBody.tb-plans .grid.lst{max-width:var(--w-form)}
+/* Daily Report tab on computers: the form on the left (its own layout), saved reports beside it */
+ html.t-wd #tabBody.tb-log{display:grid;grid-template-columns:minmax(0,860px) minmax(340px,1fr);column-gap:24px;align-items:start}
+ html.t-wd #tabBody.tb-log>#tmLog,html.t-wd #tabBody.tb-log>#logForm{grid-column:1;min-width:0}
+ html.t-wd #tabBody.tb-log>#logList{grid-column:2;grid-row:1/span 2;min-width:0}
+ html.t-wd #tabBody.tb-log>#logList .vdrow{margin-top:0}
+ html.t-wd #tabBody.tb-log>#logList .logd:first-of-type .logday{margin-top:4px}
 /* lookahead header: title + week arrows, By person / By job, tools. TV mode button from iPad width up (phones unchanged). */
 .lkhd{padding:12px}.lkh1{flex-wrap:wrap;gap:8px}.lkhd .lkmode{margin:10px 0 8px}
 .lktvb{display:none}.lktvbar{display:none}
 /* lookahead, iPad (700–1099): a little more room and type */
-@media (min-width:700px){
- .lktvb{display:inline-flex}
- .lkt{font-size:14px;width:100%;table-layout:fixed;min-width:calc(136px + var(--lkd,10)*52px)}
- .lkt thead th.lkn{width:136px}
- .lkt th,.lkt td{height:40px;min-width:0}
- .lkt thead th{font-size:12.5px}
- .lkt .lkn{min-width:0;max-width:none}
- .lkc b{display:block;margin:0 3px;font-size:12px;min-width:0;max-width:none;padding:4px 2px}
- .lkc.dbl b{margin:1px 3px;padding:1px 2px;font-size:11px}
-}
+ html.t-md .lktvb{display:inline-flex}
+ html.t-md .lkt{font-size:14px;width:100%;table-layout:fixed;min-width:calc(136px + var(--lkd,10)*52px)}
+ html.t-md .lkt thead th.lkn{width:136px}
+ html.t-md .lkt th,html.t-md .lkt td{height:40px;min-width:0}
+ html.t-md .lkt thead th{font-size:12.5px}
+ html.t-md .lkt .lkn{min-width:0;max-width:none}
+ html.t-md .lkc b{display:block;margin:0 3px;font-size:12px;min-width:0;max-width:none;padding:4px 2px}
+ html.t-md .lkc.dbl b{margin:1px 3px;padding:1px 2px;font-size:11px}
 /* lookahead, computer / TV (1100+): the whole window wide, one header row, equal day columns, pills fill the day */
-@media (min-width:1100px){
- main.lkm{max-width:none;padding-left:24px;padding-right:24px}
- .lkhd{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 14px}
- .lkhd .lkh1{display:contents}
- .lkhd .lkttl{flex:0 1 auto;order:0;margin-right:8px}
- .lkhd .lknav{order:1}
- .lkhd .lkmode{order:2;margin:0}
- .lkhd .lktools{order:3;flex:0 1 auto;margin-left:auto;justify-content:flex-end}
- .lkt{width:100%;table-layout:fixed;font-size:15px}
- .lkt th,.lkt td{height:44px;min-width:0}
- .lkt thead th{font-size:13.5px;padding:6px 2px}
- .lkt thead th.lkn{width:210px}
- .lkt .lkn{max-width:none;font-size:15px}
- .lkt tr.lkg td{font-size:13px;height:28px}
- .lkt tfoot td{font-size:13px;height:32px}
- .lkc b{display:block;margin:0 5px;min-width:0;max-width:none;padding:6px 4px;font-size:13.5px;border-radius:7px}
- .lkc.dbl b{margin:2px 5px;padding:2px 4px;font-size:12px}
- .lkc i{font-size:11.5px}
-}
+ html.t-wd main.lkm{max-width:none;padding-left:24px;padding-right:24px}
+ html.t-wd .lkhd{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 14px}
+ html.t-wd .lkhd .lkh1{display:contents}
+ html.t-wd .lkhd .lkttl{flex:0 1 auto;order:0;margin-right:8px}
+ html.t-wd .lkhd .lknav{order:1}
+ html.t-wd .lkhd .lkmode{order:2;margin:0}
+ html.t-wd .lkhd .lktools{order:3;flex:0 1 auto;margin-left:auto;justify-content:flex-end}
+ html.t-wd .lkt{width:100%;table-layout:fixed;font-size:15px}
+ html.t-wd .lkt th,html.t-wd .lkt td{height:44px;min-width:0}
+ html.t-wd .lkt thead th{font-size:13.5px;padding:6px 2px}
+ html.t-wd .lkt thead th.lkn{width:210px}
+ html.t-wd .lkt .lkn{max-width:none;font-size:15px}
+ html.t-wd .lkt tr.lkg td{font-size:13px;height:28px}
+ html.t-wd .lkt tfoot td{font-size:13px;height:32px}
+ html.t-wd .lkc b{display:block;margin:0 5px;min-width:0;max-width:none;padding:6px 4px;font-size:13.5px;border-radius:7px}
+ html.t-wd .lkc.dbl b{margin:2px 5px;padding:2px 4px;font-size:12px}
+ html.t-wd .lkc i{font-size:11.5px}
 /* TV mode: app headers, tools and notes hide; a slim bar stays; rows sized by lookTvFitNow() (--lkrh / --lkfs / --lkps) to fill the screen */
 html.lktv,html.lktv body{background:#fff}
 html.lktv #app>.top,html.lktv #app>.hhead,html.lktv .lkhd,html.lktv .lkwarn,html.lktv .lknote,html.lktv .lkbar,html.lktv #lkAddJob,html.lktv .lkx{display:none!important}
@@ -2378,7 +2414,7 @@ function render(){
   if(!app.querySelector('[data-jobshell]')||app.dataset.job!==j.id||app.dataset.tab!==S.tab||app.dataset.role!==S.role){
     app.dataset.job=j.id;app.dataset.tab=S.tab;app.dataset.role=S.role;
     app.innerHTML='<div data-jobshell><div class="jhead"><div class="top"><button id="back" aria-label="Back">‹</button><div class="jl" id="jt2"></div><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div><div class="jn" id="jt"></div></h1><div class="tr"><button id="jhome" aria-label="Home: all jobs" title="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="dsk">Home</span></button>'+(isAdminRole()?'<button id="jmenu" aria-label="Job menu">⋯</button>':'')+'</div></div>'+
-      jobTabsHtml(j.stage==='bid'?(tkOk()?['takeoff','plans']:['plans']):['plans','progress'].concat(tkOk()?['takeoff']:[],canLog()?['log'].concat(billTabOk()?[]:['labor'],['mat']):[],billTabOk()?['money']:[]))+'</div>'+(billTabOk()&&(S.tab==='billing'||S.tab==='labor')?moneySeg():'')+'<main id="tabBody"></main></div>';
+      jobTabsHtml(j.stage==='bid'?(tkOk()?['takeoff','plans']:['plans']):['plans','progress'].concat(tkOk()?['takeoff']:[],canLog()?['log'].concat(billTabOk()?[]:['labor'],['mat']):[],billTabOk()?['money']:[]))+'</div>'+(billTabOk()&&(S.tab==='billing'||S.tab==='labor')?moneySeg():'')+'<main id="tabBody"'+(S.tab==='plans'||S.tab==='log'?' class="mw-wide tb-'+S.tab+'"':'')+'></main></div>';
     $('#back').onclick=()=>closeJob();$('#jhome').onclick=goHome;
     $$('.tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab==='money'?(S.moneyTab||'billing'):b.dataset.tab;window.scrollTo(0,0);render()});
     $$('[data-money]').forEach(b=>b.onclick=()=>{S.tab=S.moneyTab=b.dataset.money;window.scrollTo(0,0);render()});
@@ -2703,12 +2739,14 @@ async function expSubmit(root,st,old,done){
   finally{EXP.busy=false;if(go&&go.isConnected){go.disabled=false;go.textContent=lab}}}
 function expRowHtml(r,who){const fl=expFlags(r),lk=!expEditable(r,S.me&&S.me.id)&&r.user_id===(S.me&&S.me.id);
   return '<button type="button" class="exprow" data-exo="'+esc(r.id)+'">'+(r.receipt_path?'<img data-path="'+esc(r.receipt_path)+'" alt="">':'<span class="expnoimg" title="No photo">🧾</span>')+
-    '<span class="grow"><b>'+esc(r.vendor||'(no vendor)')+'</b><span class="muted small">'+esc(fmtDay(r.date))+' · '+esc(expCatLabel(r.category))+' · '+esc(expJobLabel(r))+(r.cost_code?' · '+esc(expCcLabel(r.cost_code)):'')+(who?' · '+esc(r.user_name||'Someone'):'')+(expEnteredBy(r)?' · '+esc(vl('Entered by ','Ingresado por '))+esc(expEnteredBy(r)):'')+'</span>'+
-    '<span class="small"><span class="exppd '+(r.paid_with==='own'?'own':'')+'">'+esc(r.paid_with==='own'?vl('Reimburse','Reembolso'):vl('Alpha card','Tarjeta Alpha'))+'</span>'+(fl.length?' <span class="dflag">'+esc(fl.join(' · '))+'</span>':'')+(lk?' <span class="muted" title="'+esc(vl('Locked after 7 days','Bloqueado después de 7 días'))+'">🔒</span>':'')+'</span></span>'+
+    '<span class="grow"><b class="exv">'+esc(r.vendor||'(no vendor)')+'</b><span class="muted small expmeta"><span class="exd">'+esc(fmtDay(r.date))+'</span><i> · </i><span class="exc">'+esc(expCatLabel(r.category))+'</span><i> · </i><span class="exj">'+esc(expJobLabel(r))+(r.cost_code?' · '+esc(expCcLabel(r.cost_code)):'')+'</span>'+(who?'<i> · </i><span class="exw">'+esc(r.user_name||'Someone')+(expEnteredBy(r)?'<i> · </i>'+esc(vl('Entered by ','Ingresado por '))+esc(expEnteredBy(r)):'')+'</span>':(expEnteredBy(r)?'<i> · </i><span class="exw">'+esc(vl('Entered by ','Ingresado por '))+esc(expEnteredBy(r))+'</span>':''))+'</span>'+
+    '<span class="small expst"><span class="exppd '+(r.paid_with==='own'?'own':'')+'">'+esc(r.paid_with==='own'?vl('Reimburse','Reembolso'):vl('Alpha card','Tarjeta Alpha'))+'</span>'+(fl.length?' <span class="dflag">'+esc(fl.join(' · '))+'</span>':'')+(lk?' <span class="muted" title="'+esc(vl('Locked after 7 days','Bloqueado después de 7 días'))+'">🔒</span>':'')+'</span></span>'+
     '<b class="expamt">'+(num(r.amount)>0?expMoney(r.amount):'–')+'</b></button>'}
+/** Column heads for the receipt table on computers (hidden on phones / iPads, where each receipt stays a two-line row). */
+function expHeadHtml(who){return '<div class="exphd" aria-hidden="true"><span></span><span>'+vl('Vendor','Proveedor')+'</span><span>'+vl('Date','Fecha')+'</span><span>'+vl('Category','Categoría')+'</span><span>'+vl('Job','Trabajo')+'</span>'+(who?'<span>'+vl('Person','Persona')+'</span>':'<span></span>')+'<span>'+vl('Paid with','Pagado con')+'</span><span>'+vl('Amount','Cantidad')+'</span></div>'}
 function expTotHtml(t){return '<b>'+expMoney(t.total)+'</b> · '+vl('Alpha card','Tarjeta Alpha')+' '+expMoney(t.card)+' · '+vl('Reimburse','Reembolso')+' '+expMoney(t.own)}
 function renderExp(){const A=expAccess(S);
-  let h='<div class="top"><button id="exBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1><button id="exRef" aria-label="Refresh"'+(EXP.loading?' disabled':'')+'>↻</button></div><main id="expView" class="expmain">';
+  let h='<div class="top"><button id="exBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1><button id="exRef" aria-label="Refresh"'+(EXP.loading?' disabled':'')+'>↻</button></div><main id="expView" class="expmain'+(EXP.pane!=='new'?' mw-wide':'')+'">';
   h+='<h2 class="exptl">🧾 '+vl('Expenses','Gastos')+'</h2><div class="chips" role="tablist">'+[['new',vl('Turn in','Entregar')],['mine',vl('My receipts','Mis recibos')]].concat(A.all?[['all',vl('All receipts','Todos los recibos')]]:[]).map(p=>'<button type="button" role="tab" class="chip'+(p[0]===EXP.pane?' on':'')+'" aria-selected="'+(p[0]===EXP.pane)+'" data-expp="'+p[0]+'">'+p[1]+'</button>').join('')+'</div><div id="expNote">'+expNoteHtml()+'</div>';
   if(EXP.pane==='new'){
     if(!A.submit)h+='<div class="card">'+esc(expRoMsg())+'</div>';
@@ -2718,7 +2756,7 @@ function renderExp(){const A=expAccess(S);
   else{const all=EXP.pane==='all'&&A.all,src=all?EXP.all:EXP.rows;
     if(!src)h+='<div class="empty">'+(EXP.loading?vl('Loading receipts…','Cargando recibos…'):EXP.setup===false?'':vl('No receipts loaded.','No hay recibos.'))+'</div>';
     else if(all)h+=expAllHtml(src);
-    else{const G=expGroup(src);h+=G.length?G.map(g=>'<div class="logday"><span>'+esc(g.label)+'</span><span class="muted small">'+g.n+' · '+expTotHtml(g)+'</span></div><div class="card expl">'+g.rows.map(r=>expRowHtml(r,false)).join('')+'</div>').join('')+'<p class="muted small" style="text-align:center">'+vl('You can change or delete a receipt for 7 days after you turn it in.','Puedes cambiar o borrar un recibo durante 7 días después de entregarlo.')+'</p>':'<div class="empty"><b>'+vl('No receipts yet','Todavía no hay recibos')+'</b>'+(A.submit?vl('Tap Turn in to send your first one.','Toca Entregar para mandar el primero.'):'')+'</div>'}}
+    else{const G=expGroup(src);h+=G.length?G.map(g=>'<div class="logday"><span>'+esc(g.label)+'</span><span class="muted small">'+g.n+' · '+expTotHtml(g)+'</span></div><div class="card expl expt">'+expHeadHtml(false)+g.rows.map(r=>expRowHtml(r,false)).join('')+'</div>').join('')+'<p class="muted small" style="text-align:center">'+vl('You can change or delete a receipt for 7 days after you turn it in.','Puedes cambiar o borrar un recibo durante 7 días después de entregarlo.')+'</p>':'<div class="empty"><b>'+vl('No receipts yet','Todavía no hay recibos')+'</b>'+(A.submit?vl('Tap Turn in to send your first one.','Toca Entregar para mandar el primero.'):'')+'</div>'}}
   return h+'</main>'}
 function expAllHtml(src){const f=EXP.f,rows=expFilter(src,f),t=expTotals(rows),ppl={},jobs={},mons={};
   src.forEach(r=>{const pk=expPersonKey(r);ppl[pk]=r.user_name||ppl[pk]||'Someone';if(r.job_id)jobs[r.job_id]=r.job_name||jobs[r.job_id]||'Job';const m=expMonth(r.date);if(m)mons[m]=1});
@@ -2731,7 +2769,7 @@ function expAllHtml(src){const f=EXP.f,rows=expFilter(src,f),t=expTotals(rows),p
     '<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="grow small"><b>'+t.n+'</b> '+vl('receipts','recibos')+' · '+expTotHtml(t)+(nfl?' · <span style="color:#b42318;font-weight:700">⚠ '+nfl+' '+vl('need a look','por revisar')+'</span>':'')+
     (Object.keys(own).length?'<div class="muted small" style="margin-top:4px">'+vl('Reimburse: ','Reembolsar: ')+Object.keys(own).sort().map(k=>esc(k)+' '+expMoney(own[k]/100)).join(' · ')+'</div>':'')+'</div></div>'+
     '<div class="expx"><button class="btn sm" data-exx="csv">⬇ QuickBooks CSV</button><button class="btn sm" data-exx="xlsx">⬇ Excel</button><button class="btn sm" data-exx="pdf">⬇ PDF</button></div></div>'+
-    (rows.length?'<div class="card expl">'+rows.map(r=>expRowHtml(r,true)).join('')+'</div>':'<div class="empty">'+vl('No receipts match.','Ningún recibo coincide.')+'</div>')}
+    (rows.length?'<div class="card expl expt who">'+expHeadHtml(true)+rows.map(r=>expRowHtml(r,true)).join('')+'</div>':'<div class="empty">'+vl('No receipts match.','Ningún recibo coincide.')+'</div>')}
 /* backing out of Expenses: on the Turn in pane a typed-in or photographed receipt asks "Throw away?" first; the draft and picked photo are cleared; phone / browser back does the same (the #receipt history entry) */
 var expHash=false;
 function expHashPush(){try{if(location.hash!=='#receipt')location.hash='receipt';expHash=true}catch(e){}}
@@ -3199,8 +3237,7 @@ function tcToggleHtml(v){return '<div class="drvw tcvw" role="group" aria-label=
 /** Who sees pay rates and dollars on a time card: the same people who get the time card screen at all (office, and foremen, who set their workers' rates). View-only crew never get time cards. */
 const tcSeeMoney=()=>tcAllowed();
 /** Computer screens (900px and up) get the wide layout: one bar for the pay period / status / submit, the card on the left, totals on the right. Phones keep the one-column screen. */
-const tcWide=()=>{try{return matchMedia('(min-width:900px)').matches}catch(e){return false}};
-try{matchMedia('(min-width:900px)').addEventListener('change',()=>{if(S.view==='tc'){TC.force=true;render()}})}catch(e){}
+const tcWide=()=>document.documentElement.classList.contains('t-tc');
 /* ===== My crew: the workers on the card other than the card's own foreman, in a section that folds up. Open / closed is per device (acv.tcCrewOpen); until chosen it is open when there is crew, closed when there is none. ===== */
 const TC_CREW_K='acv.tcCrewOpen';
 function tcCrewOpen(n){const v=lsGet(TC_CREW_K);return v==='1'?true:v==='0'?false:n>0}
@@ -3360,8 +3397,8 @@ function tcCrewList(c){
   rows.sort((a,b)=>a.name.localeCompare(b.name));
   const done=rows.filter(r=>r.card&&r.card.status==='submitted').length;
   let h='<div class="tcall" style="margin-top:18px"><b>Crew time cards</b> <span class="muted small">'+done+' of '+rows.length+' submitted</span>';
-  h+=rows.length?rows.map(r=>{const x=r.card;const [st,cl]=tcCardStatus(x);const hrs=x?(x.workers||[]).reduce((a,w)=>a+tcWHrs(w),0):0;
-    return '<div class="tcrow'+(x&&x.id===c.id?' on':'')+'"'+(x?' data-tc="'+esc(x.id)+'"':'')+'><div class="grow"><b>'+esc(r.name)+'</b><div class="muted small">'+(x?(x.workers||[]).length+' workers · '+Math.round(hrs*100)/100+' hrs':'Nothing entered yet')+'</div></div><span class="tcst'+cl+'">'+st+'</span>'+(x?'<span class="chev">›</span>':'')+'</div>'}).join(''):'<div class="muted small" style="padding:8px 2px">No foremen yet. They show up here once they make their login.</div>';
+  h+=rows.length?'<div class="tcrows">'+rows.map(r=>{const x=r.card;const [st,cl]=tcCardStatus(x);const hrs=x?(x.workers||[]).reduce((a,w)=>a+tcWHrs(w),0):0;
+    return '<div class="tcrow'+(x&&x.id===c.id?' on':'')+'"'+(x?' data-tc="'+esc(x.id)+'"':'')+'><div class="grow"><b>'+esc(r.name)+'</b><div class="muted small">'+(x?(x.workers||[]).length+' workers · '+Math.round(hrs*100)/100+' hrs':'Nothing entered yet')+'</div></div><span class="tcst'+cl+'">'+st+'</span>'+(x?'<span class="chev">›</span>':'')+'</div>'}).join('')+'</div>':'<div class="muted small" style="padding:8px 2px">No foremen yet. They show up here once they make their login.</div>';
   return h+'</div>';
 }
 function tcAddWorkers(c){
@@ -4053,11 +4090,13 @@ function displayBox(){
   const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">Display</span><button class="ico" data-close aria-label="Close">✕</button></h2><p class="muted" style="margin-top:0">Only changes how the app looks on this device.</p><div id="dispRows"></div><div class="mbtns"><button class="btn" data-reset>Reset</button><button class="btn primary" data-x>Done</button></div>');
   const draw=()=>{const d=dispGet();$('#dispRows',m).innerHTML=
     '<div class="vprow"><div class="vplab">Text size<span>'+vl('Whole app, and the takeoff sheet unless you pick its own under ⚙ View','Toda la app, y la hoja de cuantificación salvo que elijas la suya en ⚙ Vista')+'</span></div><div class="hseg">'+[['S','Small'],['M','Medium'],['L','Large']].map(x=>'<button type="button" data-ts="'+x[0]+'"'+(d.text===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>'+
-    '<div class="vprow"><div class="vplab">High contrast<span>Darker text and thicker lines for bright sunlight</span></div><div class="hseg">'+[[false,'Off'],[true,'On']].map(x=>'<button type="button" data-hc="'+x[0]+'"'+(d.hc===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>';
+    '<div class="vprow"><div class="vplab">High contrast<span>Darker text and thicker lines for bright sunlight</span></div><div class="hseg">'+[[false,'Off'],[true,'On']].map(x=>'<button type="button" data-hc="'+x[0]+'"'+(d.hc===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>'+
+    (innerWidth>=700?'<div class="vprow" id="pwRow"><div class="vplab">'+vl('Page width','Ancho de página')+'<span>'+vl('Auto fits the window. Narrow: one column, like the phone (half-screen windows). Wide: the computer layout (TV, sharing your screen).','Auto se ajusta a la ventana. Angosto: una columna, como en el teléfono (ventanas a media pantalla). Ancho: el diseño de computadora (TV, compartir pantalla).')+'</span></div><div class="hseg">'+[['auto',vl('Auto','Auto')],['narrow',vl('Narrow','Angosto')],['wide',vl('Wide','Ancho')]].map(x=>'<button type="button" data-pw="'+x[0]+'"'+(pwGet()===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>':'');
     $$('[data-ts]',m).forEach(b=>b.onclick=()=>{viewSet('app',{text:b.dataset.ts},DISP_DEF);dispApply();if($('#tkv'))tkvViewApply(false);draw()});
-    $$('[data-hc]',m).forEach(b=>b.onclick=()=>{viewSet('app',{hc:b.dataset.hc==='true'},DISP_DEF);dispApply();draw()})};
+    $$('[data-hc]',m).forEach(b=>b.onclick=()=>{viewSet('app',{hc:b.dataset.hc==='true'},DISP_DEF);dispApply();draw()});
+    $$('[data-pw]',m).forEach(b=>b.onclick=()=>{pwSet(b.dataset.pw);draw()})};
   draw();$('[data-x]',m).onclick=()=>m.close();$('[data-close]',m).onclick=()=>m.close();
-  $('[data-reset]',m).onclick=()=>{lsSet('acv.view.app',null);dispApply();draw()};
+  $('[data-reset]',m).onclick=()=>{lsSet('acv.view.app',null);dispApply();pwSet('auto');draw()};
 }
 
 /* ---- list density (Compact / Comfortable): home Jobs & Bids, daily reports, time cards ---- */
@@ -4189,17 +4228,30 @@ function tkvViewPop(btn){vpopOpen(btn,()=>{const o=tkvwGet(),nw=tkvwNarrow(),cw=
 window.addEventListener('keydown',e=>{if(e.key!=='\\'||e.ctrlKey||e.metaKey||e.altKey||!$('#tkv')||$('.mwrap')||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||'')||(e.target&&e.target.isContentEditable))return;e.preventDefault();tkvwSet({hidden:!tkvwGet().hidden})});
 window.addEventListener('resize',()=>{if($('#tkv')){tkvViewApply(false);if(typeof tkEstDirty==='function')tkEstDirty()}});
 dispApply();
+/* ---- page width (per device, ☰ → Display): Auto follows the window; Narrow keeps the phone / iPad one-column pages on any window;
+   Wide uses the computer layout from 700 px up (a big TV, sharing a screen). Phones (<700) always get the phone layout.
+   The choice + window width become classes on <html> that the layout CSS keys on: t-md (iPad layout and up), t-tc (wide time card), t-wd (computer). ---- */
+const PW_K='acv.pageWidth';
+const pwGet=()=>{const v=lsGet(PW_K);return v==='narrow'||v==='wide'?v:'auto'};
+const pwOn=(w,pref,min)=>w>=700&&pref!=='narrow'&&(pref==='wide'||w>=min);
+function pwClasses(w,pref){return {'t-md':pwOn(w,pref,700),'t-tc':pwOn(w,pref,900),'t-wd':pwOn(w,pref,1100),'pw-narrow':pref==='narrow','pw-wide':pref==='wide'}}
+/** Set the classes; true when the layout tier changed (time cards then re-draw: their wide layout is built in JS). */
+function pwApply(){const h=document.documentElement,c=pwClasses(innerWidth,pwGet());let ch=false;
+  Object.keys(c).forEach(k=>{if(h.classList.contains(k)!==c[k]){h.classList.toggle(k,c[k]);if(k.startsWith('t-'))ch=true}});return ch}
+function pwSet(v){lsSet(PW_K,v==='narrow'||v==='wide'?v:null);if(pwApply()&&typeof S!=='undefined'&&S.view==='tc'){TC.force=true;render()}if(typeof LK!=='undefined'&&LK.tv)lookTvFitNow()}
+pwApply();
+window.addEventListener('resize',()=>{if(pwApply()&&S.view==='tc'){TC.force=true;render()}});
 
 function renderJobs(){
   let h='<div class="top"><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1><button id="acct" aria-label="Account">☰</button></div>';
-  if(homeTabs())return h+'<main class="hm'+(densOn('home')?' dense':'')+'">'+(homeSec()==='bids'?renderBidsSec():renderJobsSec())+'</main>';
+  if(homeTabs())return h+'<main class="hm mw-wide'+(densOn('home')?' dense':'')+'">'+(homeSec()==='bids'?renderBidsSec():renderJobsSec())+'</main>';
   h+='<main'+(densOn('home')?' class="dense"':'')+'>';
   if(S.isAdmin)h+='<button class="btn primary block" id="newJob" style="margin-bottom:10px">+ New job</button>';
   if(canSeeTc())h+='<button class="btn block" id="tcOpen" style="margin-bottom:10px">⏱ Time cards</button>';
   if(expAccess(S).mine)h+='<button class="btn block" id="expOpen" style="margin-bottom:14px">🧾 '+vl('Expenses: turn in a receipt','Gastos: entregar un recibo')+'</button>';
   if(!S.jobsLoaded)h+='<div class="empty">Loading jobs…</div>';
   else if(!S.jobs.length)h+='<div class="empty"><b>No jobs yet</b>'+(S.asUser?esc(S.asUser.name)+' isn’t on any jobs right now.':S.isAdmin?'Add a job, upload its plan PDF, then invite your foreman from the job\'s ⋯ menu.':'Open the invite link the office texted you to get access to a job.')+'</div>';
-  else h+=(S.jobs.length>3?'<div class="vdrow">'+densChip('home')+'</div>':'')+jobSortBar(S.jobs.length)+sortJobs(S.jobs).map(jobCard).join('');
+  else h+=(S.jobs.length>3?'<div class="vdrow">'+densChip('home')+'</div>':'')+jobSortBar(S.jobs.length)+'<div class="cgrid">'+sortJobs(S.jobs).map(jobCard).join('')+'</div>';
   return h+'</main>';
 }
 function bindJobs(){
@@ -4329,9 +4381,9 @@ function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mi
   let h='<div class="hbar"><div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">My jobs</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">All jobs</button></div>'+densChip('home')+'<button class="btn primary sm" id="newJob">+ New job</button></div>';
   if(!S.jobsLoaded)return h+'<div class="empty">Loading jobs…</div>';
   if(!S.jobs.length)return h+'<div class="empty"><b>No jobs yet</b>Add a job, upload its plan PDF, then invite your foreman from the job\'s ⋯ menu.</div>';
-  if(mode==='mine'){const mine=sortJobs(S.jobs.filter(j=>j.pm&&j.pm===S.myOfficeId));return h+jobSortBar(mine.length)+(mine.length?mine.map(jobCard).join(''):'<div class="empty"><b>No jobs with you as PM</b>Tap All jobs to see everyone\'s.</div>')}
+  if(mode==='mine'){const mine=sortJobs(S.jobs.filter(j=>j.pm&&j.pm===S.myOfficeId));return h+jobSortBar(mine.length)+(mine.length?'<div class="cgrid">'+mine.map(jobCard).join('')+'</div>':'<div class="empty"><b>No jobs with you as PM</b>Tap All jobs to see everyone\'s.</div>')}
   h+=jobSortBar(S.jobs.length);const groups={};sortJobs(S.jobs).forEach(j=>{const k=pmName(j.pm)||'No PM';(groups[k]=groups[k]||[]).push(j)});
-  Object.keys(groups).sort((a,b)=>a==='No PM'?1:b==='No PM'?-1:a.localeCompare(b)).forEach(k=>{h+='<div class="logday"><span>'+esc(k)+'</span><span class="muted">'+groups[k].length+' job'+(groups[k].length===1?'':'s')+'</span></div>'+groups[k].map(jobCard).join('')});
+  Object.keys(groups).sort((a,b)=>a==='No PM'?1:b==='No PM'?-1:a.localeCompare(b)).forEach(k=>{h+='<div class="logday"><span>'+esc(k)+'</span><span class="muted">'+groups[k].length+' job'+(groups[k].length===1?'':'s')+'</span></div><div class="cgrid">'+groups[k].map(jobCard).join('')+'</div>'});
   return h}
 
 /* ===== Bids: tracker fields on each bid (amount, status, result, GCs invited, follow-up log) and the Pipeline page. Office only. ===== */
@@ -4578,7 +4630,7 @@ function bidListHtml(){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'a
   const isC=k=>!q&&bidCollOn(st,bv+':'+k);
   const cnt=arr=>arr.length+' bid'+(arr.length===1?'':'s')+(arr.some(j=>amt(j))?' · '+moneyK(arr.reduce((a,j)=>a+amt(j),0)):'');
   const head=(k,lv,lab,arr,c,pre)=>{keys.push(bv+':'+k);return '<button type="button" class="bsh l'+lv+(k.endsWith(':today')?' tdy':'')+'" data-bcoll="'+esc(bv+':'+k)+'" aria-expanded="'+!c+'"><span class="bchv" aria-hidden="true">›</span>'+(pre||'')+'<span class="bshn">'+esc(lab)+'</span><span class="muted">'+cnt(arr)+'</span></button>'};
-  const cards=(arr,b)=>{arr.forEach(j=>vis.push(j.id));return arr.map(j=>bidCard(j,td,sel,b?nm(j)||'No estimator':'')).join('')};
+  const cards=(arr,b)=>{arr.forEach(j=>vis.push(j.id));return arr.length?'<div class="cgrid bgrid">'+arr.map(j=>bidCard(j,td,sel,b?nm(j)||'No estimator':'')).join('')+'</div>':''};
   let body='';
   secs.forEach(s=>{const c=!one&&isC(s.k);if(one)body+='<div class="bsh l1 solo"><span class="bshn">'+esc(s.label)+'</span><span class="muted">'+cnt(s.items)+'</span></div>';else body+=head(s.k,1,s.label,s.items,c);
     const badge=bv==='all'&&!est&&(s.k==='up'||s.k==='nodate');
@@ -6605,7 +6657,7 @@ function renderLogList(){
   if(!S.logs.length){box.innerHTML='<div class="empty"><b>No daily reports yet</b>Each foreman saves one report per day. Saved reports show up here, newest first.</div>';return}
   const byDay={};S.logs.forEach(l=>{(byDay[l.date]=byDay[l.date]||[]).push(l)});box.classList.toggle('dense',densOn('log'));
   box.innerHTML='<div class="vdrow">'+densChip('log')+'</div>'+Object.keys(byDay).sort().reverse().map(d=>{const ls=byDay[d];const crew=ls.reduce((a,l)=>a+num(l.crew),0);
-    return '<div class="logday"><span>'+fmtDay(d)+'</span><span class="muted">'+crew+' on site</span></div>'+ls.map(l=>{const wf=l.workforce||{};
+    return '<div class="logd"><div class="logday"><span>'+fmtDay(d)+'</span><span class="muted">'+crew+' on site</span></div>'+ls.map(l=>{const wf=l.workforce||{};
       return '<div class="card"><div class="row"><b class="grow">'+esc(logName(l))+'</b><span class="muted small">'+num(l.crew)+' crew'+(l.weather?' · '+esc(l.weather):'')+'</span></div>'+
       logHrsHtml(l)+(Object.keys(wf).length?'<div class="kv"><b>Crew:</b> '+WORKFORCE.filter(w=>num(wf[w])).map(w=>esc(w)+' '+num(wf[w])).join(' · ')+'</div>':'')+
       (l.work?'<div class="kv"><b>Work:</b> '+esc(l.work)+'</div>':'')+((l.problems||l.notes)?'<div class="kv"><b>Problems:</b> '+esc(l.problems||l.notes)+'</div>':'')+
@@ -6617,7 +6669,7 @@ function renderLogList(){
       '<div class="row" style="margin-top:8px;gap:8px;align-items:center"><span class="grow">'+reportStatus(l)+'</span>'+(l.pdf_path?'<button class="btn sm" data-lpdf="'+esc(l.id)+'">PDF</button>':'')+
       ((l.user_id===S.me.id&&canWrite())?'<button class="btn sm" data-ledit="'+esc(l.id)+'">✎ Edit</button>':'')+
       ((l.user_id===S.me.id&&canWrite())||isAdminRole()?'<button class="btn sm" data-ldel="'+esc(l.id)+'" style="color:var(--danger)">Delete</button>':'')+'</div>'+
-      (l.updated_at?'<div class="progress-note">Saved '+esc(fmtWhen(l.updated_at))+' by '+esc(logName(l))+'</div>':'')+'</div>'}).join('')}).join('');
+      (l.updated_at?'<div class="progress-note">Saved '+esc(fmtWhen(l.updated_at))+' by '+esc(logName(l))+'</div>':'')+'</div>'}).join('')+'</div>'}).join('');
   loadLogTc();
   $$('[data-tmo]',box).forEach(b=>b.onclick=()=>{const [lid,tid]=b.dataset.tmo.split('|');const x=tmFind(lid,tid);if(x)tmOpen(x.l,x.t)});
   $$('[data-ledit]',box).forEach(b=>b.onclick=()=>{const l=S.logs.find(x=>x.id===b.dataset.ledit);const f=$('#logForm');if(l&&f&&f._edit)f._edit(l.date)});
