@@ -32,7 +32,7 @@ const S = { tab: 'takeoff', roT: 0 };
 const ctx = {
   Math, Date, String, Number, Set, Object, Array, JSON, RegExp, Error, Promise, S, document: doc, window: { addEventListener() {} }, $, $$,
   setTimeout: (f, ms) => { timers.push({ f, at: now + ms }); return timers.length }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].f = null }, roMsg: () => 'ro',
-  errMsg: e => String(e && e.message || e), tkvPaint() {}, tkRenderBody() {}, tkDirty() {}, tkFlush() {}, TKV: null, tkpPush() {},
+  errMsg: e => String(e && e.message || e), tkvPaint() {}, tkEstDirty() {}, tkRenderBody() {}, tkDirty() {}, tkFlush() {}, TKV: null, tkpPush() {},
 };
 const names = ['esc', 'tkArcClean', 'tkApply', 'tkInv', 'tkOpLabel', 'tkDo', 'tkHistTop', 'tkHistBtns', 'tkHistStep', 'tkUndoNow', 'tkUndoToast',
   'toastBox', 'toast', 'UT_MAX', 'undoToast', 'undoNewest', 'undoFlushAll', 'undoCtx', 'undoMenuBtn', 'tkNew'];
