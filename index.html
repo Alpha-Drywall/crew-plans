@@ -1310,11 +1310,63 @@ async function offlineFetch(input,init){
   if(op.kind==='insert'||op.kind==='upsert'){const rows=op.rows.map(r=>Object.assign({created_at:new Date(op.t).toISOString(),created_by:sub},OFF_DEFAULTS[op.table]||{},r));if(wantsObj)return jsonRes(rows[0],201);if(rep)return jsonRes(rows,201)}
   return jsonRes(null,op.kind==='rpc'?204:(method==='POST'?201:204));
 }
+/* ===== Outbox save problems: what a dropped change was, the HTTP status and the server's reason (no URLs / tokens), kept in localStorage 'acv.failLog' (last 20) ===== */
+const FAIL_LOG_KEY='acv.failLog',FAIL_LOG_MAX=20;
+const FAIL_LBL_ES={'Receipt':'Recibo','Receipt photo':'Foto del recibo','Time card':'Tarjeta de horas','Daily report':'Reporte diario','Daily report PDF':'PDF del reporte diario','Photo':'Foto','Plans/markups':'Planos/marcas','Progress':'Avance','Crew list':'Lista de cuadrilla','Other':'Otro'};
+/* short label of a queued op from its url / method / table / storage path: Receipt, Receipt photo, Time card, Daily report, Plans/markups, Progress, Other ... (+ ' (delete)' for DELETE) */
+function failLabel(op){
+  op=op||{};let path=String(op.url||''),name='',rpc='';
+  try{const u=new URL(path,'https://x.invalid');path=u.pathname;const m=path.match(/\/rest\/v1\/(rpc\/)?([^/?]+)/);if(m){if(m[1])rpc=m[2];else name=m[2]}}catch(e){}
+  rpc=op.rpc||rpc;name=op.table||name;
+  const obj=op.path||(/\/storage\/v1\/object\//.test(path)?decodeURIComponent(path.replace(/^.*\/storage\/v1\/object\/[^/]+\//,'')):'');
+  const row=(op.rows&&op.rows[0])||op.patch||op.args||{};
+  let l='Other';
+  if(op.kind==='file'||obj){l=/^expenses\//.test(obj)?'Receipt photo':/\/reports\//.test(obj)?'Daily report PDF':/\/photos\//.test(obj)?'Photo':'Other'}
+  else if(rpc)l=rpc==='set_area_pct'?'Progress':'Other';
+  else l=({expenses:'Receipt',timecards:'Time card',logs:'Daily report',areas:'Progress',crew_roster:'Crew list',marks:'Plans/markups',pins:'Plans/markups'})[name]||'Other';
+  if(l==='Plans/markups'&&(row.layer==='progress'||(op.filters||[]).some(f=>f[0]==='layer'&&/progress/.test(f[1]))))l='Progress';
+  return l+(String(op.method||'').toUpperCase()==='DELETE'?' (delete)':'');
+}
+function failLabelTr(l){const d=/ \(delete\)$/.test(l),b=d?l.slice(0,-9):l;return vl(l,(FAIL_LBL_ES[b]||b)+(d?' (borrar)':''))}
+/* the server's error text, short and safe to show / keep: message (+ code), no URLs, JWTs, bearer tokens, key=value secrets or long opaque strings; ~120 chars */
+function failReason(text){
+  let s=String(text==null?'':text).trim(),j=null;
+  if(/^[{[]/.test(s)){try{j=JSON.parse(s)}catch(e){}}
+  if(j&&typeof j==='object'){if(Array.isArray(j))j=j[0]||{};const msg=j.message||j.msg||j.error_description||(typeof j.error==='string'?j.error:j.error&&j.error.message)||j.details||j.hint||'';const code=j.code||j.statusCode||j.error_code||'';s=(code&&String(code)!==String(msg)&&!/^\d{3}$/.test(String(code))?code+': ':'')+msg}
+  s=String(s).replace(/<[^>]*>/g,' ')
+    .replace(/\b(?:https?|wss?|ftp):\/\/\S+/gi,'[link]').replace(/\bwww\.\S+/gi,'[link]')
+    .replace(/\bBearer\s+\S+/gi,'Bearer [hidden]').replace(/\beyJ[\w-]*\.[\w-]+(?:\.[\w-]*)?/g,'[hidden]')
+    .replace(/\b((?:access_|refresh_)?token|apikey|api_key|key|secret|password|signature|sig|code_verifier)\s*[=:]\s*["']?[^\s"'&,;]+/gi,'$1=[hidden]')
+    .replace(/[A-Za-z0-9_\-+/=]{32,}/g,'[hidden]')
+    .replace(/\s+/g,' ').trim();
+  return s.length>120?s.slice(0,119).trim()+'…':s;
+}
+/* permission wording only for 401 / 403 or a row-level security / policy / permission message */
+function failIsPerm(f){return f.status===401||f.status===403||/row[- ]level security|\bpolicy\b|permission denied|42501/i.test(f.reason||'')}
+function failItem(f){return failLabelTr(f.label)+' (HTTP '+f.status+(f.reason?': '+f.reason:'')+(f.gaveUp?vl(', after several tries',', tras varios intentos'):'')+')'}
+/* the toast after a flush: '1 change couldn't be saved: Receipt photo (HTTP 403: ...). You may not have permission anymore.' */
+function failToastMsg(fails){
+  const n=fails.length;if(!n)return '';
+  const shown=fails.slice(0,3).map(failItem).join('; '),more=n>3?vl(' and '+(n-3)+' more',' y '+(n-3)+' más'):'';
+  let m=vl(n+' change'+(n>1?'s':'')+" couldn't be saved: ",n+' cambio'+(n>1?'s':'')+' no se pudo guardar: ')+shown+more+'.';
+  const perm=fails.filter(failIsPerm),ref=fails.filter(f=>!f.gaveUp&&!failIsPerm(f));
+  if(perm.length)m+=vl(' You may not have permission anymore.',' Es posible que ya no tengas permiso.');
+  if(ref.length)m+=ref.length>1?vl(' The server refused them.',' El servidor los rechazó.'):vl(' The server refused it.',' El servidor lo rechazó.');
+  if(n>3)m+=vl(' See ☰ → Recent save problems.',' Mira ☰ → Problemas recientes al guardar.');
+  return m;
+}
+function failLogGet(){let a=null;try{a=JSON.parse(lsGet(FAIL_LOG_KEY)||'[]')}catch(e){}return Array.isArray(a)?a.filter(x=>x&&typeof x==='object'):[]}
+function failLogAdd(fails){if(!fails||!fails.length)return;const a=failLogGet().concat(fails.map(f=>({label:String(f.label||'Other').slice(0,40),status:+f.status||0,reason:failReason(f.reason),at:f.at||Date.now()})));lsSet(FAIL_LOG_KEY,JSON.stringify(a.slice(-FAIL_LOG_MAX)))}
+try{window.acvFailLog=failLogGet}catch(e){}
+/* 'Recent save problems' in ☰ → Help (newest first); empty log = nothing shown */
+function failLogHtml(){const a=failLogGet().slice().reverse();if(!a.length)return '';
+  const d=x=>{try{return new Date(x).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return ''}};
+  return '<div id="failLog"><div class="mnote" style="margin:4px 2px 4px;font-weight:700">'+vl('Recent save problems','Problemas recientes al guardar')+'</div><ul class="mnote" style="margin:0 0 6px;padding-left:18px;max-height:160px;overflow:auto">'+a.map(f=>'<li>'+esc(d(f.at))+' · '+esc(failLabelTr(String(f.label||'Other')))+' · HTTP '+esc(String(f.status||'?'))+(f.reason?': '+esc(f.reason):'')+'</li>').join('')+'</ul><button class="btn" data-failclr>'+vl('Clear this list','Borrar esta lista')+'</button></div>'}
 async function flushOutbox(){
   await OFF.ready;
   if(S.asUser||OFF.flushing||!myOps().length||!sb||!S.me||navigator.onLine===false)return;
   if(navigator.locks&&navigator.locks.request&&!OFF.inLock){return navigator.locks.request('acv-flush',{ifAvailable:true},async l=>{if(!l)return;OFF.inLock=true;try{OFF.ops=((await idbAll('outbox'))||[]).sort((x,y)=>x.n-y.n);await flushOutbox()}finally{OFF.inLock=false}}).catch(()=>{})}
-  OFF.flushing=true;netPill();let sent=0,dropped=0,gaveUp=0;
+  OFF.flushing=true;netPill();let sent=0;const fails=[];
   try{
     let tok=null;try{tok=(await sb.auth.getSession()).data.session?.access_token}catch(e){}
     while(true){
@@ -1326,13 +1378,13 @@ async function flushOutbox(){
       if(res.status>=500||res.status===401||res.status===408||res.status===429){
         op.tries=(op.tries||0)+1;
         if(op.tries<8){await idbPut('outbox',op);if(res.status===401){try{await sb.auth.refreshSession()}catch(e){}}break}
-        gaveUp++;
-      }else if(!res.ok&&res.status!==409){let t='';try{t=await res.text()}catch(e){}if(!/Duplicate|already exists|23505/i.test(t))dropped++}
+        let t='';try{t=await res.text()}catch(e){}fails.push({label:failLabel(op),status:res.status,reason:failReason(t),gaveUp:true,at:Date.now()});
+      }else if(!res.ok&&res.status!==409){let t='';try{t=await res.text()}catch(e){}if(!/Duplicate|already exists|23505/i.test(t))fails.push({label:failLabel(op),status:res.status,reason:failReason(t),at:Date.now()})}
       if(!(await idbDel('outbox',op.n))){OFF.db=null;break}
       OFF.ops=OFF.ops.filter(o=>o.n!==op.n);sent++;netPill();
     }
   }finally{OFF.flushing=false;netPill()}
-  if(dropped||gaveUp)toast((dropped+gaveUp)+' change'+(dropped+gaveUp>1?'s':'')+" couldn't be saved"+(gaveUp?' after several tries':'. You may not have permission anymore')+'.');
+  if(fails.length){failLogAdd(fails);toast(failToastMsg(fails));const tt=$('#toast');if(tt){clearTimeout(toastT);toastT=setTimeout(()=>tt.style.display='none',10000)}}
   else if(sent&&!myOps().length&&OFF.hadOffline){OFF.hadOffline=false;toast('All changes synced.')}
   if(sent){if(S.job)reloadJob();if(V)loadSheetData();if(S.view==='exp')expLoad()}
 }
@@ -3900,7 +3952,7 @@ function bindJobs(){
       (S.isAdmin?H(vl('Admin tools','Herramientas de administración'))+'<button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><div class="mnote">One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.</div><button class="btn" data-users>Office users</button>':'')+
       (S.realAdmin?H(vl('View as','Ver como'))+(S.isAdmin?'<button class="btn" data-vam>'+vl('View as…','Ver como…')+'</button>':'<button class="btn primary" data-vas="office">'+vl('Switch back to office view','Volver a la vista de oficina')+'</button>'):'')+
       H(vl('Display & app','Pantalla y app'))+appInstTop()+'<button class="btn" data-disp>Display: text size &amp; high contrast</button>'+appBtns()+
-      H(vl('Help','Ayuda'))+'<button class="btn" data-tips>'+(es?'Consejos e idioma':'Tips & language')+'</button><button class="btn" data-intro>▶ Play intro</button><button class="btn" data-x>Close</button></div>');
+      H(vl('Help','Ayuda'))+'<button class="btn" data-tips>'+(es?'Consejos e idioma':'Tips & language')+'</button><button class="btn" data-intro>▶ Play intro</button>'+failLogHtml()+'<button class="btn" data-x>Close</button></div>');
     $('[data-x]',m).onclick=()=>m.close();
     const o=$('[data-out]',m);if(o)o.onclick=async()=>{if(!await okToSignOut())return;await sb.auth.signOut();await clearDeviceCache();lsSet('crewplans.lastJob',null);location.href=location.pathname+'?office'};
     $('[data-intro]',m).onclick=()=>{primeAudio();m.close();playSplash(true)};
@@ -3908,6 +3960,7 @@ function bindJobs(){
     const ex=$('[data-exp]',m);if(ex)ex.onclick=()=>{m.close();openExp()};
     appBind(m);
     $('[data-tips]',m).onclick=()=>{m.close();tipsMenu()};
+    const fc=$('[data-failclr]',m);if(fc)fc.onclick=()=>{lsSet(FAIL_LOG_KEY,null);const b=$('#failLog',m);if(b)b.remove()};
     $$('[data-vas]',m).forEach(va=>va.onclick=()=>{m.close();setViewAs(va.dataset.vas)});
     const vam=$('[data-vam]',m);if(vam)vam.onclick=()=>{m.close();viewAsMenu()};
     const ou=$('[data-users]',m);if(ou)ou.onclick=()=>{m.close();officeUsers()};
