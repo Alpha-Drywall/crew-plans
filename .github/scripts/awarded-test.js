@@ -15,7 +15,7 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['num', 'money', 'dayDiff', 'BID_ST', 'BID_NOWORD_DAYS', 'bidNoWord', 'bidStat', 'bidGcs', 'claudeColErr', 'creditNote', 'creditLines', 'creditWho', 'awardAmt', 'awardedRows', 'awKey', 'awardedView', 'awLocal', 'awLocalGet', 'creditSave', 'creditSet', 'bidPlainNotes', 'awardedRows0', 'awardedAll', 'linkNote', 'bidLink', 'dupJobNo', 'DUP_FILL', 'DUP_DIST', 'dupToks', 'dupGcSame', 'dupAmtSame', 'dupPair', 'awLinkLocal', 'trkKey', 'gcKey', 'linkSave', 'linkBidSet', 'unlinkBidSet', 'dupReport', 'dupRef', 'bidDeletedInfo', 'bidDeleted'];
+const names = ['num', 'money', 'dayDiff', 'BID_ST', 'BID_NOWORD_DAYS', 'bidNoWord', 'bidStat', 'bidGcs', 'claudeColErr', 'creditNote', 'creditLines', 'creditWho', 'awardAmt', 'awardedRows', 'awKey', 'awardedView', 'awLocal', 'awLocalGet', 'creditSave', 'creditSet', 'bidPlainNotes', 'awardedRows0', 'pipeRepaint', 'awardedAll', 'linkNote', 'bidLink', 'dupJobNo', 'DUP_FILL', 'DUP_DIST', 'dupToks', 'dupGcSame', 'dupAmtSame', 'dupPair', 'awLinkLocal', 'trkKey', 'gcKey', 'linkSave', 'linkBidSet', 'unlinkBidSet', 'dupReport', 'dupRef', 'bidDeletedInfo', 'bidDeleted'];
 const store = {}, toasts = [];
 const OFFICE = [{ id: 'o1', name: 'Ken' }, { id: 'o2', name: 'Rob' }, { id: 'o3', name: 'Josh' }, { id: 'o4', name: 'Tony' }];
 let DB = {}, dbErr = null, rendered = 0;
@@ -109,13 +109,16 @@ const rowsOf = () => T.awardedRows(Object.values(DB), TD, OFFICE, T.awLocalGet);
     assert.strictEqual(E.Tony.amt, 30000); assert.strictEqual(E.Tony.n, 2); assert.strictEqual(E.Tony.miss, 1);
     assert.deepStrictEqual(y.est.map(e => e.name), ['Ken', 'Josh', 'Tony', 'Rob']);
   });
-  await t('scoreboard rows are the same in both periods (the card does not change height)', () => {
+  await t('scoreboard lists only estimators with jobs in the selected period (no "0 jobs $0" rows); All time lists everyone with any job', () => {
     DB = fixture();
     const rows = rowsOf();
-    const a = T.awardedView(rows, 2026, '').est.map(e => e.name).sort(), b = T.awardedView(rows, null, '').est.map(e => e.name).sort();
-    assert.deepStrictEqual(a, b);
+    const y26 = T.awardedView(rows, 2026, '').est, all = T.awardedView(rows, null, '').est;
+    assert(y26.every(e => e.n > 0) && all.every(e => e.n > 0));
+    assert.deepStrictEqual(y26.map(e => e.name).sort(), ['Josh', 'Ken', 'Rob', 'Tony']);
+    assert.deepStrictEqual(all.map(e => e.name).sort(), ['Josh', 'Ken', 'Rob', 'Tony']);
     const e2025 = T.awardedView(rows, 2025, '');
-    assert.strictEqual(e2025.n, 1); assert.deepStrictEqual(e2025.est.map(e => e.name).sort(), a);
+    assert.strictEqual(e2025.n, 1); assert.deepStrictEqual(e2025.est.map(e => e.name), ['Rob']);
+    assert.deepStrictEqual(T.awardedView(rows, 2019, '').est, []);
   });
   await t('estimator filter: only that estimator\'s jobs (shared job shows for both), case-insensitive', () => {
     DB = fixture();
@@ -168,10 +171,10 @@ const rowsOf = () => T.awardedRows(Object.values(DB), TD, OFFICE, T.awLocalGet);
     const r3 = await T.creditSet('b', null); assert.strictEqual(r3.default, true); assert.strictEqual(DB.b.bid_notes.filter(x => x.kind === 'credit').length, 0);
     assert.strictEqual(DB.b.bid_notes.length, 1, 'other notes kept');
   });
-  await t('Summary markup: Awarded card, scoreboard, period toggle, Credit editor, helpers, tips EN+ES', () => {
+  await t('Summary markup: hero Awarded card, scoreboard, one Year menu, Credit editor, helpers, tips EN+ES', () => {
     assert(html.includes('id="awCard"') && html.includes('id="awBoard"') && html.includes('id="awOpen"'));
-    assert(/h\+=awardedHtml\(\);\s*\n\s*if\(!T\.n\)/.test(src), 'awarded cards show even with no bids this year');
-    assert(html.includes('data-awp') && html.includes('This year') && html.includes('All time'));
+    assert(/h\+=heroHtml\(T\);[\s\S]*if\(!T\.n&&!T\.awN\)/.test(src), 'the hero card (Won + scoreboard) shows even with no bids this year');
+    assert(html.includes('id="pipeYear"') && html.includes('<option value="all"') && !html.includes('data-awp') && !html.includes('awSeg'), 'one Year menu with All time; the separate Awarded toggles are gone');
     assert(html.includes('amount missing') && html.includes('data-awc') && html.includes('Save credit'));
     assert(/window\.alphaBids=\{[\s\S]*setCredit:creditSet/.test(src));
     const TIPS = vm.runInNewContext('(' + src.match(/const TIPS=(\{[\s\S]*?\n\});/)[1] + ')', {});

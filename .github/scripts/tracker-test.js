@@ -13,9 +13,9 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['num', 'BID_ST', 'bidStLabel', 'isoD', 'dayDiff', 'MON3', 'BID_NOWORD_DAYS', 'bidNoWord', 'bidLost', 'bidRes', 'bidStat', 'bidFilt', 'bidReview', 'bidInRev', 'bidPlainNotes', 'bidGcs', 'pipeIn', 'bidYear',
+const names = ['num', 'BID_ST', 'bidStLabel', 'isoD', 'dayDiff', 'MON3', 'BID_NOWORD_DAYS', 'bidNoWord', 'bidLost', 'bidRes', 'bidStat', 'bidFilt', 'bidReview', 'bidInRev', 'bidPlainNotes', 'bidGcs', 'pipeIn', 'bidDay', 'bidYear',
   'TRK_TABS', 'trkMon', 'trkText', 'trkDate', 'trkAmt', 'trkStatus', 'trkKey', 'gcKey', 'trkEst', 'TRK_FU', 'TRK_RES', 'TRK_CTX', 'trkSplit',
-  'trkParseSheet', 'trkParseBook', 'trkRow', 'trkPatch', 'trkNameNorm', 'trkNameMatch', 'trkPlan', 'pipeCalc', 'bidDeletedInfo', 'bidDeleted', 'creditLines', 'creditWho', 'awardAmt', 'awardedRows0', 'awardedAll', 'bidLink', 'dupJobNo', 'DUP_FILL', 'DUP_DIST', 'dupToks', 'dupGcSame', 'dupAmtSame', 'dupPair', 'niceMax', 'TRK_AW', 'trkGcText', 'trkExportTabs'];
+  'trkParseSheet', 'trkParseBook', 'trkRow', 'trkPatch', 'trkNameNorm', 'trkNameMatch', 'trkPlan', 'awKey', 'awardedView', 'pipeCalc', 'bidDeletedInfo', 'bidDeleted', 'creditLines', 'creditWho', 'awardAmt', 'awardedRows0', 'awardedAll', 'bidLink', 'dupJobNo', 'DUP_FILL', 'DUP_DIST', 'dupToks', 'dupGcSame', 'dupAmtSame', 'dupPair', 'niceMax', 'TRK_AW', 'trkGcText', 'trkExportTabs'];
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { Math, Date, String, Number, Set, Object, Array, JSON, RegExp });
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -181,7 +181,7 @@ t('pipeline: counts, $ bid, win rate = won / (won + lost), $ won, by month and e
   assert.strictEqual(P.rate, 1 / 3);
   assert.strictEqual(P.wonAmt, 200000);
   assert.strictEqual(P.avg, 95000);
-  assert.deepStrictEqual(plain(P.months[2]), { n: 2, total: 150000, by: { Ken: 150000 } });
+  assert.deepStrictEqual(plain(P.months[2]), { n: 2, total: 150000, by: { Ken: 150000 }, lost: 2, wait: 0, awN: 0, awAmt: 0 });  // months also carry lost / waiting (bid month) and won (award month) for the YTD tally
   assert.deepStrictEqual(plain(P.names), ['Josh', 'Ken', 'Rob']);
   assert.deepStrictEqual(plain(P.estList.map(e => [e.name, e.n, e.won, e.lost, e.rate])), [['Josh', 1, 0, 0, null], ['Ken', 2, 0, 2, 0], ['Rob', 1, 1, 0, 1]]);
   assert.deepStrictEqual(plain(P.gcList[0]), { name: 'Big D', n: 3, amt: 350000, won: 1, lost: 2, rate: 1 / 3 });
