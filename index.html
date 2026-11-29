@@ -763,6 +763,62 @@ body:has(#fvPill) .mcard{padding-bottom:72px}#tmLog{scroll-margin-top:140px}
 .lkjobs .chip i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.lkjobs .chip span{font-weight:500;font-size:13px}
 .lksel{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff;font-size:15px;margin-top:10px}
 .lkwarn summary{cursor:pointer;font-size:14px}.lkwh{font-weight:700;margin:8px 0 2px}
+/* lookahead header: title + week arrows, By person / By job, tools. TV mode button from iPad width up (phones unchanged). */
+.lkhd{padding:12px}.lkh1{flex-wrap:wrap;gap:8px}.lkhd .lkmode{margin:10px 0 8px}
+.lktvb{display:none}.lktvbar{display:none}
+/* lookahead, iPad (700–1099): a little more room and type */
+@media (min-width:700px){
+ .lktvb{display:inline-flex}
+ .lkt{font-size:14px;width:100%;table-layout:fixed;min-width:calc(136px + var(--lkd,10)*52px)}
+ .lkt thead th.lkn{width:136px}
+ .lkt th,.lkt td{height:40px;min-width:0}
+ .lkt thead th{font-size:12.5px}
+ .lkt .lkn{min-width:0;max-width:none}
+ .lkc b{display:block;margin:0 3px;font-size:12px;min-width:0;max-width:none;padding:4px 2px}
+ .lkc.dbl b{margin:1px 3px;padding:1px 2px;font-size:11px}
+}
+/* lookahead, computer / TV (1100+): the whole window wide, one header row, equal day columns, pills fill the day */
+@media (min-width:1100px){
+ main.lkm{max-width:none;padding-left:24px;padding-right:24px}
+ .lkhd{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 14px}
+ .lkhd .lkh1{display:contents}
+ .lkhd .lkttl{flex:0 1 auto;order:0;margin-right:8px}
+ .lkhd .lknav{order:1}
+ .lkhd .lkmode{order:2;margin:0}
+ .lkhd .lktools{order:3;flex:0 1 auto;margin-left:auto;justify-content:flex-end}
+ .lkt{width:100%;table-layout:fixed;font-size:15px}
+ .lkt th,.lkt td{height:44px;min-width:0}
+ .lkt thead th{font-size:13.5px;padding:6px 2px}
+ .lkt thead th.lkn{width:210px}
+ .lkt .lkn{max-width:none;font-size:15px}
+ .lkt tr.lkg td{font-size:13px;height:28px}
+ .lkt tfoot td{font-size:13px;height:32px}
+ .lkc b{display:block;margin:0 5px;min-width:0;max-width:none;padding:6px 4px;font-size:13.5px;border-radius:7px}
+ .lkc.dbl b{margin:2px 5px;padding:2px 4px;font-size:12px}
+ .lkc i{font-size:11.5px}
+}
+/* TV mode: app headers, tools and notes hide; a slim bar stays; rows sized by lookTvFitNow() (--lkrh / --lkfs / --lkps) to fill the screen */
+html.lktv,html.lktv body{background:#fff}
+html.lktv #app>.top,html.lktv #app>.hhead,html.lktv .lkhd,html.lktv .lkwarn,html.lktv .lknote,html.lktv .lkbar,html.lktv #lkAddJob,html.lktv .lkx{display:none!important}
+html.lktv main.lkm{max-width:none;padding:8px 12px 6px}
+.lkm.tv .lktvbar{display:flex;align-items:center;gap:14px;padding:4px 4px 10px;font-size:clamp(16px,1.5vw,30px)}
+.lkm.tv .lktvbar b{font-size:1.15em}.lkm.tv .lktvbar .grow span{color:var(--muted);margin-left:8px}
+.lkm.tv .lktvbar .lkmode{margin:0}.lkm.tv .lktvat{color:var(--muted);font-size:.8em;white-space:nowrap}
+.lkm.tv .lktvbar .btn{min-height:44px;font-size:max(15px,.75em)}
+.lkm.tv .lkgrid{border-radius:10px}
+.lkm.tv .lkt{width:100%;table-layout:fixed;font-size:var(--lkfs,18px)}
+.lkm.tv .lkt th,.lkm.tv .lkt td{height:var(--lkrh,48px);min-width:0;padding:1px 2px}
+.lkm.tv .lkt thead th{font-size:calc(var(--lkfs,18px)*.85);line-height:1.1;height:calc(var(--lkrh,48px)*1.2);color:var(--ink)}
+.lkm.tv .lkt thead th.lkn{width:clamp(150px,17vw,360px)}
+.lkm.tv .lkt .lkn{max-width:none;padding:0 10px;font-size:inherit}.lkm.tv .lkt .lkjn{font-size:calc(var(--lkfs,18px)*.8)}
+.lkm.tv .lkt .lkn.fm::after{font-size:.65em}
+.lkm.tv .lkt tr.lkg td{font-size:calc(var(--lkfs,18px)*.7);height:calc(var(--lkrh,48px)*.6)}
+.lkm.tv .lkt tfoot td{font-size:calc(var(--lkfs,18px)*.75);height:calc(var(--lkrh,48px)*.8)}
+.lkm.tv .lkc{cursor:default}
+.lkm.tv .lkc b{display:block;margin:0 4px;min-width:0;max-width:none;padding:.22em 2px;font-size:var(--lkps,16px);border-radius:.35em;line-height:1.15}
+.lkm.tv .lkc.dbl b{font-size:calc(var(--lkps,16px)*.72);margin:1px 4px;padding:1px 2px}
+.lkm.tv .lkc i{font-size:calc(var(--lkps,16px)*.62)}
+.lkm.tv .lkjw{min-height:0;padding-left:10px}
 /* takeoff */
 .tkv{position:fixed;inset:0;z-index:50;background:#cfd4da;display:flex;flex-direction:column}
 .tkv .vbar button:disabled{opacity:.35}
@@ -2142,6 +2198,7 @@ function render(){
   if(S.view==='tc'){if(!TC.force&&tcTyping())return;TC.force=false;app.dataset.job='';app.innerHTML=renderTc();bindTc();homeMount();return}
   if(S.view==='dash'){app.dataset.job='';app.innerHTML=renderDash();bindDash();homeMount();return}
   if(S.view==='exp'){if(!EXP.force&&$('#expView'))return;EXP.force=false;app.dataset.job='';app.innerHTML=renderExp();bindExp();homeMount();return}
+  if(LK.tv&&S.view!=='look')lookTvOff(true);
   if(S.view==='look'){app.dataset.job='';app.innerHTML=renderLook();bindLook();homeMount();return}
   if(S.view!=='job'||!S.job){if(homeTabs()&&S.jobsLoaded&&!S.homeBoot){S.homeBoot=1;const hs=homeSec();if(hs==='tc'||hs==='look'||hs==='dash'||hs==='exp'){homeGo(hs);return}}app.dataset.job='';app.innerHTML=renderJobs();bindJobs();homeMount();return}
   const j=S.job;
@@ -3487,7 +3544,7 @@ function bindTc(){
 /* ===== crew lookahead (office only): who is planned on which job for the next two weeks =====
    Plans live per job in job_budget.labor.lookahead = {date:[worker names]}. Every labor write in the app copies the whole labor object
    (Object.assign({},L0,…)) and the lookahead save re-reads labor first, so the key survives wage/hrs/budget/billing saves and the SharePoint sync. */
-const LK={start:'',mode:'people',plans:{},loaded:false,loading:false,roster:[],cards:[],fms:[],sel:[],multi:false,sat:false,sx:0,q:null,M:null,addJobs:[]};
+const LK={tv:false,at:0,start:'',mode:'people',plans:{},loaded:false,loading:false,roster:[],cards:[],fms:[],sel:[],multi:false,sat:false,sx:0,q:null,M:null,addJobs:[]};
 const LK_COLORS=['#1f6feb','#d97706','#16a34a','#9333ea','#dc2626','#0891b2','#a16207','#db2777','#4f46e5','#059669','#ea580c','#475569'];
 const lookCan=()=>!!(S.isAdmin&&S.realAdmin&&!S.asUser&&!S.viewAs);
 const lookDow=iso=>new Date(iso+'T12:00:00Z').getUTCDay();
@@ -3570,13 +3627,13 @@ const lookFull=j=>j?((tcJobNo(j.name)?tcJobNo(j.name)+' ':'')+(tcJobShort(j.name
 const lkJob=id=>(S.jobs||[]).find(j=>j.id===id);
 function lookClean(la){const o={};if(!la||typeof la!=='object'||Array.isArray(la))return o;Object.keys(la).forEach(d=>{if(/^\d{4}-\d\d-\d\d$/.test(d)&&Array.isArray(la[d])){const a=la[d].filter(n=>typeof n==='string'&&n.trim());if(a.length)o[d]=a}});return o}
 function openLook(){if(!lookCan())return;S.view='look';LK.start=LK.start||lookMonday(tcToday());LK.sel=[];LK.multi=false;window.scrollTo(0,0);loadLook()}
-function closeLook(){S.view='jobs';LK.sel=[];LK.multi=false;render()}
+function closeLook(){lookTvOff(true);S.view='jobs';LK.sel=[];LK.multi=false;render()}
 async function loadLook(){LK.loading=true;if(S.view==='look')render();
   try{const since=tcPeriodOf(isoAddD(LK.start,-35));
     const [bud,ro,cards,fms]=await Promise.all([q(sb.from('job_budget').select('job_id,lookahead:labor->lookahead')),q(sb.from('crew_roster').select('name').eq('active',true).order('name')).catch(()=>[]),
       q(sb.from('timecards').select('owner,foreman,period_start,workers').gte('period_start',since)).catch(()=>[]),q(sb.rpc('foreman_accounts')).catch(()=>[])]);
     const ids=new Set((S.jobs||[]).map(j=>j.id));const P={};(bud||[]).forEach(r=>{const la=lookClean(r.lookahead);if(ids.has(r.job_id)&&Object.keys(la).length)P[r.job_id]=la});
-    LK.plans=P;LK.roster=crewOnly(ro);LK.cards=cards||[];LK.fms=fms||[];LK.loaded=true}catch(e){toast(errMsg(e))}
+    LK.plans=P;LK.roster=crewOnly(ro);LK.cards=cards||[];LK.fms=fms||[];LK.loaded=true;LK.at=Date.now()}catch(e){toast(errMsg(e))}
   LK.loading=false;if(S.view==='look')render()}
 /** Save: show the change now, then per changed job re-read labor and write back only the changed dates into labor.lookahead (other labor keys and other dates stay). Saves run one after another. */
 function lookSave(next,msg){const prev=LK.plans;LK.plans=next;LK.sel=[];render();LK.q=(LK.q||Promise.resolve()).then(()=>lookWrite(prev,next,msg));return LK.q}
@@ -3605,18 +3662,19 @@ function lookModel(){const td=tcToday(),jobs=S.jobs||[];const by=lookByPerson(LK
   const num0=j=>+(tcJobNo(j.name)||1e9);const sid=lookShownIds(jobs,LK.plans,days,td,active,LK.addJobs,hid),shown=jobs.filter(j=>sid.includes(j.id)).sort((a,b)=>num0(a)-num0(b)||String(a.name).localeCompare(String(b.name)));
   const col={},short=Object.assign({other:'oth'},lookNames(S.jobs||[]));jobs.forEach(j=>{if(!short[j.id])short[j.id]=lookAuto(j.name)});const full={};jobs.forEach(j=>full[j.id]=lookFull(j));shown.forEach((j,i)=>col[j.id]=LK_COLORS[i%LK_COLORS.length]);jobs.forEach(j=>{if(!col[j.id])col[j.id]='#475569'});
   return LK.M={td,days,by,groups,people,act,active,W,miss,shown,col,short,full}}
-function renderLook(){let h='<div class="top"><button id="lkBack" aria-label="Back">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1></div><main class="lkm'+(LK.multi?' multi':'')+'">';
+function renderLook(){let h='<div class="top"><button id="lkBack" aria-label="Back">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1></div><main class="lkm'+(LK.multi?' multi':'')+(LK.tv?' tv':'')+'">';
   if(!lookCan())return h+'<div class="empty"><b>Office only</b>The crew lookahead is for the office login.</div></main>';
   if(!LK.loaded)return h+'<div class="empty">Loading crew lookahead…</div></main>';
   const M=lookModel(),d0=M.days[0],d1=M.days[M.days.length-1];
-  h+='<div class="card" style="padding:12px"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="grow"><b style="font-size:18px">🗓 Crew lookahead</b><div class="muted small">'+esc(tcFmt(d0,{month:'short',day:'numeric'})+' – '+tcFmt(d1,{month:'short',day:'numeric'}))+(LK.loading?' · loading…':'')+'</div></div>'+
-    '<div class="row" style="gap:6px"><button class="btn sm" id="lkPrev" aria-label="Earlier week">‹</button><button class="btn sm" id="lkNow">This week</button><button class="btn sm" id="lkNext" aria-label="Later week">›</button></div></div>'+
-    '<div class="chips" style="margin:10px 0 8px"><button class="chip'+(LK.mode==='people'?' on':'')+'" data-lkm="people">By person</button><button class="chip'+(LK.mode==='jobs'?' on':'')+'" data-lkm="jobs">By job</button></div>'+
+  const rng=esc(tcFmt(d0,{month:'short',day:'numeric'})+' – '+tcFmt(d1,{month:'short',day:'numeric'})),modes='<div class="chips lkmode"><button class="chip'+(LK.mode==='people'?' on':'')+'" data-lkm="people">By person</button><button class="chip'+(LK.mode==='jobs'?' on':'')+'" data-lkm="jobs">By job</button></div>';
+  if(LK.tv)h+='<div class="lktvbar"><div class="grow"><b>🗓 Crew lookahead</b> <span>'+rng+'</span></div>'+modes+'<span class="lktvat">'+(LK.loading?'Loading…':LK.at?'Updated '+esc(new Date(LK.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})):'')+'</span><button class="btn" id="lkTvX">✕ Exit TV</button></div>';
+  h+='<div class="card lkhd"><div class="row lkh1"><div class="grow lkttl"><b style="font-size:18px">🗓 Crew lookahead</b><div class="muted small">'+rng+(LK.loading?' · loading…':'')+'</div></div>'+
+    '<div class="row lknav" style="gap:6px"><button class="btn sm" id="lkPrev" aria-label="Earlier week">‹</button><button class="btn sm" id="lkNow">This week</button><button class="btn sm" id="lkNext" aria-label="Later week">›</button></div></div>'+modes+
     '<div class="row lktools" style="flex-wrap:wrap;gap:6px">'+(LK.mode==='people'?'<button class="btn sm'+(LK.multi?' primary':'')+'" id="lkMulti">'+(LK.multi?'✓ Selecting':'Select several')+'</button>':'')+
-    '<button class="btn sm" id="lkCopy">Copy last week</button><button class="btn sm" id="lkSame">Same as time card</button><button class="btn sm" id="lkSat">'+(LK.sat?'Hide':'Show')+' Saturdays</button></div></div>';
+    '<button class="btn sm" id="lkCopy">Copy last week</button><button class="btn sm" id="lkSame">Same as time card</button><button class="btn sm" id="lkSat">'+(LK.sat?'Hide':'Show')+' Saturdays</button><button class="btn sm lktvb" id="lkTv" title="Big board for a TV or wall screen: full screen, large type, refreshes every 5 minutes">📺 TV mode</button></div></div>';
   h+=lookWarnCard(M);
   h+=LK.mode==='jobs'?lookJobGrid(M):lookPeopleGrid(M);
-  h+='<p class="muted small" style="margin:8px 2px">'+(LK.mode==='jobs'?'Numbers = people planned. Tap a day to pick who’s on that job. Amber 0 = active job with nobody planned. ✕ (or swipe a job name left) takes a job off the board.':'Tap a cell to plan. '+(LK.multi?'Tap or drag cells to select, then Assign.':'Drag with a mouse, or tap Select several, to plan many at once.')+' Past days: ✓ time card matches · ≠ worked a different job · no hrs = nothing on the time card · grey # = worked but wasn’t planned.')+'</p>';
+  h+='<p class="muted small lknote" style="margin:8px 2px">'+(LK.mode==='jobs'?'Numbers = people planned. Tap a day to pick who’s on that job. Amber 0 = active job with nobody planned. ✕ (or swipe a job name left) takes a job off the board.':'Tap a cell to plan. '+(LK.multi?'Tap or drag cells to select, then Assign.':'Drag with a mouse, or tap Select several, to plan many at once.')+' Past days: ✓ time card matches · ≠ worked a different job · no hrs = nothing on the time card · grey # = worked but wasn’t planned.')+'</p>';
   if(LK.multi&&LK.mode==='people')h+='<div class="lkbar"><span class="grow">'+LK.sel.length+' selected</span><button class="btn sm" id="lkSelClr">Clear</button><button class="btn sm primary" id="lkSelGo"'+(LK.sel.length?'':' disabled')+'>Assign…</button></div>';
   return h+'</main>'}
 /** Board days as short ranges: 11/30–12/2, 12/4 (consecutive board days join up). */
@@ -3632,7 +3690,7 @@ function lookWarnCard(M){const W=M.W,nm=j=>{const x=lkJob(j);if(!x)return '?';co
   return '<details class="card lkwarn"'+(LK.wOpen?' open':'')+'><summary><b>⚠</b> '+parts.join(' · ')+'</summary><div class="small" style="margin-top:6px">'+b+'</div></details>'}
 function lookHead(M){return M.days.map((d,i)=>'<th class="'+(i&&lookDow(d)===1?'wk':'')+(d===M.td?' td':'')+(lookDow(d)===6?' sat':'')+'">'+esc(tcFmt(d,{weekday:'short'}))+'<br><span>'+esc(tcFmt(d))+'</span></th>').join('')}
 function lookPeopleGrid(M){if(!M.people.length)return '<div class="empty"><b>No crew yet</b>Add people to the crew list (⏱ Time cards → Crew list & rates).</div>';
-  let h='<div class="lkgrid" id="lkGrid"><table class="lkt"><thead><tr><th class="lkn">Crew</th>'+lookHead(M)+'</tr></thead><tbody>';let r=0;
+  let h='<div class="lkgrid" id="lkGrid"><table class="lkt" style="--lkd:'+M.days.length+'"><thead><tr><th class="lkn">Crew</th>'+lookHead(M)+'</tr></thead><tbody>';let r=0;
   M.groups.forEach(g=>{h+='<tr class="lkg"><td colspan="'+(M.days.length+1)+'"><span>'+esc(g.fm?g.fm+'’s crew':'Not on a recent time card')+'</span></td></tr>';
     g.names.forEach(n=>{const k=tcKey(n),b=(M.by[k]||{d:{}}).d;h+='<tr><td class="lkn'+(g.fm&&k===tcKey(g.fm)?' fm':'')+'" title="'+esc(n)+'">'+esc(n)+'</td>'+M.days.map((d,c)=>lookCell(M,n,k,b[d]||[],d,r,c)).join('')+'</tr>';r++})});
   const cnt=d=>M.people.filter(n=>((M.by[tcKey(n)]||{d:{}}).d[d]||[]).length).length;
@@ -3647,7 +3705,7 @@ function lookCell(M,n,k,js,d,r,c){const past=d<M.td,w=lookDow(d);let cls='lkc'+(
   return '<td class="'+cls+'" data-c="'+r+','+c+'" data-n="'+esc(n)+'" data-d="'+d+'">'+x+'</td>'}
 function lookJobGrid(M){const opts=sortJobs((S.jobs||[]).filter(j=>!M.shown.includes(j)));
   let h='';if(!M.shown.length)h+='<div class="empty"><b>No jobs planned yet</b>Pick a job below, or plan people in By person.</div>';
-  else{h+='<div class="lkgrid" id="lkGrid"><table class="lkt"><thead><tr><th class="lkn">Job</th>'+lookHead(M)+'</tr></thead><tbody>';
+  else{h+='<div class="lkgrid" id="lkGrid"><table class="lkt" style="--lkd:'+M.days.length+'"><thead><tr><th class="lkn">Job</th>'+lookHead(M)+'</tr></thead><tbody>';
     M.shown.forEach(j=>{const p=LK.plans[j.id]||{};h+='<tr><td class="lkn lkjn" data-rmj="'+esc(j.id)+'" title="'+esc(j.name)+'"><div class="lkjw"><span class="lkjl"><i class="lkdot" style="background:'+M.col[j.id]+'"></i>'+'<b>'+esc(lookShort(j))+'</b> <span class="muted">'+esc(tcJobNo(j.name)||'')+'</span></span><button type="button" class="lkx" data-rmx="'+esc(j.id)+'" aria-label="Remove '+esc(lookFull(j))+' from the lookahead" title="Remove from the lookahead">✕</button></div></td>'+
       M.days.map((d,i)=>{const c=(p[d]||[]).length,zero=!c&&d>=M.td&&M.active.has(j.id)&&lookDow(d)<6;return '<td class="lkc lkj'+(i&&lookDow(d)===1?' wk':'')+(d===M.td?' td':'')+(d<M.td?' past':'')+(zero?' zero':'')+'" data-j="'+esc(j.id)+'" data-d="'+d+'">'+(c?'<b style="background:'+M.col[j.id]+'">'+c+'</b>':(zero?'0':''))+'</td>'}).join('')+'</tr>'});
     h+='</tbody></table></div>'}
@@ -3692,11 +3750,35 @@ function lookSwipe(td){const w=$('.lkjw',td);let st=null;
     if(st&&st.on){st.dx=Math.min(0,Math.max(-110,dx));w.style.transform='translateX('+st.dx+'px)';td.classList.toggle('swgo',st.dx<-70)}};
   const end=e=>{if(!st)return;const go=st.on&&st.dx<-70&&e.type==='pointerup';st=null;w.style.transform='';td.classList.remove('swp','swgo');if(go)lookRemoveJob(td.dataset.rmj)};
   td.onpointerup=td.onpointercancel=end}
-function bindLook(){$('#lkBack').onclick=closeLook;if(!$('#lkPrev'))return;
+/* ===== TV mode (office): the board on a TV or wall screen in the trailer. Full screen through the Fullscreen API where the browser allows it;
+   either way the app's headers, tools and notes hide and a slim bar with Exit stays. Large type, sized so every row fits the screen height.
+   View only (taps don't plan). Refreshes with the board's own loader (loadLook, the same reads as This week) every 5 minutes while showing. ===== */
+const LK_TV_MS=5*60*1000;
+/** Row height and type sizes so `rows` table rows fit `avail` px of screen height: rows 34–96 px, type about 40% of the row. */
+function lookTvFit(avail,rows){const h=Math.max(34,Math.min(96,Math.floor(avail/Math.max(1,rows))));return {row:h,font:Math.max(14,Math.min(34,Math.round(h*.4))),pill:Math.max(13,Math.min(32,Math.round(h*.36)))}}
+/** Refresh now? Only in TV mode on the board, with the page showing, not already loading and no dialog open. */
+const lookTvRefreshOk=(tv,view,vis,loading,dlg)=>!!tv&&view==='look'&&vis==='visible'&&!loading&&!dlg;
+function lookTvClass(){document.documentElement.classList.toggle('lktv',S.view==='look'&&!!LK.tv)}
+/** Table rows weighted by their TV height: header 1.2, crew group labels .6, Planned total .8, people / jobs 1. */
+function lookTvRows(t){if(!t)return 1;let n=0;[...t.rows].forEach(r=>{n+=r.parentNode&&r.parentNode.tagName==='THEAD'?1.2:r.parentNode&&r.parentNode.tagName==='TFOOT'?.8:r.classList.contains('lkg')?.6:1});return n||1}
+function lookTvFitNow(){const g=$('#lkGrid');if(!g||!LK.tv)return;const t=g.querySelector('table');const rows=lookTvRows(t);
+  const top=g.getBoundingClientRect().top+(window.scrollY||0);const f=lookTvFit(innerHeight-top-14-(t?t.rows.length:0),rows);
+  g.style.setProperty('--lkrh',f.row+'px');g.style.setProperty('--lkfs',f.font+'px');g.style.setProperty('--lkps',f.pill+'px')}
+function lookTvOn(){if(!lookCan())return;LK.tv=true;LK.multi=false;LK.sel=[];vpopClose();LK.tvFs=false;if(fsCan()&&!fsOn()){LK.tvFs=true;fsEnter()}
+  clearInterval(LK.tvT);LK.tvT=setInterval(lookTvTick,LK_TV_MS);window.scrollTo(0,0);render()}
+/** Leave TV mode: back to the normal board (full screen ends too if TV mode started it). quiet = no re-render (leaving the board). */
+function lookTvOff(quiet){if(!LK.tv&&!LK.tvT)return;LK.tv=false;clearInterval(LK.tvT);LK.tvT=null;if(LK.tvFs&&fsOn())fsExit();LK.tvFs=false;lookTvClass();if(!quiet&&S.view==='look')render()}
+function lookTvTick(){if(!LK.tv||S.view!=='look'){lookTvOff(true);return}if(lookTvRefreshOk(LK.tv,S.view,document.visibilityState,LK.loading,!!$('.mwrap')))loadLook()}
+window.addEventListener('resize',()=>{if(LK.tv&&S.view==='look')lookTvFitNow()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&LK.tv&&S.view==='look'&&!fsOn()&&!$('.mwrap')){e.preventDefault();lookTvOff()}});
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(LK.tv&&LK.tvFs&&!fsOn()){LK.tvFs=false;lookTvOff()}else if(LK.tv)setTimeout(lookTvFitNow,50)}));
+function bindLook(){$('#lkBack').onclick=closeLook;lookTvClass();if(!$('#lkPrev'))return;
+  const tb=$('#lkTv');if(tb)tb.onclick=lookTvOn;const tx=$('#lkTvX');if(tx)tx.onclick=()=>lookTvOff();
+  $$('[data-lkm]').forEach(b=>b.onclick=()=>{LK.mode=b.dataset.lkm;LK.multi=false;LK.sel=[];LK.sx=0;render()});
+  if(LK.tv){lookTvFitNow();return}
   clearTimeout(S.tipT);S.tipT=setTimeout(()=>{if(S.view==='look'&&LK.loaded&&!LK.sel.length)tipsFor(LK.mode==='jobs'?'lookaheadJobs':'lookahead')},900);
   const nav=n=>{LK.start=n==null?lookMonday(tcToday()):isoAddD(LK.start,7*n);LK.sel=[];LK.sx=0;loadLook()};
   $('#lkPrev').onclick=()=>nav(-1);$('#lkNext').onclick=()=>nav(1);$('#lkNow').onclick=()=>nav(null);
-  $$('[data-lkm]').forEach(b=>b.onclick=()=>{LK.mode=b.dataset.lkm;LK.multi=false;LK.sel=[];LK.sx=0;render()});
   const mu=$('#lkMulti');if(mu)mu.onclick=()=>{LK.multi=!LK.multi;LK.sel=[];render()};
   $('#lkCopy').onclick=lookCopyBox;$('#lkSame').onclick=lookSameBox;$('#lkSat').onclick=()=>{LK.sat=!LK.sat;render()};
   const sc=$('#lkSelClr');if(sc)sc.onclick=()=>{LK.sel=[];render()};
@@ -4046,7 +4128,7 @@ function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.que
   const on=$('.hsec .on',w);if(on&&on.scrollIntoView&&w.querySelector('.hsec')&&w.querySelector('.hsec').scrollWidth>w.clientWidth)on.scrollIntoView({block:'nearest',inline:'center'})}
 function homeGo(s){S.tkPick=false;if(!homeSecOk(s))s='jobs';lsSet('crewplans.homeSec',s);if(OPS_SECS.includes(s))lsSet('crewplans.opsSec',s);
   if(S.view==='tc'&&s!=='tc'){try{tcFlush()}catch(e){}TC.backJob=null}
-  if(S.view==='look'&&s!=='look'){LK.sel=[];LK.multi=false}
+  if(S.view==='look'&&s!=='look'){LK.sel=[];LK.multi=false;lookTvOff(true)}
   if(s==='tc'){TC.backJob=null;openTimecards();return}
   if(s==='look'){openLook();return}
   if(s==='dash'){openDash();return}
