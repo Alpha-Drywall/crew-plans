@@ -412,13 +412,10 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .herob{display:grid;grid-template-columns:1fr auto;grid-template-areas:"kb go" "n go";align-items:center;gap:2px 10px;width:100%;text-align:left;background:#ffffff0f;border:1px solid #ffffff26;border-radius:var(--r);padding:10px 14px;margin-top:4px;cursor:pointer;color:#fff;font:inherit;min-height:76px}
 .herob:hover,.herob:focus-visible{border-color:#ffffff66}.herob .kb{grid-area:kb;font-size:40px;font-weight:800;line-height:1.1;letter-spacing:-.3px}.herob .awn{grid-area:n;font-size:14px;color:#d4d9df}.herob .awn b{display:inline;font-size:inherit;color:#fff}.herob .awgo{grid-area:go;color:#aeb6c0}
 .hero #awBoard{margin-top:12px;border-top:1px solid #ffffff1f;padding-top:10px}.hero .awr{color:#fff;border-top-color:#ffffff1f}.hero .awr:hover,.hero .awr.on{background:#ffffff14}.hero .awr.on{box-shadow:0 0 0 2px #fff inset}.hero .wrt{background:#ffffff1c}
-.lnleg{margin:0 0 4px;font-size:12.5px;color:var(--muted)}.lnleg .ln{display:inline-block;width:18px;height:0;border-top:2.4px solid #1d232b;margin-right:6px;vertical-align:3px}.lnleg .ln.d{border-top:2px dashed #7b8591}
-.chart .hit.sel{fill:#1d232b14}.chart .axs{font-weight:800;fill:#1d232b}.chart .ax2{fill:#7b8591}.bmsel,.bmchip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:8px 12px;border-radius:10px;background:#f1f3f6;font-size:14px}.bmhint{margin-top:6px}
-.ytdt tr[data-ytdk]{cursor:pointer}.ytdt tbody tr.sel td,.ytdt tbody tr.sel td:first-child{background:#f1f3f6;font-weight:700}
+.lnleg{margin:0 0 4px;font-size:12.5px;color:var(--muted)}.lnleg .ln{display:inline-block;width:18px;height:0;border-top:2.4px solid #1d232b;margin-right:6px;vertical-align:3px}
+.chart .ax2{fill:#7b8591}.bmhint{margin-top:6px}
 .pgrid.one{grid-template-columns:1fr}
-.ytds{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 8px;font-size:14px}.ytds b{font-weight:800}
-.ytdt th:first-child,.ytdt td:first-child{position:sticky;left:0;z-index:1;background:#fff;min-width:56px}.ytdt th:first-child{background:#f6f7f9}.ytdt tbody tr:nth-child(even):not(.tot) td:first-child{background:#fafbfc}.ytdt tr.tot td:first-child{background:#f6f7f9}
-.ytdt th{white-space:normal;min-width:54px}.ytdn{margin-top:8px}.ytdt td.wononly{color:var(--muted);white-space:nowrap}
+.chart .cnt{font-size:10.5px;fill:#5d6670}
 .awseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#fff;margin-left:auto}
 .awseg button{border:0;background:none;padding:6px 12px;min-height:34px;font-size:13.5px;font-weight:700;color:#38414b;cursor:pointer}
 .awseg button.on{background:var(--head);color:#fff}
@@ -447,6 +444,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .wr:first-of-type{border-top:0}
 .wrn{font-weight:700;font-size:14px;white-space:nowrap}
 .wrt{height:12px;background:#eceef1;border-radius:999px;overflow:hidden}.wrt i{display:block;height:100%;background:var(--head);border-radius:999px}
+.wr .wrv span{display:block}
 .wrv{text-align:right;min-width:96px;line-height:1.15}.wrv b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
 .uprow{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #eef0f3;cursor:pointer}
 .uprow:first-of-type{border-top:0}
@@ -2561,11 +2559,12 @@ const TIPS={
     ['#newBid',"+ New bid: Create bid just adds it. Create & send to Claude also asks Claude to set it up. Claude stops at Ready for your review and never emails a GC.","+ Nueva licitación: Crear solo la agrega. Crear y enviar a Claude también le pide a Claude que la prepare. Claude se detiene en Listo para tu revisión y nunca escribe al contratista."],
     ['#bidList .bclaude',"The Claude chip shows where Claude is on this bid: Waiting, Plans split, Takeoff done, Bid sheet ready, then Ready for your review. Open the bid to cancel or ask again.","La etiqueta Claude muestra en qué va Claude con esta licitación: En espera, Planos divididos, Takeoff listo, Hoja lista y Listo para tu revisión. Abre la licitación para cancelar o pedir de nuevo."],
     ['#bidSelBtn',"Select: pick several bids, then mark them Didn't bid or delete them together.","Seleccionar: escoge varias licitaciones y márcalas No licitamos o bórralas juntas."],
-    ['.hsec [data-bpane="pipe"]',"Summary: pick a year or All time. A year shows bids by month; All time shows $ won by year, split by estimator, with a running total.","Resumen: elige un año o Todo el tiempo. Un año muestra lo licitado por mes; Todo el tiempo muestra lo ganado por año, por estimador, con total acumulado."],
+    ['.hsec [data-bpane="pipe"]',"Summary: pick a year or All time. A year with every bid on record shows bids and win rate; All time and older years show won jobs and $ won only (no win rate). All time has a $ won by year chart.","Resumen: elige un año o Todo el tiempo. Un año con todas las licitaciones registradas muestra licitaciones y porcentaje ganado; Todo el tiempo y los años anteriores muestran solo trabajos y dólares ganados (sin porcentaje ganado). Todo el tiempo tiene una gráfica de lo ganado por año."],
     ['.hsec [data-bpane="tk"]',"Takeoff: pick a bid and it opens straight on its Takeoff tab. Bids are grouped: To take off, Takeoff started, and Submitted / past due (folded).","Takeoff: escoge una licitación y se abre directo en su pestaña de Takeoff. Se agrupan en: Por cuantificar, Takeoff iniciado y Enviadas / vencidas (cerrado)."],
     ['#awCard',"Awarded: how many jobs we won and their total value. Pick the year or All time in the Year menu, tap to see the list; tap a job to open it. Jobs with no amount are counted but not added up. A bid copy of a numbered job is never counted twice.","Adjudicadas: cuántos trabajos ganamos y su valor total. Elige el año o Todo el tiempo en el menú Año, toca para ver la lista; toca un trabajo para abrirlo. Los trabajos sin monto se cuentan pero no se suman. La copia de licitación de un trabajo numerado nunca se cuenta dos veces."],
-    ['#ytdCard',"By year: with All time, each year shows jobs won, $ won and the estimators' credited dollars with a running total. Bids, $ bid, lost, waiting and win rate show only for years with bid history; the other years only have imported won jobs.","Por año: con Todo el tiempo, cada año muestra trabajos ganados, $ ganado y los dólares acreditados por estimador con total acumulado. Licitaciones, $ licitado, perdidas, en espera y porcentaje ganado solo salen en años con historial de licitaciones; los demás años solo tienen trabajos ganados importados."],
-    ['#awBoard',"Scoreboard: each estimator's awarded jobs and credited dollars. Tap a name to filter the list. In the list, Credit splits a shared job between estimators.","Marcador: trabajos adjudicados y dólares acreditados por estimador. Toca un nombre para filtrar la lista. En la lista, Crédito reparte un trabajo compartido entre estimadores."],
+    ['#pipeCard',"All time chart: $ won by year, split by estimator, with the jobs won under each bar and a running total. Tap a year to open it.","Gráfica de Todo el tiempo: lo ganado por año, por estimador, con los trabajos ganados debajo de cada barra y un total acumulado. Toca un año para abrirlo."],
+    ['#wrCard',"Win rate by estimator: won ÷ (won + lost). Dollars won per estimator are in the scoreboard above.","Porcentaje ganado por estimador: ganadas ÷ (ganadas + perdidas). Los dólares ganados por estimador están en el marcador de arriba."],
+    ['#gcCard',"Top GCs: with bid history, the GCs that invite us to bid most. For All time and older years, the GCs we won the most dollars with.","Mejores contratistas: con historial de licitaciones, los que más nos invitan a licitar. En Todo el tiempo y años anteriores, los contratistas con los que más dólares ganamos."],    ['#awBoard',"Scoreboard: each estimator's awarded jobs and credited dollars. Tap a name to filter the list. In the list, Credit splits a shared job between estimators.","Marcador: trabajos adjudicados y dólares acreditados por estimador. Toca un nombre para filtrar la lista. En la lista, Crédito reparte un trabajo compartido entre estimadores."],
     ['#tkSort',"Sort each group by due date, name or GC. Search finds a bid by name, GC or estimator.","Ordena cada grupo por fecha de entrega, nombre o GC. La búsqueda encuentra por nombre, GC o estimador."]],
   lookahead:[
     ['[data-lkm]',"By person plans each worker; By job shows how many are on each job.","Por persona planea a cada trabajador; Por trabajo muestra cuántos van a cada trabajo."],
@@ -3484,8 +3483,8 @@ function bidListHtml(){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'a
   let h='',est='';
   if(bv==='all'){const ns=bidEstNames(S.bids,nm);est=lsGet('crewplans.bidEst')||'';if(!ns.includes(est))est='';
     if(ns.length>1)h+='<div class="bests chips" role="group" aria-label="Estimator"><button class="chip sm'+(est?'':' on')+'" data-best="" aria-pressed="'+!est+'">All</button>'+ns.map(n=>'<button class="chip sm'+(est===n?' on':'')+'" data-best="'+esc(n)+'" aria-pressed="'+(est===n)+'"><i class="edot" style="background:'+estColor(n)+'"></i>'+esc(n)+'</button>').join('')+'</div>'}
-  let list=(S.bids||[]).filter(j=>bidFilt(j,f,td)&&bidMatch(j,S.bidQ)&&(!S.bidMonth||bidDay(j).slice(0,7)===S.bidMonth));
-  if(S.bidMonth){const[my,mm]=S.bidMonth.split('-');h+='<div class="bmchip" id="bmChip"><span>Bids from <b>'+MON3[+mm-1]+' '+my+'</b></span><button type="button" class="btn sm" id="bmChipX">Show all months ✕</button></div>'}if(bv==='mine')list=list.filter(j=>j.pm&&j.pm===S.myOfficeId);if(est)list=list.filter(j=>nm(j)===est);
+  let list=(S.bids||[]).filter(j=>bidFilt(j,f,td)&&bidMatch(j,S.bidQ));
+  if(bv==='mine')list=list.filter(j=>j.pm&&j.pm===S.myOfficeId);if(est)list=list.filter(j=>nm(j)===est);
   if(!list.length)return h+'<div class="empty"><b>'+(S.bidQ?'Nothing matches “'+esc(S.bidQ)+'”':bv==='mine'?'No '+(f==='res'?'results':f==='open'?'open bids':f==='rev'?'bids in for review':'bids')+' with you as estimator':'No '+(f==='res'?'results yet':f==='rev'?'bids in for review':'open bids')+(est?' for '+esc(est):''))+'</b>'+(bv==='mine'?'Tap All bids to see everyone’s.':est?'Tap All to see everyone’s.':'Try All.')+'</div>';
   const amt=j=>bidStat(j,td)==='nobid'?0:num(j.bid_amount),tot=list.reduce((a,j)=>a+amt(j),0),sel=S.bidSel;
   const secs=bidSecs(list,td,nm,bv==='all'),st=bidCollSt(),q=!!String(S.bidQ||'').trim(),one=secs.length===1,keys=[],vis=[];
@@ -3580,7 +3579,6 @@ async function bidDelSet(id,restore){const r=await q(sb.from('jobs').select('id,
   return {id,name:r.name,deleted:!restore,changed:true}}
 const bidDelList=()=>(S.deletedBids||[]).map(j=>{const d=bidDeletedInfo(j.bid_notes)||{};return {id:j.id,name:j.name,gc_name:j.gc_name||'',bid_amount:j.bid_amount==null?null:j.bid_amount,deleted_by:d.by,deleted_at:d.at}});
 function bindBidsSec(){
-  const bl0=$('#bidList');if(bl0)bl0.addEventListener('click',e=>{if(e.target.closest('#bmChipX')){S.bidMonth='';render()}});
   $$('[data-bfilt]').forEach(b=>b.onclick=()=>{lsSet('crewplans.bidFilt',b.dataset.bfilt);render()});
   const bwj=$('[data-bwj]');if(bwj)bwj.onclick=()=>{const j=(S.bids||[]).find(x=>x.id===bwj.dataset.bwj);if(j)bidPanel(j)};
   const bwl=$('[data-bwl]');if(bwl)bwl.onclick=()=>bidWeekSheet();
@@ -3681,30 +3679,30 @@ async function awardBid(j){const v=await formBox('Mark awarded',[{k:'name',label
   const o={stage:'job',name:v.name.slice(0,120),pm:v.pm||null,bid_status:'won',result_date:j.result_date||today()};const was={stage:j.stage,name:j.name,pm:j.pm===undefined?null:j.pm,bid_status:j.bid_status===undefined?null:j.bid_status,result_date:j.result_date===undefined?null:j.result_date};
   if(await run(sb.from('jobs').update(o).eq('id',j.id))){Object.assign(j,o);await loadJobs();toast('It\'s a job now. Find it under Operations.',{fn:async()=>{if(await run(sb.from('jobs').update(was).eq('id',j.id))){Object.assign(j,was);await loadJobs();render();toast('Back to a bid.')}}});const a=$('#app');a.dataset.tab='';render()}}
 
-/* ----- Pipeline (office only): KPIs for a year, $ bid by month by estimator, win rate by estimator, top GCs, next 14 days. No bid (didn't bid) counts as a bid invite only: no $, not in win rate, not waiting. ----- */
+/* ----- Pipeline (office only): KPIs for a year (with bid history), win rate by estimator, top GCs; All time: $ won by year. No bid (didn't bid) counts as a bid invite only: no $, not in win rate, not waiting. ----- */
 function pipeCalc(all,year,td,office,local){all=all.filter(j=>!bidDeleted(j));const AW=awardedAll(all,td,office,local),dupOut=new Set(AW.excluded.map(x=>x.row.id));const sup=new Set(all.filter(j=>j.revision_of).map(j=>j.revision_of));const rows=all.filter(j=>pipeIn(j)&&!sup.has(j.id)&&!dupOut.has(j.id)&&(year==='all'||bidYear(j)===year));
   const nm=j=>{const o=(office||[]).find(x=>x.id===j.pm);return o?o.name:'No estimator'};const names=[...new Set((office||[]).map(o=>o.name))].sort((a,b)=>a.localeCompare(b));
-  /* All time: only years with bid history (at least one bid that is not a won imported job) say anything about bids, lost and win rate; the older years hold just the imported won jobs. */
-  const hyear=new Set();rows.forEach(j=>{if(!(j.stage==='job'&&bidStat(j,td)==='won'))hyear.add(bidYear(j))});const inH=j=>year!=='all'||hyear.has(bidYear(j)),mkY=()=>({n:0,total:0,by:{},lost:0,wait:0,awN:0,awAmt:0,hist:0,wby:{}});
-  const T={year,hyears:[...hyear].filter(Boolean).sort((a,b)=>a-b),hn:0,htotal:0,hpriced:0,rateWon:0,n:rows.length,total:0,priced:0,won:0,wonBids:0,awN:0,awMiss:0,lost:0,noword:0,nobid:0,open:0,unk:0,wonAmt:0,months:[],yrs:{},est:{},gcs:{}};for(let i=0;i<12;i++)T.months.push({n:0,total:0,by:{},lost:0,wait:0,awN:0,awAmt:0});
-  rows.forEach(j=>{const s=bidStat(j,td),a=s==='nobid'?0:num(j.bid_amount),e=nm(j),mi=+bidDay(j).slice(5,7)-1,past=!!(j.bid_date&&j.bid_date<td);
+  /* Bid history: a single year with at least one bid that is not a won imported job. Only those years say anything about bids, lost and win rate (2020-2025 hold just the imported won jobs). All time never does: it shows won jobs and dollars only. */
+  const hyear=new Set();rows.forEach(j=>{if(!(j.stage==='job'&&bidStat(j,td)==='won'))hyear.add(bidYear(j))});const hist=year!=='all'&&hyear.has(year),inH=()=>hist,mkY=()=>({awN:0,awAmt:0,wby:{}});
+  const T={year,hist,gcWon:{},gcWonUn:0,hn:0,htotal:0,hpriced:0,rateWon:0,n:rows.length,total:0,priced:0,won:0,wonBids:0,awN:0,awMiss:0,lost:0,noword:0,nobid:0,open:0,unk:0,wonAmt:0,yrs:{},est:{},gcs:{}};
+  rows.forEach(j=>{const s=bidStat(j,td),a=s==='nobid'?0:num(j.bid_amount),e=nm(j),past=!!(j.bid_date&&j.bid_date<td);
     if(a>0){T.total+=a;T.priced++}
     if(inH(j)){T.hn++;if(a>0){T.htotal+=a;T.hpriced++}}
     if(s==='won')T.wonBids++;else if(bidLost(s)){T.lost++;if(s==='noword')T.noword++}else if(s==='nobid')T.nobid++;else if(past)T.unk++;else T.open++;
-    const bl=bidLost(s),wt=!bl&&s!=='won'&&s!=='nobid';const Y=T.yrs[bidYear(j)]=T.yrs[bidYear(j)]||mkY();if(!(j.stage==='job'&&s==='won'))Y.hist++;Y.n++;Y.total+=a;if(a)Y.by[e]=(Y.by[e]||0)+a;if(bl)Y.lost++;else if(wt)Y.wait++;
-    const M=T.months[mi];if(M){M.n++;M.total+=a;if(a)M.by[e]=(M.by[e]||0)+a;if(bl)M.lost++;else if(wt)M.wait++}
     const E=T.est[e]=T.est[e]||{name:e,n:0,amt:0,won:0,wonAll:0,lost:0,unk:0};if(inH(j)){E.n++;E.amt+=a;if(s==='won')E.won++;else if(bidLost(s))E.lost++;else if(s!=='nobid'&&past)E.unk++}
     if(inH(j))bidGcs(j).forEach(g=>{const k=gcKey(g.name);if(!k)return;const G=T.gcs[k]=T.gcs[k]||{name:g.name,n:0,amt:0,won:0,lost:0,sp:{}};G.sp[g.name]=(G.sp[g.name]||0)+1;G.n++;G.amt+=a;if(s==='won')G.won++;else if(bidLost(s))G.lost++})});
-  /* Won = the Awarded card's rows (duplicate-aware, deleted left out) dated by contract date, so Won in YEAR, the YTD tally and the Awarded card's This year always agree. The win rate uses the same won count. */
-  AW.rows.filter(r=>year==='all'||r.year===year).forEach(r=>{T.awN++;if(r.amt==null)T.awMiss++;else T.wonAmt+=r.amt;const Y=T.yrs[r.year]=T.yrs[r.year]||mkY();Y.awN++;if(r.amt!=null){Y.awAmt+=r.amt;r.lines.forEach(l=>{Y.wby[l.name]=(Y.wby[l.name]||0)+(l.amount||0)})}if(year!=='all'||hyear.has(r.year))T.rateWon++;const M=T.months[Math.min(11,Math.max(0,(+String(r.when).slice(5,7)||1)-1))];M.awN++;if(r.amt!=null)M.awAmt+=r.amt});T.won=T.awN;
-  T.avg=T.hpriced?T.htotal/T.hpriced:0;T.rate=T.rateWon+T.lost?T.rateWon/(T.rateWon+T.lost):null;
+  /* Won = the Awarded card's rows (duplicate-aware, deleted left out) dated by contract date, so Won in YEAR, the Awarded card's This year always agree. The win rate uses the same won count. */
+  AW.rows.filter(r=>year==='all'||r.year===year).forEach(r=>{T.awN++;if(r.amt==null)T.awMiss++;else T.wonAmt+=r.amt;const Y=T.yrs[r.year]=T.yrs[r.year]||mkY();Y.awN++;if(r.amt!=null){Y.awAmt+=r.amt;r.lines.forEach(l=>{Y.wby[l.name]=(Y.wby[l.name]||0)+(l.amount||0)})}if(hist)T.rateWon++;
+    /* Top GCs from won jobs only: the GC on the job (one GC); a job that lists several GCs cannot say which one we won with, so it is not attributed */
+    const gs=bidGcs(r.j);if(gs.length===1&&gcKey(gs[0].name)){const k=gcKey(gs[0].name),G=T.gcWon[k]=T.gcWon[k]||{name:gs[0].name,n:0,amt:0,sp:{}};G.sp[gs[0].name]=(G.sp[gs[0].name]||0)+1;G.n++;if(r.amt!=null)G.amt+=r.amt}else T.gcWonUn++});T.won=T.awN;
+  T.avg=T.hpriced?T.htotal/T.hpriced:0;T.rate=hist&&T.rateWon+T.lost?T.rateWon/(T.rateWon+T.lost):null;
   /* per estimator: bids / $ bid / lost by bid date; won and $ won = the scoreboard's credited jobs, same awarded rows as the hero card */
   Object.keys(T.est).forEach(k=>{T.est[k].won=0;T.est[k].wonAll=0;T.est[k].wonAmt=0});const mkE=n=>T.est[n]=T.est[n]||{name:n,n:0,amt:0,won:0,wonAll:0,lost:0,unk:0};
-  /* won = jobs counted in the win rate (All time: only years with bid history); wonAll / wonAmt = every awarded job of the period */
-  awardedView(AW.rows,year==='all'?null:year,'').est.forEach(e=>{const E=mkE(e.name);E.won=E.wonAll=e.n;E.wonAmt=e.amt});
-  if(year==='all'){Object.keys(T.est).forEach(k=>{T.est[k].won=0});awardedView(AW.rows.filter(r=>hyear.has(r.year)),null,'').est.forEach(e=>{mkE(e.name).won=e.n})}
+  /* won = jobs counted in the win rate (only a year with bid history; otherwise 0); wonAll / wonAmt = every awarded job of the period */
+  awardedView(AW.rows,year==='all'?null:year,'').est.forEach(e=>{const E=mkE(e.name);E.won=hist?e.n:0;E.wonAll=e.n;E.wonAmt=e.amt});
   T.names=names.filter(n=>T.est[n]).concat(Object.keys(T.est).filter(n=>!names.includes(n)).sort());
   T.estList=T.names.map(n=>T.est[n]).filter(E=>E.n||E.won||E.wonAll||E.lost).map(E=>{E.rate=E.won+E.lost?E.won/(E.won+E.lost):null;return E});
+  T.gcWonList=Object.keys(T.gcWon).map(k=>{const G=T.gcWon[k];G.name=Object.keys(G.sp).sort((a,b)=>G.sp[b]-G.sp[a])[0];delete G.sp;return G}).sort((a,b)=>b.amt-a.amt||b.n-a.n||a.name.localeCompare(b.name));
   T.gcList=Object.keys(T.gcs).map(k=>{const G=T.gcs[k];G.name=Object.keys(G.sp).sort((a,b)=>G.sp[b]-G.sp[a])[0];G.rate=G.won+G.lost?G.won/(G.won+G.lost):null;delete G.sp;return G}).sort((a,b)=>b.n-a.n||b.amt-a.amt);
   return T}
 const niceMax=v=>{if(!(v>0))return {max:1,step:1};const raw=v/4,p=Math.pow(10,Math.floor(Math.log10(raw))),f=[1,2,2.5,5,10].find(x=>x*p>=raw)*p;return {max:Math.ceil(v/f-1e-9)*f,step:f}};
@@ -3860,35 +3858,16 @@ function dupReport(){const A=awardedAll(pipeAll(),today(),S.office||[],awLocalGe
     autoExcluded:A.excluded.filter(x=>x.reason!=='link').map(x=>Object.assign(nm(x.row,x.under),{reason:x.reason==='auto'?'strong name match to the numbered job':'merged with the better bid copy',fix:x.under.num?'alphaBids.linkBid(\''+x.row.id+'\',\''+x.under.id+'\')':null})),
     possible:A.groups.map(g=>({rows:g.map(dupRef),fix:g.some(r=>r.num)?g.filter(r=>!r.num).map(r=>'alphaBids.linkBid(\''+r.id+'\',\''+g.find(y=>y.num).id+'\')'):null}))}}
 /* ----- Summary page (office only): ONE period menu at the top (each year with data, latest first, or All time) drives the hero card, KPIs, chart, tally, win rate and GCs.
-   Won = the Awarded card's rows (duplicate-aware, deleted left out) by AWARD date (result date, else bid date, else created); Bids / $ bid / lost / waiting go by BID date. A year shows months with a running (YTD) line and total row; All time shows years. ----- */
-function pipeSeries(T,td){const cy=+td.slice(0,4),cm=+td.slice(5,7)-1,all=T.year==='all';let items;
-  if(all){const ys=Object.keys(T.yrs).map(Number).filter(Boolean),lo=Math.min(cy,...ys),hi=Math.max(cy,...ys);items=[];
-    const mk=(yy,k,l)=>{const Y=T.yrs[yy]||{n:0,total:0,by:{},lost:0,wait:0,awN:0,awAmt:0,hist:0,wby:{}};return {key:k,label:l,n:Y.n,total:Y.total,by:Y.by,wby:Y.wby,won:Y.awN,wonAmt:Y.awAmt,lost:Y.lost,wait:Y.wait,hist:Y.hist>0,show:true}};
-    for(let yy=lo;yy<=hi;yy++)items.push(mk(yy,String(yy),String(yy)));if(T.yrs[0])items.push(mk(0,'0','No date'))}
-  else items=T.months.map((m,i)=>({key:T.year+'-'+String(i+1).padStart(2,'0'),label:MON3[i],n:m.n,total:m.total,by:m.by,won:m.awN,wonAmt:m.awAmt,lost:m.lost,wait:m.wait,hist:true,show:T.year<cy||(T.year===cy&&i<=cm)}));
-  /* tot = every row (All time: all years); the h* totals and the win rate count only years with bid history */
-  const tot={n:0,total:0,won:0,wonAmt:0,lost:0,wait:0,hn:0,htotal:0,hwon:0,miss:T.awMiss};
-  items.forEach(it=>{['n','total','won','wonAmt','lost','wait'].forEach(k=>tot[k]+=it[k]);if(it.hist){tot.hn+=it.n;tot.htotal+=it.total;tot.hwon+=it.won}it.cTotal=tot.total;it.cWon=tot.won;it.cWonAmt=tot.wonAmt;it.cRate=tot.hwon+tot.lost?tot.hwon/(tot.hwon+tot.lost):null});
-  tot.rate=T.rate;
-  return {all,year:T.year,items,tot,hyears:T.hyears}}
-const pipeBidYears=T=>T.hyears.length?T.hyears.join(', '):'';
-/* the one place the "no bid history" wording lives: a year with only imported won jobs has no real bid / lost / waiting / win rate numbers */
+   Won = the Awarded card's rows (duplicate-aware, deleted left out) by AWARD date (result date, else bid date, else created); Bids / $ bid / lost / waiting go by BID date. All time shows $ won by year; a single year has no chart. ----- */
+function pipeSeries(T,td){const cy=+td.slice(0,4),ys=Object.keys(T.yrs).map(Number).filter(Boolean),lo=Math.min(cy,...ys),hi=Math.max(cy,...ys),items=[];
+  const mk=(yy,k,l)=>{const Y=T.yrs[yy]||mkY0();return {key:k,label:l,wby:Y.wby,won:Y.awN,wonAmt:Y.awAmt}};
+  for(let yy=lo;yy<=hi;yy++)items.push(mk(yy,String(yy),String(yy)));if(T.yrs[0])items.push(mk(0,'0','No date'));
+  const tot={won:0,wonAmt:0,miss:T.awMiss};
+  items.forEach(it=>{tot.won+=it.won;tot.wonAmt+=it.wonAmt;it.cWon=tot.won;it.cWonAmt=tot.wonAmt});
+  return {items,tot}}
+const mkY0=()=>({awN:0,awAmt:0,wby:{}});
+/* the one place the "no bid history" wording lives: All time and a year with only imported won jobs have no real bid / lost / waiting / win rate numbers, so they show won jobs only */
 const WON_ONLY='won jobs only';
-function pipeTallyHtml(T,td){const P=pipeSeries(T,td),t=P.tot,pct=v=>v==null?'–':Math.round(v*100)+'%',all2=P.all,run=all2?'Running':'YTD',sel=S.bidMonth||'';
-  if(all2){const ns=T.names.filter(n=>P.items.some(it=>it.wby[n])).concat([...new Set([].concat(...P.items.map(it=>Object.keys(it.wby))))].filter(n=>!T.names.includes(n))),wsum=n=>P.items.reduce((a,it)=>a+(it.wby[n]||0),0),by=T.hyears.length?pipeBidYears(T):'';
-    return '<div class="card" id="ytdCard"><div class="chd"><b>Won by year, all time</b></div>'+
-    '<div class="ytds" id="ytdSum"><span><b>'+t.won+'</b> job'+(t.won===1?'':'s')+' won · <b>'+moneyK(t.wonAmt)+'</b></span><span><b>'+t.hn+'</b> bid'+(t.hn===1?'':'s')+' · <b>'+moneyK(t.htotal)+'</b> bid</span><span><b>'+t.lost+'</b> lost</span><span><b>'+t.wait+'</b> waiting</span><span><b>'+pct(t.rate)+'</b> win rate</span></div>'+
-    '<div class="lscroll"><table class="ltab ytdt" id="ytdTab" data-all="1"><thead><tr><th>Year</th><th>Jobs won</th><th>$ won</th>'+ns.map(n=>'<th>'+esc(n)+'</th>').join('')+'<th>Running $ won</th><th>Bids</th><th>$ bid</th><th>Lost</th><th>Waiting</th><th>Win rate</th></tr></thead><tbody>'+
-    P.items.map(it=>'<tr data-ytdm="'+esc(it.label)+'" data-ytdk="'+esc(it.key)+'"'+(sel===it.key?' class="sel"':'')+'><td>'+it.label+'</td><td>'+(it.won||'')+'</td><td>'+(it.wonAmt?money(it.wonAmt):'')+'</td>'+ns.map(n=>'<td>'+(it.wby[n]?money(it.wby[n]):'')+'</td>').join('')+'<td>'+money(it.cWonAmt)+'</td>'+
-      (it.hist?'<td>'+(it.n||'')+'</td><td>'+(it.total?money(it.total):'')+'</td><td>'+(it.lost||'')+'</td><td>'+(it.wait||'')+'</td><td>'+(it.lost+it.won?pct(it.won/(it.won+it.lost)):'–')+'</td>':'<td colspan="5" class="wononly">–'+(it.won?' <span class="muted small">'+WON_ONLY+'</span>':'')+'</td>')+'</tr>').join('')+
-    '<tr class="tot" id="ytdTot"><td>All years</td><td>'+t.won+'</td><td>'+money(t.wonAmt)+'</td>'+ns.map(n=>'<td>'+(wsum(n)?money(wsum(n)):'')+'</td>').join('')+'<td>'+money(t.wonAmt)+'</td><td>'+(T.hyears.length?t.hn:'–')+'</td><td>'+(T.hyears.length?money(t.htotal):'–')+'</td><td>'+(T.hyears.length?t.lost:'–')+'</td><td>'+(T.hyears.length?t.wait:'–')+'</td><td>'+pct(t.rate)+'</td></tr></tbody></table></div>'+
-    '<div class="muted small ytdn">$ won is the same jobs as the hero card, by award date'+(t.miss?' ('+t.miss+' won job'+(t.miss===1?'':'s')+' with no amount yet: counted, not in $ won)':'')+', split by estimator credit. '+(by?'Bids, $ bid, lost, waiting and win rate only count years with bid history ('+by+'); the other years only have the won jobs that were imported ('+WON_ONLY+'), so they show a dash. ':'No year has bid history yet, so there is no win rate. ')+'Win rate = won ÷ (won + lost).</div></div>'}
-  return '<div class="card" id="ytdCard"><div class="chd"><b>Year to date, '+P.year+'</b></div>'+
-    '<div class="ytds" id="ytdSum"><span><b>'+t.n+'</b> bid'+(t.n===1?'':'s')+' · <b>'+moneyK(t.total)+'</b></span><span><b>'+t.won+'</b> won · <b>'+moneyK(t.wonAmt)+'</b></span><span><b>'+t.lost+'</b> lost</span><span><b>'+t.wait+'</b> waiting</span><span><b>'+pct(t.rate)+'</b> win rate</span></div>'+
-    '<div class="lscroll"><table class="ltab ytdt" id="ytdTab"><thead><tr><th>Month</th><th>Bids</th><th>$ bid</th><th>Won</th><th>$ won</th><th>Lost</th><th>Waiting</th><th>'+run+' $ bid</th><th>'+run+' $ won</th><th>'+run+' win rate</th></tr></thead><tbody>'+
-    P.items.map(it=>'<tr data-ytdm="'+esc(it.label)+'" data-ytdk="'+esc(it.key)+'"'+(sel===it.key?' class="sel"':'')+'><td>'+it.label+'</td><td>'+(it.n||'')+'</td><td>'+(it.total?money(it.total):'')+'</td><td>'+(it.won||'')+'</td><td>'+(it.wonAmt?money(it.wonAmt):'')+'</td><td>'+(it.lost||'')+'</td><td>'+(it.wait||'')+'</td>'+(it.show?'<td>'+money(it.cTotal)+'</td><td>'+money(it.cWonAmt)+'</td><td>'+pct(it.cRate)+'</td>':'<td></td><td></td><td></td>')+'</tr>').join('')+
-    '<tr class="tot" id="ytdTot"><td>Total '+P.year+'</td><td>'+t.n+'</td><td>'+money(t.total)+'</td><td>'+t.won+'</td><td>'+money(t.wonAmt)+'</td><td>'+t.lost+'</td><td>'+t.wait+'</td><td>'+money(t.total)+'</td><td>'+money(t.wonAmt)+'</td><td>'+pct(t.rate)+'</td></tr></tbody></table></div>'+
-    '<div class="muted small ytdn">Bids, $ bid, lost and waiting go by bid month, like the chart. Won is the same jobs as the hero card, by award date'+(t.miss?' ('+t.miss+' won job'+(t.miss===1?'':'s')+' with no amount yet: counted, not in $ won)':'')+'. Win rate = won ÷ (won + lost).</div></div>'}
 /* hero card: Won $ for the period, job count (tap = list of awarded jobs), sales goal (a single year only), estimator scoreboard (only estimators with jobs in the period) */
 function heroHtml(T){const D=awData(),V=awardedView(D.rows,D.per==='year'?D.yr:null,''),yr=D.per==='year'?D.yr:null,goal=yr?num((S.salesGoal||{})[String(yr)]):0,gp=goal?V.total/goal:0,pct=v=>Math.round(v*100)+'%',mx=Math.max(1,...V.est.map(e=>e.amt)),sel=awKey(S.awEst);
   return '<div class="kpi goal hero" id="awCard"><div class="row" style="align-items:flex-start"><div class="grow"><div class="kl">'+(yr?'Won in '+yr:'Won, all time')+'</div></div>'+(yr?'<button class="btn sm" id="goalEd" title="Change the sales goal for '+yr+'">'+(goal?'Goal '+moneyK(goal):'Set sales goal')+' ✎</button>':'')+'</div>'+
@@ -3898,59 +3877,57 @@ function heroHtml(T){const D=awData(),V=awardedView(D.rows,D.per==='year'?D.yr:n
     '<div id="awBoard"><div class="chd"><b>Estimator scoreboard</b><span class="small mutd">credited amounts · tap a name to filter the list</span></div>'+
     (V.est.length?V.est.map(e=>'<button type="button" class="awr'+(sel===e.key?' on':'')+'" data-awe="'+esc(e.name)+'" aria-pressed="'+(sel===e.key)+'"><span class="wrn"><i class="sw" style="background:'+estColor(e.name)+'"></i>'+esc(e.name)+'</span><span class="wrt"><i style="width:'+(e.amt>0?Math.max(2,e.amt/mx*100):0).toFixed(1)+'%;background:'+estColor(e.name)+'"></i></span><span class="wrv"><b>'+money(e.amt)+'</b><span class="mutd small">'+e.n+' job'+(e.n===1?'':'s')+(e.miss?' · '+e.miss+' no $':'')+'</span></span></button>').join(''):'<div class="small mutd bnone">No awarded jobs in this period.</div>')+'</div></div>'}
 function renderPipe(){const td=today(),y=pipeYear(),all=y==='all',T=pipeCalc(pipeAll(),y,td,S.office||[],awLocalGet);S.pipeT=T;if(!S.salesGoal)pipeLoadGoal();
-  const pct=v=>v==null?'–':Math.round(v*100)+'%',lbl=all?'all time':String(y),bn=all?(T.hyears.length?'bid years '+pipeBidYears(T):''):'x';
-  let h='<div id="pipe"><div class="pyr"><label>Year <select id="pipeYear">'+pipeYears().map(v=>'<option value="'+v+'"'+(v===y?' selected':'')+'>'+v+'</option>').join('')+'<option value="all"'+(all?' selected':'')+'>All time</option></select></label><span class="muted small">Each bid counts once; a re-bid replaces the bid it revises, and a won bid copy of a numbered job is not counted twice. Bids with no answer '+BID_NOWORD_DAYS+'+ days after the bid date count as lost.</span></div>';
+  const pct=v=>v==null?'–':Math.round(v*100)+'%',lbl=all?'all time':String(y),hist=T.hist;
+  let h='<div id="pipe"><div class="pyr"><label>Year <select id="pipeYear">'+pipeYears().map(v=>'<option value="'+v+'"'+(v===y?' selected':'')+'>'+v+'</option>').join('')+'<option value="all"'+(all?' selected':'')+'>All time</option></select></label><span class="muted small">Each bid counts once; a re-bid replaces the bid it revises, and a won bid copy of a numbered job is not counted twice.'+(hist?' Bids with no answer '+BID_NOWORD_DAYS+'+ days after the bid date count as lost.':' '+(all?'All time':y)+' shows won jobs only: win rate and bid numbers need a year with every bid on record.')+'</span></div>';
   h+=heroHtml(T);
-  h+='<div class="kpis">'+
-    '<div class="kpi"><div class="kb">'+(bn?T.hn:'–')+'</div><div class="kl">Bids</div><div class="ks">'+(bn?T.open+' still to bid'+(all?' · '+bn:''):'No year has bid history')+'</div></div>'+
-    '<div class="kpi"><div class="kb">'+(bn?moneyK(T.htotal):'–')+'</div><div class="kl">Total bid</div><div class="ks">'+(bn?T.hpriced+' with an amount'+(all?' · '+bn:''):'Imported won jobs only')+'</div></div>'+
-    '<div class="kpi"><div class="kb">'+pct(T.rate)+'</div><div class="kl">Win rate</div><div class="ks">'+(bn?T.rateWon+' won · '+T.lost+' lost'+(T.noword?' ('+T.noword+' no word)':'')+' · '+T.unk+' no result yet'+(all?' · '+bn:''):'Needs a year with lost or waiting bids')+'</div></div>'+
-    '<div class="kpi"><div class="kb">'+(bn?moneyK(T.avg):'–')+'</div><div class="kl">Average bid</div><div class="ks">Bids with an amount'+(all&&bn?' · '+bn:'')+'</div></div></div>';
-  const ytdH=pipeTallyHtml(T,td);
+  /* bids, $ bid, win rate, average: only where we have all the bid data (a single year with bid history) */
+  if(hist)h+='<div class="kpis">'+
+    '<div class="kpi"><div class="kb">'+T.hn+'</div><div class="kl">Bids</div><div class="ks">'+T.open+' still to bid</div></div>'+
+    '<div class="kpi"><div class="kb">'+moneyK(T.htotal)+'</div><div class="kl">Total bid</div><div class="ks">'+T.hpriced+' with an amount</div></div>'+
+    '<div class="kpi"><div class="kb">'+pct(T.rate)+'</div><div class="kl">Win rate</div><div class="ks">'+T.rateWon+' won · '+T.lost+' lost'+(T.noword?' ('+T.noword+' no word)':'')+' · '+T.unk+' no result yet</div></div>'+
+    '<div class="kpi"><div class="kb">'+moneyK(T.avg)+'</div><div class="kl">Average bid</div><div class="ks">Bids with an amount</div></div></div>';
   if(!T.n&&!T.awN)return h+'<div class="empty"><b>No bids '+(all?'yet':'in '+y)+'</b>Add bids on the Bid list, or bring in the Excel tracker from ☰ → Import bid tracker.</div></div>';
-  const leg=T.names.filter(n=>all?Object.keys(T.yrs).some(k=>T.yrs[k].wby[n]):T.months.some(m=>m.by[n])),P=pipeSeries(T,td),sk=S.bidMonth||'',si=P.items.find(it=>it.key===sk);
-  h+='<div class="card" id="pipeCard"><div class="chd"><b>'+(all?'$ won by year':'$ bid by month')+'</b>'+(leg.length>1?'<div class="legend">'+leg.map(n=>'<span><i class="sw" style="background:'+estColor(n)+'"></i>'+esc(n)+'</span>').join('')+'</div>':'')+'</div>'+
-    '<div class="legend lnleg"><span><i class="ln"></i>'+(all?'Running':'YTD')+' $ won</span>'+(all?'':'<span><i class="ln d"></i>YTD $ bid</span>')+'</div><div class="chart" id="pipeMon"></div>'+
-    (all?'<div class="muted small bmhint">Awarded dollars by year, split by estimator credit. Tap a year to open it.</div>':si?'<div class="bmsel" id="bmSel"><b>'+si.label+' '+y+'</b> · '+si.n+' bid'+(si.n===1?'':'s')+(si.total?' · '+money(si.total)+' bid':'')+'<span class="grow"></span><button type="button" class="btn sm" id="bmGo">Show in Bid list</button><button type="button" class="btn sm" id="bmClr">Clear</button></div>':'<div class="muted small bmhint">Tap a month to highlight it and filter the Bid list to it.</div>')+
-    (all?'':'<details class="ptab"><summary class="small">Show $ bid by estimator</summary><div class="lscroll"><table class="ltab"><thead><tr><th>'+(all?'Year':'Month')+'</th>'+leg.map(n=>'<th>'+esc(n)+'</th>').join('')+'<th>Total</th><th>Bids</th></tr></thead><tbody>'+P.items.map(m=>'<tr><td>'+m.label+'</td>'+leg.map(n=>'<td>'+(m.by[n]?money(m.by[n]):'')+'</td>').join('')+'<td>'+(m.total?money(m.total):'')+'</td><td>'+(m.n||'')+'</td></tr>').join('')+'</tbody></table></div></details>')+'</div>'+ytdH;
-  h+='<div class="pgrid one"><div class="card"><div class="chd"><b>Win rate by estimator</b><span class="muted small">won ÷ (won + lost), '+lbl+(all?(T.hyears.length?', years with bid history only ('+pipeBidYears(T)+')':', no year has bid history'):'')+'</span></div>'+(T.estList.length?T.estList.map(E=>'<div class="wr"><div class="wrn"><i class="sw" style="background:'+estColor(E.name)+'"></i>'+esc(E.name)+'</div><div class="wrt"><i style="width:'+(E.rate==null?0:Math.max(E.rate*100,E.rate>0?2:0)).toFixed(1)+'%"></i></div><div class="wrv"><b>'+pct(E.rate)+'</b><span class="muted small">'+(E.won+E.lost?E.won+' of '+(E.won+E.lost):'no results')+(E.unk?' · '+E.unk+' waiting':'')+'</span><span class="muted small">'+E.n+' bid'+(E.n===1?'':'s')+' · '+moneyK(E.amt)+' bid · '+moneyK(E.wonAmt)+' won'+(all?' ('+E.wonAll+' job'+(E.wonAll===1?'':'s')+')':'')+'</span></div></div>').join(''):'<div class="muted small bnone">No bids in this period.</div>')+'</div></div>';
-  h+='<div class="card"><div class="chd"><b>Top GCs</b><span class="muted small">by bids they invited us to, '+lbl+(all?', years with bid history only':'')+'</span></div>'+(T.gcList.length?'<div class="lscroll"><table class="ltab gct"><thead><tr><th>GC</th><th>Bids</th><th>$ bid</th><th>Won</th><th>Lost</th><th>Win rate</th></tr></thead><tbody>'+T.gcList.slice(0,12).map(G=>'<tr><td>'+esc(G.name)+'</td><td>'+G.n+'</td><td>'+moneyK(G.amt)+'</td><td>'+(G.won||'')+'</td><td>'+(G.lost||'')+'</td><td>'+pct(G.rate)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="muted small bnone">No GCs on these bids yet. Add them in each bid’s details.</div>')+'</div>';
+  /* the only chart: All time, $ won by year (a single year has no chart: hero card, scoreboard, KPIs and tables say it all) */
+  if(all){const P=pipeSeries(T,td),leg=T.names.filter(n=>P.items.some(m=>m.wby[n]));
+    h+='<div class="card" id="pipeCard"><div class="chd"><b>$ won by year</b>'+(leg.length>1?'<div class="legend">'+leg.map(n=>'<span><i class="sw" style="background:'+estColor(n)+'"></i>'+esc(n)+'</span>').join('')+'</div>':'')+'</div>'+
+      '<div class="legend lnleg"><span><i class="ln"></i>Running $ won</span></div><div class="chart" id="pipeMon"></div><div class="muted small bmhint">Awarded dollars by year, split by estimator credit; the number under each year is jobs won. Tap a year to open it.</div></div>'}
+  /* win rate by estimator: only a year with bid history; $ won per estimator is already in the hero scoreboard */
+  if(hist)h+='<div class="pgrid one"><div class="card" id="wrCard"><div class="chd"><b>Win rate by estimator</b><span class="muted small">won ÷ (won + lost), '+lbl+'</span></div>'+(T.estList.length?T.estList.map(E=>'<div class="wr"><div class="wrn"><i class="sw" style="background:'+estColor(E.name)+'"></i>'+esc(E.name)+'</div><div class="wrt"><i style="width:'+(E.rate==null?0:Math.max(E.rate*100,E.rate>0?2:0)).toFixed(1)+'%"></i></div><div class="wrv"><b>'+pct(E.rate)+'</b><span class="muted small">'+E.won+' won of '+E.n+' bid'+(E.n===1?'':'s')+'</span><span class="muted small">'+E.lost+' lost'+(E.unk?' · '+E.unk+' waiting':'')+'</span></div></div>').join(''):'<div class="muted small bnone">No bids in this period.</div>')+'</div></div>';
+  /* Top GCs: a year with bid history ranks by bids they invited us to; otherwise (All time, won-only years) by $ won and jobs won, from the awarded jobs that name one GC */
+  if(hist)h+='<div class="card" id="gcCard"><div class="chd"><b>Top GCs</b><span class="muted small">by bids they invited us to, '+lbl+'</span></div>'+(T.gcList.length?'<div class="lscroll"><table class="ltab gct"><thead><tr><th>GC</th><th>Bids</th><th>$ bid</th><th>Won</th><th>Lost</th><th>Win rate</th></tr></thead><tbody>'+T.gcList.slice(0,12).map(G=>'<tr><td>'+esc(G.name)+'</td><td>'+G.n+'</td><td>'+moneyK(G.amt)+'</td><td>'+(G.won||'')+'</td><td>'+(G.lost||'')+'</td><td>'+pct(G.rate)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="muted small bnone">No GCs on these bids yet. Add them in each bid’s details.</div>')+'</div>';
+  else if(T.gcWonList.length)h+='<div class="card" id="gcCard"><div class="chd"><b>Top GCs</b><span class="muted small">by $ won, '+lbl+' · '+WON_ONLY+'</span></div><div class="lscroll"><table class="ltab gct" id="gcWon"><thead><tr><th>GC</th><th>Jobs won</th><th>$ won</th></tr></thead><tbody>'+T.gcWonList.slice(0,12).map(G=>'<tr><td>'+esc(G.name)+'</td><td>'+G.n+'</td><td>'+(G.amt?money(G.amt):'')+'</td></tr>').join('')+'</tbody></table></div>'+(T.gcWonUn?'<div class="muted small ytdn">'+T.gcWonUn+' won job'+(T.gcWonUn===1?'':'s')+' with no GC or several GCs listed '+(T.gcWonUn===1?'is':'are')+' not in this list.</div>':'')+'</div>';
   return h+'</div>'}
-function pipeChartSvg(T,W,td){const P=pipeSeries(T,td),n=P.items.length,H=W<520?220:260,L=W<520?40:52,R=W<520?40:52,Tp=18,B=24,pw=W-L-R,ph=H-Tp-B,A=P.all,sk=S.bidMonth||'';
-  /* a single year: $ bid bars by month. All time: $ won bars by year (stacked by credited estimator), running $ won line, no $ bid. */
-  const val=m=>A?m.wonAmt:m.total,seg=m=>A?m.wby:m.by,mx=Math.max(0,...P.items.map(m=>Math.max(val(m),A?Object.keys(m.wby).reduce((a,k)=>a+m.wby[k],0):0))),N=niceMax(mx),y=v=>Tp+ph-(v/N.max)*ph;
-  const cmax=A?P.tot.wonAmt:Math.max(P.tot.total,P.tot.wonAmt),N2=niceMax(cmax),y2=v=>Tp+ph-(v/N2.max)*ph,band=pw/n,bw=Math.max(8,Math.min(40,band*.62)),names=T.names;
-  let s='<svg width="'+W+'" height="'+H+'" role="img" aria-label="'+(A?'Dollars won by year with a running total':'Dollars bid by month in '+T.year+' with running totals')+'">';
+function pipeChartSvg(T,W,td){const P=pipeSeries(T,td),n=P.items.length,H=(W<520?220:260)+14,L=W<520?40:52,R=W<520?40:52,Tp=18,B=38,pw=W-L-R,ph=H-Tp-B;
+  /* $ won bars by year (stacked by credited estimator) with the $ and the job count on each bar, running $ won line */
+  const val=m=>m.wonAmt,mx=Math.max(0,...P.items.map(m=>Math.max(m.wonAmt,Object.keys(m.wby).reduce((a,k)=>a+m.wby[k],0)))),N=niceMax(mx),y=v=>Tp+ph-(v/N.max)*ph;
+  const N2=niceMax(P.tot.wonAmt),y2=v=>Tp+ph-(v/N2.max)*ph,band=pw/n,bw=Math.max(8,Math.min(40,band*.62)),names=T.names;
+  let s='<svg width="'+W+'" height="'+H+'" role="img" aria-label="Dollars won by year with a running total">';
   for(let v=0;v<=N.max+1e-6;v+=N.step)s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'" stroke="'+(v?'#eceef1':'#c3c9d1')+'"/><text x="'+(L-6)+'" y="'+(y(v)+4).toFixed(1)+'" text-anchor="end" class="ax">'+(v?moneyK(v):'$0')+'</text>';
   for(let v=N2.step;v<=N2.max+1e-6;v+=N2.step)s+='<text x="'+(W-R+6)+'" y="'+(y2(v)+4).toFixed(1)+'" text-anchor="start" class="ax ax2">'+moneyK(v)+'</text>';
-  let top=-1;P.items.forEach((m,i)=>{if(val(m)>0&&(top<0||val(m)>val(P.items[top])))top=i});
-  P.items.forEach((m,i)=>{const cx=L+band*i+band/2,x=cx-bw/2,by=seg(m);let acc=0;const segs=names.concat(Object.keys(by).filter(k=>!names.includes(k))).filter(k=>by[k]>0);
-    if(sk&&m.key===sk)s+='<rect class="hit sel" x="'+(L+band*i)+'" y="'+Tp+'" width="'+band+'" height="'+ph+'"/>';
+  /* value labels (abbreviated like $2.1M): the biggest bar first, then the rest left to right wherever they do not run into a label already placed */
+  const lw=m=>moneyK(m.wonAmt).length*6.4+4,placed=[],showL={};P.items.map((m,i)=>i).filter(i=>P.items[i].wonAmt>0).sort((a,b)=>P.items[b].wonAmt-P.items[a].wonAmt||a-b).forEach(i=>{const cx=L+band*i+band/2,w2=lw(P.items[i]);if(!placed.some(q=>cx-w2/2<q[1]+2&&cx+w2/2>q[0]-2)){placed.push([cx-w2/2,cx+w2/2]);showL[i]=1}});
+  P.items.forEach((m,i)=>{const cx=L+band*i+band/2,x=cx-bw/2,by=m.wby;let acc=0;const segs=names.concat(Object.keys(by).filter(k=>!names.includes(k))).filter(k=>by[k]>0);
     segs.forEach((k,j)=>{const v=by[k],y0=y(acc)-(j>0?2:0),y1=y(acc+v);acc+=v;const h=y0-y1;if(h<=.5)return;const c=estColor(k);
       if(j===segs.length-1){const r=Math.min(4,h,bw/2);s+='<path d="M'+x+' '+y0.toFixed(1)+'V'+(y1+r).toFixed(1)+'Q'+x+' '+y1.toFixed(1)+' '+(x+r)+' '+y1.toFixed(1)+'H'+(x+bw-r)+'Q'+(x+bw)+' '+y1.toFixed(1)+' '+(x+bw)+' '+(y1+r).toFixed(1)+'V'+y0.toFixed(1)+'Z" fill="'+c+'"/>'}
       else s+='<rect x="'+x+'" y="'+y1.toFixed(1)+'" width="'+bw+'" height="'+h.toFixed(1)+'" fill="'+c+'"/>'});
-    if(val(m)>0&&(i===top||(A&&band>=52)))s+='<text x="'+cx+'" y="'+(y(Math.max(val(m),acc))-6).toFixed(1)+'" text-anchor="middle" class="vl">'+moneyK(val(m))+'</text>';
-    s+='<text x="'+cx+'" y="'+(H-7)+'" text-anchor="middle" class="ax'+(sk&&m.key===sk?' axs':'')+'">'+(band<30?m.label[0]:m.label)+'</text>'});
-  const pts=k=>P.items.filter(m=>m.show).map(m=>{const i=P.items.indexOf(m);return (L+band*i+band/2).toFixed(1)+','+y2(m[k]).toFixed(1)}).join(' ');
-  if(P.items.some(m=>m.show)){if(!A)s+='<polyline class="lnb" points="'+pts('cTotal')+'" fill="none" stroke="#7b8591" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>';s+='<polyline class="lnw" points="'+pts('cWonAmt')+'" fill="none" stroke="#1d232b" stroke-width="2.4" stroke-linejoin="round"/>';
-    P.items.forEach((m,i)=>{if(m.show)s+='<circle cx="'+(L+band*i+band/2).toFixed(1)+'" cy="'+y2(m.cWonAmt).toFixed(1)+'" r="2.8" fill="#1d232b"/>'})}
+    if(m.wonAmt>0&&showL[i])s+='<text x="'+cx+'" y="'+(y(Math.max(m.wonAmt,acc))-6).toFixed(1)+'" text-anchor="middle" class="vl">'+moneyK(m.wonAmt)+'</text>';
+    s+='<text x="'+cx+'" y="'+(H-21)+'" text-anchor="middle" class="ax">'+(band<30?m.label[0]:m.label)+'</text><text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" class="ax cnt">'+(m.won?(band>=40?m.won+(m.won===1?' job':' jobs'):m.won):'')+'</text>'});
+  const pts=P.items.map((m,i)=>(L+band*i+band/2).toFixed(1)+','+y2(m.cWonAmt).toFixed(1)).join(' ');
+  s+='<polyline class="lnw" points="'+pts+'" fill="none" stroke="#1d232b" stroke-width="2.4" stroke-linejoin="round"/>';
+  P.items.forEach((m,i)=>{s+='<circle cx="'+(L+band*i+band/2).toFixed(1)+'" cy="'+y2(m.cWonAmt).toFixed(1)+'" r="2.8" fill="#1d232b"/>'});
   P.items.forEach((m,i)=>{s+='<rect class="hit" data-m="'+i+'" data-k="'+esc(m.key)+'" x="'+(L+band*i)+'" y="'+Tp+'" width="'+band+'" height="'+ph+'" fill="transparent"/>'});
   return s+'</svg><div class="ptip" hidden></div>'}
 function pipeDraw(){const el=$('#pipeMon'),T=S.pipeT;if(!el||!T)return;const td=today(),W=Math.max(280,Math.floor(el.clientWidth));el.innerHTML=pipeChartSvg(T,W,td);const tip=$('.ptip',el),P=pipeSeries(T,td);
-  const show=(r,e)=>{const i=+r.dataset.m,m=P.items[i];$$('.hit',el).forEach(x=>x.classList.toggle('on',x===r));
-    const by=P.all?m.wby:m.by;
-    tip.innerHTML='<b>'+m.label+(P.all?'':' '+T.year)+'</b>'+(P.all?'<div>'+m.won+' job'+(m.won===1?'':'s')+' won'+(m.wonAmt?' · '+moneyK(m.wonAmt):'')+'</div>'+(m.hist?'<div class="muted">'+m.n+' bid'+(m.n===1?'':'s')+' · '+moneyK(m.total)+' bid</div>':(m.won?'<div class="muted">'+WON_ONLY+'</div>':'')):'<div>'+(m.total?moneyK(m.total)+' bid · ':'')+m.n+' bid'+(m.n===1?'':'s')+'</div>'+(m.won?'<div>'+m.won+' won'+(m.wonAmt?' · '+moneyK(m.wonAmt):'')+'</div>':''))+(m.show?'<div class="muted">'+(P.all?'Running: '+moneyK(m.cWonAmt)+' won':'YTD: '+moneyK(m.cWonAmt)+' won · '+moneyK(m.cTotal)+' bid')+'</div>':'')+names2(by).map(n=>'<div class="tr"><i class="sw" style="background:'+estColor(n)+'"></i>'+esc(n)+'<span>'+money(by[n])+'</span></div>').join('');
-    tip.hidden=false;const bx=el.getBoundingClientRect(),rb=r.getBoundingClientRect();let lx=rb.left-bx.left+rb.width/2-tip.offsetWidth/2;lx=Math.max(0,Math.min(lx,bx.width-tip.offsetWidth));tip.style.left=lx+'px';tip.style.top='0px'};
   const names2=by=>T.names.concat(Object.keys(by).filter(n=>!T.names.includes(n))).filter(n=>by[n]);
+  const show=(r,e)=>{const i=+r.dataset.m,m=P.items[i];$$('.hit',el).forEach(x=>x.classList.toggle('on',x===r));const by=m.wby;
+    tip.innerHTML='<b>'+m.label+'</b><div>'+m.won+' job'+(m.won===1?'':'s')+' won'+(m.wonAmt?' · '+moneyK(m.wonAmt):'')+'</div><div class="muted">Running: '+moneyK(m.cWonAmt)+' won</div>'+names2(by).map(n=>'<div class="tr"><i class="sw" style="background:'+estColor(n)+'"></i>'+esc(n)+'<span>'+money(by[n])+'</span></div>').join('');
+    tip.hidden=false;const bx=el.getBoundingClientRect(),rb=r.getBoundingClientRect();let lx=rb.left-bx.left+rb.width/2-tip.offsetWidth/2;lx=Math.max(0,Math.min(lx,bx.width-tip.offsetWidth));tip.style.left=lx+'px';tip.style.top='0px'};
   $$('.hit[data-m]',el).forEach(r=>{r.onpointerenter=e=>show(r,e);r.onclick=()=>pipePick(r.dataset.k)});el.onpointerleave=()=>{tip.hidden=true;$$('.hit',el).forEach(x=>x.classList.remove('on'))}}
-/* tap a month (single year): highlight it and filter the Bid list to it (tap again to clear). Tap a year (All time): jump to that year. */
-function pipePick(k){if(S.pipeT&&S.pipeT.year==='all'){if(+k){lsSet('crewplans.pipeYear',String(k));S.bidMonth='';render()}return}
-  S.bidMonth=S.bidMonth===k?'':k;render()}
+/* All time: tap a year bar to jump to that year */
+function pipePick(k){if(+k){lsSet('crewplans.pipeYear',String(k));S.awEst='';render()}}
 function bindPipe(){const ys=$('#pipeYear');
   const ao=$('#awOpen');if(ao)ao.onclick=()=>{S.awEst='';awardedPanel()};$$('#awBoard [data-awe]').forEach(x=>x.onclick=()=>{S.awEst=x.dataset.awe;awardedPanel()});
-  if(ys)ys.onchange=()=>{lsSet('crewplans.pipeYear',ys.value);S.bidMonth='';S.awEst='';render()};
-  $$('#ytdTab tr[data-ytdk]').forEach(r=>{r.onclick=()=>pipePick(r.dataset.ytdk)});
-  const bg=$('#bmGo');if(bg)bg.onclick=()=>{lsSet('crewplans.bidFilt','all');lsSet('crewplans.bidPane','list');render()};const bc=$('#bmClr');if(bc)bc.onclick=()=>{S.bidMonth='';render()};
+  if(ys)ys.onchange=()=>{lsSet('crewplans.pipeYear',ys.value);S.awEst='';render()};
   const ge=$('#goalEd');if(ge)ge.onclick=async()=>{const y=String(pipeYear()),cur=(S.salesGoal||{})[y];const v=await formBox('Sales goal for '+y,[{k:'g',label:'Goal ($ of work won in '+y+')',type:'number',value:cur!=null?String(cur):'',ph:'6000000'}],'Save goal','Shared with the whole office.');if(!v)return;
     const n=Math.round(num(String(v.g).replace(/[$,\s]/g,'')));const val=Object.assign({},S.salesGoal||{},{[y]:n||null});if(!n)delete val[y];
     if(await run(sb.from('office_settings').upsert({key:'sales_goal',value:val,updated_at:new Date().toISOString()},{onConflict:'key'}))){S.salesGoal=val;toast('Sales goal saved.');render()}};
