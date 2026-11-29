@@ -2141,8 +2141,8 @@ const EXP_EDIT_DAYS=7;
 const EXP_MAX_BYTES=8*1024*1024;
 const EXP_MAX_AMT=50000;
 const EXP_MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const EXP_QB_HEAD=['Date','Vendor','Amount','Category/Account','Job (class)','Paid with','Person','Memo','Receipt link'];
-const EXP={pane:'new',rows:null,all:null,err:'',setup:null,loading:false,busy:false,force:false,draft:{file:null,url:''},draftV:null,done:null,f:{user:'',job:'',month:'',cat:'',paid:'',flag:false}};
+const EXP_QB_HEAD=['Date','Vendor','Amount','Category/Account','Job (class)','Paid with','Person','Memo','Receipt link','Entered by'];
+const EXP={pane:'new',rows:null,all:null,crew:null,err:'',setup:null,loading:false,busy:false,force:false,draft:{file:null,url:''},draftV:null,done:null,f:{user:'',job:'',month:'',cat:'',paid:'',flag:false}};
 /* who can do what: submit = any signed-in person on their own login (not practice / view as / field preview); all = office only */
 function expAccess(s){const me=!!(s&&s.me&&s.me.id),ro=!!(s&&(s.asUser||s.viewAs));return {submit:me&&!ro,mine:me,all:me&&!ro&&!!s.isAdmin,ro}}
 /* amount typed on a phone: "$1,234.56", "42.1", "12,50" (comma decimal). {ok,v,err}; v rounded to cents */
@@ -2169,22 +2169,35 @@ function expGroup(rows){const m={};(rows||[]).forEach(r=>{if(!r||r.deleted_at)re
 /* your own receipt can be changed or deleted for EXP_EDIT_DAYS days after it was turned in (one still waiting to upload has no created_at yet: editable) */
 function expEditable(r,me,now){if(!r||!me||r.user_id!==me||r.deleted_at)return false;const t=Date.parse(r.created_at||'');if(!isFinite(t))return true;return (now==null?Date.now():now)-t<EXP_EDIT_DAYS*864e5}
 function expFileErr(f){if(!f)return '';if(!isImgFile(f))return "That isn't a photo. Pick a picture of the receipt.";if(num(f.size)>EXP_MAX_BYTES)return 'That photo is too big (over 8 MB). Take a new picture or pick a smaller one.';return ''}
+/* Turn in for: a receipt entered for a crew member. user_name / payee_name = the crew member (the person in every list and export), entered_by (+ _name) = the login that entered it.
+   The row still belongs to that login (user_id: photo folder, 7-day edit window, own / office rules). Own receipts carry none of the three columns, so they save fine before docs/expenses-on-behalf.sql is run. */
+const expForOther=r=>!!(r&&r.payee_name&&r.entered_by);
+const expEnteredBy=r=>expForOther(r)?(r.entered_by_name||vl('someone','alguien')):'';
+const expPersonKey=r=>expForOther(r)?'n:'+String(r.payee_name).trim().toLowerCase():(r.user_id||'');
+function expWho(v,meId,meName,old){const f=String(v&&v.for||'').trim().slice(0,60);
+  if(f&&meId)return {user_name:f,payee_name:f,entered_by:meId,entered_by_name:String(meName||(v&&v.name)||'').trim().slice(0,60)};
+  const o={user_name:String(v&&v.name||'').trim().slice(0,60)};if(old&&(old.payee_name||old.entered_by)){o.payee_name=null;o.entered_by=null;o.entered_by_name=null}return o}
+/* the crew list names the "Turn in for" picker offers: the shared crew list (same one as time cards), no office names, not yourself, plus the name already on the receipt being edited */
+function expCrewNames(list,me,keep){const seen={},out=[];const k=n=>String(n||'').trim().toLowerCase();if(me)seen[k(me)]=1;
+  (list||[]).concat(keep?[{name:keep}]:[]).forEach(r=>{const n=String(r&&typeof r==='object'?r.name:r||'').trim().slice(0,60);if(!n||seen[k(n)])return;if(isOfficeName(n)&&n!==keep)return;seen[k(n)]=1;out.push(n)});
+  return out.sort((a,b)=>a.localeCompare(b))}
+const expNeedsSetupOnBehalf=e=>/payee_name|entered_by/i.test(String((e&&e.message)||e||''))&&/column|schema cache|PGRST204|42703/i.test(String((e&&e.message)||e||'')+' '+((e&&e.code)||''));
 function expFlags(r){const f=[];if(!r.receipt_path)f.push('No photo');if(!(num(r.amount)>0))f.push('No amount');return f}
 /* the form's values -> '' when OK, else what to fix */
 function expCheck(v,td){const a=expAmt(v.amount);if(!a.ok)return a.err;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date||''))return 'Pick the date on the receipt.';if(td&&v.date>isoAddD(td,1))return "The date can't be in the future.";if(td&&v.date<isoAddD(td,-730))return 'That date is more than 2 years ago. Check it.';
   if(!String(v.vendor||'').trim())return 'Enter the store or vendor.';if(!EXP_CATS.includes(v.category))return 'Pick a category.';if(!EXP_PAID.some(p=>p[0]===v.paid_with))return 'Pick how it was paid.';
-  if(!String(v.name||'').trim())return 'Enter your name.';return ''}
-function expFilter(rows,f){f=f||{};return (rows||[]).filter(r=>r&&!r.deleted_at&&(!f.user||r.user_id===f.user)&&(!f.job||(f.job==='none'?!r.job_id:r.job_id===f.job))&&(!f.month||expMonth(r.date)===f.month)&&(!f.cat||r.category===f.cat)&&(!f.paid||r.paid_with===f.paid)&&(!f.flag||expFlags(r).length>0))}
+  if(!String(v.name||'').trim())return 'Enter your name.';if(String(v.for||'').trim().length>60)return 'That name is too long.';return ''}
+function expFilter(rows,f){f=f||{};return (rows||[]).filter(r=>r&&!r.deleted_at&&(!f.user||expPersonKey(r)===f.user)&&(!f.job||(f.job==='none'?!r.job_id:r.job_id===f.job))&&(!f.month||expMonth(r.date)===f.month)&&(!f.cat||r.category===f.cat)&&(!f.paid||r.paid_with===f.paid)&&(!f.flag||expFlags(r).length>0))}
 /* QuickBooks import: MM/DD/YYYY dates, plain 2-decimal amounts, and no cell that a spreadsheet would run as a formula */
 const expUs=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?m[2]+'/'+m[3]+'/'+m[1]:''};
 const expTxt=s=>{s=String(s==null?'':s).replace(/[\r\n]+/g,' ').trim();return /^[=+\-@\t]/.test(s)?"'"+s:s};
 function expQbRows(rows,links){return (rows||[]).filter(r=>r&&!r.deleted_at).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.user_name||'').localeCompare(String(b.user_name||'')))
-  .map(r=>[expUs(r.date),expTxt(r.vendor),num(r.amount)>0?(expCents(r.amount)/100).toFixed(2):'',expTxt(r.category||'Other'),expTxt(expJobLabel(r)),expPaidLabel(r.paid_with),expTxt(r.user_name),expTxt(r.note),(links&&r.receipt_path&&links[r.receipt_path])||''])}
+  .map(r=>[expUs(r.date),expTxt(r.vendor),num(r.amount)>0?(expCents(r.amount)/100).toFixed(2):'',expTxt(r.category||'Other'),expTxt(expJobLabel(r)),expPaidLabel(r.paid_with),expTxt(r.user_name),expTxt(r.note),(links&&r.receipt_path&&links[r.receipt_path])||'',expTxt(expEnteredBy(r))])}
 const expCsv=(rows,links)=>toCsv([EXP_QB_HEAD].concat(expQbRows(rows,links)));
 /* PDF pages: one per month per person (newest month first, then by name) */
-function expPdfGroups(rows){const m={};(rows||[]).forEach(r=>{if(!r||r.deleted_at)return;const k=expMonth(r.date)+'|'+(r.user_id||r.user_name||'');(m[k]=m[k]||[]).push(r)});
-  return Object.keys(m).map(k=>{const rs=m[k].sort((a,b)=>String(a.date).localeCompare(String(b.date)));return Object.assign({month:expMonth(rs[0].date),label:expMonthLabel(expMonth(rs[0].date)),person:rs[0].user_name||'Someone',rows:rs},expTotals(rs))})
+function expPdfGroups(rows){const m={};(rows||[]).forEach(r=>{if(!r||r.deleted_at)return;const k=expMonth(r.date)+'|'+(expPersonKey(r)||r.user_name||'');(m[k]=m[k]||[]).push(r)});
+  return Object.keys(m).map(k=>{const rs=m[k].sort((a,b)=>String(a.date).localeCompare(String(b.date)));return Object.assign({month:expMonth(rs[0].date),label:expMonthLabel(expMonth(rs[0].date)),person:rs[0].user_name||'Someone',by:[...new Set(rs.map(expEnteredBy).filter(Boolean))].join(', '),rows:rs},expTotals(rs))})
     .sort((a,b)=>(a.month<b.month?1:a.month>b.month?-1:0)||a.person.localeCompare(b.person))}
 const expSetupErr=e=>/PGRST205|PGRST200|42P01|relation .*expenses.* does not exist|Could not find the table|expenses.*schema cache/i.test(String((e&&e.message)||e||'')+' '+((e&&e.code)||''));
 const expRoMsg=()=>isPractice()?vl('Practice mode: receipts are read-only here.','Modo de práctica: los recibos son solo lectura aquí.'):S.asUser?vl('Viewing as someone: receipts are read-only.','Viendo como otra persona: los recibos son solo lectura.'):vl('Switch back to the office view to turn in receipts.','Vuelve a la vista de oficina para entregar recibos.');
@@ -2194,6 +2207,7 @@ function openExp(pane){if(!expAccess(S).mine)return;S.view='exp';const A=expAcce
 async function expLoad(){if(!sb||!S.me||EXP.loading)return;EXP.loading=true;EXP.err='';const A=expAccess(S);
   try{const mine=await q(sb.from('expenses').select('*').eq('user_id',S.me.id).is('deleted_at',null).order('date',{ascending:false}).limit(1000));
     EXP.rows=(mine||[]).filter(r=>!r.deleted_at);EXP.setup=true;
+    try{EXP.crew=crewOnly(await q(sb.from('crew_roster').select('name').eq('active',true).order('name')))}catch(e){EXP.crew=EXP.crew||null}
     if(A.all){const all=await q(sb.from('expenses').select('*').is('deleted_at',null).gte('date',isoAddD(today(),-731)).order('date',{ascending:false}).limit(5000));EXP.all=(all||[]).filter(r=>!r.deleted_at)}}
   catch(e){if(expSetupErr(e)){EXP.setup=false;expSetupNote()}else EXP.err=errMsg(e)}
   finally{EXP.loading=false}
@@ -2202,11 +2216,12 @@ async function expLoad(){if(!sb||!S.me||EXP.loading)return;EXP.loading=true;EXP.
 function expRepaint(){if(S.view!=='exp')return;if(EXP.pane==='new'&&$('#expForm')&&!EXP.done&&EXP.setup!==false){const n=$('#expNote');if(n)n.innerHTML=expNoteHtml();return}EXP.force=true;render()}
 function expNoteHtml(){return EXP.setup===false?'<div class="card" style="background:#fff8e6;border-color:#f5d48a"><b>'+vl('Expenses needs setup (tell Ken)','Gastos necesita configuración (avísale a Ken)')+'</b><div class="muted small" style="margin-top:4px">'+vl('Receipts can’t be turned in until the office runs the one-time database setup.','No se pueden entregar recibos hasta que la oficina haga la configuración de la base de datos.')+'</div></div>':EXP.err?'<div class="card small" style="background:#fff4f2">'+vl('Couldn’t load receipts: ','No se pudieron cargar los recibos: ')+esc(EXP.err)+'</div>':''}
 function expJobs(){return (S.jobs||[]).filter(j=>j&&j.stage!=='bid').slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{numeric:true}))}
-function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category||lsGet('crewplans.expCat')||'Gas',paid=d.paid_with||lsGet('crewplans.expPaid')||'card',job=d.job_id!=null?d.job_id:(r?'':(lsGet('crewplans.expJob')||'')),nm=d.user_name||d.name||myName()||lsGet('crewplans.expName')||'';
-  const jobs=expJobs();const opt=(v,l,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(l)+'</option>';
+function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category||lsGet('crewplans.expCat')||'Gas',paid=d.paid_with||lsGet('crewplans.expPaid')||'card',job=d.job_id!=null?d.job_id:(r?'':(lsGet('crewplans.expJob')||'')),nm=(r&&expForOther(r)?r.entered_by_name:d.user_name)||d.name||myName()||lsGet('crewplans.expName')||'',who=d.for!=null?d.for:(r&&expForOther(r)?r.payee_name:'');
+  const crew=expCrewNames(EXP.crew||TC.roster,myName()||nm,who),jobs=expJobs();const opt=(v,l,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(l)+'</option>';
   return '<form class="expf" novalidate>'+
     '<div class="exph"><img data-exprev alt="Receipt photo" hidden><div class="expph0" data-exp0>🧾<div>'+vl('Take a photo of the receipt','Toma una foto del recibo')+'</div></div></div>'+
     '<div class="expcam"><label class="btn primary"><input type="file" accept="image/*" capture="environment" data-expcam hidden>📷 <span data-expcaml>'+vl('Take photo','Tomar foto')+'</span></label><label class="btn"><input type="file" accept="image/*" data-expcam hidden>🖼 '+vl('From photos','De fotos')+'</label><button type="button" class="btn" data-exprm hidden>🗑 '+vl('Remove photo','Quitar foto')+'</button></div>'+
+    (crew.length?'<label class="field"><span>'+vl('Turn in for','Entregar para')+'</span><select name="for">'+opt('',vl('Myself','Yo mismo')+(myName()||nm?' ('+(myName()||nm)+')':''),!who)+crew.map(n=>opt(n,n,n===who)).join('')+'</select></label>':'')+
     '<div class="two"><label class="field"><span>'+vl('Amount','Cantidad')+'</span><input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" value="'+esc(d.amount!=null&&d.amount!==''?(typeof d.amount==='number'?d.amount.toFixed(2):d.amount):'')+'"></label>'+
     '<label class="field"><span>'+vl('Date','Fecha')+'</span><input name="date" type="date" max="'+esc(isoAddD(td,1))+'" value="'+esc(d.date||td)+'"></label></div>'+
     '<label class="field"><span>'+vl('Store / vendor','Tienda / proveedor')+'</span><input name="vendor" maxlength="80" autocomplete="off" placeholder="'+esc(vl('e.g. Maverik, Home Depot','ej. Maverik, Home Depot'))+'" value="'+esc(d.vendor||'')+'"></label>'+
@@ -2217,7 +2232,7 @@ function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category||lsG
     '<label class="field"'+(myName()?' hidden':'')+'><span>'+vl('Your name','Tu nombre')+'</span><input name="name" maxlength="60" autocomplete="name" value="'+esc(nm)+'"></label>'+
     '<button class="btn primary block" type="submit" data-expgo>'+(r?vl('Save changes','Guardar cambios'):vl('Turn in receipt','Entregar recibo'))+'</button>'+(r?'':'<button type="button" class="btn block expcancel" data-expcancel>'+vl('Cancel','Cancelar')+'</button>')+'</form>'}
 function expRead(root){const g=n=>{const e=$('[name="'+n+'"]',root);return e?String(e.value||'').trim():''};const p=$('[name="paid_with"]:checked',root);
-  return {amount:g('amount'),date:g('date'),vendor:g('vendor').slice(0,80),category:g('category'),paid_with:p?p.value:'',job_id:g('job_id'),note:g('note').slice(0,500),name:g('name').slice(0,60)}}
+  return {amount:g('amount'),date:g('date'),vendor:g('vendor').slice(0,80),category:g('category'),paid_with:p?p.value:'',job_id:g('job_id'),note:g('note').slice(0,500),name:g('name').slice(0,60),for:g('for').slice(0,60)}}
 async function expShrink(file){const img=await loadImageFile(file);const c=scaledCanvas(img,img.naturalWidth,img.naturalHeight,1600);URL.revokeObjectURL(img.src);const b=await toBlob(c,.7);c.width=c.height=0;return b}
 /* photo pick / retake / submit on a form (the Turn in pane, or the edit box); st keeps the picked file across re-draws */
 /* what the photo box shows: the picked photo, else the saved one (unless it was removed in this edit); has = there is a photo to retake / remove */
@@ -2251,7 +2266,7 @@ async function expSubmit(root,st,old,done){
   try{const id=old?old.id:uuid();let path=expReceiptPath(old,st,null);
     if(st.file){const blob=await expShrink(st.file);path=expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id+(old?'-'+Date.now().toString(36):'')+'.jpg');await putFile(path,blob);S.urls[path]=URL.createObjectURL(blob)}
     const job=v.job_id?expJobs().find(j=>j.id===v.job_id)||(old&&old.job_id===v.job_id?{id:old.job_id,name:old.job_name}:null):null;
-    const row={date:v.date,amount:expAmt(v.amount).v,vendor:v.vendor,category:v.category,paid_with:v.paid_with,job_id:job?job.id:null,job_name:job?String(job.name||'').slice(0,160):'',note:v.note,receipt_path:path,user_name:v.name};
+    const row=Object.assign({date:v.date,amount:expAmt(v.amount).v,vendor:v.vendor,category:v.category,paid_with:v.paid_with,job_id:job?job.id:null,job_name:job?String(job.name||'').slice(0,160):'',note:v.note,receipt_path:path},expWho(v,S.me.id,myName(),old));
     if(old)await q(sb.from('expenses').update(Object.assign({},row,{updated_at:new Date().toISOString()})).eq('id',old.id));
     else await q(sb.from('expenses').insert(Object.assign({id,user_id:S.me.id},row)));
     lsSet('crewplans.expCat',v.category);lsSet('crewplans.expPaid',v.paid_with);lsSet('crewplans.expJob',v.job_id||null);if(!myName())lsSet('crewplans.expName',v.name);
@@ -2260,11 +2275,11 @@ async function expSubmit(root,st,old,done){
     const rs=(EXP.rows||[]).filter(x=>x.id!==id);rs.unshift(saved);EXP.rows=rs;if(EXP.all){const al=EXP.all.filter(x=>x.id!==id);al.unshift(saved);EXP.all=al}
     const off=navigator.onLine===false||!OFF.online;
     if(done)done(saved,off);
-  }catch(e){toast(errMsg(e))}
+  }catch(e){toast(v.for&&expNeedsSetupOnBehalf(e)?vl('Turning in for someone else needs setup (tell Ken: docs/expenses-on-behalf.sql). Nothing saved.','Entregar por otra persona necesita configuración (avísale a Ken: docs/expenses-on-behalf.sql). No se guardó.'):errMsg(e))}
   finally{EXP.busy=false;if(go&&go.isConnected){go.disabled=false;go.textContent=lab}}}
 function expRowHtml(r,who){const fl=expFlags(r),lk=!expEditable(r,S.me&&S.me.id)&&r.user_id===(S.me&&S.me.id);
   return '<button type="button" class="exprow" data-exo="'+esc(r.id)+'">'+(r.receipt_path?'<img data-path="'+esc(r.receipt_path)+'" alt="">':'<span class="expnoimg" title="No photo">🧾</span>')+
-    '<span class="grow"><b>'+esc(r.vendor||'(no vendor)')+'</b><span class="muted small">'+esc(fmtDay(r.date))+' · '+esc(expCatLabel(r.category))+' · '+esc(expJobLabel(r))+(who?' · '+esc(r.user_name||'Someone'):'')+'</span>'+
+    '<span class="grow"><b>'+esc(r.vendor||'(no vendor)')+'</b><span class="muted small">'+esc(fmtDay(r.date))+' · '+esc(expCatLabel(r.category))+' · '+esc(expJobLabel(r))+(who?' · '+esc(r.user_name||'Someone'):'')+(expEnteredBy(r)?' · '+esc(vl('Entered by ','Ingresado por '))+esc(expEnteredBy(r)):'')+'</span>'+
     '<span class="small"><span class="exppd '+(r.paid_with==='own'?'own':'')+'">'+esc(r.paid_with==='own'?vl('Reimburse','Reembolso'):vl('Alpha card','Tarjeta Alpha'))+'</span>'+(fl.length?' <span class="dflag">'+esc(fl.join(' · '))+'</span>':'')+(lk?' <span class="muted" title="'+esc(vl('Locked after 7 days','Bloqueado después de 7 días'))+'">🔒</span>':'')+'</span></span>'+
     '<b class="expamt">'+(num(r.amount)>0?expMoney(r.amount):'–')+'</b></button>'}
 function expTotHtml(t){return '<b>'+expMoney(t.total)+'</b> · '+vl('Alpha card','Tarjeta Alpha')+' '+expMoney(t.card)+' · '+vl('Reimburse','Reembolso')+' '+expMoney(t.own)}
@@ -2282,7 +2297,7 @@ function renderExp(){const A=expAccess(S);
     else{const G=expGroup(src);h+=G.length?G.map(g=>'<div class="logday"><span>'+esc(g.label)+'</span><span class="muted small">'+g.n+' · '+expTotHtml(g)+'</span></div><div class="card expl">'+g.rows.map(r=>expRowHtml(r,false)).join('')+'</div>').join('')+'<p class="muted small" style="text-align:center">'+vl('You can change or delete a receipt for 7 days after you turn it in.','Puedes cambiar o borrar un recibo durante 7 días después de entregarlo.')+'</p>':'<div class="empty"><b>'+vl('No receipts yet','Todavía no hay recibos')+'</b>'+(A.submit?vl('Tap Turn in to send your first one.','Toca Entregar para mandar el primero.'):'')+'</div>'}}
   return h+'</main>'}
 function expAllHtml(src){const f=EXP.f,rows=expFilter(src,f),t=expTotals(rows),ppl={},jobs={},mons={};
-  src.forEach(r=>{ppl[r.user_id]=r.user_name||ppl[r.user_id]||'Someone';if(r.job_id)jobs[r.job_id]=r.job_name||jobs[r.job_id]||'Job';const m=expMonth(r.date);if(m)mons[m]=1});
+  src.forEach(r=>{const pk=expPersonKey(r);ppl[pk]=r.user_name||ppl[pk]||'Someone';if(r.job_id)jobs[r.job_id]=r.job_name||jobs[r.job_id]||'Job';const m=expMonth(r.date);if(m)mons[m]=1});
   const sel=(k,lab,opts)=>'<label class="field"><span>'+lab+'</span><select data-exf="'+k+'"><option value="">'+vl('All','Todos')+'</option>'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(f[k])===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
   const own={};rows.forEach(r=>{if(r.paid_with==='own'&&num(r.amount)>0)own[r.user_name||'Someone']=(own[r.user_name||'Someone']||0)+expCents(r.amount)});
   const nfl=rows.filter(r=>expFlags(r).length).length;
@@ -2319,7 +2334,7 @@ function bindExp(){
 /* one receipt: photo + details; your own within 7 days: Edit / Delete */
 function expView(r){const A=expAccess(S),ed=A.submit&&expEditable(r,S.me&&S.me.id),mine=S.me&&r.user_id===S.me.id,fl=expFlags(r);
   const m=modal('<h2>'+esc(r.vendor||'(no vendor)')+' · '+(num(r.amount)>0?expMoney(r.amount):'–')+'</h2>'+(r.receipt_path?'<img class="expbig" data-path="'+esc(r.receipt_path)+'" alt="Receipt photo">':'<div class="expph0">🧾<div>'+vl('No photo','Sin foto')+'</div></div>')+
-    '<table class="ltab expdt"><tbody>'+[[vl('Date','Fecha'),fmtDay(r.date)],[vl('Person','Persona'),r.user_name||''],[vl('Paid with','Pagado con'),r.paid_with==='own'?vl('Own money: reimburse','Su dinero: reembolso'):vl('Alpha card','Tarjeta de Alpha')],[vl('Category','Categoría'),expCatLabel(r.category)],[vl('Job','Trabajo'),expJobLabel(r)],[vl('Note','Nota'),r.note||''],[vl('Turned in','Entregado'),r.created_at?fmtWhen(r.created_at):vl('Waiting to upload','Esperando para subir')]].map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</tbody></table>'+
+    '<table class="ltab expdt"><tbody>'+[[vl('Date','Fecha'),fmtDay(r.date)],[vl('Person','Persona'),r.user_name||'']].concat(expEnteredBy(r)?[[vl('Entered by','Ingresado por'),expEnteredBy(r)]]:[]).concat([[vl('Paid with','Pagado con'),r.paid_with==='own'?vl('Own money: reimburse','Su dinero: reembolso'):vl('Alpha card','Tarjeta de Alpha')],[vl('Category','Categoría'),expCatLabel(r.category)],[vl('Job','Trabajo'),expJobLabel(r)],[vl('Note','Nota'),r.note||''],[vl('Turned in','Entregado'),r.created_at?fmtWhen(r.created_at):vl('Waiting to upload','Esperando para subir')]]).map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</tbody></table>'+
     (fl.length?'<p class="small" style="color:#b42318">⚠ '+esc(fl.join(' · '))+'</p>':'')+(mine&&!ed&&A.submit?'<p class="muted small">🔒 '+vl('Locked: receipts can be changed for 7 days after they are turned in.','Bloqueado: los recibos se pueden cambiar durante 7 días después de entregarlos.')+'</p>':'')+
     '<div class="mbtns">'+(ed?'<button class="btn danger" data-del>'+vl('Delete','Borrar')+'</button><button class="btn" data-ed>'+vl('Edit','Editar')+'</button>':'')+'<button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');
   $('.mcard',m).classList.add('expmc');fillImgs(m);const big=$('.expbig',m);if(big)big.onclick=()=>showPhoto(r.receipt_path);
@@ -2344,7 +2359,7 @@ async function expExport(kind,rows){if(!expAccess(S).all)return;if(!rows.length)
   try{if(kind==='csv'){const L=await expLinks(rows);expDl(new Blob([expCsv(rows,L)],{type:'text/csv'}),expFileName(EXP.f,'csv'))}
     else if(kind==='xlsx'){const L=await expLinks(rows);await loadExcel();const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Expenses');ws.addRow(EXP_QB_HEAD).font={bold:true};
       expQbRows(rows,L).forEach(r=>{const x=ws.addRow(r.map((v,i)=>i===2?(v===''?null:Number(v)):v));x.getCell(3).numFmt='#,##0.00';if(r[8])x.getCell(9).value={text:'Receipt',hyperlink:r[8]}});
-      [12,26,12,16,30,22,20,36,12].forEach((w,i)=>ws.getColumn(i+1).width=w);const t=expTotals(rows);ws.addRow([]);ws.addRow(['','Total',t.total]).font={bold:true};ws.addRow(['','Alpha card',t.card]);ws.addRow(['','Reimburse',t.own]);
+      [12,26,12,16,30,22,20,36,12,20].forEach((w,i)=>ws.getColumn(i+1).width=w);const t=expTotals(rows);ws.addRow([]);ws.addRow(['','Total',t.total]).font={bold:true};ws.addRow(['','Alpha card',t.card]);ws.addRow(['','Reimburse',t.own]);
       const buf=await wb.xlsx.writeBuffer();expDl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),expFileName(EXP.f,'xlsx'))}
     else await expPdf(rows,pb);
     pb.close();toast(kind==='pdf'?vl('PDF saved.','PDF guardado.'):vl('Saved. Receipt links work for 7 days.','Guardado. Los enlaces de los recibos sirven por 7 días.'))}
@@ -2358,7 +2373,7 @@ async function expPdf(rows,pb){await loadPdfLib();const {jsPDF}=window.jspdf;con
   const fit=(t,w)=>{t=String(t||'');while(t.length>1&&doc.getTextWidth(t)>w-6)t=t.slice(0,-1);return t};
   for(let gi=0;gi<G.length;gi++){const g=G[gi];if(pb&&pb.set)pb.set(vl('Page ','Página ')+(gi+1)+' / '+G.length);
     if(!first)doc.addPage();first=false;let y=48;
-    const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('Alpha Drywall: expense receipts',L,y);doc.setFontSize(11);doc.setFont('helvetica','normal');doc.text(g.person+'  ·  '+g.label,L,y+16);doc.setFontSize(8);doc.setTextColor(110);doc.text('Printed '+today(),R,y,{align:'right'});doc.setTextColor(0);y+=34};
+    const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('Alpha Drywall: expense receipts',L,y);doc.setFontSize(11);doc.setFont('helvetica','normal');doc.text(g.person+'  ·  '+g.label+(g.by?'  ·  Entered by '+g.by:''),L,y+16);doc.setFontSize(8);doc.setTextColor(110);doc.text('Printed '+today(),R,y,{align:'right'});doc.setTextColor(0);y+=34};
     head();
     const th=()=>{doc.setFillColor(238,240,243);doc.rect(L,y,R-L,16,'F');doc.setFont('helvetica','bold');doc.setFontSize(8.5);let x=L;cols.forEach(c=>{doc.text(c[0],c[0]==='Amount'?x+c[1]-4:x+3,y+11,c[0]==='Amount'?{align:'right'}:undefined);x+=c[1]});y+=16;doc.setFont('helvetica','normal')};
     th();

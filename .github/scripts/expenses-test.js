@@ -19,10 +19,11 @@ const names = ['num', 'isoAddD', 'csvCell', 'toCsv', 'isHeic', 'isImgFile',
   'EXP_CATS', 'EXP_CAT_ES', 'EXP_PAID', 'EXP_EDIT_DAYS', 'EXP_MAX_BYTES', 'EXP_MAX_AMT', 'EXP_MON', 'EXP_QB_HEAD',
   'expAccess', 'expAmt', 'expCents', 'expMoney', 'expMonth', 'expMonthLabel', 'expPaidLabel', 'expCatLabel', 'expJobLabel', 'expTotals', 'expGroup',
   'expEditable', 'expFileErr', 'expPhotoState', 'expRemovePhoto', 'expReceiptPath', 'expHasPhoto', 'expHasDraft', 'expClearDraft', 'EXP', 'expFlags', 'expCheck', 'expFilter', 'expUs', 'expTxt', 'expQbRows', 'expCsv', 'expPdfGroups', 'expSetupErr',
+  'expForOther', 'expEnteredBy', 'expPersonKey', 'expWho', 'expCrewNames', 'expNeedsSetupOnBehalf', 'nameKey', 'isOfficeName',
   'OFF_TABLES', 'PR_TABLES', 'isPractice', 'roKind'];
 const code = names.map(grab).join('\n') + '\n;({' + names.join(',') + '})';
 let revoked = [];
-const ctx = { S: { asUser: null }, vl: (en) => en, URL: { revokeObjectURL: u => revoked.push(u) }, lsGet: () => null, Math, Date, String, Number, Set, Object, Array, JSON, isFinite, parseFloat, RegExp };
+const ctx = { S: { asUser: null, office: [{ name: 'Ken VanSickle' }] }, vl: (en) => en, URL: { revokeObjectURL: u => revoked.push(u) }, lsGet: () => null, Math, Date, String, Number, Set, Object, Array, JSON, isFinite, parseFloat, RegExp };
 const T = vm.runInNewContext(code, ctx);
 const J = x => JSON.parse(JSON.stringify(x));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
@@ -119,13 +120,13 @@ t('QuickBooks CSV: header, MM/DD/YYYY, plain amounts, quotes and commas escaped,
   const csv = T.expCsv(rows, { 'expenses/u1/a.jpg': 'https://s/sign/a?token=1' });
   assert.ok(csv.startsWith('﻿'), 'BOM so Excel reads UTF-8');
   const L = csv.slice(1).split('\r\n');
-  assert.strictEqual(L[0], 'Date,Vendor,Amount,Category/Account,Job (class),Paid with,Person,Memo,Receipt link');
+  assert.strictEqual(L[0], 'Date,Vendor,Amount,Category/Account,Job (class),Paid with,Person,Memo,Receipt link,Entered by');
   assert.strictEqual(L.length, 4, 'deleted row left out');
-  assert.strictEqual(L[1], `10/31/2026,"'=HYPERLINK(""x"")",120.00,Tools,331-NORDIC,Alpha card,'+Mike,,`);
-  assert.strictEqual(L[2], '11/03/2026,"Joe\'s ""Best"" Tacos, Inc",0.10,Meals,No job / shop,Own money - reimburse,Ana,lunch for crew,');
-  assert.strictEqual(L[3], '11/28/2026,Maverik,42.17,Gas,330-U OF U OR5,Alpha card,Ana,,https://s/sign/a?token=1');
+  assert.strictEqual(L[1], `10/31/2026,"'=HYPERLINK(""x"")",120.00,Tools,331-NORDIC,Alpha card,'+Mike,,,`);
+  assert.strictEqual(L[2], '11/03/2026,"Joe\'s ""Best"" Tacos, Inc",0.10,Meals,No job / shop,Own money - reimburse,Ana,lunch for crew,,');
+  assert.strictEqual(L[3], '11/28/2026,Maverik,42.17,Gas,330-U OF U OR5,Alpha card,Ana,,https://s/sign/a?token=1,');
   assert.strictEqual(T.expQbRows([R[4]], {})[0][2], '', 'missing amount stays blank, not 0.00');
-  assert.deepStrictEqual(J(T.EXP_QB_HEAD), ['Date', 'Vendor', 'Amount', 'Category/Account', 'Job (class)', 'Paid with', 'Person', 'Memo', 'Receipt link']);
+  assert.deepStrictEqual(J(T.EXP_QB_HEAD), ['Date', 'Vendor', 'Amount', 'Category/Account', 'Job (class)', 'Paid with', 'Person', 'Memo', 'Receipt link', 'Entered by']);
   assert.strictEqual(T.expTxt('-5 refund'), '\'-5 refund'); assert.strictEqual(T.expTxt('@x'), '\'@x'); assert.strictEqual(T.expTxt('Maverik'), 'Maverik');
   assert.strictEqual(T.expUs('2026-01-05'), '01/05/2026'); assert.strictEqual(T.expUs(''), '');
 });
@@ -245,5 +246,85 @@ t('edit box: Cancel just closes (no save); delete still confirms; practice / vie
   assert.ok(html.includes("if(!expAccess(S).submit||!expEditable(r,S.me&&S.me.id)){toast(expRoMsg());return}"), 'delete stays read-only in practice / view-as');
   assert.ok(html.includes("if(EXP.busy)return;if(!expAccess(S).submit){toast(expRoMsg());return}"), 'saving stays read-only in practice / view-as');
   assert.ok(html.includes("if(!A.submit)h+='<div class=\"card\">'+esc(expRoMsg())+'</div>';"), 'no Turn in form when read-only');
+});
+
+/* ---------- Turn in for (a foreman enters a receipt for a crew member) ---------- */
+const FM = 'f1';
+t('Turn in for: default is himself, nothing extra is saved (works before the migration is run)', () => {
+  assert.deepStrictEqual(J(T.expWho({ name: 'Ken', for: '' }, FM, 'Ken')), { user_name: 'Ken' });
+  assert.deepStrictEqual(J(T.expWho({ name: ' Ken ' }, FM, 'Ken')), { user_name: 'Ken' }, 'no for field at all');
+  assert.deepStrictEqual(J(T.expWho({ name: 'Ken', for: '' }, FM, 'Ken', { id: 'x', user_name: 'Ken' })), { user_name: 'Ken' }, 'editing an own receipt does not touch the new columns');
+});
+t('Turn in for: a crew member is the person, the foreman is who entered it', () => {
+  assert.deepStrictEqual(J(T.expWho({ name: 'Ken', for: 'Mike Lopez' }, FM, 'Ken Foreman')), { user_name: 'Mike Lopez', payee_name: 'Mike Lopez', entered_by: 'f1', entered_by_name: 'Ken Foreman' });
+  assert.strictEqual(T.expWho({ name: 'Ken', for: 'Mike' }, FM, '').entered_by_name, 'Ken', 'falls back to the typed name when the login has no saved name');
+  assert.strictEqual(T.expWho({ name: 'K', for: 'x'.repeat(90) }, FM, 'K').payee_name.length, 60);
+  assert.deepStrictEqual(J(T.expWho({ name: 'Ken', for: '' }, FM, 'Ken', { payee_name: 'Mike', entered_by: 'f1' })), { user_name: 'Ken', payee_name: null, entered_by: null, entered_by_name: null }, 'switching an entered-for receipt back to himself clears the three columns');
+  assert.deepStrictEqual(J(T.expWho({ name: 'Ken', for: 'Dan' }, FM, 'Ken', { payee_name: 'Mike', entered_by: 'f1', entered_by_name: 'Ken' })), { user_name: 'Dan', payee_name: 'Dan', entered_by: 'f1', entered_by_name: 'Ken' }, 'edit can change who it is for');
+});
+const OB = { id: 'o', user_id: 'f1', user_name: 'Mike Lopez', payee_name: 'Mike Lopez', entered_by: 'f1', entered_by_name: 'Ken Foreman', date: '2026-11-27', amount: 55.5, vendor: 'Maverik', category: 'Gas', paid_with: 'own', job_id: null, receipt_path: 'expenses/f1/o.jpg', created_at: '2026-11-27T15:00:00Z' };
+t('Turn in for: shows as Entered by in the list helpers; own receipts show nothing', () => {
+  assert.strictEqual(T.expForOther(OB), true); assert.strictEqual(T.expForOther(R[0]), false);
+  assert.strictEqual(T.expEnteredBy(OB), 'Ken Foreman'); assert.strictEqual(T.expEnteredBy(R[0]), '');
+  assert.strictEqual(T.expEnteredBy(Object.assign({}, OB, { entered_by_name: null })), 'someone');
+  assert.strictEqual(T.expForOther({ payee_name: 'x' }), false, 'a payee without entered_by is not shown as entered for');
+  assert.ok(html.includes("(expEnteredBy(r)?' · '+esc(vl('Entered by ','Ingresado por '))+esc(expEnteredBy(r)):'')"), 'office / my list row says Entered by (Spanish pair)');
+  assert.ok(html.includes("[vl('Entered by','Ingresado por'),expEnteredBy(r)]"), 'receipt details say Entered by');
+});
+t('Turn in for: exports list the receipt under the crew member and add Entered by (CSV, Excel use the same rows)', () => {
+  const rows = T.expQbRows([OB, R[0]], {});
+  const ob = rows.find(r => r[1] === 'Maverik' && r[6] === 'Mike Lopez');
+  assert.strictEqual(ob[6], 'Mike Lopez', 'Person = the crew member');
+  assert.strictEqual(ob[9], 'Ken Foreman', 'Entered by = the foreman');
+  assert.strictEqual(rows.find(r => r[6] === 'Ana')[9], '', 'own receipts leave Entered by blank');
+  assert.strictEqual(ob.length, T.EXP_QB_HEAD.length);
+  assert.ok(T.expCsv([OB], {}).includes('Mike Lopez,,,Ken Foreman'));
+  const P = T.expPdfGroups([OB, R[0]]);
+  const g = P.find(p => p.person === 'Mike Lopez');
+  assert.strictEqual(g.by, 'Ken Foreman'); assert.strictEqual(P.find(p => p.person === 'Ana').by, '');
+  assert.ok(html.includes("g.person+'  ·  '+g.label+(g.by?'  ·  Entered by '+g.by:'')"), 'PDF page header says Entered by');
+  assert.ok(html.includes('[12,26,12,16,30,22,20,36,12,20].forEach'), 'Excel has the extra column');
+  assert.strictEqual(T.expTotals([OB]).own, 55.5, 'reimburse total counts it for the crew member');
+});
+t('Turn in for: person filter and PDF pages separate the crew member from the foreman', () => {
+  const all = R.concat([OB]);
+  assert.strictEqual(T.expFilter(all, { user: 'n:mike lopez' }).map(r => r.id).join(''), 'o');
+  assert.strictEqual(T.expFilter(all, { user: 'u1' }).map(r => r.id).join(''), 'abc', 'the foreman (user f1) is not mixed in');
+  assert.strictEqual(T.expPersonKey(OB), 'n:mike lopez'); assert.strictEqual(T.expPersonKey(R[0]), 'u1');
+});
+t('Turn in for: picker lists the shared crew list, no office names, not himself; keeps the saved name when editing', () => {
+  const crew = [{ name: 'Mike Lopez' }, { name: 'dan' }, { name: 'Ken VanSickle' }, { name: ' Mike Lopez ' }, { name: 'Ken Foreman' }, { name: '' }];
+  assert.deepStrictEqual(J(T.expCrewNames(crew, 'Ken Foreman')), ['dan', 'Mike Lopez']);
+  assert.deepStrictEqual(J(T.expCrewNames([], 'Ken')), []);
+  assert.deepStrictEqual(J(T.expCrewNames(null, 'Ken')), []);
+  assert.deepStrictEqual(J(T.expCrewNames(crew, 'Ken Foreman', 'Gone Guy')), ['dan', 'Gone Guy', 'Mike Lopez'], 'someone taken off the list stays on the receipt being edited');
+  assert.ok(html.includes("EXP.crew=crewOnly(await q(sb.from('crew_roster').select('name').eq('active',true).order('name')))"), 'same crew_roster list the time cards use');
+  assert.ok(html.includes("vl('Turn in for','Entregar para')+'</span><select name=\"for\">'"), 'picker with Spanish label');
+  assert.ok(html.includes("vl('Myself','Yo mismo')"), 'default is himself');
+  assert.ok(html.includes("for:g('for').slice(0,60)}}"), 'draft keeps the choice when switching panes');
+});
+t('Turn in for: own-expense, edit window, remove photo and cancel flows are untouched', () => {
+  assert.strictEqual(T.expEditable(OB, 'f1', Date.parse('2026-11-29T12:00:00Z')), true, 'the foreman who entered it can edit for 7 days');
+  assert.strictEqual(T.expEditable(OB, 'u9', Date.parse('2026-11-29T12:00:00Z')), false, 'nobody else');
+  assert.strictEqual(T.expEditable(OB, 'f1', Date.parse('2026-12-05T15:00:00Z')), false, 'locked after 7 days');
+  const ok = { amount: '42.17', date: '2026-11-29', vendor: 'Maverik', category: 'Gas', paid_with: 'card', name: 'Ken', for: 'Mike' };
+  assert.strictEqual(T.expCheck(ok, '2026-11-29'), '');
+  assert.ok(/too long/.test(T.expCheck(Object.assign({}, ok, { for: 'y'.repeat(61) }), '2026-11-29')));
+  const nd = { amount: '', vendor: '', note: '', for: 'Mike' };
+  assert.strictEqual(T.expHasDraft(nd, { file: null, url: '' }), false, 'picking a person alone is not a draft to throw away');
+  assert.ok(html.includes("receipt_path:path},expWho(v,S.me.id,myName(),old));"), 'save builds the person columns from the form');
+  assert.ok(html.includes("else await q(sb.from('expenses').insert(Object.assign({id,user_id:S.me.id},row)));"), 'user_id stays the logged-in user (RLS own / office, photo folder)');
+  assert.ok(html.includes("path=expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id"), 'photo stays in the foreman\'s own folder');
+  assert.ok(T.expNeedsSetupOnBehalf({ message: "Could not find the 'payee_name' column of 'expenses' in the schema cache", code: 'PGRST204' }));
+  assert.ok(!T.expNeedsSetupOnBehalf({ message: 'network down' }));
+  assert.ok(html.includes('docs/expenses-on-behalf.sql'), 'friendly setup message names the SQL file');
+});
+t('Turn in for: the migration is idempotent, adds the columns and keeps RLS on own rows', () => {
+  const sql = fs.readFileSync('docs/expenses-on-behalf.sql', 'utf8');
+  for (const c of ['payee_name text', 'entered_by uuid', 'entered_by_name text']) assert.ok(sql.includes('add column if not exists ' + c), c);
+  assert.ok(sql.includes('with check (user_id = auth.uid() and (entered_by is null or entered_by = auth.uid()))'), 'insert: entered_by must be yourself');
+  assert.ok(/for update[\s\S]*using \(user_id = auth\.uid\(\) and created_at > now\(\) - interval '7 days'\)/.test(sql), '7-day window kept');
+  assert.ok(!/disable row level security|grant all|to anon/i.test(sql));
+  assert.ok(/drop policy if exists "expenses add own"[\s\S]*create policy "expenses add own"/.test(sql));
 });
 console.log(n + ' expenses tests passed');
