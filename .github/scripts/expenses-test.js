@@ -18,10 +18,11 @@ function grab(name) {
 const names = ['num', 'isoAddD', 'csvCell', 'toCsv', 'isHeic', 'isImgFile',
   'EXP_CATS', 'EXP_CAT_ES', 'EXP_PAID', 'EXP_EDIT_DAYS', 'EXP_MAX_BYTES', 'EXP_MAX_AMT', 'EXP_MON', 'EXP_QB_HEAD',
   'expAccess', 'expAmt', 'expCents', 'expMoney', 'expMonth', 'expMonthLabel', 'expPaidLabel', 'expCatLabel', 'expJobLabel', 'expTotals', 'expGroup',
-  'expEditable', 'expFileErr', 'expFlags', 'expCheck', 'expFilter', 'expUs', 'expTxt', 'expQbRows', 'expCsv', 'expPdfGroups', 'expSetupErr',
+  'expEditable', 'expFileErr', 'expPhotoState', 'expRemovePhoto', 'expReceiptPath', 'expHasPhoto', 'expHasDraft', 'expClearDraft', 'EXP', 'expFlags', 'expCheck', 'expFilter', 'expUs', 'expTxt', 'expQbRows', 'expCsv', 'expPdfGroups', 'expSetupErr',
   'OFF_TABLES', 'PR_TABLES', 'isPractice', 'roKind'];
 const code = names.map(grab).join('\n') + '\n;({' + names.join(',') + '})';
-const ctx = { S: { asUser: null }, vl: (en) => en, Math, Date, String, Number, Set, Object, Array, JSON, isFinite, parseFloat, RegExp };
+let revoked = [];
+const ctx = { S: { asUser: null }, vl: (en) => en, URL: { revokeObjectURL: u => revoked.push(u) }, lsGet: () => null, Math, Date, String, Number, Set, Object, Array, JSON, isFinite, parseFloat, RegExp };
 const T = vm.runInNewContext(code, ctx);
 const J = x => JSON.parse(JSON.stringify(x));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
@@ -171,7 +172,7 @@ t('receipt photo: images only (HEIC ok), 8 MB max before shrinking, camera input
   assert.strictEqual(T.expFileErr({ type: 'image/png', size: 8 * 1024 * 1024 }), '');
   assert.ok(html.includes('<input type="file" accept="image/*" capture="environment" data-expcam hidden>'), 'camera input');
   assert.ok(html.includes("const c=scaledCanvas(img,img.naturalWidth,img.naturalHeight,1600);URL.revokeObjectURL(img.src);const b=await toBlob(c,.7)"), 'compressed before upload');
-  assert.ok(html.includes("path='expenses/'+S.me.id+'/'+id+"), 'stored under files/expenses/<user>/<id>');
+  assert.ok(html.includes("expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id+"), 'stored under files/expenses/<user>/<id>');
   assert.ok(!/getPublicUrl/.test(html), 'never a public URL');
   assert.ok(html.includes('createSignedUrls(ps.slice(i,i+100),7*86400)'), 'export links are signed and expire');
 });
@@ -182,5 +183,67 @@ t('missing table is detected (needs setup), other errors are not', () => {
   assert.ok(!T.expSetupErr(new Error('Failed to fetch')));
   assert.ok(html.includes("function expSetupNote(){if(lsGet('crewplans.expSetupSeen'))return;"), 'the pop-up shows once');
   assert.ok(html.includes("vl('Expenses needs setup (tell Ken)'"), 'the screen keeps saying it');
+});
+t('remove the picked photo: clears the picked file, shows Take photo again; saved photo is kept until removed', () => {
+  const st = { file: { name: 'a.jpg' }, url: 'blob:1' };
+  assert.deepStrictEqual(J(T.expPhotoState(st, null, {})), { url: 'blob:1', has: true, label: 'Retake' });
+  revoked = [];
+  assert.strictEqual(T.expRemovePhoto(st, null), 'picked');
+  assert.deepStrictEqual(J(st), { file: null, url: '' });
+  assert.deepStrictEqual(revoked, ['blob:1'], 'object URL released');
+  assert.deepStrictEqual(J(T.expPhotoState(st, null, {})), { url: '', has: false, label: 'Take photo' });
+  assert.strictEqual(T.expRemovePhoto(st, null), '', 'nothing left to remove');
+  assert.strictEqual(T.expHasPhoto(null, st), false);
+  // editing: a picked photo goes first, then the saved one
+  const old = { receipt_path: 'expenses/u1/a.jpg' }, urls = { 'expenses/u1/a.jpg': 'https://s/a' };
+  const e = { file: { name: 'b.jpg' }, url: 'blob:2' };
+  assert.strictEqual(T.expRemovePhoto(e, old), 'picked');
+  assert.deepStrictEqual(J(T.expPhotoState(e, old, urls)), { url: 'https://s/a', has: true, label: 'Retake' }, 'back to the saved photo');
+  assert.strictEqual(T.expRemovePhoto(e, old), 'saved');
+  assert.strictEqual(e.rm, true);
+  assert.deepStrictEqual(J(T.expPhotoState(e, old, urls)), { url: '', has: false, label: 'Take photo' });
+  assert.ok(html.includes('data-exprm hidden>🗑 \'+vl(\'Remove photo\',\'Quitar foto\')'), 'Remove photo button on the form, Spanish pair');
+});
+t('edit: removing the saved photo saves receipt_path null (flags No photo); a new photo or no change keeps a path', () => {
+  const old = { id: 'a', receipt_path: 'expenses/u1/a.jpg' };
+  assert.strictEqual(T.expReceiptPath(old, { file: null, url: '', rm: true }, null), null);
+  assert.strictEqual(T.expReceiptPath(old, { file: null, url: '' }, null), 'expenses/u1/a.jpg', 'untouched');
+  assert.strictEqual(T.expReceiptPath(old, { file: {}, url: 'b', rm: true }, 'expenses/u1/a-x.jpg'), 'expenses/u1/a-x.jpg', 'removed then replaced');
+  assert.strictEqual(T.expReceiptPath(null, { file: {}, url: 'b' }, 'expenses/u1/n.jpg'), 'expenses/u1/n.jpg');
+  assert.strictEqual(T.expReceiptPath(null, { file: null, url: '' }, null), null, 'new receipt with no photo');
+  assert.strictEqual(T.expHasPhoto(old, { rm: true }), false, 'no-photo confirm applies after removing');
+  assert.strictEqual(T.expHasPhoto(old, {}), true);
+  assert.deepStrictEqual(J(T.expFlags({ amount: 5, receipt_path: T.expReceiptPath(old, { rm: true }, null) })), ['No photo']);
+  assert.ok(html.includes('let path=expReceiptPath(old,st,null);'), 'save uses the helper');
+  assert.ok(html.includes('!expHasPhoto(old,st)&&!await confirmBox(vl(\'No photo of the receipt.'), 'no-photo confirmation stays');
+  assert.ok(/if\(!st\.rm\)return;st\.rm=false/.test(html) && html.includes("toast(vl('Photo removed.','Foto quitada.'),{fn:"), 'Undo toast puts the photo back');
+});
+t('cancel / back: asks Throw away only when something was typed or a photo picked; clears draft and photo', () => {
+  const none = { amount: '', date: '2026-11-29', vendor: ' ', category: 'Fuel', paid_with: 'own', job_id: 'j1', note: '', name: 'Ana' };
+  assert.strictEqual(T.expHasDraft(none, { file: null, url: '' }), false, 'dates, category, job, name are only defaults');
+  assert.strictEqual(T.expHasDraft(Object.assign({}, none, { amount: '4' }), { file: null, url: '' }), true);
+  assert.strictEqual(T.expHasDraft(Object.assign({}, none, { vendor: 'Maverik' }), null), true);
+  assert.strictEqual(T.expHasDraft(Object.assign({}, none, { note: 'x' }), null), true);
+  assert.strictEqual(T.expHasDraft(none, { file: { name: 'a' }, url: 'blob:3' }), true, 'photo only');
+  const st = { file: { name: 'a' }, url: 'blob:3', rm: true }; revoked = [];
+  T.EXP.draftV = { amount: '4' };
+  T.expClearDraft(st);
+  assert.deepStrictEqual(J(st), { file: null, url: '', rm: false });
+  assert.strictEqual(T.EXP.draftV, null);
+  assert.deepStrictEqual(revoked, ['blob:3']);
+  assert.ok(html.includes("vl('Throw away this receipt?','¿Tirar este recibo?')"), 'Spanish pair');
+  assert.ok(html.includes("if(expHasDraft(expRead(fm),EXP.draft)&&!await confirmBox("), 'no question for an empty form');
+  assert.ok(html.includes("data-expcancel>'+vl('Cancel','Cancelar')"), 'Cancel on the Turn in pane');
+  assert.ok(html.includes("$('#exBack').onclick=()=>expLeave(false)"), 'top Back goes through the same check');
+  assert.ok(html.includes("window.addEventListener('hashchange',()=>{if(!expHash||location.hash==='#receipt')return;"), 'phone / browser back handled');
+  assert.ok(html.includes("window.scrollTo(0,0);expHashPush();render();expLoad()}"), 'history entry added on opening Expenses');
+  assert.ok(/data-expcancel>'\+vl\('Cancel','Cancelar'\)\+'<\/button>'\)\+'<\/form>'/.test(html) || html.includes("(r?'':'<button type=\"button\" class=\"btn block expcancel\""), 'only the Turn in form, not Edit');
+});
+t('edit box: Cancel just closes (no save); delete still confirms; practice / view-as get no form to cancel', () => {
+  assert.ok(html.includes("<div class=\"mbtns\"><button class=\"btn\" data-x>'+vl('Cancel','Cancelar')+'</button></div>',()=>{if(st.url)URL.revokeObjectURL(st.url)});"), 'Cancel closes and releases the picked photo');
+  assert.ok(html.includes("if(!await confirmBox(vl('Delete this receipt (',"), 'delete still confirms');
+  assert.ok(html.includes("if(!expAccess(S).submit||!expEditable(r,S.me&&S.me.id)){toast(expRoMsg());return}"), 'delete stays read-only in practice / view-as');
+  assert.ok(html.includes("if(EXP.busy)return;if(!expAccess(S).submit){toast(expRoMsg());return}"), 'saving stays read-only in practice / view-as');
+  assert.ok(html.includes("if(!A.submit)h+='<div class=\"card\">'+esc(expRoMsg())+'</div>';"), 'no Turn in form when read-only');
 });
 console.log(n + ' expenses tests passed');
