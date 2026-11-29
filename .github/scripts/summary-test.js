@@ -85,6 +85,62 @@ t('estimator list: only estimators with bids or jobs in the period; won and $ wo
   assert.strictEqual(E26.Ken.won + E26.Rob.won, view(2026).n); assert.strictEqual(E26.Ken.wonAmt + E26.Rob.wonAmt, view(2026).total);
   deq(view(2025).est.map(e => e.name), ['Ken']); assert(view(2026).est.every(e => e.n > 0));
 });
+t('All time = won work by year: years with bid history are the ones with a bid that is not a won imported job; won-only years are flagged', () => {
+  const C = calc('all'), A = T.pipeSeries(C, TD);
+  deq(C.hyears, [2026]); deq(A.items.map(i => i.hist), [false, false, true]); deq(A.hyears, [2026]);
+  deq(A.items.map(i => i.won), [1, 1, 4]);
+  deq(A.items.map(i => i.cWonAmt), [150000, 450000, 820000]);
+  assert.strictEqual(A.items[2].cWonAmt, view('all').total);
+  assert(A.items.every(i => i.show), 'running $ won line runs through every year');
+});
+t('All time: $ won by year is split by credited estimator and reconciles with awardedView for every year and in total', () => {
+  const A = T.pipeSeries(calc('all'), TD);
+  A.items.forEach(it => {
+    const V = view(+it.key), by = Object.fromEntries(V.est.map(e => [e.name, e.amt]));
+    deq(it.wby, by); assert.strictEqual(Object.values(it.wby).reduce((a, v) => a + v, 0), it.wonAmt); assert.strictEqual(it.wonAmt, V.total); assert.strictEqual(it.won, V.n);
+  });
+  deq(A.items[0].wby, { Rob: 150000 }); deq(A.items[1].wby, { Ken: 300000 });
+  const sum = n => A.items.reduce((a, it) => a + (it.wby[n] || 0), 0), tot = view('all');
+  tot.est.forEach(e => assert.strictEqual(sum(e.name), e.amt));
+  assert.strictEqual(A.items.reduce((a, it) => a + it.wonAmt, 0), tot.total);
+  /* a shared credit splits the year's bar */
+  const y1 = rows[0], keep = y1.bid_notes; y1.bid_notes = [{ kind: 'credit', lines: [{ estimator: 'o1', amount: 60000 }, { estimator: 'o2', amount: 40000 }], by: 'Ken', at: TD, ts: 't' }];
+  const B = T.pipeSeries(calc('all'), TD); assert.strictEqual(B.items[2].wonAmt, 370000); assert(B.items[2].wby.Ken >= 60000 && B.items[2].wby.Rob >= 40000);
+  assert.strictEqual(Object.values(B.items[2].wby).reduce((a, v) => a + v, 0), 370000); y1.bid_notes = keep;
+});
+t('All time win rate, bids, $ bid and GCs count only years with bid history; per-estimator rates use the same rule', () => {
+  const C = calc('all'), C26 = calc(2026);
+  assert.strictEqual(C.won, 6); assert.strictEqual(C.rateWon, C26.won); assert.strictEqual(C.lost, 1);
+  assert.strictEqual(C.rate, C26.won / (C26.won + C26.lost)); assert.notStrictEqual(C.rate, C.won / (C.won + C.lost));
+  assert.strictEqual(T.pipeSeries(C, TD).tot.rate, C.rate);
+  deq([C.hn, C.htotal, C.hpriced], [C26.n, C26.total, C26.priced]); assert.strictEqual(C.avg, C26.avg);
+  assert.strictEqual(C.n, 8, 'all rows still counted in n');
+  const E = Object.fromEntries(C.estList.map(e => [e.name, e])), E26 = Object.fromEntries(C26.estList.map(e => [e.name, e]));
+  ['Ken', 'Rob'].forEach(k => { deq([E[k].won, E[k].lost, E[k].rate, E[k].n, E[k].amt], [E26[k].won, E26[k].lost, E26[k].rate, E26[k].n, E26[k].amt]); });
+  assert.strictEqual(E.Ken.wonAll, 3); assert.strictEqual(E.Rob.wonAll, 3); assert.strictEqual(E.Ken.wonAmt, 300000 + 100000); assert.strictEqual(E.Rob.wonAmt, 150000 + 270000);
+    const g = Object.fromEntries(C.gcList.map(x => [x.name, x])), g26 = Object.fromEntries(C26.gcList.map(x => [x.name, x]));
+  deq(Object.keys(g).sort(), Object.keys(g26).sort()); assert(!g['Big-D'], 'a GC only on a won-only year is not listed with bid counts'); assert.strictEqual(g.Hogan.n, g26.Hogan.n);
+  assert.strictEqual(calc(2025).rate, 1, 'a single year is unchanged');
+});
+t('All time with no bid history at all: no win rate, no bid totals, won still shown', () => {
+  const only = rows.filter(r => r.stage === 'job' && r.bid_status === 'won'), C = T.pipeCalc(only, 'all', TD, OFFICE, () => []);
+  deq(C.hyears, []); assert.strictEqual(C.rate, null); assert.strictEqual(C.hn, 0); assert.strictEqual(C.htotal, 0); assert.strictEqual(C.won, 6);
+  assert(C.estList.every(e => e.rate === null && e.n === 0 && e.wonAll > 0));
+  const A = T.pipeSeries(C, TD); assert(A.items.every(i => !i.hist)); assert.strictEqual(A.tot.rate, null); assert.strictEqual(A.tot.wonAmt, view('all').total);
+});
+t('a year with a lost, waiting or no-bid bid has bid history; a won bid that was never imported as a job counts as history only when it is a bid row', () => {
+  const mk = (id, y, st, stage) => ({ id, name: 'X ' + id, stage, pm: 'o1', gc_name: 'G' + id, bid_amount: 1000, bid_status: st, bid_date: y + '-03-01', result_date: y + '-04-01', created_at: y + '-03-01' });
+  const h = (list, y) => T.pipeCalc(list.concat([mk('w', 2022, 'won', 'job')]), 'all', TD, OFFICE, () => []).hyears.includes(y);
+  assert(h([mk('a', 2023, 'lost', 'bid')], 2023)); assert(h([mk('a', 2023, 'submitted', 'bid')], 2023)); assert(h([mk('a', 2023, 'nobid', 'bid')], 2023));
+  assert(h([mk('a', 2023, 'won', 'bid')], 2023)); assert(!h([mk('a', 2023, 'won', 'job')], 2023)); assert(!h([], 2022));
+});
+t('markup: All time chart is $ won by year (no $ bid line), the by-year table leads with Year / Jobs won / $ won / estimators / running, and won-only years show a dash and a note', () => {
+  assert(/\$ won by year/.test(src) && /Won by year, all time/.test(src) && /Running \$ won/.test(src));
+  assert(/const WON_ONLY='won jobs only'/.test(src) && /class="wononly"/.test(src) && /data-all="1"/.test(src));
+  assert(/if\(!A\)s\+='<polyline class="lnb"/.test(src), 'dashed $ bid line only in a single year');
+  assert(/\(all\?'':'<details class="ptab">/.test(src), 'by-estimator $ bid details only in a single year');
+  assert(/years with bid history/.test(src) && /bid years /.test(src));
+});
 t('link, delete and restore change the numbers (same rows everywhere)', () => {
   const base = calc(2026).wonAmt;
   rows.push({ id: 'z1', name: 'SOME OTHER BID NAME', stage: 'bid', pm: 'o1', gc_name: 'Zed', bid_amount: 40000, bid_status: 'won', bid_date: '2026-03-01', result_date: '2026-03-10', created_at: '2026-03-01' });
