@@ -20,10 +20,13 @@ const names = ['num', 'isoAddD', 'csvCell', 'toCsv', 'isHeic', 'isImgFile',
   'expAccess', 'expAmt', 'expCents', 'expMoney', 'expMonth', 'expMonthLabel', 'expPaidLabel', 'expCatLabel', 'expJobLabel', 'expTotals', 'expGroup',
   'expEditable', 'expFileErr', 'expPhotoState', 'expRemovePhoto', 'expReceiptPath', 'expHasPhoto', 'expHasDraft', 'expClearDraft', 'EXP', 'expFlags', 'expCheck', 'expFilter', 'expUs', 'expTxt', 'expQbRows', 'expCsv', 'expPdfGroups', 'expSetupErr',
   'expForOther', 'expEnteredBy', 'expPersonKey', 'expWho', 'expCrewNames', 'expNeedsSetupOnBehalf', 'nameKey', 'isOfficeName',
+  'TC_CODES', 'EXP_CC_ES', 'expCcOpts', 'expCcName', 'expCcLabel', 'expCcOk', 'expCcCol', 'expNeedsSetupCostCode', 'expNewCols', 'expSeeCols', 'expColsReady',
   'OFF_TABLES', 'PR_TABLES', 'isPractice', 'roKind'];
 const code = names.map(grab).join('\n') + '\n;({' + names.join(',') + '})';
 let revoked = [];
-const ctx = { S: { asUser: null, office: [{ name: 'Ken VanSickle' }] }, vl: (en) => en, URL: { revokeObjectURL: u => revoked.push(u) }, lsGet: () => null, Math, Date, String, Number, Set, Object, Array, JSON, isFinite, parseFloat, RegExp };
+let LANG = 'en', probe = null;
+const ctx = { S: { asUser: null, office: [{ name: 'Ken VanSickle' }] }, vl: (en, es) => LANG === 'es' ? es : en,
+  sb: { from: () => ({ select: cols => ({ limit: () => probe(cols) }) }) }, q: async p => { const r = await p; if (r.error) throw r.error; return r.data; }, URL: { revokeObjectURL: u => revoked.push(u) }, lsGet: () => null, Math, Date, String, Number, Set, Object, Array, JSON, isFinite, parseFloat, RegExp };
 const T = vm.runInNewContext(code, ctx);
 const J = x => JSON.parse(JSON.stringify(x));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
@@ -120,13 +123,13 @@ t('QuickBooks CSV: header, MM/DD/YYYY, plain amounts, quotes and commas escaped,
   const csv = T.expCsv(rows, { 'expenses/u1/a.jpg': 'https://s/sign/a?token=1' });
   assert.ok(csv.startsWith('﻿'), 'BOM so Excel reads UTF-8');
   const L = csv.slice(1).split('\r\n');
-  assert.strictEqual(L[0], 'Date,Vendor,Amount,Category/Account,Job (class),Paid with,Person,Memo,Receipt link,Entered by');
+  assert.strictEqual(L[0], 'Date,Vendor,Amount,Category/Account,Job (class),Paid with,Person,Memo,Receipt link,Entered by,Cost code');
   assert.strictEqual(L.length, 4, 'deleted row left out');
-  assert.strictEqual(L[1], `10/31/2026,"'=HYPERLINK(""x"")",120.00,Tools,331-NORDIC,Alpha card,'+Mike,,,`);
-  assert.strictEqual(L[2], '11/03/2026,"Joe\'s ""Best"" Tacos, Inc",0.10,Meals,No job / shop,Own money - reimburse,Ana,lunch for crew,,');
-  assert.strictEqual(L[3], '11/28/2026,Maverik,42.17,Gas,330-U OF U OR5,Alpha card,Ana,,https://s/sign/a?token=1,');
+  assert.strictEqual(L[1], `10/31/2026,"'=HYPERLINK(""x"")",120.00,Tools,331-NORDIC,Alpha card,'+Mike,,,,`);
+  assert.strictEqual(L[2], '11/03/2026,"Joe\'s ""Best"" Tacos, Inc",0.10,Meals,No job / shop,Own money - reimburse,Ana,lunch for crew,,,');
+  assert.strictEqual(L[3], '11/28/2026,Maverik,42.17,Gas,330-U OF U OR5,Alpha card,Ana,,https://s/sign/a?token=1,,');
   assert.strictEqual(T.expQbRows([R[4]], {})[0][2], '', 'missing amount stays blank, not 0.00');
-  assert.deepStrictEqual(J(T.EXP_QB_HEAD), ['Date', 'Vendor', 'Amount', 'Category/Account', 'Job (class)', 'Paid with', 'Person', 'Memo', 'Receipt link', 'Entered by']);
+  assert.deepStrictEqual(J(T.EXP_QB_HEAD), ['Date', 'Vendor', 'Amount', 'Category/Account', 'Job (class)', 'Paid with', 'Person', 'Memo', 'Receipt link', 'Entered by', 'Cost code']);
   assert.strictEqual(T.expTxt('-5 refund'), '\'-5 refund'); assert.strictEqual(T.expTxt('@x'), '\'@x'); assert.strictEqual(T.expTxt('Maverik'), 'Maverik');
   assert.strictEqual(T.expUs('2026-01-05'), '01/05/2026'); assert.strictEqual(T.expUs(''), '');
 });
@@ -278,12 +281,12 @@ t('Turn in for: exports list the receipt under the crew member and add Entered b
   assert.strictEqual(ob[9], 'Ken Foreman', 'Entered by = the foreman');
   assert.strictEqual(rows.find(r => r[6] === 'Ana')[9], '', 'own receipts leave Entered by blank');
   assert.strictEqual(ob.length, T.EXP_QB_HEAD.length);
-  assert.ok(T.expCsv([OB], {}).includes('Mike Lopez,,,Ken Foreman'));
+  assert.ok(T.expCsv([OB], {}).includes('Mike Lopez,,,Ken Foreman,'));
   const P = T.expPdfGroups([OB, R[0]]);
   const g = P.find(p => p.person === 'Mike Lopez');
   assert.strictEqual(g.by, 'Ken Foreman'); assert.strictEqual(P.find(p => p.person === 'Ana').by, '');
   assert.ok(html.includes("g.person+'  ·  '+g.label+(g.by?'  ·  Entered by '+g.by:'')"), 'PDF page header says Entered by');
-  assert.ok(html.includes('[12,26,12,16,30,22,20,36,12,20].forEach'), 'Excel has the extra column');
+  assert.ok(html.includes('[12,26,12,16,30,22,20,36,12,20,18].forEach'), 'Excel has the extra columns');
   assert.strictEqual(T.expTotals([OB]).own, 55.5, 'reimburse total counts it for the crew member');
 });
 t('Turn in for: person filter and PDF pages separate the crew member from the foreman', () => {
@@ -301,7 +304,7 @@ t('Turn in for: picker lists the shared crew list, no office names, not himself;
   assert.ok(html.includes("EXP.crew=crewOnly(await q(sb.from('crew_roster').select('name').eq('active',true).order('name')))"), 'same crew_roster list the time cards use');
   assert.ok(html.includes("vl('Turn in for','Entregar para')+'</span><select name=\"for\">'"), 'picker with Spanish label');
   assert.ok(html.includes("vl('Myself','Yo mismo')"), 'default is himself');
-  assert.ok(html.includes("for:g('for').slice(0,60)}}"), 'draft keeps the choice when switching panes');
+  assert.ok(html.includes("for:g('for').slice(0,60),"), 'draft keeps the choice when switching panes');
 });
 t('Turn in for: own-expense, edit window, remove photo and cancel flows are untouched', () => {
   assert.strictEqual(T.expEditable(OB, 'f1', Date.parse('2026-11-29T12:00:00Z')), true, 'the foreman who entered it can edit for 7 days');
@@ -312,7 +315,7 @@ t('Turn in for: own-expense, edit window, remove photo and cancel flows are unto
   assert.ok(/too long/.test(T.expCheck(Object.assign({}, ok, { for: 'y'.repeat(61) }), '2026-11-29')));
   const nd = { amount: '', vendor: '', note: '', for: 'Mike' };
   assert.strictEqual(T.expHasDraft(nd, { file: null, url: '' }), false, 'picking a person alone is not a draft to throw away');
-  assert.ok(html.includes("receipt_path:path},expWho(v,S.me.id,myName(),old));"), 'save builds the person columns from the form');
+  assert.ok(html.includes("receipt_path:path},expWho(v,S.me.id,myName(),old),"), 'save builds the person columns from the form');
   assert.ok(html.includes("else await q(sb.from('expenses').insert(Object.assign({id,user_id:S.me.id},row)));"), 'user_id stays the logged-in user (RLS own / office, photo folder)');
   assert.ok(html.includes("path=expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id"), 'photo stays in the foreman\'s own folder');
   assert.ok(T.expNeedsSetupOnBehalf({ message: "Could not find the 'payee_name' column of 'expenses' in the schema cache", code: 'PGRST204' }));
@@ -327,4 +330,107 @@ t('Turn in for: the migration is idempotent, adds the columns and keeps RLS on o
   assert.ok(!/disable row level security|grant all|to anon/i.test(sql));
   assert.ok(/drop policy if exists "expenses add own"[\s\S]*create policy "expenses add own"/.test(sql));
 });
+
+/* ---------- Cost code (optional, on the same row as Job) ---------- */
+t('Cost code: the time card codes, blank first, 142 says Misc, Spanish labels', () => {
+  assert.deepStrictEqual(J(T.expCcOpts().map(o => o[0])), ['001', '112', '122', '132', '142', '152', '162', '172']);
+  assert.deepStrictEqual(J(T.expCcOpts().map(o => o[0])), J(T.TC_CODES.map(o => o[0])), 'same list as the time cards');
+  assert.strictEqual(T.expCcName('142'), '142 Misc / Clean / Sup');
+  assert.strictEqual(T.expCcName('112'), '112 Framing');
+  assert.strictEqual(T.expCcName(''), ''); assert.strictEqual(T.expCcName(null), '');
+  assert.strictEqual(T.expCcName('999'), '999', 'an unknown code still shows');
+  for (const o of T.TC_CODES) assert.ok(T.EXP_CC_ES[o[0]] && T.EXP_CC_ES[o[0]].startsWith(o[0] + ' '), 'Spanish label for ' + o[0]);
+  LANG = 'es'; assert.strictEqual(T.expCcLabel('142'), '142 Varios / Limpieza / Sup'); LANG = 'en';
+  assert.strictEqual(T.expCcLabel('142'), '142 Misc / Clean / Sup');
+  assert.ok(html.includes("<select name=\"cost_code\" aria-label=\"'+esc(vl('Cost code (optional)','Código de costo (opcional)'))+'\">'+opt('','–',!cc)"), 'blank is the default');
+  assert.ok(html.includes("vl('Cost code','Código')"), 'Spanish label on the form');
+});
+t('Cost code: optional, never required; only a listed code passes the form check', () => {
+  const ok = { amount: '42.17', date: '2026-11-29', vendor: 'Maverik', category: 'Gas', paid_with: 'card', name: 'Ana' };
+  assert.strictEqual(T.expCheck(ok, '2026-11-29'), '', 'no cost_code field at all');
+  assert.strictEqual(T.expCheck(Object.assign({}, ok, { cost_code: '' }), '2026-11-29'), '');
+  assert.strictEqual(T.expCheck(Object.assign({}, ok, { cost_code: '142' }), '2026-11-29'), '');
+  assert.ok(/cost code/.test(T.expCheck(Object.assign({}, ok, { cost_code: '999' }), '2026-11-29')));
+  assert.deepStrictEqual(J(T.EXP_CATS), ['Gas', 'Materials', 'Meals', 'Lodging', 'Tools', 'Other'], 'Category unchanged');
+  assert.strictEqual(T.expHasDraft({ amount: '', vendor: '', note: '', cost_code: '112' }, { file: null, url: '' }), false, 'picking a code alone is not a draft to throw away');
+});
+t('Cost code: on the same row as Job (Job wide, cost code narrow), wraps only on very narrow screens', () => {
+  assert.ok(html.includes('.expjr{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr) 112px;gap:8px}'));
+  assert.ok(html.includes('@media(max-width:359px){.expjr{grid-template-columns:1fr 1fr}.expjr .expcc{grid-column:1/-1}}'));
+  const i = html.indexOf('<div class="expjr">'), j = html.indexOf('name="job_id"'), k = html.indexOf('name="cost_code"');
+  assert.ok(i > 0 && i < j && j < k, 'Category, Job, Cost code in one row');
+  assert.ok(!html.includes(`<div class="two"><label class="field"><span>'+vl('Category'`), 'the old two-column row is gone');
+  assert.ok(html.includes("cost_code:g('cost_code').slice(0,8)}}"), 'draft keeps the cost code when switching panes');
+});
+t('Cost code: saved only when picked (works before the migration), cleared on edit, kept on unrelated edits', () => {
+  assert.deepStrictEqual(J(T.expCcCol({ cost_code: '' }, null)), {}, 'nothing sent without a code');
+  assert.deepStrictEqual(J(T.expCcCol({}, { id: 'a' })), {}, 'editing a receipt that never had one');
+  assert.deepStrictEqual(J(T.expCcCol({ cost_code: '112' }, null)), { cost_code: '112' });
+  assert.deepStrictEqual(J(T.expCcCol({ cost_code: '' }, { cost_code: '112' })), { cost_code: null }, 'blanked on edit');
+  assert.deepStrictEqual(J(T.expCcCol({ cost_code: '142' }, { cost_code: '112' })), { cost_code: '142' });
+  assert.ok(html.includes("receipt_path:path},expWho(v,S.me.id,myName(),old),expCcCol(v,old));"), 'save adds it to the row (own and Turn in for)');
+});
+// needs-setup check before saving: saves go through the offline outbox (no error comes back), so the app asks for the column first
+(async () => {
+  // which new columns a save needs
+  assert.deepStrictEqual(J(T.expNewCols({ cost_code: '' }, null)), []);
+  assert.deepStrictEqual(J(T.expNewCols({ cost_code: '112' }, null)), ['cost_code']);
+  assert.deepStrictEqual(J(T.expNewCols({ cost_code: '112' }, { cost_code: '132' })), [], 'the receipt already has the column');
+  assert.deepStrictEqual(J(T.expNewCols({ for: 'Mike' }, null)), ['payee_name', 'entered_by', 'entered_by_name']);
+  assert.deepStrictEqual(J(T.expNewCols({ for: 'Mike', cost_code: '142' }, null)), ['cost_code', 'payee_name', 'entered_by', 'entered_by_name']);
+  // before the migration: the probe gets the missing-column error -> setup message, nothing saved
+  T.EXP.cols = {};
+  probe = async () => ({ error: { code: '42703', message: 'column expenses.cost_code does not exist' } });
+  assert.strictEqual(await T.expColsReady(['cost_code']), 'cost_code');
+  probe = async () => ({ error: { code: 'PGRST204', message: "Could not find the 'payee_name' column of 'expenses' in the schema cache" } });
+  assert.strictEqual(await T.expColsReady(['payee_name', 'entered_by', 'entered_by_name']), 'for');
+  // no signal: not blocked, the outbox takes it
+  probe = async () => { throw new TypeError('Failed to fetch'); };
+  assert.strictEqual(await T.expColsReady(['cost_code']), '');
+  // after the migration: OK and remembered (no second ask)
+  let asked = 0; probe = async cols => { asked++; return { data: [], error: null }; };
+  assert.strictEqual(await T.expColsReady(['cost_code']), ''); assert.strictEqual(await T.expColsReady(['cost_code']), ''); assert.strictEqual(asked, 1);
+  // a loaded receipt with the key means the column is there; an outbox row without it doesn't mean missing
+  T.EXP.cols = {}; T.expSeeCols([{ id: 'w' }, { id: 'a', cost_code: null }]); assert.strictEqual(T.EXP.cols.cost_code, true);
+  T.EXP.cols = {}; T.expSeeCols([{ id: 'w' }]); assert.strictEqual(T.EXP.cols.cost_code, undefined);
+  assert.strictEqual(await T.expColsReady([]), '');
+  assert.ok(T.expNeedsSetupCostCode({ code: 'PGRST204', message: "Could not find the 'cost_code' column of 'expenses' in the schema cache" }));
+  assert.ok(!T.expNeedsSetupCostCode({ message: 'Failed to fetch' }));
+  assert.ok(html.includes("const nc=expNewCols(v,old);if(nc.length){const k=await expColsReady(nc);if(k){toast(k==='cost_code'?expCcSetupMsg():expForSetupMsg());return}}"), 'checked before the photo upload and the save');
+  assert.ok(html.includes("vl('Cost code needs setup (tell Ken: docs/expenses-cost-code.sql). Nothing saved."), 'clear message names the SQL file');
+  assert.ok(/expCcSetupMsg=\(\)=>vl\('[^']+','El código de costo necesita configuración \(avísale a Ken: docs\/expenses-cost-code\.sql\)/.test(html), 'Spanish pair');
+  assert.ok(html.includes('docs/expenses-on-behalf.sql'), 'Turn in for message kept');
+  console.log('ok - Cost code: needs-setup probe (async)'); n++;
+  rest();
+})().catch(e => { console.error(e); process.exit(1); });
+function rest() {
+t('Cost code: list row, receipt details, CSV / Excel last column, PDF column next to Job', () => {
+  const r = Object.assign({}, R[0], { cost_code: '112' });
+  const row = T.expQbRows([r], {})[0];
+  assert.strictEqual(row.length, T.EXP_QB_HEAD.length);
+  assert.strictEqual(T.EXP_QB_HEAD[T.EXP_QB_HEAD.length - 1], 'Cost code', 'new last column');
+  assert.strictEqual(row[row.length - 1], '112 Framing');
+  assert.strictEqual(T.expQbRows([Object.assign({}, R[0], { cost_code: '142' })], {})[0][10], '142 Misc / Clean / Sup');
+  assert.strictEqual(T.expQbRows([R[0]], {})[0][10], '', 'blank when none');
+  assert.ok(T.expCsv([r], {}).split('\r\n')[1].endsWith(',,112 Framing'));
+  assert.strictEqual(row[8], '', 'Receipt link column (Excel hyperlink r[8]) did not move');
+  assert.ok(html.includes("+(r.cost_code?' · '+esc(expCcLabel(r.cost_code)):'')"), 'list row shows it');
+  assert.ok(html.includes("[[vl('Cost code','Código de costo'),expCcLabel(r.cost_code)]]"), 'receipt details show it');
+  assert.ok(html.includes("['Job',112],['Cost code',72],['Paid with',64],['Amount',70]]"), 'PDF column next to Job');
+  assert.ok(html.includes("expJobLabel(r),expCcName(r.cost_code),r.paid_with==='own'"), 'PDF row value');
+  assert.ok(html.includes("if(c[0]==='Amount')doc.text("), 'PDF amount still right-aligned');
+  const w = html.match(/const cols=\[\['Date',(\d+)\],\['Vendor',(\d+)\],\['Category',(\d+)\],\['Job',(\d+)\],\['Cost code',(\d+)\],\['Paid with',(\d+)\],\['Amount',(\d+)\]\]/);
+  assert.strictEqual(w.slice(1).map(Number).reduce((a, b) => a + b, 0), 540, 'PDF table still fits the page');
+});
+t('Cost code: the migration is idempotent, nullable, checks the codes, leaves RLS alone', () => {
+  const sql = fs.readFileSync('docs/expenses-cost-code.sql', 'utf8');
+  assert.ok(sql.includes('alter table public.expenses add column if not exists cost_code text;'));
+  assert.ok(/if not exists \(select 1 from pg_constraint where conrelid = 'public\.expenses'::regclass and conname = 'expenses_cost_code_ok'\)/.test(sql));
+  assert.ok(sql.includes("check (cost_code is null or cost_code in ('001','112','122','132','142','152','162','172'))"));
+  for (const o of T.TC_CODES) assert.ok(sql.includes("'" + o[0] + "'"), 'SQL allows ' + o[0]);
+  assert.ok(!/policy|row level security|grant /i.test(sql.replace(/^--.*$/mg, '')), 'RLS not touched');
+  assert.ok(/Ken runs this ONCE[\s\S]*paste the SQL text/.test(sql), 'header: Ken pastes the text in the SQL Editor');
+  assert.ok(!/not null/i.test(sql.replace(/^--.*$/mg, '')), 'nullable');
+});
 console.log(n + ' expenses tests passed');
+}
