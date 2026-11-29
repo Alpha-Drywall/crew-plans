@@ -1,6 +1,7 @@
-// Tests for the Claude connector (Supabase edge function "mcp", read-only): OAuth discovery, 401 / 403 refusals (no token, bad token,
-// crew link, foreman), office user succeeding, tools/list, every tool against a mocked Supabase (with RLS-like rules), no writes ever,
-// the app math copied out of index.html (app_lib.js) and the sign-in / consent page.
+// Tests for the Claude connector (Supabase edge function "mcp"): OAuth discovery, 401 / 403 refusals (no token, bad token,
+// crew link, foreman), office user succeeding, tools/list, every read tool against a mocked Supabase (with RLS-like rules), the Phase 2
+// write tools (nothing written without confirm=true, the write matches the preview, never a delete), the app math copied out of
+// index.html (app_lib.js) and the sign-in / consent page.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -16,7 +17,7 @@ if (fs.readFileSync(OUT, 'utf8') !== fresh) console.log('WARNING: supabase/funct
 
 // the function's files as ES modules in a temp folder (Node 20 needs "type":"module" to import .js as ESM); app_lib.js freshly built
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-'));
-for (const f of ['handler.js', 'tools.js']) fs.copyFileSync(path.join(fnDir, f), path.join(tmp, f));
+for (const f of ['handler.js', 'tools.js', 'writes.js']) fs.copyFileSync(path.join(fnDir, f), path.join(tmp, f));
 fs.writeFileSync(path.join(tmp, 'app_lib.js'), fresh);
 fs.writeFileSync(path.join(tmp, 'package.json'), '{"type":"module"}');
 
@@ -33,11 +34,12 @@ const DB = {
       bid_notes: [{ kind: 'claude', state: 'waiting', by: 'Ken', at: '2026-11-28', ts: '2026-11-28T15:00:00Z', text: 'Split the plans', req: true }] },
     { id: B2, name: 'Old Deleted Bid', stage: 'bid', bid_date: '2026-10-01', created_at: '2026-09-25T10:00:00Z', bid_notes: [{ kind: 'deleted', by: 'Ken', at: '2026-10-02' }] }],
   members: [{ job_id: J330, user_id: 'u-fm', name: 'Fred Foreman', role: 'editor' }, { job_id: J330, user_id: 'u-crew', name: 'Carl', role: 'viewer' }],
-  sheets: [{ id: 's1', job_id: B1, name: 'A101 FLOOR PLAN', w: 1000, h: 1000, pw: 36, ph: 24, is_current: true, sort: 1, scale_text: '1/8" = 1\'-0"' },
+  sheets: [{ id: 's9', job_id: J330, name: 'A201 CORRIDOR', w: 1000, h: 800, is_current: true, sort: 1 }, { id: 's1', job_id: B1, name: 'A101 FLOOR PLAN', w: 1000, h: 1000, pw: 36, ph: 24, is_current: true, sort: 1, scale_text: '1/8" = 1\'-0"' },
     { id: 's0', job_id: B1, name: 'A101 FLOOR PLAN (old)', w: 1000, h: 1000, is_current: false, sort: 0 }],
   takeoffs: [{ job_id: B1, updated_at: '2026-11-28T12:00:00Z', data: { v: 1, items: [{ id: 'i1', code: '362S162-20 G2 FF10', desc: 'Partition', sec: 'INTERIOR', unit: 'LF', h: 10 }, { id: 'i2', code: 'HM frame', desc: '3070 frames', sec: 'HMDFS', unit: 'EA' }],
     shapes: [{ id: 'a', item: 'i1', sheet: 's1', k: 'line', p: [0, 0, 0.5, 0] }, { id: 'b', item: 'i1', sheet: 's1', k: 'line', p: [0, 0.5, 0, 0.75] }, { id: 'c', item: 'i2', sheet: 's1', k: 'count', p: [0.1, 0.1] }, { id: 'd', item: 'i2', sheet: 's1', k: 'count', p: [0.2, 0.1] }],
     scales: { s1: { fpp: 0.1, label: '1/8" = 1\'-0"' } } } }],
+  pins: [{ id: 'p1', job_id: J330, sheet_id: 's9', layer: 'plans', x: 0.8, y: 0.2, kind: 'question', text: 'Head of wall detail at corridor? Deflection track not shown.', photos: ['a.jpg'], status: 'open', user_id: 'u-fm', created_at: '2026-11-26T15:00:00Z' }],
   logs: [{ id: 'l1', job_id: J330, date: '2026-11-25', name: 'Fred Foreman', work: 'Framed level 2 corridor', weather: 'Clear', hours: 16, hours_by_code: { 112: 16 }, signature: 'data:image/png;base64,AAAA' },
     { id: 'l2', job_id: J330, date: '2026-10-01', name: 'Fred Foreman', work: 'Old report' }],
   timecards: [{ id: 'tc1', owner: 'u-fm', foreman: 'Fred Foreman', period_start: '2026-11-25', status: 'submitted', workers: [
@@ -55,19 +57,41 @@ function rls(table, user) { // what each login may read (a stand-in for the real
   return (DB[table] || []).filter(r => mine.has(r.job_id));
 }
 function builder(table, user) {
-  const f = []; let ord = null, lo = 0, hi = Infinity, lim = Infinity, single = false;
+  const f = []; let ord = null, lo = 0, hi = Infinity, lim = Infinity, single = false, op = 'select', pay = null;
+  const isOffice = DB.admins.some(a => a.user_id === user.id);
   const b = {
     select: () => b, eq: (c, v) => (f.push(r => r[c] === v), b), gte: (c, v) => (f.push(r => r[c] != null && r[c] >= v), b), lte: (c, v) => (f.push(r => r[c] != null && r[c] <= v), b),
-    order: (c, o) => (ord = [c, o && o.ascending === false ? -1 : 1], b), limit: n => (lim = n, b), range: (a, z) => (lo = a, hi = z, b), maybeSingle: () => (single = true, b),
+    order: (c, o) => (ord = [c, o && o.ascending === false ? -1 : 1], b), limit: n => (lim = n, b), range: (a, z) => (lo = a, hi = z, b), maybeSingle: () => (single = true, b), single: () => (single = true, b),
+    insert: p => (op = 'insert', pay = p, b), update: p => (op = 'update', pay = p, b),
     then(res, rej) {
+      const out = r => Promise.resolve(r).then(res, rej);
+      if (!DB[table]) return out({ data: null, error: { message: 'relation "public.' + table + '" does not exist' } });
+      if (op === 'insert') {
+        if (!isOffice) return out({ data: null, error: { message: 'new row violates row-level security policy' } });
+        const L = (Array.isArray(pay) ? pay : [pay]).map(r => Object.assign({ id: 'new-' + (++seq) }, JSON.parse(JSON.stringify(r))));
+        writes.push({ table, op, rows: JSON.parse(JSON.stringify(L)) }); DB[table].push(...L);
+        return out({ data: single ? L[0] : L, error: null });
+      }
+      if (op === 'update') {
+        if (!isOffice) return out({ data: [], error: null });
+        const L = DB[table].filter(r => f.every(x => x(r))); L.forEach(r => Object.assign(r, JSON.parse(JSON.stringify(pay))));
+        writes.push({ table, op, set: JSON.parse(JSON.stringify(pay)), n: L.length });
+        return out({ data: L.map(r => JSON.parse(JSON.stringify(r))), error: null });
+      }
       let d = rls(table, user).filter(r => f.every(x => x(r))).map(r => JSON.parse(JSON.stringify(r)));
       if (ord) d.sort((x, y) => (String(x[ord[0]]) < String(y[ord[0]]) ? -1 : String(x[ord[0]]) > String(y[ord[0]]) ? 1 : 0) * ord[1]);
       d = d.slice(lo, hi + 1).slice(0, lim);
-      return Promise.resolve({ data: single ? d[0] || null : d, error: null }).then(res, rej);
+      return out({ data: single ? d[0] || null : d, error: null });
     } };
-  for (const m of ['insert', 'update', 'upsert', 'delete']) b[m] = () => { writes.push(table + '.' + m); throw new Error('write attempted'); };
+  for (const m of ['upsert', 'delete']) b[m] = () => { writes.push({ table, op: m, forbidden: true }); throw new Error(m + ' attempted'); };
   return b;
 }
+let seq = 0;
+const STORE = new Set(); // storage object names under files/
+const storage = { from: bucket => { assert.strictEqual(bucket, 'files'); return {
+  createSignedUploadUrl: async p => { writes.push({ table: 'storage', op: 'sign', path: p }); return { data: { signedUrl: 'https://proj.supabase.co/storage/v1/object/upload/sign/files/' + p + '?token=t', path: p, token: 't' }, error: null }; },
+  list: async (dir) => ({ data: [...STORE].filter(x => x.startsWith(dir + '/')).map(x => ({ name: x.slice(dir.length + 1), metadata: { mimetype: 'image/jpeg', size: 1000 } })), error: null }),
+  remove: () => { writes.push({ table: 'storage', op: 'remove', forbidden: true }); throw new Error('remove attempted'); } }; } };
 let clients = 0, authDown = false;
 function createClient(url, key, opts) {
   clients++;
@@ -77,7 +101,7 @@ function createClient(url, key, opts) {
   const user = TOKENS[token];
   return {
     auth: { getUser: async t => { if (authDown) throw new Error('network'); assert.strictEqual(t, token); return user ? { data: { user }, error: null } : { data: { user: null }, error: { message: 'invalid JWT' } }; } },
-    from: table => builder(table, user),
+    from: table => builder(table, user), storage,
     rpc: name => { if (name !== 'office_names') { writes.push('rpc.' + name); throw new Error('rpc not allowed: ' + name); } return Promise.resolve({ data: DB.admins.map(a => ({ id: a.id, name: a.name, user_id: a.user_id })), error: null }); } };
 }
 
@@ -140,20 +164,25 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     assert.strictEqual(r.body.result.protocolVersion, '2025-06-18');
     assert.deepStrictEqual(r.body.result.capabilities, { tools: { listChanged: false } });
     assert.strictEqual(r.body.result.serverInfo.name, 'alpha-operations');
-    assert.match(r.body.result.instructions, /read-only/);
+    assert.match(r.body.result.instructions, /only show a preview unless called with confirm=true/);
     const r2 = await rpc('initialize', { protocolVersion: '1999-01-01' }); assert.strictEqual(r2.body.result.protocolVersion, '2025-11-25');
     const nt = await req({ jsonrpc: '2.0', method: 'notifications/initialized' }, 'tok-office'); assert.strictEqual(nt.status, 202);
     const pg = await rpc('ping', {}); assert.deepStrictEqual(pg.body.result, {});
   });
-  await t('tools/list: the nine read-only tools with clear descriptions and schemas', async () => {
+  await t('tools/list: nine read tools and seven Phase 2 tools, write tools marked as writes, schemas complete', async () => {
     const r = await rpc('tools/list', {});
     const tools = r.body.result.tools;
-    assert.deepStrictEqual(tools.map(x => x.name), ['list_jobs', 'get_job', 'list_bids', 'get_bid', 'get_takeoff_rows', 'list_sheets', 'get_daily_reports', 'time_card_summary', 'awarded_jobs_scoreboard']);
+    assert.deepStrictEqual(tools.map(x => x.name), ['list_jobs', 'get_job', 'list_bids', 'get_bid', 'get_takeoff_rows', 'list_sheets', 'get_daily_reports', 'time_card_summary', 'awarded_jobs_scoreboard',
+      'create_bid', 'add_sheets', 'set_takeoff', 'draft_rfi_from_pin', 'add_daily_report', 'add_change_order_note', 'add_expense']);
+    const writers = ['create_bid', 'add_sheets', 'set_takeoff', 'add_daily_report', 'add_change_order_note', 'add_expense'];
     for (const x of tools) {
       assert(x.description.length > 60, x.name + ' description'); assert.strictEqual(x.inputSchema.type, 'object'); assert.strictEqual(x.inputSchema.additionalProperties, false);
-      assert.deepStrictEqual(x.annotations, { title: x.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+      const w = writers.includes(x.name);
+      assert.strictEqual(x.annotations.readOnlyHint, !w, x.name); assert.strictEqual(x.annotations.destructiveHint, x.name === 'set_takeoff', x.name); assert.strictEqual(x.annotations.openWorldHint, false);
+      if (w) { assert.strictEqual(x.inputSchema.properties.confirm.type, 'boolean', x.name + ' has confirm'); assert(!x.inputSchema.required.includes('confirm'), 'confirm defaults to false'); }
       for (const k of x.inputSchema.required) assert(x.inputSchema.properties[k], x.name + ' requires ' + k);
     }
+    assert(!tools.some(x => /send_to_bid_sheet|delete|remove/.test(x.name)), 'no send-to-bid-sheet or delete tools');
   });
   await t('list_jobs: numbered jobs only, number / PM / GC / amount, search', async () => {
     const { out } = await call('list_jobs', {});
@@ -245,15 +274,105 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     const g = await handle(new Request(BASE, { headers: { authorization: 'Bearer tok-office' } })); assert.strictEqual(g.status, 405);
     const nf = await handle(new Request(BASE + '/other', { method: 'POST', body: '{}' })); assert.strictEqual(nf.status, 404);
   });
-  await t('read-only: no tool ever wrote, called a writing RPC, or uses the service role key', async () => {
-    assert.deepStrictEqual(writes, []);
-    for (const f of ['handler.js', 'tools.js', 'index.ts']) {
+  await t('read tools never wrote; no code deletes, upserts or calls a writing RPC; no service role key', async () => {
+    assert.deepStrictEqual(writes, [], 'the read tool tests wrote nothing');
+    for (const f of ['handler.js', 'tools.js', 'writes.js', 'index.ts']) {
       const s = fs.readFileSync(path.join(fnDir, f), 'utf8');
-      assert(!/\.(insert|update|upsert|delete)\s*\(/.test(s), f + ' has a write call');
+      if (f !== 'writes.js') assert(!/\.(insert|update|upsert|delete)\s*\(/.test(s), f + ' has a write call');
+      assert(!/\.(upsert|delete|remove)\s*\(/.test(s), f + ' deletes or upserts');
       assert(!/SERVICE_ROLE|service_role/.test(s), f + ' mentions the service role key');
       assert(!/\.rpc\(\s*'(?!office_names')/.test(s), f + ' calls an RPC other than office_names');
     }
     assert(logs.some(l => l.ev === 'tool' && l.user === 'u-ken' && l.office === 'Ken'), 'each call is logged with who made it');
+  });
+  /* ---------------- Phase 2: write tools ---------------- */
+  const W0 = () => writes.length;
+  const pv = async (name, args) => { const n0 = W0(); const r = await call(name, args); assert(!r.res.isError, name + ': ' + r.out); assert.strictEqual(r.out.preview, true); assert.strictEqual(r.out.nothing_changed, true); assert.strictEqual(W0(), n0, name + ' preview wrote'); return r.out; };
+  const go = async (name, args) => { const r = await call(name, Object.assign({}, args, { confirm: true })); assert(!r.res.isError, name + ': ' + r.out); assert.strictEqual(r.out.done, true); return r.out; };
+  await t('write tools: crew and foremen are refused (403) even with confirm=true; nothing written', async () => {
+    const n0 = W0();
+    for (const tok of ['tok-crew', 'tok-foreman']) for (const [name, args] of [['create_bid', { name: 'X', confirm: true }], ['add_daily_report', { job: J330, work: 'x', confirm: true }], ['set_takeoff', { job_or_bid: B1, ops: [{ t: 'item', v: { id: 'z' } }], confirm: true }]]) {
+      const r = await rpc('tools/call', { name, arguments: args }, tok); assert.strictEqual(r.status, 403, name + ' ' + tok);
+    }
+    assert.strictEqual(W0(), n0);
+  });
+  await t('create_bid: preview by default; confirm=true inserts exactly the previewed row; duplicates refused', async () => {
+    const args = { name: 'Bridger Elementary', gcs: [{ name: 'Okland', email: 'bids@okland.example' }], bid_date: '2026-12-15', estimator: 'Josh', note: 'From the GC invite email 11/29' };
+    const p = await pv('create_bid', args);
+    assert.deepStrictEqual(p.row, { name: 'Bridger Elementary', gc_name: 'Okland', bid_date: '2026-12-15', bid_folder: 'Bridger Elementary', stage: 'bid', pm: 'o2', gc_email: 'bids@okland.example', bid_notes: [{ at: '2026-11-29', by: 'Ken (Claude)', text: 'From the GC invite email 11/29' }] });
+    const n0 = W0(); const d = await go('create_bid', args);
+    assert.strictEqual(W0(), n0 + 1); assert.deepStrictEqual(writes[n0], { table: 'jobs', op: 'insert', rows: [Object.assign({ id: d.bid.id }, p.row)] });
+    const again = await pv('create_bid', args); assert(again.warning && again.same_name.length === 1);
+    const dup = await call('create_bid', Object.assign({}, args, { confirm: true })); assert(dup.res.isError); assert.match(dup.out, /already exists/);
+    const bad = await call('create_bid', { name: 'Y', estimator: 'Nobody' }); assert(bad.res.isError);
+    assert.strictEqual((await call('list_bids', { search: 'bridger' })).out.count, 1, 'the new bid shows in list_bids');
+  });
+  await t('add_sheets: upload step only hands out signed URLs (no sheet rows); register refuses until the images are there, then adds the previewed rows', async () => {
+    const sh = [{ name: 'A102 SECOND FLOOR', width_px: 5400, height_px: 3600, paper_w_in: 36, paper_h_in: 24, scale_text: '1/8" = 1\'-0"' }];
+    await pv('add_sheets', { job_or_bid: B1, step: 'upload', sheets: sh });
+    const n0 = W0(); const up = await go('add_sheets', { job_or_bid: B1, step: 'upload', sheets: sh });
+    assert(writes.slice(n0).every(w => w.table === 'storage' && w.op === 'sign'), 'only signed URLs, no rows');
+    const id = up.uploads[0].id; assert.match(up.uploads[0].image_upload_url, new RegExp(B1 + '/sheets/' + id + '\\.jpg'));
+    const reg = Object.assign({ id }, sh[0]);
+    const miss = await call('add_sheets', { job_or_bid: B1, step: 'register', sheets: [reg], confirm: true }); assert(miss.res.isError); assert.match(miss.out, /not uploaded yet/);
+    STORE.add(B1 + '/sheets/' + id + '.jpg'); STORE.add(B1 + '/sheets/' + id + '_t.jpg');
+    const p = await pv('add_sheets', { job_or_bid: B1, step: 'register', sheets: [reg] });
+    assert.deepStrictEqual(p.rows, [{ id, job_id: B1, name: 'A102 SECOND FLOOR', path: B1 + '/sheets/' + id + '.jpg', thumb_path: B1 + '/sheets/' + id + '_t.jpg', w: 5400, h: 3600, pw: 36, ph: 24, scale_text: '1/8" = 1\'-0"', sort: 2, group_id: id, rev: 1, is_current: true }]);
+    const n1 = W0(); await go('add_sheets', { job_or_bid: B1, step: 'register', sheets: [reg] });
+    assert.deepStrictEqual(writes.slice(n1), [{ table: 'sheets', op: 'insert', rows: p.rows }]);
+    const twice = await call('add_sheets', { job_or_bid: B1, step: 'register', sheets: [reg], confirm: true }); assert(twice.res.isError); assert.match(twice.out, /Already added/);
+    assert.strictEqual((await call('list_sheets', { job_or_bid: B1 })).out.count, 2);
+  });
+  await t('set_takeoff: preview shows the bid sheet rows that change; confirm saves the same result as Claude (rev + 1); removing anything is refused', async () => {
+    const ops = [{ t: 'item', v: { id: 'c1', code: '600S162-33 G2 FF12', desc: 'Shaft wall', sec: 'INTERIOR', unit: 'LF', h: 12 } },
+      { t: 'shape', v: { id: 'cs1', item: 'c1', sheet: 's1', k: 'line', p: [0.1, 0.9, 0.3, 0.9], by: 'Someone else' } },
+      { t: 'shape', v: { id: 'cs2', item: 'i2', sheet: 's1', k: 'count', p: [0.5, 0.5] } }];
+    const p = await pv('set_takeoff', { job_or_bid: B1, ops });
+    assert.deepStrictEqual(p.changes, { new_items: 1, changed_items: 0, new_marks: 2, changed_marks: 0, scales: 0 });
+    assert.deepStrictEqual(p.bid_sheet_rows_that_change, [{ section: 'INTERIOR', code: '600S162-33 G2 FF12', desc: 'Shaft wall', unit: 'LF', height_ft: 12, qty_before: 0, qty_after: 20 }, { section: 'HMDFS', code: 'HM frame', desc: '3070 frames', unit: 'EA', qty_before: 2, qty_after: 3 }]);
+    DB.takeoffs[0].rev = 4; const n0 = W0(); const d = await go('set_takeoff', { job_or_bid: B1, ops });
+    assert.strictEqual(d.rev, 5); assert.strictEqual(writes[n0].table, 'takeoffs'); assert.strictEqual(writes[n0].op, 'update'); assert.strictEqual(writes[n0].n, 1);
+    const saved = DB.takeoffs[0].data; assert(saved.shapes.filter(x => x.id.startsWith('cs')).every(x => x.by === 'Claude'), 'marks saved as drawn by Claude');
+    const rows = (await call('get_takeoff_rows', { job_or_bid: B1 })).out.rows;
+    assert.deepStrictEqual(rows.map(r => [r.code, r.qty]), [['362S162-20 G2 FF10', 75], ['600S162-33 G2 FF12', 20], ['HM frame', 3]], 'saved result = the preview');
+    for (const bad of [{ t: 'del_item', id: 'i1' }, { t: 'del_shape', id: 'a' }, { t: 'scale', sheet: 's1', v: null }, { t: 'sent', v: {} }, { t: 'shape', v: { id: 'q', item: 'i1', sheet: 'nope', k: 'line', p: [0, 0, 1, 1] } }, { t: 'shape', v: { id: 'q', item: 'ghost', sheet: 's1', k: 'line', p: [0, 0, 1, 1] } }, { t: 'shape', v: { id: 'q', item: 'i1', sheet: 's1', k: 'line', p: [0, 0, 2, 1] } }]) {
+      const n1 = W0(); const r = await call('set_takeoff', { job_or_bid: B1, ops: [bad], confirm: true }); assert(r.res.isError, JSON.stringify(bad)); assert.strictEqual(W0(), n1);
+    }
+  });
+  await t('draft_rfi_from_pin: RFI text from the pin, sheet and GC; nothing saved', async () => {
+    const n0 = W0(); const { out } = await call('draft_rfi_from_pin', { job_or_bid: '330', pin: 'head of wall' });
+    assert.strictEqual(W0(), n0);
+    assert.match(out.rfi_text, /^RFI DRAFT \(not sent\)\nProject: 330 - U OF U OR5 HYBRID ROOM UPGRADE\nTo: Big D/);
+    assert.match(out.rfi_text, /Reference: sheet A201 CORRIDOR, right top of the sheet \(80% across, 20% down\)/);
+    assert.match(out.rfi_text, /Deflection track not shown/); assert.strictEqual(out.sheet, 'A201 CORRIDOR');
+  });
+  await t('add_daily_report: preview, then the same row as the signed-in office user, never emailed; a second report that day is refused', async () => {
+    const args = { job: '330', date: '2026-11-28', weather: 'Snow', work: 'Hung board level 2', workforce: { Foreman: 1, Drywall: 4 }, materials: [{ text: 'FBM delivery 120 sheets' }] };
+    const p = await pv('add_daily_report', args);
+    assert.deepStrictEqual(p.row, { job_id: J330, user_id: 'u-ken', date: '2026-11-28', name: 'Ken', crew: 5, weather: 'Snow', work: 'Hung board level 2', workforce: { Foreman: 1, Drywall: 4 }, materials: [{ text: 'FBM delivery 120 sheets' }], send_gc: false });
+    const n0 = W0(); await go('add_daily_report', args);
+    const w = writes[n0]; assert.strictEqual(w.table, 'logs'); const row = Object.assign({}, w.rows[0]); delete row.id; delete row.updated_at; assert.deepStrictEqual(row, p.row);
+    const again = await call('add_daily_report', Object.assign({}, args, { confirm: true })); assert(again.res.isError); assert.match(again.out, /already have a report/);
+    const fut = await call('add_daily_report', { job: '330', date: '2026-12-25', work: 'x' }); assert(fut.res.isError);
+  });
+  await t('add_change_order_note: appends one note, keeps the others', async () => {
+    const before = DB.jobs.find(j => j.id === J330).bid_notes.length;
+    const p = await pv('add_change_order_note', { job_or_bid: '330', co_number: '3', amount: 1250.5, description: 'Added soffit at corridor 2 per ASI-4', status: 'submitted' });
+    assert.deepStrictEqual(p.note, { at: '2026-11-29', by: 'Ken (Claude)', text: 'Change order #3 (submitted) $1,250.50: Added soffit at corridor 2 per ASI-4' });
+    await go('add_change_order_note', { job_or_bid: '330', co_number: '3', amount: 1250.5, description: 'Added soffit at corridor 2 per ASI-4', status: 'submitted' });
+    const notes = DB.jobs.find(j => j.id === J330).bid_notes; assert.strictEqual(notes.length, before + 1); assert.deepStrictEqual(notes[notes.length - 1], p.note);
+    assert.strictEqual(notes[0].text, 'Night work only');
+  });
+  await t('add_expense: previews; refuses to save while the app has no Expenses table; saves the previewed row once it exists', async () => {
+    const args = { date: '2026-11-27', amount: 84.17, vendor: 'Home Depot', category: 'tools', paid_with: 'company card', job: '331', note: 'Blades' };
+    const p = await pv('add_expense', args);
+    assert.deepStrictEqual(p.row, { date: '2026-11-27', amount: 84.17, vendor: 'Home Depot', category: 'tools', paid_with: 'company card', job_id: J331, note: 'Blades', user_id: 'u-ken' });
+    const n0 = W0(); const r = await call('add_expense', Object.assign({}, args, { confirm: true })); assert(r.res.isError); assert.match(r.out, /not in Alpha Operations yet/); assert.strictEqual(W0(), n0);
+    DB.expenses = []; try { await go('add_expense', args); const row = Object.assign({}, DB.expenses[0]); delete row.id; assert.deepStrictEqual(row, p.row); } finally { delete DB.expenses; }
+  });
+  await t('no delete, upsert or storage remove was ever attempted', () => {
+    assert.deepStrictEqual(writes.filter(w => w.forbidden), []);
+    assert(logs.some(l => l.ev === 'tool' && l.tool === 'create_bid' && l.confirm === true), 'confirmed writes are logged');
   });
   await t('todayIn uses the company time zone', () => {
     assert.strictEqual(todayIn('America/Denver', new Date('2026-11-30T03:00:00Z')), '2026-11-29');

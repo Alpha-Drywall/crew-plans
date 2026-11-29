@@ -1,6 +1,8 @@
-// The connector's tools. READ-ONLY: every tool only selects. Nothing here inserts, updates, deletes or calls a function that writes.
+// The connector's tools. The read tools here only select. The Phase 2 write tools live in writes.js: each one previews by default
+// and only writes with confirm=true; none of them deletes anything.
 // ctx = { db (supabase-js client carrying the caller's own token, so RLS applies), user, office ({id,name}), today (YYYY-MM-DD) }
 import * as A from './app_lib.js';
+import { registerWrites } from './writes.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -61,7 +63,9 @@ const jobRef = j => clean({ id: j.id, number: A.tcJobNo(j.name) || undefined, na
 
 /* ---------------- tools ---------------- */
 const T = [];
-const tool = (name, title, description, properties, required, run) => T.push({ name, title, description, inputSchema: { type: 'object', properties, required: required || [], additionalProperties: false }, run });
+// opts.write = changes data (needs confirm=true), opts.destructive = can change something that already exists
+const tool = (name, title, description, properties, required, run, opts) => T.push({ name, title, description, inputSchema: { type: 'object', properties, required: required || [], additionalProperties: false }, run,
+  annotations: { title, readOnlyHint: !(opts && opts.write), destructiveHint: !!(opts && opts.destructive), idempotentHint: !(opts && opts.write), openWorldHint: false } });
 const JOB_ARG = { type: 'string', description: 'The job: its id, its job number (e.g. "330") or part of its name.' };
 const ANY_ARG = { type: 'string', description: 'The job or bid: its id, job number (e.g. "330") or part of its name. A bid\'s takeoff lives on the bid; a numbered job\'s on the job.' };
 
@@ -238,6 +242,7 @@ tool('awarded_jobs_scoreboard', 'Awarded jobs and estimator scoreboard',
       not_counted_duplicates: AW.excluded.filter(x => inP(x.row)).length || undefined });
   });
 
+registerWrites(tool, { A, rows, allRows, findJob, officeList, pmName, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, hit, gcs, JOB_ARG, ANY_ARG });
 export const TOOLS = T.map(({ run, ...t }) => t);
 /** run one tool. Unknown arguments are refused so a typo doesn't silently widen a query. */
 export async function callTool(name, args, ctx) {
@@ -250,10 +255,10 @@ export async function callTool(name, args, ctx) {
   for (const k of Object.keys(args)) {
     const p = props[k], v = args[k]; if (v == null) continue;
     const types = [].concat(p.type);
-    const ok = types.some(ty => ty === 'string' ? typeof v === 'string' : ty === 'integer' ? Number.isInteger(v) || (typeof v === 'string' && /^\d+$/.test(v)) : ty === 'boolean' ? typeof v === 'boolean' : true);
+    const ok = types.some(ty => ty === 'string' ? typeof v === 'string' : ty === 'integer' ? Number.isInteger(v) || (typeof v === 'string' && /^\d+$/.test(v)) : ty === 'boolean' ? typeof v === 'boolean' : ty === 'number' ? typeof v === 'number' && Number.isFinite(v) : ty === 'array' ? Array.isArray(v) : ty === 'object' ? !!v && typeof v === 'object' && !Array.isArray(v) : true);
     if (!ok) throw new Error(k + ' must be ' + types.join(' or ') + '.');
     if (p.enum && !p.enum.includes(v)) throw new Error(k + ' must be one of: ' + p.enum.join(', '));
-    if (typeof v === 'string' && v.length > 300) throw new Error(k + ' is too long.');
+    if (typeof v === 'string' && v.length > (p.maxLength || 300)) throw new Error(k + ' is too long.');
   }
   return t.run(args, ctx);
 }
