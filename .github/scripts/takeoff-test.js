@@ -1051,7 +1051,7 @@ t('Extend line: tkExtendLine joins corners on at the end or the front, keeps arc
 });
 t('By sheet list: only marked sheets get an expand arrow; unmarked are plain rows with no empty text', () => {
   const ctx = { TKQ: '', tkpBy: () => 'sheet', tkpShOpen: () => true, tkIsColl: () => false, tkScaleTag: () => '', tkHideAnyOn: () => true, tkTotals: () => ({}), tkSheetQty: T.tkSheetQty, tkpRow: () => '<row/>', Math, Object, Array, String, Number, Set };
-  const L = vm.runInNewContext(['tkpList', 'tkpMatch', 'esc'].map(grab).join('\n') + '\n;(function(c){Object.keys(c).forEach(k=>this[k]=c[k]);return tkpList})', ctx);
+  const L = vm.runInNewContext(['tkpList', 'tkpPinned', 'TKP_SORTS', 'tkpSort', 'tkpCmp', 'tkpMatch', 'esc'].map(grab).join('\n') + '\n;(function(c){Object.keys(c).forEach(k=>this[k]=c[k]);return tkpList})', ctx);
   const f = L(ctx);
   const mk = q => { ctx.TKQ = q; return f({ d: { items: [{ id: 'i', code: 'W1', unit: 'LF', n: 1 }], shapes: [{ id: 'm', item: 'i', sheet: 'b', k: 'line', p: [0, 0, .5, 0] }], scales: {} }, sheets: [{ id: 'a', name: 'A1' }, { id: 'b', name: 'A2' }, { id: 'c', name: 'ROOF' }], sid: 'a', hide: {} }); };
   const h = mk('');

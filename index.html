@@ -6783,7 +6783,7 @@ async function tkvSetLay(pre){
   TKV.lm='frame';TKV.dNext=false;TKV.mode='draw';TKV.arm=false;tkvPaint();
 }
 /* make an item the active one; Area goes with SF and layout items, Linear/Segments with LF items */
-function tkvUseItem(id){const it=tkItem(id);if(!it)return;TKV.item=id;if(it.fr){TKV.lm='frame';TKV.dNext=false;return}if(it.unit==='SF')TKV.lm='area';else if(it.unit==='LF'&&(TKV.lm==='area'||TKV.lm==='frame'))TKV.lm=lsGet('acv.tkLineMode2')==='seg'?'seg':'run';if(it.unit!=='EA')lsSet('acv.tkLineMode',TKV.lm==='run'?null:TKV.lm);TKV.dNext=false}
+function tkvUseItem(id){const it=tkItem(id);if(!it)return;TKV.item=id;tkvPinSync();if(it.fr){TKV.lm='frame';TKV.dNext=false;return}if(it.unit==='SF')TKV.lm='area';else if(it.unit==='LF'&&(TKV.lm==='area'||TKV.lm==='frame'))TKV.lm=lsGet('acv.tkLineMode2')==='seg'?'seg':'run';if(it.unit!=='EA')lsSet('acv.tkLineMode',TKV.lm==='run'?null:TKV.lm);TKV.dNext=false}
 function tkvFit(){const V2=TKV;if(!V2||!V2.W)return;const r=V2.stage.getBoundingClientRect();const s=Math.min(r.width/V2.W,r.height/V2.H)*.97;V2.minS=s*.5;V2.t={s,x:(r.width-V2.W*s)/2,y:(r.height-V2.H*s)/2};tkvT()}
 function tkvT(){TKV.board.style.transform='translate('+TKV.t.x+'px,'+TKV.t.y+'px) scale('+TKV.t.s+')';{const xf=$('#tkXf');if(xf)xf.setAttribute('transform','translate('+TKV.t.x+' '+TKV.t.y+') scale('+TKV.t.s+')')}tkvWidths();tkvLive()}
 function tkvImg(cx,cy){const r=TKV.stage.getBoundingClientRect();return {x:(cx-r.left-TKV.t.x)/TKV.t.s,y:(cy-r.top-TKV.t.y)/TKV.t.s}}
@@ -6918,20 +6918,31 @@ function tkpRow(c,it,o){
     h+='<div class="tkxs">'+(qs.length?qs.map(s=>'<button class="'+(s.id===c.sid?'cur':'')+'" data-go="'+esc(s.id)+'" data-gi="'+esc(it.id)+'" title="'+(s.id===c.sid?'This sheet':'Open this sheet')+'"><span class="nm">'+(s.id===c.sid?'● ':'')+esc(nm[s.id])+'</span><span>'+esc(tkFmtQty(s.qty,it.unit))+(s.unscaled?' <span class="tkns">!</span>':'')+'</span></button>').join(''):'<div class="small muted">No marks yet</div>')+'</div>'}
   return h;
 }
+/* items pinned to the open sheet's By sheet group even with 0 marks there: the armed item and any item added / armed while this sheet is open; kept in TKV.pin (memory only) and dropped when the viewer opens another sheet */
+function tkvPinSync(){if(!TKV||!TKV.id)return [];const fresh=!TKV.pin||TKV.pin.sid!==TKV.id;if(fresh)TKV.pin={sid:TKV.id,ids:[]};const p=TKV.pin;if(TKV.item&&TK&&TK.data.items.some(i=>i.id===TKV.item)&&!p.ids.includes(TKV.item)){p.ids.push(TKV.item);if(!fresh)TKV.pinScroll=TKV.item}return p.ids.filter(id=>TK&&TK.data.items.some(i=>i.id===id))}
+/* item list order: Entered (item n, oldest first, default), A-Z (code), On this sheet first (marked here first, each by entered order); kept on this device */
+const TKP_SORTS=['entered','az','here'];
+function tkpSort(){let v=null;try{v=lsGet('acv.tkSort')}catch(e){}return TKP_SORTS.includes(v)?v:'entered'}
+function tkpSortLbl(k){return k==='az'?vl('A–Z','A–Z'):k==='here'?vl('On this sheet first','Primero en esta hoja'):vl('Entered','Orden de entrada')}
+function tkpCmp(cur){const m=tkpSort(),byN=(a,b)=>(a.n||0)-(b.n||0);cur=cur||{};
+  if(m==='az')return (a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true,sensitivity:'base'})||byN(a,b);
+  if(m==='here')return (a,b)=>(cur[a.id]?0:1)-(cur[b.id]?0:1)||byN(a,b);
+  return byN}
+function tkpPinned(c,sid,m){return sid===c.sid?(c.pin||[]).filter((k,i,a)=>a.indexOf(k)===i&&!m[k]):[]}
 function tkpList(c){
-  const d=c.d,q=TKQ.trim().toLowerCase(),SQ=tkSheetQty(d,c.sheets),all=tkTotals(d,c.sheets),cur=SQ.sheets[c.sid]||{};let h='';
+  const d=c.d,q=TKQ.trim().toLowerCase(),SQ=tkSheetQty(d,c.sheets),all=tkTotals(d,c.sheets),cur=SQ.sheets[c.sid]||{},cmp=tkpCmp(cur);let h='';
   /* By sheet lists EVERY current sheet (plan order), marked or not, even before the job has any items; By item has nothing to list without items */
   if(!d.items.length&&tkpBy()!=='sheet')return '<div class="small muted">No items yet. Tap + Item.</div>';
   if(tkpBy()==='sheet'){
     const its={};d.items.forEach(it=>its[it.id]=it);/* keep plan order so rows don't jump under your cursor when the sheet changes (the open sheet is highlighted, not moved) */const order=c.sheets.slice();
-    order.forEach(s=>{const m=SQ.sheets[s.id]||{},nmHit=q&&(s.name||'').toLowerCase().includes(q);let ids=Object.keys(m).filter(k=>its[k]).sort((a,b)=>(its[a].n||0)-(its[b].n||0));const n=ids.length,marked=n>0;/* only marked sheets expand: unmarked ones are plain rows (tap or Open ›) with no arrow and no empty text */
+    order.forEach(s=>{const m=SQ.sheets[s.id]||{},nmHit=q&&(s.name||'').toLowerCase().includes(q);let ids=Object.keys(m).concat(tkpPinned(c,s.id,m)).filter(k=>its[k]).sort((a,b)=>cmp(its[a],its[b]));const ids0=ids.slice(),n=ids.length,marked=n>0;/* only marked sheets expand: unmarked ones are plain rows (tap or Open ›) with no arrow and no empty text */
       if(q&&!nmHit){ids=ids.filter(k=>tkpMatch(its[k],q));if(!ids.length)return}
-      const open=marked&&(q?true:tkpShOpen(c,s.id)),un=ids.some(k=>m[k].unscaled);
-      h+='<div class="tksh'+(s.id===c.sid?' cur':'')+(marked?'':' um')+'" data-xs="'+esc(s.id)+'"'+(marked?'':' data-um="1"')+' role="button" tabindex="0"'+(marked?' aria-expanded="'+open+'"':'')+'><span class="tkchev">'+(marked?open?'▾':'▸':'')+'</span><span class="nm" title="'+esc(s.name||'Sheet')+'">'+esc(s.name||'Sheet')+'</span>'+(un?'<span class="tkns" title="No scale on this sheet">!</span>':'<span class="tksc" title="'+esc(tkScaleTag(d.scales[s.id],s.scale_text))+'">'+esc((d.scales[s.id]&&d.scales[s.id].label||'no scale').replace(/ = 1'-0"$/,''))+'</span>')+'<span class="ct">'+n+' item'+(n===1?'':'s')+'</span>'+(n?(()=>{const on=tkHideAnyOn(c.hide,Object.keys(m).filter(k=>its[k]));return '<button class="tkeye tkshe'+(on?'':' off')+'" data-sheye="'+esc(s.id)+'" data-on="'+(on?0:1)+'" title="'+(on?'Turn off every item on this sheet':'Turn on every item on this sheet')+'" aria-pressed="'+on+'">💡</button>'})():'')+(s.id===c.sid?'<span class="tkhere">open</span>':'<button class="op" data-open="'+esc(s.id)+'" title="Open this sheet">Open ›</button>')+'</div>';
-      if(open)h+=ids.map(k=>tkpRow(c,its[k],{t:m[k],sheet:s.id})).join('')});
+      const open=marked&&(q?true:tkpShOpen(c,s.id)),un=ids.some(k=>(m[k]||{}).unscaled);
+      h+='<div class="tksh'+(s.id===c.sid?' cur':'')+(marked?'':' um')+'" data-xs="'+esc(s.id)+'"'+(marked?'':' data-um="1"')+' role="button" tabindex="0"'+(marked?' aria-expanded="'+open+'"':'')+'><span class="tkchev">'+(marked?open?'▾':'▸':'')+'</span><span class="nm" title="'+esc(s.name||'Sheet')+'">'+esc(s.name||'Sheet')+'</span>'+(un?'<span class="tkns" title="No scale on this sheet">!</span>':'<span class="tksc" title="'+esc(tkScaleTag(d.scales[s.id],s.scale_text))+'">'+esc((d.scales[s.id]&&d.scales[s.id].label||'no scale').replace(/ = 1'-0"$/,''))+'</span>')+'<span class="ct">'+n+' item'+(n===1?'':'s')+'</span>'+(n?(()=>{const on=tkHideAnyOn(c.hide,ids0.filter(k=>its[k]));return '<button class="tkeye tkshe'+(on?'':' off')+'" data-sheye="'+esc(s.id)+'" data-on="'+(on?0:1)+'" title="'+(on?'Turn off every item on this sheet':'Turn on every item on this sheet')+'" aria-pressed="'+on+'">💡</button>'})():'')+(s.id===c.sid?'<span class="tkhere">open</span>':'<button class="op" data-open="'+esc(s.id)+'" title="Open this sheet">Open ›</button>')+'</div>';
+      if(open)h+=ids.map(k=>tkpRow(c,its[k],{t:m[k]||{qty:0,marks:0},sheet:s.id})).join('')});
     return (d.items.length?'':'<div class="small muted" style="margin:0 0 6px">No items yet. Tap + Item.</div>')+(h||(c.sheets.length?'<div class="small muted">Nothing matches “'+esc(TKQ)+'”.</div>':'<div class="small muted">No sheets yet. Upload the plans on the Plans tab.</div>'));
   }
-  TK_SECS.forEach(sec=>{let its=d.items.filter(it=>(TK_SECS.includes(it.sec)?it.sec:'INTERIOR')===sec).sort((a,b)=>(a.n||0)-(b.n||0));const k='v:'+sec;const tot={};its.forEach(it=>tot[it.id]=cur[it.id]||{});
+  TK_SECS.forEach(sec=>{let its=d.items.filter(it=>(TK_SECS.includes(it.sec)?it.sec:'INTERIOR')===sec).sort(cmp);const k='v:'+sec;const tot={};its.forEach(it=>tot[it.id]=cur[it.id]||{});
     if(q)its=its.filter(it=>tkpMatch(it,q));if(!its.length)return;
     h+=tkGroupHd(k,sec.charAt(0)+sec.slice(1).toLowerCase(),its.length+' · '+esc(tkSumText(its,tot)||'—'),'tksec');
     if(q||!tkIsColl(k))h+=its.map(it=>tkpRow(c,it,{t:cur[it.id],a:all[it.id],qs:SQ.items[it.id]})).join('')});
@@ -6944,6 +6955,7 @@ function tkpHtml(c){
   return '<div class="tkhd"><b>Items</b><span class="tkhdb">'+(c.pop?'':'<button class="btn sm tkpob" id="tkPop" title="Open this list in its own window: drag it to a second monitor">⧉ Pop out</button>')+(c.d.items.length?(()=>{const on=tkHideAnyOn(c.hide,c.d.items.map(i=>i.id));return '<button class="btn sm tkalle'+(on?'':' off')+'" id="tkAllEye" data-on="'+(on?0:1)+'" title="'+(on?'Hide every item on the plans':'Show every item on the plans')+'">💡 All '+(on?'off':'on')+'</button>'})():'')+'<button class="btn sm tkxa" id="tkXAll" title="Expand all" aria-label="Expand all">▾▾</button><button class="btn sm tkxa" id="tkCAll" title="Collapse all" aria-label="Collapse all">▸▸</button><button class="btn sm" id="tkNew">+ Item</button></span></div>'+
     (c.sid?'<div class="small muted" style="margin:0 0 8px">'+(sc?'Scale '+esc(tkScaleTag(sc))+' · <a href="#" id="tkSc">change</a>':'<span style="color:#c62828">No scale</span> · <a href="#" data-autosc="this" title="Read the printed scale off this sheet">Auto scale</a> · <a href="#" data-autosc="all" title="Read the printed scale off every sheet that has none">All sheets</a> · <a href="#" id="tkSc">Set by hand</a>')+'</div>':'<div class="small muted" style="margin:0 0 8px">No sheet open · pick an item or open a sheet</div>')+
     '<div class="hseg sm tkpseg" role="group" aria-label="List items">'+[['item','By item'],['sheet','By sheet']].map(x=>'<button type="button" data-by="'+x[0]+'"'+(by===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div>'+
+    '<label class="small muted tkpsort" style="display:flex;align-items:center;gap:6px;margin:0 0 6px">'+vl('Sort','Ordenar')+'<select id="tkSort" aria-label="'+vl('Sort items','Ordenar elementos')+'">'+TKP_SORTS.map(k=>'<option value="'+k+'"'+(tkpSort()===k?' selected':'')+'>'+esc(tkpSortLbl(k))+'</option>').join('')+'</select></label>'+
     '<input class="tkq" id="tkQ" type="search" placeholder="Search items or sheets" aria-label="Search items or sheets" value="'+esc(TKQ)+'" autocomplete="off">'+
     '<div id="tkpL">'+tkpList(c)+'</div>'+tkpFoot(c);
 }
@@ -6964,6 +6976,7 @@ function tkpRender(root,c,act){
   qi.oninput=()=>{TKQ=qi.value;const l=$('#tkpL',root);l.innerHTML=tkpList(c);tkpBindList(l,c,act,redraw)};
   qi.onkeydown=e=>{if(e.key==='Escape'&&qi.value){e.stopPropagation();qi.value='';qi.oninput()}};
   $('#tkNew',root).onclick=()=>act({t:'new'});{const xa=$('#tkXAll',root),ca=$('#tkCAll',root),rd=()=>tkpRender(root,c,act);if(xa)xa.onclick=()=>{tkpCollAll(c,true);rd()};if(ca)ca.onclick=()=>{tkpCollAll(c,false);rd()}}const ae=$('#tkAllEye',root);if(ae)ae.onclick=()=>act({t:'eyes',on:ae.dataset.on==='1'});const sc=$('#tkSc',root);if(sc)sc.onclick=e=>{e.preventDefault();act({t:'scale'})};$$('[data-autosc]',root).forEach(a=>a.onclick=e=>{e.preventDefault();act({t:'autoscale',all:a.dataset.autosc==='all'})});
+  const so=$('#tkSort',root);if(so)so.onchange=()=>{try{lsSet('acv.tkSort',so.value==='entered'?null:so.value)}catch(e){}redraw()};
   const pb=$('#tkPop',root);if(pb){pb.hidden=!tkpCan();pb.onclick=()=>act({t:'pop'})}
   $$('[data-by]',root).forEach(b=>b.onclick=()=>{viewSet('takeoff',{by:b.dataset.by},tkvwDefaults());act({t:'by',v:b.dataset.by});redraw()});
   tkpBindList($('#tkpL',root),c,act,redraw);
@@ -6993,7 +7006,7 @@ function tkpBindList(el,c,act,redraw){
 }
 function tkvSide(){
   tkvViewInit();tkTabsRender();const el=$('#tkSide');if(!el||!TK||!TKV)return;
-  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,hl:TKV.hl,ps:tkvSelItem(),hide:TKV.hide,draw:tkvRec(),pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);if($('#tkMenuB'))tkRenderBody();
+  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,pin:tkvPinSync(),hl:TKV.hl,ps:tkvSelItem(),hide:TKV.hide,draw:tkvRec(),pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);if(TKV.pinScroll){const r=$$('.tkit[data-it]',el).find(x=>x.dataset.it===TKV.pinScroll&&(!x.dataset.its||x.dataset.its===TKV.id));TKV.pinScroll=null;if(r&&r.scrollIntoView){r.scrollIntoView({block:'nearest',inline:'nearest'});const ft=$('.tkpfoot',el);if(ft){const ov=r.getBoundingClientRect().bottom-ft.getBoundingClientRect().top;if(ov>-6)el.scrollTop+=ov+6}}}if($('#tkMenuB'))tkRenderBody();
   tkpPush();
 }
 /* panel actions in the plan window (from the docked panel or the pop-out) */
@@ -7164,7 +7177,7 @@ function tkpLive(on){if(!TKP||TKP.live===on)return;TKP.live=on;if(!on){clearInte
 const tkpPopped=()=>!!(TKP&&TKP.live&&TK&&TKP.job===TK.job);
 /* the plan window tells the pop-out what it shows: sheet, active item, highlight, hidden items, and the takeoff data when it changed */
 function tkpState(full){const T=TKP;if(!T||!TK||TK.job!==T.job)return;const sh=tkSheets();
-  const m={t:'state',sid:TKV&&TKV.id||null,item:TKV&&TKV.item||null,draw:!!(TKV&&tkvRec()),hl:TKV&&TKV.hl||null,ps:TKV?tkvSelItem():null,hide:TKV&&TKV.hide&&TKV.hj===(TK&&TK.job)?TKV.hide:tkHideGet(TK&&TK.job),hj:TK&&TK.job,rev:TK.rev,u:(tkHistTop(false)||{}).label||null,job:S.job&&S.job.name||'',tabs:TKT&&TKT.job===TK.job?TKT.ids.slice():null};
+  const m={t:'state',sid:TKV&&TKV.id||null,item:TKV&&TKV.item||null,pin:tkvPinSync(),draw:!!(TKV&&tkvRec()),hl:TKV&&TKV.hl||null,ps:TKV?tkvSelItem():null,hide:TKV&&TKV.hide&&TKV.hj===(TK&&TK.job)?TKV.hide:tkHideGet(TK&&TK.job),hj:TK&&TK.job,rev:TK.rev,u:(tkHistTop(false)||{}).label||null,job:S.job&&S.job.name||'',tabs:TKT&&TKT.job===TK.job?TKT.ids.slice():null};
   if(full||T.sent!==TK.data){m.data=TK.data;T.sent=TK.data}if(full||T.sentSh!==sh){m.sheets=sh;T.sentSh=sh}
   try{T.ch.postMessage(m)}catch(e){}}
 function tkpPush(){if(TK)tkpChan(TK.job);if(TKP)debounce('tkp',()=>tkpState(),40)}
@@ -7203,7 +7216,7 @@ function tkpwMsg(m){const W=TKPW;if(!m||!W)return;
   if(m.t==='gone'){W.linked=false;tkpwNote(true);return}
   if(m.t!=='state')return;
   if(!W.linked){W.linked=true;tkpwNote(false)}
-  if(m.data){W.data=m.data}if(m.sheets)W.sheets=m.sheets;W.sid=m.sid;W.item=m.item;W.hl=m.hl;W.ps=m.ps||null;W.draw=!!m.draw;W.hide=m.hide||{};W.name=m.job||W.name;W.u=m.u||null;
+  if(m.data){W.data=m.data}if(m.sheets)W.sheets=m.sheets;W.sid=m.sid;W.item=m.item;W.pin=m.pin||[];W.hl=m.hl;W.ps=m.ps||null;W.draw=!!m.draw;W.hide=m.hide||{};W.name=m.job||W.name;W.u=m.u||null;
   if(W.data)tkpwRender();
 }
 function tkpwAct(a){const W=TKPW;if(!W)return;if(!W.linked){toast('Open this job\'s takeoff in the plan window first.');return}
@@ -7212,7 +7225,7 @@ function tkpwAct(a){const W=TKPW;if(!W)return;if(!W.linked){toast('Open this job
 function tkpwRender(){const W=TKPW,el=$('#tkpSide'),root=$('#tkpw');if(!W||!el||!W.data)return;
   const o=tkvwGet();root.classList.toggle('tvc',o.style==='compact');root.classList.toggle('tvbig',o.big==='on');root.dataset.tt=o.text;
   const sh=W.sheets.find(s=>s.id===W.sid);$('#tkpwJob').textContent=W.name||'Takeoff items';$('#tkpwSh').textContent=sh?(sh.name||'Sheet'):'No sheet open';document.title=(sh?(sh.name||'Sheet')+' · ':'')+'Takeoff items';
-  tkpRender(el,{d:W.data,sheets:W.sheets,sid:W.sid,item:W.item,hl:W.hl,ps:W.ps,hide:W.hide,draw:!!W.draw,pop:true,get u(){return W.u||null}},tkpwAct)}
+  tkpRender(el,{d:W.data,sheets:W.sheets,sid:W.sid,item:W.item,pin:W.pin||[],hl:W.hl,ps:W.ps,hide:W.hide,draw:!!W.draw,pop:true,get u(){return W.u||null}},tkpwAct)}
 /* end marks of one line in the markup PDF, like on screen: crosshair color with a white edge, drawn normally (not multiplied, so the white shows); squares also on inside corners */
 function tkPdfEnds(g,p,W,H,M,style,half){
   if(style==='none')return;
