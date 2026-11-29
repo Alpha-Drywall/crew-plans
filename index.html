@@ -5785,6 +5785,29 @@ function tkArcSplitLine(p,arc,seg,x,y,W,H){
   const n=Math.floor((p||[]).length/2);if(!(seg>=0&&seg<n-1))return null;const r=tkArcInsert(p,arc,seg,x,y,W,H),o=r.arc||[],a1=o.slice(0,seg+1).concat([null]),a2=o.slice(seg+1);
   const f=a=>a.some(Boolean)?a:null;return [{p:r.p.slice(0,2*(seg+2)),arc:f(a1)},{p:r.p.slice(2*(seg+1)),arc:f(a2.slice(0,Math.floor((r.p.length-2*(seg+1))/2)))}];
 }
+/* ---- drawing an arc segment (right-click while drawing → Arc to next point). The pen state is st = {draft:[{x,y} px], dArc:[{x,y}|null], arcP:null|'want'|{mid}}: dArc[i] = the point ON the arc of the segment from draft point i to i+1;
+   arcP 'want' = the next click is the arc's middle point, {mid} = it is placed and the next click is the segment's end. ---- */
+/* three points make a real arc: not (nearly) in a line, within a pixel or 0.2% of the chord of straight */
+function tkArcOk(a,m,b){const ch=Math.hypot(b.x-a.x,b.y-a.y);if(!(ch>0)||!tkArcGeo(a,m,b))return false;return Math.abs((b.x-a.x)*(m.y-a.y)-(b.y-a.y)*(m.x-a.x))/ch>=Math.max(1,.002*ch)}
+/* one click while drawing: -> 'point' (corner added), 'mid' (arc middle placed), 'arc' (end placed, the segment is an arc) or 'flat' (end placed but the three points were in a line: straight) */
+function tkArcClick(st,p){
+  const d=st.draft;st.dArc=st.dArc||[];
+  if(st.arcP==='want'&&d.length){st.arcP={mid:{x:p.x,y:p.y}};return 'mid'}
+  if(st.arcP&&st.arcP.mid&&d.length){const m=st.arcP.mid,a=d[d.length-1];st.arcP=null;
+    if(tkArcOk(a,m,p)){st.dArc[d.length-1]={x:m.x,y:m.y};d.push(p);return 'arc'}d.push(p);return 'flat'}
+  st.arcP=null;d.push(p);return 'point';
+}
+/* Backspace / Ctrl+Z / Undo last point: takes back the arc's end-point step first (middle point, then the wish for an arc), else the last corner (and the arc into it); min = corners that stay (Extend line). -> what was undone ('' = nothing) */
+function tkArcUndo(st,min){
+  if(st.arcP&&st.arcP.mid){st.arcP='want';return 'mid'}
+  if(st.arcP){st.arcP=null;return 'want'}
+  if(st.draft.length<=(min||0))return '';
+  st.draft.pop();st.dArc=(st.dArc||[]).slice(0,Math.max(0,st.draft.length-1));return 'point';
+}
+/* the draft's arcs as a normalized list, one per point (null = straight; an area's last entry = its closing segment), rounded like the points */
+function tkArcDraftNorm(dArc,n,W,H){const o=[];for(let i=0;i<n;i++){const a=dArc&&dArc[i];o.push(a?[Math.round(a.x/W*1e4)/1e4,Math.round(a.y/H*1e4)/1e4]:null)}return o}
+/* the arcs of the k corners added by Extend line (cN corners were there): entry j = the arc of the segment that ends at added corner j */
+function tkArcAdded(dArc,cN,k,W,H){const o=[];for(let j=0;j<k;j++){const a=dArc&&dArc[cN-1+j];o.push(a?[Math.round(a.x/W*1e4)/1e4,Math.round(a.y/H*1e4)/1e4]:null)}return o}
 /* pixel length of a polyline (normalized points on a W x H image); arc = its arcs: true arc length on those segments */
 function tkLenPx(p,W,H,arc){
   let L=0;const A=tkArcPx(arc,W,H);for(let i=2;i+1<p.length;i+=2){const a={x:p[i-2]*W,y:p[i-1]*H},b={x:p[i]*W,y:p[i+1]*H},g=A&&A[i/2-1]?tkArcGeo(a,A[i/2-1],b):null;L+=g?g.len:Math.hypot(b.x-a.x,b.y-a.y)}return L;
@@ -6245,14 +6268,14 @@ function tkEndPick(p,W,H,pt,tol){
   if(a>tol&&b>tol)return null;return a<b?'start':'end';
 }
 /* Extend line: the line's points (0-1 pairs) and arcs after added corners (0-1 pairs, in the order they were drawn away from that end) are joined on at its start or end. Same points, same arcs on the old segments (shifted when corners go on the front); consecutive duplicate corners dropped. -> {p,arc,added} */
-function tkExtendLine(p,arc,added,atStart){
-  const q=(p||[]).map(Number),n=Math.floor(q.length/2),ad=[];
-  for(let i=0;i+1<(added||[]).length;i+=2){const x=+added[i],y=+added[i+1],px=ad.length?ad[ad.length-2]:atStart?q[0]:q[2*n-2],py=ad.length?ad[ad.length-1]:atStart?q[1]:q[2*n-1];if(Math.abs(x-px)<1e-6&&Math.abs(y-py)<1e-6)continue;ad.push(x,y)}
+function tkExtendLine(p,arc,added,atStart,addArc){
+  const q=(p||[]).map(Number),n=Math.floor(q.length/2),ad=[],aa=[];/* aa[j] = the arc point of the segment that ends at added point j (addArc[j]) or null */
+  for(let i=0;i+1<(added||[]).length;i+=2){const x=+added[i],y=+added[i+1],px=ad.length?ad[ad.length-2]:atStart?q[0]:q[2*n-2],py=ad.length?ad[ad.length-1]:atStart?q[1]:q[2*n-1];if(Math.abs(x-px)<1e-6&&Math.abs(y-py)<1e-6)continue;ad.push(x,y);const m=addArc&&addArc[i/2];aa.push(Array.isArray(m)&&isFinite(+m[0])&&isFinite(+m[1])?[+m[0],+m[1]]:null)}
   const k=ad.length/2,old=[];for(let i=0;i<n-1;i++)old.push(arc&&arc[i]?[arc[i][0],arc[i][1]]:null);
   if(!k)return {p:q.slice(),arc:arc||null,added:0};
   let np,na;
-  if(atStart){const r=[];for(let i=ad.length-2;i>=0;i-=2)r.push(ad[i],ad[i+1]);np=r.concat(q);na=new Array(k).fill(null).concat(old)}
-  else{np=q.concat(ad);na=old.concat(new Array(k).fill(null))}
+  if(atStart){const r=[];for(let i=ad.length-2;i>=0;i-=2)r.push(ad[i],ad[i+1]);np=r.concat(q);na=aa.slice().reverse().concat(old)}
+  else{np=q.concat(ad);na=old.concat(aa)}
   na.push(null);return {p:np,arc:na.some(Boolean)?na:null,added:k};
 }
 /* the mark at one end e: 'ticks' = a short line square across the end (half = its half length), 'arrows' = a filled arrowhead pointing out, 'dots' = a small dot,
@@ -6268,11 +6291,11 @@ function tkEndMark(e,style,half){
    kind 'line' | 'area' | 'scale' -> {main,sub} or null (fewer than 2 points) */
 function tkReadout(kind,pts,W,H,fpp,o){
   o=o||{};const n=(pts||[]).length;if(n<2)return null;
-  const a=pts[n-2],b=pts[n-1],seg=Math.hypot(b.x-a.x,b.y-a.y),np=[];pts.forEach(q=>np.push(q.x/W,q.y/H));
+  const a=pts[n-2],b=pts[n-1],np=[];pts.forEach(q=>np.push(q.x/W,q.y/H));const ar=Array.isArray(o.arc)&&o.arc.some(Boolean)?o.arc:null,lm=ar&&ar[n-2],lg=lm?tkArcGeo(a,{x:lm[0]*W,y:lm[1]*H},b):null,seg=lg?lg.len:Math.hypot(b.x-a.x,b.y-a.y);/* o.arc = the arcs of pts (normalized, one per point): the last segment and the totals are the true arc */
   if(kind==='scale')return {main:Math.round(seg).toLocaleString('en-US')+' px',sub:fpp>0?'now '+tkFtIn(seg*fpp)+' · click the other end':'click the other end, then type its length'};
   if(!(fpp>0))return {main:'No scale yet',sub:'set the scale to see feet'};
-  if(kind==='area'){if(n<3)return {main:tkFtIn(seg*fpp),sub:o.deduct?'deduct · side':'side'};return {main:(o.deduct?'−':'')+Math.round(tkAreaPx(np,W,H)*fpp*fpp).toLocaleString('en-US')+' SF',sub:'side '+tkFtIn(seg*fpp)}}
-  return {main:tkFtIn(seg*fpp),sub:n>2?'linear '+tkFtIn(tkLenPx(np,W,H)*fpp):''};
+  if(kind==='area'){if(n<3)return {main:tkFtIn(seg*fpp),sub:o.deduct?'deduct · side':'side'};return {main:(o.deduct?'−':'')+Math.round(tkAreaPx(np,W,H,ar)*fpp*fpp).toLocaleString('en-US')+' SF',sub:(lg?'arc ':'side ')+tkFtIn(seg*fpp)}}
+  return {main:tkFtIn(seg*fpp),sub:n>2?(lg?'arc · ':'')+'linear '+tkFtIn(tkLenPx(np,W,H,ar)*fpp):lg?'arc':''};
 }
 const tkOk=()=>!!(isAdminRole()&&S.isAdmin&&!S.asUser&&!S.viewAs&&!isPractice());
 let TK=null;/* {job,data,rev,ops:[],t,saving,loaded} */
@@ -6648,7 +6671,7 @@ async function tkOpen(sid,ok){
   if(!ok&&!await tkDupOk(sid)){if(!$('#tkv')){TKV=null;if(S.view==='job'&&S.tab==='takeoff'){S.tab='plans';window.scrollTo(0,0);render()}}return}
   tkTabsInit(sid);
   const list=tkSheets();const ni=list.findIndex(s=>s.id===sid);
-  TKV={id:sid,sh,list,ni,W:0,H:0,t:{x:0,y:0,s:1},minS:.05,arm:!!(TKV&&TKV.mode&&TKV.arm),mode:TKV&&TKV.mode||'pan'/* opens in Move so nothing gets drawn or picked by accident; sheet switches keep the current mode */,item:TKV&&TKV.item||null,draft:[],cur:null,pts:new Map(),g:null,sel:null,hide:{},wmul:tkWmulGet(),hl:TKV&&TKV.hl||null,mine:[],lm:['seg','area'].includes(lsGet('acv.tkLineMode'))?lsGet('acv.tkLineMode'):'run',last:TKV&&TKV.last||{},dNext:false,msel:[],cont:null,contN:0,drag:null,box:null};
+  TKV={id:sid,sh,list,ni,W:0,H:0,t:{x:0,y:0,s:1},minS:.05,arm:!!(TKV&&TKV.mode&&TKV.arm),mode:TKV&&TKV.mode||'pan'/* opens in Move so nothing gets drawn or picked by accident; sheet switches keep the current mode */,item:TKV&&TKV.item||null,draft:[],dArc:[],arcP:null,cur:null,pts:new Map(),g:null,sel:null,hide:{},wmul:tkWmulGet(),hl:TKV&&TKV.hl||null,mine:[],lm:['seg','area'].includes(lsGet('acv.tkLineMode'))?lsGet('acv.tkLineMode'):'run',last:TKV&&TKV.last||{},dNext:false,msel:[],cont:null,contN:0,drag:null,box:null};
   if(TKV.hl&&!tkItem(TKV.hl))TKV.hl=null;tkAutoApply();
   if(!TKV.item||!tkItem(TKV.item)){const f=TK.data.items[0];TKV.item=f?f.id:null}
   {const ci=tkItem(TKV.item);if(ci&&ci.fr)TKV.lm='frame';else if(ci&&ci.unit==='SF')TKV.lm='area';else if(ci&&ci.unit==='LF'&&TKV.lm==='area')TKV.lm='run'}
@@ -7348,17 +7371,29 @@ function tkvHlSvg(){
   TK.data.shapes.forEach(sh=>{if(sh.sheet!==TKV.id||sh.item!==it.id||sh.id===TKV.cont)return;o+=tkvMarkHi(tkvMarkPts(sh),sh.k!=='line',false,tkvArcOf(sh))});
   return o?'<g data-hlmk="1" pointer-events="none">'+o+'</g>':'';
 }
+/* the arcs of the points being drawn (draft + the cursor) as image px, one per point: [{x,y}|null]; the segment to the cursor is an arc once its middle point is placed */
+function tkvDArcs(pts){
+  const n=TKV.draft.length,A=[];for(let i=0;i<pts.length;i++)A.push(i<n-1&&TKV.dArc[i]?TKV.dArc[i]:null);
+  if(TKV.arcP&&TKV.arcP.mid&&pts.length>n&&n>0)A[n-1]=TKV.arcP.mid;
+  return A;
+}
+/* the arc state belongs to the draft: no points = no arcs; arc entries only for segments that exist */
+function tkvArcSync(){if(!TKV)return;if(!TKV.dArc)TKV.dArc=[];if(!TKV.draft.length){TKV.dArc=[];TKV.arcP=null}else if(TKV.dArc.length>TKV.draft.length-1)TKV.dArc=TKV.dArc.slice(0,TKV.draft.length-1)}
 function tkvLive(){
-  if(!TKV||!TKV.W)return;const g=$('#tkLive');if(!g)return;const W=TKV.W,H=TKV.H,M=Math.max(W,H),sw=M*.003;
+  if(!TKV||!TKV.W)return;tkvArcSync();const g=$('#tkLive');if(!g)return;const W=TKV.W,H=TKV.H,M=Math.max(W,H),sw=M*.003;
   const it=tkItem(TKV.item);const c=TKV.mode==='draw'&&it?it.color:TKV.mode==='scale'?'#c62828':'#1d232b';
   const pts=TKV.draft.slice();if(TKV.cur&&pts.length&&TKV.mode!=='select'&&TKV.mode!=='pan')pts.push(TKV.cur);
   let s='';
-  const sd=pts.length&&TKV.mode==='draw'?tkvSideD():0,dp=sd?tkSideShape(pts,TKV.W,TKV.H,sd):pts;/* wall side Left / Right: preview where the line will really be drawn */
-  if(pts.length){const ps=dp.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+  const sd=pts.length&&TKV.mode==='draw'?tkvSideD():0,AR=TKV.mode==='draw'?tkvDArcs(pts):null,hasA=!!(AR&&AR.some(Boolean));
+  let dp=sd?tkSideShape(pts,TKV.W,TKV.H,sd):pts;
+  if(sd&&hasA){{let fp=pts;{const f=tkFlat(pts.flatMap(p=>[p.x/W,p.y/H]),AR.map(a=>a?[a.x/W,a.y/H]:null),W,H,false,4);fp=[];for(let i=0;i+1<f.length;i+=2)fp.push({x:f[i]*W,y:f[i+1]*H})}dp=tkSideShape(fp,TKV.W,TKV.H,sd)}}/* wall side Left / Right: preview where the line will really be drawn (an arc is offset as short straight pieces, like a finished mark) */
+  if(pts.length){const ps=dp.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '),gm=c=>hasA&&!sd?'<path d="'+tkArcD(pts,AR,c)+'"':c?'<polygon points="'+ps+'"':'<polyline points="'+ps+'"';
     const poly=TKV.mode==='draw'&&tkPolyIt(it);
     const lf=TKV.mode==='draw'&&it&&it.unit==='LF',lw=lf?tkvLineW(it,1.5):sw,ol=tkvOutline();
-    s+=poly&&pts.length>2&&TKV.dDraft?'<polygon data-draft="1" points="'+ps+'" fill="url(#tkHatch)" stroke="#c62828" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':poly&&pts.length>2?'<polygon data-draft="1" points="'+ps+'" fill="'+c+'" fill-opacity=".18" stroke="'+c+'" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':'<polyline points="'+ps+'" fill="none" stroke="'+c+'"'+(lf?' stroke-opacity="'+(TKV.cont?'.85':'.7')+'"':'')+' stroke-width="'+(lf?lw.toFixed(2):ol.w)+'" stroke-linecap="'+(lf?'butt':'round')+'" stroke-linejoin="'+(lf?'miter':'round')+'"/>';
-    {const k=1/TKV.t.s,a=7*k,w=(1.4*k).toFixed(2);s+=TKV.draft.map((p0,i)=>{const p=p0,b=i===0&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2?a*1.6:a;return '<rect x="'+(p.x-b/2).toFixed(1)+'" y="'+(p.y-b/2).toFixed(1)+'" width="'+b.toFixed(1)+'" height="'+b.toFixed(1)+'" fill="none" stroke="#1d232b" stroke-width="'+w+'"/>'}).join('')}
+    s+=poly&&pts.length>2&&TKV.dDraft?gm(true)+' data-draft="1" fill="url(#tkHatch)" stroke="#c62828" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':poly&&pts.length>2?gm(true)+' data-draft="1" fill="'+c+'" fill-opacity=".18" stroke="'+c+'" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':gm(false)+' fill="none" stroke="'+c+'"'+(lf?' stroke-opacity="'+(TKV.cont?'.85':'.7')+'"':'')+' stroke-width="'+(lf?lw.toFixed(2):ol.w)+'" stroke-linecap="'+(lf?'butt':'round')+'" stroke-linejoin="'+(lf?'miter':'round')+'"/>';
+    {const k=1/TKV.t.s,a=7*k,w=(1.4*k).toFixed(2);s+=TKV.draft.map((p0,i)=>{const p=p0,b=i===0&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2?a*1.6:a;return '<rect x="'+(p.x-b/2).toFixed(1)+'" y="'+(p.y-b/2).toFixed(1)+'" width="'+b.toFixed(1)+'" height="'+b.toFixed(1)+'" fill="none" stroke="#1d232b" stroke-width="'+w+'"/>'}).join('');
+      {const am=TKV.draft.map((p,i)=>TKV.dArc[i]&&i<TKV.draft.length-1?TKV.dArc[i]:null).concat(TKV.arcP&&TKV.arcP.mid?[TKV.arcP.mid]:[]).filter(Boolean);/* the points ON the arcs (yellow dots, like a finished mark's) */
+        s+=am.map(m=>'<circle cx="'+m.x.toFixed(1)+'" cy="'+m.y.toFixed(1)+'" r="'+(4*k).toFixed(2)+'" fill="#ffd54f" stroke="#1d232b" stroke-width="'+w+'"/>').join('')}}
   }
   let hi='';if(TKV.hl)hi+=tkvHlSvg();
   {const ids=(TKV.msel||[]).filter(id=>id!==TKV.sel);let o='';ids.forEach(id=>{const sh=tkvShape(id);if(sh&&sh.sheet===TKV.id&&!TKV.hide[sh.item])o+=tkvMarkHi(tkvMarkPts(sh),sh.k!=='line',false,tkvArcOf(sh))});
@@ -7374,12 +7409,12 @@ function tkvLive(){
     const id=TKV.g.type==='arcm'?TKV.g.arcm.id:TKV.drag.m?TKV.g.corner.id:TKV.drag.id,sh0=tkvShape(id),n=TKV.drag.m?Object.keys(TKV.drag.m).length:1;
     if(sh0){rd.textContent=tkvQtyText({...sh0,p:tkvMarkPts(sh0),arc:tkvArcOf(sh0)})+(n>1?' · +'+(n-1)+' connected':'');rd.style.display='block';return}}
   if(!pts.length||(TKV.mode!=='draw'&&TKV.mode!=='measure'&&TKV.mode!=='scale')){rd.style.display='none';return}
-  const np=[];pts.forEach(p=>np.push(p.x/W,p.y/H));let txt='';
+  const np=[];pts.forEach(p=>np.push(p.x/W,p.y/H));let txt='';const dAr=TKV.mode==='draw'?tkvDArcs(pts):null,aN=dAr&&dAr.some(Boolean)?dAr.map(a=>a?[a.x/W,a.y/H]:null):null;
   if(TKV.mode==='scale')txt=Math.round(tkLenPx(np,W,H))+' px — click the other end, then ✓ Finish';
   else if(!sc)txt='Set the scale to see feet';
-  else if(TKV.mode==='draw'&&tkPolyIt(it))txt=(pts.length>2?(TKV.dDraft?'Deduct −':'')+Math.round(tkAreaPx(np,W,H)*sc.fpp*sc.fpp).toLocaleString()+' SF':TKV.dDraft?'Deduct…':'…');
+  else if(TKV.mode==='draw'&&tkPolyIt(it))txt=(pts.length>2?(TKV.dDraft?'Deduct −':'')+Math.round(tkAreaPx(np,W,H,aN)*sc.fpp*sc.fpp).toLocaleString()+' SF':TKV.dDraft?'Deduct…':'…');
   else if(TKV.mode==='draw'&&it&&it.unit==='EA')txt='';
-  else{const L=tkLenPx(np,W,H)*sc.fpp;const last=pts.length>1?Math.hypot(pts[pts.length-1].x-pts[pts.length-2].x,pts[pts.length-1].y-pts[pts.length-2].y)*sc.fpp:0;txt=(TKV.cont?'Continuing: ':'')+tkFtIn(L)+(pts.length>2?'  (this leg '+tkFtIn(last)+')':'')}
+  else{const L=tkLenPx(np,W,H,aN)*sc.fpp,lg=aN&&pts.length>1&&aN[pts.length-2]?tkArcGeo(pts[pts.length-2],{x:aN[pts.length-2][0]*W,y:aN[pts.length-2][1]*H},pts[pts.length-1]):null;const last=pts.length>1?(lg?lg.len:Math.hypot(pts[pts.length-1].x-pts[pts.length-2].x,pts[pts.length-1].y-pts[pts.length-2].y))*sc.fpp:0;txt=(TKV.cont?'Continuing: ':'')+tkFtIn(L)+(pts.length>2?'  (this leg '+tkFtIn(last)+')':'')}
   rd.textContent=txt;rd.style.display=txt?'block':'none';
 }
 /* snap (tkSnapPick): to a corner/end of a mark on this sheet (or an earlier point of this drawing) within the Snap distance in screen px,
@@ -7387,7 +7422,7 @@ function tkvLive(){
    Ctrl / ⌘ (or Alt outside Area) held = no snapping. Sets TKV.snapHit / TKV.snapHow for the overlay. */
 function tkvSnapPt(p,skip){
   const m=TKV.mods||{},d=tkdrGet(),off=!TKV.snap||!!m.off;
-  const a=skip?skip.base||null:TKV.draft[TKV.draft.length-1]||null;
+  const a=skip?skip.base||null:TKV.arcP==='want'?null:TKV.draft[TKV.draft.length-1]||null;/* an arc's middle point is free: no level / plumb lock from the last corner (corners still snap) */
   const sd=0;/* wall side is a look only: the cursor, snap and points stay on the clicked edge */
   if(sd&&!off){/* wall side Left / Right: the cursor sits on the offset line, so it snaps to where other marks' corners are drawn (the click point is then worked back from it) */
     const dl=Math.hypot(p.x-a.x,p.y-a.y),q=dl?{x:p.x-(p.y-a.y)/dl*sd,y:p.y+(p.x-a.x)/dl*sd}:p;
@@ -7437,7 +7472,8 @@ function tkvOverlay(){
   let ro=null;
   if(cr&&A&&drawing&&d.read&&TKV.draft.length&&TKV.cur){const it=tkItem(TKV.item),sc=tkScaleOf(TKV.id);
     const kind=TKV.mode==='scale'?'scale':TKV.mode==='draw'&&tkPolyIt(it)?'area':TKV.mode==='draw'&&it&&it.unit==='EA'?'':'line';
-    if(kind)ro=tkReadout(kind,TKV.draft.concat([TKV.cur]),TKV.W,TKV.H,sc&&+sc.fpp>0?+sc.fpp:0,{deduct:TKV.dDraft})}
+    if(kind){const P=TKV.draft.concat([TKV.cur]),AA=TKV.mode==='draw'?tkvDArcs(P):null;ro=tkReadout(kind,P,TKV.W,TKV.H,sc&&+sc.fpp>0?+sc.fpp:0,{deduct:TKV.dDraft,arc:AA&&AA.some(Boolean)?AA.map(a=>a?[a.x/TKV.W,a.y/TKV.H]:null):null})}
+    if(ro&&TKV.arcP==='want')ro={main:vl('Arc: click a point ON the curve','Arco: clic en un punto SOBRE la curva'),sub:vl('then click the end point','luego clic en el punto final')}}
   if(cr){if(!ro){cr.style.display='none'}else{
     const tag=TKV.snapHow==='vertex'?'on a corner':TKV.snapHow==='ortho'?'⊥ ortho':'';
     cr.innerHTML='<b>'+esc(ro.main)+'</b>'+(ro.sub||tag?'<small>'+esc([ro.sub,tag].filter(Boolean).join(' · '))+'</small>':'');cr.style.display='block';
@@ -7465,8 +7501,8 @@ function tkvMag(mg,A,P,d,r,col){
     x.beginPath();{const AR=tkArcPx(tkvArcOf(sh),W,H);if(AR){const pp=[];for(let i=0;i+1<q.length;i+=2)pp.push({x:q[i]*W,y:q[i+1]*H});tkArcCanvas(x,pp,AR,sh.k==='poly'||sh.k==='frame')}else for(let i=0;i+1<q.length;i+=2){if(i)x.lineTo(q[i]*W,q[i+1]*H);else x.moveTo(q[i]*W,q[i+1]*H)}}
     if(sh.k==='poly'||sh.k==='frame'){x.closePath();x.globalAlpha=.16;x.fill();x.globalAlpha=.8;x.lineWidth=1.5/k;x.stroke();return}
     x.globalAlpha=.45;x.lineWidth=Math.max(tkvLineW(it,0),1.5/k);x.stroke()});
-  if(TKV.draft.length&&(TKV.cur||TKV.draft.length>1)){const it=tkItem(TKV.item),c=TKV.mode==='draw'&&it?it.color:TKV.mode==='scale'?'#c62828':'#1d232b';const pts=TKV.draft.concat(TKV.cur?[TKV.cur]:[]);
-    x.globalAlpha=.9;x.strokeStyle=c;x.lineWidth=1.6/k;x.beginPath();pts.forEach((q,i)=>i?x.lineTo(q.x,q.y):x.moveTo(q.x,q.y));x.stroke()}
+  if(TKV.draft.length&&(TKV.cur||TKV.draft.length>1)){const it=tkItem(TKV.item),c=TKV.mode==='draw'&&it?it.color:TKV.mode==='scale'?'#c62828':'#1d232b';const pts=TKV.draft.concat(TKV.cur?[TKV.cur]:[]),AM=TKV.mode==='draw'?tkvDArcs(pts):null;
+    x.globalAlpha=.9;x.strokeStyle=c;x.lineWidth=1.6/k;x.beginPath();if(AM&&AM.some(Boolean))tkArcCanvas(x,pts,AM,false);else pts.forEach((q,i)=>i?x.lineTo(q.x,q.y):x.moveTo(q.x,q.y));x.stroke()}
   x.restore();x.globalAlpha=1;x.globalCompositeOperation='source-over';
   tkXhair(x,S/2,S/2,16,5,col,false,TK_XW[d.xW]||1);if(TKV.snapHit)tkSnapBox(x,S/2,S/2,8);
 }
@@ -7569,6 +7605,7 @@ function tkvKey(e){
   if(e.key==='Escape'&&TKV.scb&&!TKV.draft.length){e.preventDefault();tkScClose();return}
   if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)&&!mod&&!TKV.draft.length&&TKV.sel&&!TKV.msel.length){const sh=tkvShape(TKV.sel);if(sh&&sh.k==='frame'){e.preventDefault();const d=e.shiftKey?6:1;tkvGridNudge(sh,e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0,e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0);return}}
   if(e.key==='Escape'&&!TKV.draft.length&&!TKV.sel&&!TKV.msel.length&&TKV.hl){TKV.hl=null;tkvPaint();return}
+  if(e.key==='Escape'&&TKV.draft.length&&TKV.arcP){e.preventDefault();TKV.arcP=null;tkvLive();tkvTools();return}/* Esc while an arc is pending takes back just the arc step */
   if(e.key==='Enter'){e.preventDefault();tkvFinish()}
   else if(e.key==='Escape'){if(TKV.draft.length)tkvCancel();else if(TKV.dNext){TKV.dNext=false;tkvTools()}else if(TKV.sel||TKV.msel.length){TKV.sel=null;TKV.msel=[];tkvPaint()}}
   else if(e.key==='Backspace'||e.key==='Delete'){if(TKV.draft.length){e.preventDefault();tkvUndoPt()}else if(tkvSelIds().length){e.preventDefault();tkvDelMarks(tkvSelIds())}}
@@ -7607,9 +7644,12 @@ function tkvTap(cx,cy,alt,shift){
   const p=tkvSnapPt(p0);
   const segs=TKV.mode==='draw'&&it&&it.unit==='LF'&&TKV.lm==='seg'&&!TKV.cont;
   if(TKV.mode==='draw'&&tkPolyIt(it)&&!TKV.draft.length)TKV.dDraft=!!(alt||TKV.dNext);
-  if(segs&&TKV.draft.length===1&&Math.hypot(TKV.draft[0].x-p.x,TKV.draft[0].y-p.y)<4/TKV.t.s)return;
-  if(it&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2){const f=TKV.draft[0];if(Math.hypot(f.x-p.x,f.y-p.y)<12/TKV.t.s){tkvFinish();return}}
-  TKV.draft.push(p);TKV.cur=null;
+  tkvArcSync();
+  if(segs&&!TKV.arcP&&TKV.draft.length===1&&Math.hypot(TKV.draft[0].x-p.x,TKV.draft[0].y-p.y)<4/TKV.t.s)return;
+  if(it&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2&&TKV.arcP!=='want'){const f=TKV.draft[0];if(Math.hypot(f.x-p.x,f.y-p.y)<12/TKV.t.s){
+    if(TKV.arcP&&TKV.arcP.mid){const L=TKV.draft[TKV.draft.length-1];if(tkArcOk(L,TKV.arcP.mid,f))TKV.dArc[TKV.draft.length-1]={x:TKV.arcP.mid.x,y:TKV.arcP.mid.y};else toast(vl('Those three points are in a line, so the closing side stays straight.','Los tres puntos están en línea, así que el lado de cierre queda recto.'));TKV.arcP=null}/* an arc as the closing side of an area */
+    tkvFinish();return}}
+  {const r=tkArcClick(TKV,p);TKV.cur=null;if(r==='mid'){tkvLive();tkvTools();return}if(r==='flat')toast(vl('Those three points are in a line, so the segment stays straight.','Los tres puntos están en línea, así que el tramo queda recto.'))}
   if(TKV.mode==='scale'&&TKV.draft.length===2){tkvFinish();return}
   if(segs&&TKV.draft.length===2){tkvFinish();return}
   tkvLive();tkvTools();
@@ -7694,14 +7734,14 @@ function tkvContinue(id,p0,which){
   const s=tkvShape(id);if(!s||s.k!=='line'||!tkItem(s.item))return;if(TKV.draft.length)tkvFinish();
   const W=TKV.W,H=TKV.H,q=s.p||[],n=Math.floor(q.length/2),pts=[];for(let i=0;i<n;i++)pts.push({x:q[2*i]*W,y:q[2*i+1]*H});if(n<2)return;
   const rev=which?which==='start':!!(p0&&Math.hypot(pts[0].x-p0.x,pts[0].y-p0.y)<Math.hypot(pts[n-1].x-p0.x,pts[n-1].y-p0.y));if(rev)pts.reverse();
-  TKV.mode='draw';TKV.arm=false;TKV.contSel=TKV.sel===id||tkvSelIds().includes(id);TKV.sel=null;TKV.msel=[];tkvUseItem(s.item);TKV.cont=id;TKV.contN=n;TKV.contRev=rev;TKV.draft=pts;TKV.cur=null;tkvPaint();
+  TKV.mode='draw';TKV.arm=false;TKV.contSel=TKV.sel===id||tkvSelIds().includes(id);TKV.sel=null;TKV.msel=[];tkvUseItem(s.item);TKV.cont=id;TKV.contN=n;TKV.contRev=rev;TKV.draft=pts;TKV.arcP=null;TKV.dArc=[];for(let i=0;i<n-1;i++){const a=s.arc&&s.arc[rev?n-2-i:i];TKV.dArc.push(a?{x:a[0]*W,y:a[1]*H}:null)}/* the line's own arcs show while extending */TKV.cur=null;tkvPaint();
 }
 /* a left click in Take off on an end handle of the selected line picks it back up (Extend line); true when it did */
 function tkvEndTap(p0){
   const s=TKV.sel&&!TKV.draft.length&&!TKV.cont?tkvShape(TKV.sel):null;if(!s||s.k!=='line'||s.sheet!==TKV.id||!tkItem(s.item)||TKV.hide[s.item])return false;
   const w=tkEndPick(tkvMarkPts(s),TKV.W,TKV.H,p0,12/TKV.t.s);if(!w)return false;tkvContinue(s.id,p0,w);return true;
 }
-function tkvCancel(){if(!TKV)return;const c=TKV.cont,sl=TKV.contSel;TKV.draft=[];TKV.cur=null;TKV.dDraft=false;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;if(c){if(sl&&tkvShape(c)){TKV.sel=c;TKV.msel=[c]}tkvPaint()}else{tkvLive();tkvTools()}}
+function tkvCancel(){if(!TKV)return;const c=TKV.cont,sl=TKV.contSel;TKV.draft=[];TKV.dArc=[];TKV.arcP=null;TKV.cur=null;TKV.dDraft=false;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;if(c){if(sl&&tkvShape(c)){TKV.sel=c;TKV.msel=[c]}tkvPaint()}else{tkvLive();tkvTools()}}
 function tkvCountAt(iid,p0){const it=tkItem(iid);if(!it)return;const id=uuid();tkDo({t:'shape',v:{id,item:iid,sheet:TKV.id,k:'count',p:[r4(p0.x/TKV.W),r4(p0.y/TKV.H)],by:'office',at:new Date().toISOString()}});TKV.mine.push(id);tkvPaint()}
 function tkvDelMarks(ids){if(!ids.length)return;const e=tkDo(ids.map(id=>({t:'del_shape',id})));TKV.mine=TKV.mine.filter(x=>!ids.includes(x));TKV.sel=null;TKV.msel=[];tkvPaint();tkUndoToast(ids.length>1?ids.length+' marks deleted.':'Mark deleted.',e)}
 /* copied marks, kept when you go to another sheet */
@@ -7733,7 +7773,7 @@ function tkvQtyText(s){const it=tkItem(s.item),q=tkShapeQty(s,TKV.sh,tkScaleOf(T
 /* point / move edits: tkDo records them for Ctrl+Z / Ctrl+Y (kept as a name for the callers) */
 function tkvEditDo(ops){tkDo([].concat(ops))}
 function tkvHistStep(redo){tkHistStep(redo)}
-function tkvUndoPt(){if(!TKV||!TKV.draft.length||(TKV.cont&&TKV.draft.length<=TKV.contN))return;TKV.draft.pop();tkvLive();tkvTools()}
+function tkvUndoPt(){if(!TKV)return;tkvArcSync();if(!TKV.draft.length||!tkArcUndo(TKV,TKV.cont?TKV.contN:0))return;tkvLive();tkvTools()}
 /* right-click (or long-press on a tablet) menu on the sheet, at the cursor. Never adds a point. Only shows what applies here; sub = a list of items to pick from. */
 function tkCtxClose(){const m=$('#tkCtx');if(m)m.remove();document.removeEventListener('pointerdown',tkCtxOut,true)}
 function tkCtxOut(e){const m=$('#tkCtx');if(!m||m.contains(e.target))return;if(TKV&&TKV.stage&&TKV.stage.contains(e.target))TKV.skipTap=true;tkCtxClose()}
@@ -7755,9 +7795,12 @@ function tkCtx(cx,cy,sub){
     if(TKV.gpick){add('gdone','✓ Done (keep the current direction)',!!TKV.gpick.a,'Esc');add('gcan','Cancel start grid',!TKV.gpick.a,'Esc');sep()}
     if(hs&&hit_it&&!dr)A.push('<div class="tkctxh tkctxi"><span class="sw" style="background:'+esc(hit_it.color)+'"></span><span>'+esc(hit_it.code)+' · '+esc(tkvQtyText(hs))+(hs.k==='line'&&+hs.h>0?' · @'+esc(tkFtIn(+hs.h)):'')+(hs.note?' · “'+esc(hs.note)+'”':'')+'</span></div>');
     add('stop','■ Stop',tkvRec()||TKV.mode==='measure'||TKV.mode==='scale'||dr>0||!!TKV.gpick,'Esc');
-    add('undo','↶ Undo last point',dr>(TKV.cont?TKV.contN:0),'Backspace');
+    add('undo','↶ Undo last point',dr>(TKV.cont?TKV.contN:0)||!!TKV.arcP,'Backspace');
     add('fin','Finish line (keep it)',dr>=2&&(!draw||!it||(it.unit==='LF'&&!it.fr)),'Enter');
     add('close','Close area',draw&&tkPolyIt(it)&&dr>=3,'Enter');
+    {const arcOn=draw&&TKV.mode==='draw'&&dr>0&&!!it&&it.unit!=='EA';/* Arc to next point: the next segment is a 3-point arc (click ON the arc, then the end) */
+     if(arcOn&&TKV.arcP)add('darcx',vl('Cancel arc','Cancelar arco'),true,'Esc');
+     else if(arcOn){add('darc',vl('Arc to next point','Arco al siguiente punto'));A.push('<div class="tkctxh">'+esc(vl('Click a point ON the curve, then the end point.','Clic en un punto SOBRE la curva y luego en el punto final.'))+'</div>')}}
     add('cancel','✕ Cancel drawing',dr>0,'Esc');
     add('runit','Change item for this linear ▸',draw&&dr>0&&!!it&&it.unit!=='EA'&&TK.data.items.some(x=>x.id!==it.id&&tkSameKind(x,it)));
     sep();
@@ -7832,6 +7875,8 @@ function tkCtx(cx,cy,sub){
     if(c==='undo')tkvUndoPt();
     else if(c==='stop'){if(TKV.gpick)tkvGridEnd(false);if(TKV.draft.length>=2&&TKV.mode==='draw'){const ci=tkItem(TKV.item);if(ci&&ci.unit==='LF'&&!ci.fr)tkvFinish()}tkvCancel();if(TKV.mode==='draw')tkvPauseRec();else tkvMode('pan')}
     else if(c==='fin'||c==='close')tkvFinish();
+    else if(c==='darc'){if(TKV.mode==='draw'&&TKV.draft.length){TKV.arcP='want';tkvLive();tkvTools();toast(vl('Arc: click a point ON the curve, then click the segment\'s end point. Esc cancels.','Arco: haz clic en un punto SOBRE la curva y luego en el punto final del tramo. Esc cancela.'))}}
+    else if(c==='darcx'){TKV.arcP=null;tkvLive();tkvTools()}
     else if(c==='cancel')tkvCancel();
     else if(c==='deduct'){TKV.dNext=!TKV.dNext;tkvTools()}
     else if(c==='newm'){if(TKV.draft.length)tkvFinish();if(!tkScaleOf(TKV.id)){tkScaleBox();return}const ci=tkItem(TKV.item);TKV.dDraft=!!(tkPolyIt(ci)&&TKV.dNext);TKV.draft=[tkvSnapPt(p0)];TKV.cur=null;tkvLive();tkvTools()}
@@ -7866,12 +7911,12 @@ function tkCtx(cx,cy,sub){
   });
 }
 async function tkvFinish(){
-  if(!TKV)return;const d=TKV.draft,cont=TKV.cont,cN=TKV.contN,cRev=TKV.contRev,cSel=TKV.contSel;TKV.draft=[];TKV.cur=null;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;tkvLive();tkvTools();
+  if(!TKV)return;tkvArcSync();const d=TKV.draft,dA=TKV.dArc||[],cont=TKV.cont,cN=TKV.contN,cRev=TKV.contRev,cSel=TKV.contSel;TKV.draft=[];TKV.dArc=[];TKV.arcP=null;TKV.cur=null;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;tkvLive();tkvTools();
   const np=[];d.forEach(p=>np.push(r4(p.x/TKV.W),r4(p.y/TKV.H)));
   if(TKV.mode==='scale'){if(d.length<2)return;tkScaleBox(tkLenPx(d.flatMap(p=>[p.x/TKV.W,p.y/TKV.H]),TKV.W,TKV.H));return}
   if(TKV.mode==='measure'){if(d.length<2)return;const sc=tkScaleOf(TKV.id);toast(sc?'Measured '+tkFtIn(tkLenPx(np,TKV.W,TKV.H)*sc.fpp):'Set the scale first.');return}
   if(TKV.mode!=='draw'){if(cont)tkvPaint();return}const it=tkItem(TKV.item);if(!it){if(cont)tkvPaint();return}
-  if(cont&&it.unit==='LF'&&tkvShape(cont)&&d.length>=2){const sh=tkvShape(cont),ex=tkExtendLine(sh.p,sh.arc,np.slice(2*cN),cRev);
+  if(cont&&it.unit==='LF'&&tkvShape(cont)&&d.length>=2){const sh=tkvShape(cont),ex=tkExtendLine(sh.p,sh.arc,np.slice(2*cN),cRev,tkArcAdded(dA,cN,d.length-cN,TKV.W,TKV.H));
     if(!ex.added){if(cSel){TKV.sel=cont;TKV.msel=[cont]}tkvPaint();return}
     const v={id:cont,p:ex.p.map(r4)};if(ex.arc||sh.arc)v.arc=ex.arc;tkvEditDo({t:'shape',v});/* same mark, one undo step: Ctrl+Z takes the added corners back */
     TKV.mine=TKV.mine.filter(x=>x!==cont);TKV.mine.push(cont);TKV.sel=cont;TKV.msel=[cont];tkvPaint();toast('Line extended · Ctrl+Z undoes');return}
@@ -7882,9 +7927,10 @@ async function tkvFinish(){
     if(!host){toast('Draw the opening inside a layout area.');tkvPaint();return}
     tkDo({t:'shape',v:{id:host.id,o:(host.o||[]).concat([np])}});{const F=tkLayF(tkItem(host.item).fr);toast(F.preset==='act'?'Opening added: tiles taken off.':F.preset==='crc'?'Opening added: CRC and furring cut, furring trim around it.':F.preset==='rc'?'Opening added: RC cut.':F.preset==='dwg'?'Opening added: mains and cross tees cut.':'Opening added: joists cut, headers'+(F.king?' and king joists':'')+' added.')}tkvPaint();return}
   const v={id:uuid(),item:it.id,sheet:TKV.id,k:it.fr?'frame':it.unit==='SF'?'poly':'line',p:np,by:'office',at:new Date().toISOString()};if(it.fr)v.dir='auto';if(v.k==='line'){const sd=tkdrGet().side;if(sd!=='C')v.al=sd}
+  {const na=tkArcClean(tkArcDraftNorm(dA,d.length,TKV.W,TKV.H),d.length,v.k);if(na)v.arc=na}/* arcs drawn with Arc to next point: one entry per point, none on a line's last */
   if(it.unit==='SF'&&TKV.dDraft){v.deduct=true;let cx=0,cy=0;d.forEach(p=>{cx+=p.x;cy+=p.y});const c={x:cx/d.length,y:cy/d.length};
     const host=TK.data.shapes.find(s=>s.sheet===TKV.id&&s.k==='poly'&&!s.deduct&&tkItem(s.item)&&tkItem(s.item).unit==='SF'&&tkInPoly(c,s.p||[],TKV.W,TKV.H));if(host)v.item=host.item;
-    TKV.dNext=false;toast('Deducted '+(tkScaleOf(TKV.id)?Math.round(tkAreaPx(np,TKV.W,TKV.H)*tkScaleOf(TKV.id).fpp**2).toLocaleString()+' SF ':'')+'from '+(tkItem(v.item)||it).code)}
+    TKV.dNext=false;toast('Deducted '+(tkScaleOf(TKV.id)?Math.round(tkAreaPx(np,TKV.W,TKV.H,v.arc)*tkScaleOf(TKV.id).fpp**2).toLocaleString()+' SF ':'')+'from '+(tkItem(v.item)||it).code)}
   TKV.dDraft=false;tkDo({t:'shape',v});TKV.mine.push(v.id);tkvPaint();
 }
 /* the mark at image point p: nearest edge / count within reach, else the area it is inside (a layout area over a plain area wins) */
