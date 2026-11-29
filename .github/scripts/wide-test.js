@@ -1,7 +1,8 @@
 // Layout tests for big screens: phone (<700) unchanged, iPad (700-1099) medium, computer / TV (1100+) wide.
 // Part 1 pulls pure helpers out of index.html. Part 2 opens the app in headless Chrome (browser.js, fake backend in fixtures/) at
 // 360 / 390 / 820 / 1180 / 1440 px and checks: no sideways scrolling, the layout used at each width, and the lookahead TV mode
-// (enter, view only, rows fit the screen, refresh through the board's own loader, exit with the button or Esc).
+// (enter, view only, rows fit the screen, refresh through the board's own loader, exit with the button or Esc), the office list pages
+// (jobs, bids, receipts, time cards, job Plans and Daily Report tabs) and the ☰ Display → Page width choice (Auto / Narrow / Wide).
 // Also the time card page on computers (900 / 1100 / 1200 / 1440 / 1920): name and crew controls on one row, the card high on the page, side panel level with it.
 // WIDE_SHOTS=<dir> also saves a screenshot of each page at each width.
 const fs = require('fs');
@@ -51,6 +52,24 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
   ok('TV mode refreshes through loadLook only (no new backend calls)');
 }
 
+
+{
+  const names = ['pwOn', 'pwClasses'];
+  const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', {});
+  const on = (w, p) => Object.entries(T.pwClasses(w, p)).filter(e => e[1] && e[0].startsWith('t-')).map(e => e[0]).join(' ');
+  assert.strictEqual(on(390, 'auto'), '', 'phone: phone layout');
+  assert.strictEqual(on(390, 'wide'), '', 'phones ignore Wide');
+  assert.strictEqual(on(820, 'auto'), 't-md', 'iPad upright: medium');
+  assert.strictEqual(on(960, 'auto'), 't-md t-tc', 'half of a 1920 screen: medium (time card keeps its 900+ layout)');
+  assert.strictEqual(on(1180, 'auto'), 't-md t-tc t-wd', 'iPad sideways / laptop: wide');
+  assert.strictEqual(on(1440, 'narrow'), '', 'Narrow: one column on any window');
+  assert.strictEqual(on(960, 'wide'), 't-md t-tc t-wd', 'Wide: computer layout on a smaller window');
+  assert.strictEqual(on(700, 'wide'), 't-md t-tc t-wd');
+  assert.strictEqual(T.pwClasses(1440, 'narrow')['pw-narrow'], true);
+  assert.strictEqual(T.pwClasses(1440, 'wide')['pw-wide'], true);
+  ok('page width tiers from the window width and the Auto / Narrow / Wide choice');
+}
+
 /* ---- part 2: headless Chrome ---- */
 const FIX = path.join(__dirname, 'fixtures');
 const APP = html;
@@ -61,7 +80,7 @@ const WIDTHS = [360, 390, 820, 1180, 1440];
 const height = w => w < 700 ? 800 : w === 820 ? 1180 : w === 1180 ? 820 : 900;
 
 async function withPage(B, w, fn, extraInit) {
-  const pg = await openApp(B, { width: w, height: height(w), app: APP, mock: MOCK, init: BASE_INIT + SEED + (extraInit || '') });
+  const pg = await openApp(B, { width: w, height: height(w), app: APP, mock: MOCK, init: BASE_INIT + "if(!sessionStorage.getItem('__wt')){sessionStorage.setItem('__wt','1');localStorage.removeItem('acv.pageWidth');" + (extraInit || '') + "}" + SEED });
   try {
     await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000);
     await pg.eval("document.querySelectorAll('.mwrap,.splash,#splash').forEach(e=>e.remove())");
@@ -216,6 +235,113 @@ async function timecards(B) {
   }
 }
 
+const J0 = '11111111-1111-4111-8111-111111111111';
+const PAGES = [
+  ['jobs', "lsSet('crewplans.jobView','all');homeGo('jobs')", "!!document.querySelector('main.hm .cgrid .job')"],
+  ['bids', "lsSet('crewplans.bidView','all');homeGo('bids')", "!!document.querySelector('main.hm .bidc')"],
+  ['timecards', "homeGo('tc')", "!!document.querySelector('main.tcm .tcrows')"],
+  ['receipts-all', "openExp('all')", "!!document.querySelector('#expView .expt .exprow')"],
+  ['receipts-mine', "openExp('mine')", "!!document.querySelector('#expView .expt .exprow')"],
+  ['plans', "openJob('" + J0 + "')", "!!document.querySelector('#tabBody .grid .sheet')"],
+  ['daily-reports', "S.tab='log';render()", "!!document.querySelector('#logList .logd .card')&&!!document.querySelector('#logForm form,#logForm .card,#logForm *')"],
+];
+/** How the page is laid out right now: main width and class, card grid columns, receipt table heads, report list beside the form. */
+const LAYOUT_JS = `(()=>{const m=document.querySelector('#app main'),r=m.getBoundingClientRect(),cols=e=>e?getComputedStyle(e).gridTemplateColumns.split(' ').filter(Boolean).length:0;
+  const g=document.querySelector('#app .cgrid'),gd=g&&getComputedStyle(g).display==='grid';const hd=document.querySelector('.exphd');const lf=document.querySelector('#logForm'),ll=document.querySelector('#logList');
+  const pg=document.querySelector('#tabBody .grid');
+  return {w:Math.round(r.width),cls:m.className,grid:gd?cols(g):1,head:!!hd&&getComputedStyle(hd).display!=='none',beside:!!(lf&&ll&&ll.getBoundingClientRect().left>=lf.getBoundingClientRect().right-1),
+    sheets:pg?cols(pg):0,tcwide:!!document.querySelector('main.tcm.wide'),root:document.documentElement.className}})()`;
+
+async function pages(B) {
+  for (const w of WIDTHS) {
+    await withPage(B, w, async pg => {
+      for (const [name, go, ready] of PAGES) {
+        await pg.eval(go); await pg.wait(ready, 10000); await pg.sleep(120);
+        await noOverflow(pg, name + ' ' + w);
+        const L = await pg.eval(LAYOUT_JS);
+        const wide = w >= 1100, mid = w >= 700 && w < 1100;
+        if (name === 'jobs') {
+          assert.strictEqual(L.grid, wide ? Math.floor((w - 2 * Math.min(40, Math.max(16, w * .024)) + 12) / (380 + 12)) : mid ? 2 : 1, 'job card columns at ' + w + ' (' + L.grid + ')');
+          if (wide) assert.ok(L.w >= w - 2, 'jobs page uses the window at ' + w);
+        }
+        if (name === 'bids') { assert.ok(wide ? L.grid >= 2 : L.grid === 1, 'bid card columns at ' + w + ' (' + L.grid + ')'); if (wide) assert.ok(L.w >= w - 2); }
+        if (name.startsWith('receipts')) {
+          assert.strictEqual(L.head, wide, 'receipt table heads only on computers (' + w + ')');
+          if (wide) assert.ok(L.w >= w - 2, 'receipts use the window'); else assert.ok(L.w <= 760, 'receipts keep their column below 1100');
+          if (wide) assert.ok(await pg.eval("(()=>{const r=[...document.querySelectorAll('.expt .exprow')].slice(0,6).map(x=>Math.round(x.querySelector('.exj').getBoundingClientRect().left));return r.every(v=>v===r[0])})()"), 'receipt columns line up row to row');
+        }
+        if (name === 'timecards') { assert.strictEqual(L.tcwide, w >= 900, 'time card desktop layout from 900 (Auto)'); }
+        if (name === 'plans') { assert.ok(wide ? L.w >= w - 2 && L.sheets >= 5 : L.w <= 860, 'plans grid at ' + w + ' (' + L.sheets + ' columns, main ' + L.w + ')'); }
+        if (name === 'daily-reports') assert.strictEqual(L.beside, wide, 'saved reports beside the form only on computers (' + w + ')');
+        if (w === 360 || w === 390) assert.ok(!/t-md|t-wd/.test(L.root), 'phones never get the tier classes');
+        if (w !== 360) await shot(pg, name, w);
+        if (name === 'receipts-mine') { await pg.eval("homeGo('jobs')"); }
+      }
+    });
+    ok('office pages at ' + w + ' px');
+  }
+}
+
+/** ☰ Display → Page width: Auto / Narrow / Wide at 960 and 1440, saved on the device, no sideways scroll in any mode. */
+async function pageWidth(B) {
+  const modes = ['auto', 'narrow', 'wide'];
+  for (const w of [960, 1440]) for (const mode of modes) {
+    await withPage(B, w, async pg => {
+      const R = await pg.eval('document.documentElement.className');
+      const exp = { auto: w >= 1100 ? ['t-md', 't-wd'] : ['t-md'], narrow: [], wide: ['t-md', 't-wd'] }[mode];
+      for (const c of ['t-md', 't-wd']) assert.strictEqual(R.split(' ').includes(c), exp.includes(c), mode + ' at ' + w + ': ' + c + ' (' + R + ')');
+      for (const [name, go, ready] of PAGES.concat([['lookahead', 'openLook()', "!!document.querySelector('#lkGrid table')&&!LK.loading"]])) {
+        await pg.eval(go); await pg.wait(ready, 10000); await pg.sleep(100);
+        await noOverflow(pg, name + ' ' + mode + ' ' + w);
+        const L = await pg.eval(LAYOUT_JS);
+        const isWide = exp.includes('t-wd');
+        if (name === 'jobs') { assert.strictEqual(L.grid > 1, mode !== 'narrow', name + ' ' + mode + ' ' + w + ' grid'); assert.strictEqual(L.w >= w - 2, isWide, name + ' width ' + mode + ' ' + w); }
+        if (name === 'receipts-all') assert.strictEqual(L.head, isWide, 'receipt table ' + mode + ' ' + w);
+        if (name === 'timecards') {
+          assert.strictEqual(L.tcwide, mode !== 'narrow', 'time card desktop layout ' + mode + ' ' + w);
+          const t = await pg.eval("(()=>{const e=document.querySelector('.tctop');return {row:!!e&&e.getClientRects().length>0,side:!!document.querySelector('.tcside')}})()");
+          assert.strictEqual(t.row, mode !== 'narrow', 'time card name row ' + mode + ' ' + w);
+          assert.strictEqual(t.side, mode !== 'narrow', 'time card side panel ' + mode + ' ' + w);
+        }
+        if (name === 'daily-reports') assert.strictEqual(L.beside, isWide, 'reports beside the form ' + mode + ' ' + w);
+        if (name === 'lookahead') {
+          const tv = await pg.eval("getComputedStyle(document.querySelector('#lkTv')).display!=='none'");
+          assert.strictEqual(tv, mode !== 'narrow', 'lookahead TV button ' + mode + ' ' + w);
+          const lw = await pg.eval("document.querySelector('main.lkm').getBoundingClientRect().width");
+          assert.strictEqual(lw >= w - 2, isWide || w < 1240, 'lookahead width ' + mode + ' ' + w);
+        }
+        if (SHOTS && ((mode === 'narrow' && w === 1440) || (mode === 'auto' && w === 960) || (mode === 'wide' && w === 960))) await shot(pg, name + '-' + mode, w);
+        if (name === 'receipts-mine') await pg.eval("homeGo('jobs')");
+        if (name === 'daily-reports') await pg.eval('closeJob()');
+      }
+    }, "localStorage.setItem('acv.pageWidth'," + JSON.stringify(mode) + ");");
+    ok('page width ' + mode + ' at ' + w + ' px');
+  }
+  // the choice in ☰ Display, saved per device, applied right away and after a reload
+  await withPage(B, 1440, async pg => {
+    await pg.sleep(1200); await pg.eval("document.querySelectorAll('.mwrap').forEach(e=>e.remove())");
+    await pg.eval('displayBox()'); await pg.wait("!!document.querySelector('#pwRow')");
+    assert.ok(await pg.eval("!!document.querySelector('#pwRow [data-pw=\"auto\"].on')"), 'Display shows Page width with Auto picked');
+    assert.ok(/Ancho de página|Page width/.test(await pg.eval("document.querySelector('#pwRow').textContent")));
+    await pg.eval("document.querySelector('#pwRow [data-pw=\"narrow\"]').click()");
+    assert.strictEqual(await pg.eval("localStorage.getItem('acv.pageWidth')"), 'narrow', 'saved on this device');
+    assert.ok(await pg.eval("document.documentElement.classList.contains('pw-narrow')&&!document.documentElement.classList.contains('t-wd')"), 'applied right away');
+    assert.ok(await pg.eval("!!document.querySelector('#pwRow [data-pw=\"narrow\"].on')"));
+    await pg.eval('location.reload()'); await pg.sleep(300);
+    await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000);
+    assert.ok(await pg.eval("document.documentElement.classList.contains('pw-narrow')"), 'still Narrow after a reload');
+    await pg.sleep(1200); await pg.eval("document.querySelectorAll('.mwrap').forEach(e=>e.remove());displayBox()"); await pg.wait("!!document.querySelector('#pwRow')");
+    await pg.eval("document.querySelector('#pwRow [data-pw=\"auto\"]').click()");
+    assert.strictEqual(await pg.eval("localStorage.getItem('acv.pageWidth')"), null, 'Auto clears the saved choice');
+    assert.ok(await pg.eval("document.documentElement.classList.contains('t-wd')"));
+  });
+  await withPage(B, 390, async pg => {
+    await pg.eval('displayBox()'); await pg.wait("!!document.querySelector('#dispRows .vprow')");
+    assert.ok(!(await pg.eval("!!document.querySelector('#pwRow')")), 'no Page width choice on phones');
+  });
+  ok('Page width choice in Display: saved per device, applied right away and after reload, hidden on phones');
+}
+
 (async () => {
   const B = await launch();
   if (!B) {
@@ -225,6 +351,8 @@ async function timecards(B) {
   try {
     await lookahead(B);
     await timecards(B);
+    await pages(B);
+    await pageWidth(B);
   } finally { await B.close(); }
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

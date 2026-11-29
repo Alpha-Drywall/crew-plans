@@ -54,6 +54,7 @@ async function openApp(B, opts) {
       const u = m.params.request.url; let body = null, type = 'text/html', status = 200;
       if (/^http:\/\/app\.test\/(index\.html)?(\?.*)?(#.*)?$/.test(u)) body = opts.app;
       else if (/supabase-js/.test(u)) { body = opts.mock; type = 'application/javascript'; }
+      else if (/^https:\/\/mock\.files\//.test(u)) { body = SHEET_SVG; type = 'image/svg+xml'; }
       else { status = 404; body = ''; type = 'text/plain'; }
       B.send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: status, responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body, 'utf8').toString('base64') }, s).catch(() => { });
     } else if (m.method === 'Runtime.exceptionThrown') {
@@ -86,6 +87,11 @@ async function openApp(B, opts) {
   };
   return page;
 }
+
+/** Stand-in plan sheet for every stored file (thumbnails and sheets): a 3600 x 2400 drawing with rooms and a title block. */
+const SHEET_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="2400" viewBox="0 0 3600 2400"><rect width="3600" height="2400" fill="#fff"/><rect x="60" y="60" width="3480" height="2280" fill="none" stroke="#222" stroke-width="8"/>' +
+  '<rect x="3000" y="60" width="540" height="2280" fill="none" stroke="#222" stroke-width="6"/><g fill="none" stroke="#333" stroke-width="14"><rect x="300" y="300" width="2400" height="1700"/><path d="M300 1000h2400M1100 300v700M1900 300v700M1100 1000v1000M1900 1000v1000"/></g>' +
+  '<g font-family="Arial" font-size="70" fill="#333"><text x="550" y="680">OFFICE</text><text x="1350" y="680">CONF</text><text x="2150" y="680">STORAGE</text><text x="550" y="1550">CORRIDOR</text><text x="1350" y="1550">OR</text><text x="2150" y="1550">MECH</text><text x="3060" y="2250">A1.01</text></g></svg>';
 
 /** Inline script run before the app: skip the splash and tips, no service worker. */
 const BASE_INIT = "try{localStorage.setItem('acv.splashDay',new Date().toDateString());localStorage.setItem('acv.tipsOff','1');Object.defineProperty(navigator,'serviceWorker',{value:undefined})}catch(e){}\n";
