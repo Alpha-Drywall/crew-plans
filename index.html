@@ -1947,6 +1947,7 @@ function render(){
   matPaint();
   tmNagSync();
   clearTimeout(S.tipT);S.tipT=setTimeout(()=>{if(S.view==='job'&&!V&&(S.tab!=='takeoff'||tkTipOk()))tipsFor(S.tab==='plans'?'job':S.tab)},1200);
+  tipsExtras();
 }
 
 /* labor (office edits budget; everyone on the job can view) */
@@ -2629,12 +2630,39 @@ const TIPS={
     ['#bidSelBtn',"Select: pick several bids, then mark them Didn't bid or delete them together.","Seleccionar: escoge varias licitaciones y márcalas No licitamos o bórralas juntas."],
     ['.hsec [data-bpane="pipe"]',"Summary: pick a year or All time. A year with every bid on record shows bids and win rate; All time and older years show won jobs and $ won only (no win rate). All time has a $ won by year chart.","Resumen: elige un año o Todo el tiempo. Un año con todas las licitaciones registradas muestra licitaciones y porcentaje ganado; Todo el tiempo y los años anteriores muestran solo trabajos y dólares ganados (sin porcentaje ganado). Todo el tiempo tiene una gráfica de lo ganado por año."],
     ['.hsec [data-bpane="tk"]',"Takeoff: pick a bid and it opens straight on its Takeoff tab. Bids are grouped: To take off, Takeoff started, and Submitted / past due (folded).","Takeoff: escoge una licitación y se abre directo en su pestaña de Takeoff. Se agrupan en: Por cuantificar, Takeoff iniciado y Enviadas / vencidas (cerrado)."],
-    ['.hsec [data-tkcont]',"Continue: jumps straight back into the takeoff you had open last (same bid, same sheet). It shows in all three Estimating tabs.","Continuar: te regresa directo al takeoff que tenías abierto al final (misma licitación, misma hoja). Se ve en las tres pestañas de Estimating."],
     ['#awCard',"Awarded: how many jobs we won and their total value. Pick the year or All time in the Year menu, tap to see the list; tap a job to open it. Jobs with no amount are counted but not added up. A bid copy of a numbered job is never counted twice.","Adjudicadas: cuántos trabajos ganamos y su valor total. Elige el año o Todo el tiempo en el menú Año, toca para ver la lista; toca un trabajo para abrirlo. Los trabajos sin monto se cuentan pero no se suman. La copia de licitación de un trabajo numerado nunca se cuenta dos veces."],
     ['#pipeCard',"All time chart: $ won by year, split by estimator, with the jobs won under each bar and a running total. Tap a year to open it.","Gráfica de Todo el tiempo: lo ganado por año, por estimador, con los trabajos ganados debajo de cada barra y un total acumulado. Toca un año para abrirlo."],
     ['#wrCard',"Win rate by estimator: won ÷ (won + lost). Dollars won per estimator are in the scoreboard above.","Porcentaje ganado por estimador: ganadas ÷ (ganadas + perdidas). Los dólares ganados por estimador están en el marcador de arriba."],
     ['#gcCard',"Top GCs: with bid history, the GCs that invite us to bid most. For All time and older years, the GCs we won the most dollars with.","Mejores contratistas: con historial de licitaciones, los que más nos invitan a licitar. En Todo el tiempo y años anteriores, los contratistas con los que más dólares ganamos."],    ['#awBoard',"Scoreboard: each estimator's awarded jobs and credited dollars. Tap a name to filter the list. In the list, Credit splits a shared job between estimators.","Marcador: trabajos adjudicados y dólares acreditados por estimador. Toca un nombre para filtrar la lista. En la lista, Crédito reparte un trabajo compartido entre estimadores."],
     ['#tkSort',"Sort each group by due date, name or GC. Search finds a bid by name, GC or estimator.","Ordena cada grupo por fecha de entrega, nombre o GC. La búsqueda encuentra por nombre, GC o estimador."]],
+  takeoffSelect:[
+    ['#tkSide [data-it]',"Tap an item to select all its marks on the plans; tap it again to unselect, or double-click for its info.","Toca una partida para seleccionar todas sus marcas en los planos; tócala otra vez para quitarla, o haz doble clic para ver su información."],
+    ['#tkv .trow [data-tm="draw"]',"Take off stays on when you stop recording (red dot off), so you can still select marks. Recording is only the red dot.","Cuantificar sigue activo cuando dejas de grabar (punto rojo apagado), así puedes seguir seleccionando marcas. Grabar es solo el punto rojo."],
+    ['#tkStage',"Drag a box on empty plan to select several marks (Shift or Ctrl adds more); click empty plan to unselect.","Arrastra un cuadro en un espacio vacío del plano para seleccionar varias marcas (Shift o Ctrl agrega más); haz clic en un espacio vacío para quitar la selección."],
+    ['#tkv [data-tkv="est"]',"Estimate: every item in one table with its quantities.","Estimado: todas las partidas en una tabla con sus cantidades."]],
+  takeoffEst:[
+    ['#tkv [data-tkv="est"]',"Plans | Estimate: switch between the plans and one table of every takeoff item.","Planos | Estimado: cambia entre los planos y una tabla con todas las partidas."],
+    ['#tkEsSc tr.it',"Tap a row to select the item; double-click it for its info.","Toca una fila para seleccionar la partida; haz doble clic para ver su información."],
+    ['#tkEsSc [data-xr]',"The arrow shows the quantity on each sheet; click a sheet to jump to it with the marks selected.","La flecha muestra la cantidad en cada hoja; haz clic en una hoja para ir a ella con las marcas seleccionadas."],
+    ['#tkEst [data-eb="filt"]',"Filter and Columns choose which items and details the table shows.","Filtrar y Columnas escogen qué partidas y detalles muestra la tabla."],
+    ['#tkEst [data-eb="xls"]',"Export To Excel saves the table as a spreadsheet.","Exportar a Excel guarda la tabla como hoja de cálculo."]],
+  tkCont:[
+    ['.hsec [data-tkcont]',"Continue: jumps back to the takeoff you had open last, same bid and same sheet.","Continuar: te regresa al takeoff que tenías abierto al final, misma licitación y misma hoja."]],
+  summary:[
+    ['#pipeYear',"Year: pick a year or All time and everything below follows it. Win rate only shows for years with every bid on record.","Año: elige un año o Todo el tiempo y todo lo de abajo lo sigue. El porcentaje ganado solo aparece en años con todas las licitaciones registradas."],
+    ['#awCard',"Tap Awarded to see the jobs we won, then tap a job to open it.","Toca Adjudicadas para ver los trabajos ganados y luego toca uno para abrirlo."],
+    ['#pipeCard',"All time chart: $ won by year. Tap a year to open it.","Gráfica de Todo el tiempo: lo ganado por año. Toca un año para abrirlo."],
+    ['#wrCard',"Win rate by estimator: won out of won plus lost.","Porcentaje ganado por estimador: ganadas entre ganadas más perdidas."]],
+  bidsUndo:[
+    ['#bidList [data-bm]',"⋯ More has Delete, and Undo sits at the very top of this menu and of the right-click menu.","⋯ Más tiene Borrar, y Deshacer está hasta arriba de este menú y del menú de clic derecho."],
+    ['#bidDel',"Deleted bids: tap Restore to put a deleted bid back, plans and takeoff included.","Licitaciones borradas: toca Restaurar para regresar una licitación borrada, con sus planos y takeoff."]],
+  markupSelect:[
+    ['#modeRow [data-mode="select"]',"Select: tap markups or pins to pick them, then copy or move them between Plans and Progress.","Seleccionar: toca marcas o pines para escogerlos y luego cópialos o muévelos entre Planos y Avance."]],
+  markupCopy:[
+    ['#pcBar [data-pc="copy"]',"Copy puts the selected markups on the other layer and keeps them here.","Copiar pone las marcas seleccionadas en la otra capa y las deja aquí."],
+    ['#pcBar [data-pc="move"]',"Move takes them off this layer and puts them on the other one.","Mover las quita de esta capa y las pone en la otra."]],
+  progressCopy:[
+    ['#progCopy',"Copy markups from Plans… brings over what you highlighted on Plans, skipping anything already copied.","Copiar marcas de Planos… trae lo que resaltaste en Planos, sin repetir lo que ya se copió."]],
   lookahead:[
     ['[data-lkm]',"By person plans each worker; By job shows how many are on each job.","Por persona planea a cada trabajador; Por trabajo muestra cuántos van a cada trabajo."],
     ['#lkGrid td.lkc',"Tap a day to put someone on a job. Drag with a mouse to fill several days.","Toca un día para poner a alguien en un trabajo. Arrastra con el mouse para llenar varios días."],
@@ -2645,7 +2673,28 @@ const TIPS={
     ['#lkGrid [data-rmx]',"✕ takes a job off the board and clears its planned days. Undo in the message brings it back. On a phone you can swipe the job name left.","✕ quita un trabajo del tablero y borra sus días planeados. Deshacer en el aviso lo regresa. En el teléfono puedes deslizar el nombre a la izquierda."]]
 };
 /* office screens: tapping the dark area or Esc closes the tips, so they never trap the plan */
-const TIP_LOOSE=new Set(['takeoff','takeoffLayout','bids','lookahead','lookaheadJobs']);
+const TIP_LOOSE=new Set(['takeoff','takeoffLayout','bids','lookahead','lookaheadJobs','takeoffSelect','takeoffEst','tkCont','summary','bidsUndo','markupSelect','markupCopy','progressCopy']);
+/* newer features: each key waits for its own screen (the test says whether it applies now), then shows once, after any tip or dialog that is already up */
+const homeNow=()=>S.view!=='job'&&S.view!=='tc'&&S.view!=='look'&&S.view!=='dash'&&!V&&!TKV;
+const bidsPane=()=>homeNow()&&homeTabs()&&homeSec()==='bids'&&!S.tkPick?(lsGet('crewplans.bidPane')==='pipe'?'pipe':'list'):'';
+const TIP_X={
+  takeoffSelect:()=>!!(TKV&&$('#tkv')&&!TKE.on&&tkTipOk()),
+  takeoffEst:()=>!!(TKV&&$('#tkv')&&TKE.on&&tkTipOk()),
+  tkCont:()=>homeNow()&&!!$('[data-tkcont]'),
+  summary:()=>bidsPane()==='pipe'&&!!$('#pipeYear'),
+  bidsUndo:()=>bidsPane()==='list'&&!!$('#bidList [data-bm]'),
+  markupSelect:()=>!!(V&&canWrite()&&$('#modeRow [data-mode="select"]')),
+  markupCopy:()=>!!(V&&canWrite()&&pcSelCount()>0),
+  progressCopy:()=>S.view==='job'&&S.tab==='progress'&&!V&&!!$('#progCopy')
+};
+const TIP_W={};
+function tipsWait(k,n=20){
+  clearTimeout(TIP_W[k]);if(!TIP_X[k]||!tipsOn()||lsGet('acv.tipSeen.'+k))return;
+  TIP_W[k]=setTimeout(()=>{let ok=false;try{ok=!!TIP_X[k]()}catch(e){}
+    if(!ok)return;
+    if(tipBusy||document.querySelector('.mwrap,.a2hs')){if(n>0)tipsWait(k,n-1);return}
+    tipsFor(k)},1500)}
+const tipsExtras=()=>Object.keys(TIP_X).forEach(k=>tipsWait(k));
 /* the tips key for the screen showing now (Tips menu → Show the tips again) */
 function tipsKeyNow(){
   if(S.view==='tc')return 'tc';if(S.view==='look')return LK.mode==='jobs'?'lookaheadJobs':'lookahead';
@@ -2726,7 +2775,7 @@ function tipsMenu(){
     '<button class="btn" data-x>'+(es?'Cerrar':'Close')+'</button></div>');
   $('[data-x]',m).onclick=()=>m.close();
   $('[data-t]',m).onclick=()=>{lsSet('acv.tips',tipsOn()?'0':'1');m.close();toast(tipsOn()?(es?'Consejos activados.':'Tips on.'):(es?'Consejos apagados.':'Tips off.'))};
-  $('[data-r]',m).onclick=()=>{Object.keys(TIPS).forEach(k=>lsSet('acv.tipSeen.'+k,null));lsSet('acv.tips','1');m.close();setTimeout(()=>tipsFor(tipsKeyNow()),300)};
+  $('[data-r]',m).onclick=()=>{Object.keys(TIPS).forEach(k=>lsSet('acv.tipSeen.'+k,null));lsSet('acv.tips','1');m.close();setTimeout(()=>{tipsFor(tipsKeyNow());tipsExtras()},300)};
   $('[data-l]',m).onclick=()=>{lsSet('acv.lang',es?'en':'es');m.close();tipsMenu()};
 }
 function bindTc(){
@@ -3226,6 +3275,7 @@ function renderJobs(){
 }
 function bindJobs(){
   setTimeout(()=>{if(S.view!=='job'&&S.view!=='tc'&&S.view!=='look'&&S.view!=='dash'){const k=homeTabs()&&homeSec()==='bids'&&$('[data-bpane]')?'bids':'home';if(a2hsWant())a2hsShow(()=>tipsFor(k));else tipsFor(k)}},900);
+  tipsExtras();
   if($('#newJob'))$('#newJob').onclick=async()=>{
     const v=await formBox('New job',[{k:'name',label:'Job name',req:true,ph:'e.g. Riverside Medical Office'},{k:'addr',label:'Address or GC (optional)',ph:'e.g. 120 Main St / Turner'},{k:'pm',label:'PM',type:'select',value:S.myOfficeId||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No PM']])}],'Create job');
     if(!v)return;const d=await run(sb.from('jobs').insert({name:v.name.slice(0,120),addr:v.addr.slice(0,160),pm:v.pm||null}).select().single());
@@ -3555,7 +3605,7 @@ function tkContGo(){
   S.tkPick=false;window.scrollTo(0,0);openJob(c.job)}
 /* the button lives in the Estimating section bar (all three panes); the fallback needs the takeoff rows, loaded once here when the bar shows (the picker reuses them) */
 function tkContBind(w){const nav=$('.hsec[aria-label="Estimating sections"]',w);if(!nav)return;
-  const put=()=>{const old=$('[data-tkcont]',nav);if(old)old.remove();const tk=$('[data-bpane="tk"]',nav);if(!tk)return;tk.insertAdjacentHTML('afterend',tkContHtml());const b=$('[data-tkcont]',nav);if(b)b.onclick=tkContGo};
+  const put=()=>{const old=$('[data-tkcont]',nav);if(old)old.remove();const tk=$('[data-bpane="tk"]',nav);if(!tk)return;tk.insertAdjacentHTML('afterend',tkContHtml());const b=$('[data-tkcont]',nav);if(b){b.onclick=tkContGo;tipsExtras()}};
   put();
   if(tkContOk()&&S.jobsLoaded&&!S.tkRows&&!S.tkRowsBusy&&!tkLastGet()){S.tkRowsBusy=true;const ids=(S.bids||[]).filter(j=>j.stage==='bid').map(j=>j.id);
     (ids.length?q(sb.from('takeoffs').select('job_id,updated_at,updated_by').in('job_id',ids)).catch(()=>[]):Promise.resolve([])).then(r=>{S.tkRows=r||[]}).catch(()=>{S.tkRows=[]}).finally(()=>{S.tkRowsBusy=false;if($('.hsec[aria-label="Estimating sections"]'))put()})}}
@@ -6589,6 +6639,7 @@ async function tkOpen(sid,ok){
   const [u]=await urlsFor([sh.path]);if(TKV&&TKV.id===sid){if(u)TKV.img.src=u;else TKV.img.onerror()}
   tkLoad(TK.job,true).then(()=>{if(TKV&&TKV.id===sid){tkAutoApply();tkvSide();tkvPaint();tkScBan()}});
   setTimeout(()=>{if(TKV&&TKV.id===sid&&tkTipOk())tipsFor('takeoff')},1400);
+  tipsExtras();
 }
 /* takeoff tips only start while the viewer is idle: not mid-drawing, no menu, pop-up or right-click menu open */
 function tkTipOk(){return !!(TKV&&$('#tkv')&&!(TKV.draft&&TKV.draft.length)&&!TKV.drag&&!TKV.box&&!TKV.cont&&!TKV.gpick&&!TKV.scb&&!$('#tkMenu')&&!$('#tkCtx')&&!$('#tkPal')&&!$('.vpop'))}
@@ -7043,6 +7094,7 @@ function tkEstApply(){
   const e=$('#tkEst',el);if(!e)return;e.hidden=!on;
   if(on){if(TKV&&!TKV.W)TKV.estW0=true;tkEstShell(e);tkEstRender()}
   else if(TKV&&TKV.estW0&&TKV.W){TKV.estW0=false;tkvFit();tkTabRestoreT();tkvPaint()}
+  tipsExtras();
 }
 function tkEstSet(on){if(!!TKE.on===!!on)return;if(on&&TKV&&TKV.draft&&TKV.draft.length)tkvFinish();TKE.on=!!on;tkEstApply();if(!on&&TKV)tkvPaint()}
 function tkEstPrint(){
@@ -8085,6 +8137,7 @@ async function openSheet(id,layer){
   $('#vBack').onclick=()=>{const v=V;if(location.hash==='#sheet'&&sheetHashPushed){history.back();setTimeout(()=>{if(V&&V===v)closeSheet()},400)}else closeSheet()};
   $('#vHome').onclick=()=>{$$('.mwrap').forEach(m=>m.close());goHome()};$('#vLayers').onclick=layersPanel;$('#fitBtn').onclick=fit;
   setTimeout(()=>{if(V&&V.id===id)tipsFor(cw?(layer==='progress'?'markupProg':'markup'):'viewsheet')},1400);
+  tipsExtras();
   const sp=$('#snPrev'),sn=$('#snNext');if(sp)sp.onclick=e=>{e.stopPropagation();stepSheet(-1)};if(sn)sn.onclick=e=>{e.stopPropagation();stepSheet(1)};
   ['pointerdown','touchstart'].forEach(t=>[sp,sn].forEach(b=>b&&b.addEventListener(t,e=>e.stopPropagation())));
   if($('#vVer'))$('#vVer').onchange=e=>switchSheet(e.target.value);
@@ -8286,7 +8339,7 @@ function pcBar(){const st=$('#stage');if(!st||!V)return;let b=$('#pcBar');const 
   if(!n||!canWrite()){if(b)b.remove();return}
   if(!b){b=document.createElement('div');b.id='pcBar';b.className='pcbar';b.addEventListener('pointerdown',e=>e.stopPropagation());st.appendChild(b)}
   const to=pcName(pcOther(V.layer));b.innerHTML='<span>'+n+' selected</span><button class="btn" data-pc="copy">Copy to '+to+'</button><button class="btn" data-pc="move">Move to '+to+'</button><button class="btn" data-pc="x" aria-label="Clear selection">✕</button>';
-  $$('[data-pc]',b).forEach(x=>x.onclick=()=>{const k=x.dataset.pc;if(k==='x')pcSelClear();else pcSelDo(V.sel,k==='move')})}
+  $$('[data-pc]',b).forEach(x=>x.onclick=()=>{const k=x.dataset.pc;if(k==='x')pcSelClear();else pcSelDo(V.sel,k==='move')});tipsExtras()}
 /* right-click a markup or pin: copy / move it (or the whole selection when it is part of it) */
 function pcMenu(x,y,sel){const old=$('.pcmenu');if(old)old.remove();const to=pcName(pcOther(V.layer)),n=sel.m.length+sel.p.length;
   const m=document.createElement('div');m.className='pcmenu';m.innerHTML='<button data-k="copy">Copy '+(n>1?n+' markups ':'')+'to '+to+'</button><button data-k="move">Move '+(n>1?n+' markups ':'')+'to '+to+'</button>';
