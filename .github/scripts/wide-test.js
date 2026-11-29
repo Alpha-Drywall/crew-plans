@@ -2,6 +2,7 @@
 // Part 1 pulls pure helpers out of index.html. Part 2 opens the app in headless Chrome (browser.js, fake backend in fixtures/) at
 // 360 / 390 / 820 / 1180 / 1440 px and checks: no sideways scrolling, the layout used at each width, and the lookahead TV mode
 // (enter, view only, rows fit the screen, refresh through the board's own loader, exit with the button or Esc).
+// Also the time card page on computers (900 / 1100 / 1200 / 1440 / 1920): name and crew controls on one row, the card high on the page, side panel level with it.
 // WIDE_SHOTS=<dir> also saves a screenshot of each page at each width.
 const fs = require('fs');
 const vm = require('vm');
@@ -156,6 +157,65 @@ async function lookahead(B) {
   }
 }
 
+const TC_JS = `(()=>{const r=s=>{const e=document.querySelector(s);if(!e||!e.getClientRects().length)return null;const b=e.getBoundingClientRect();return {t:b.top+scrollY,b:b.bottom+scrollY,l:b.left,r:b.right}};
+  const inTop=s=>!!document.querySelector('.tctop '+s);
+  return {top:r('.tctop'),name:r('.tctop .tchead'),ctl:r('.tctopc'),bar:r('.tcbar'),side:r('.tcside'),card:r('.tcmainc>.tcw,.tcmainc>.tcfw'),
+    roster:inTop('#tcRosterBtn'),addw:inTop('#tcAddW'),crew:inTop('#tcCrewTog'),fw:inTop('#tcFW'),copy:inTop('[data-copyall]'),
+    ids:['tcRosterBtn','tcAddW','tcCrewTog','tcFW','tcForeman'].map(i=>document.querySelectorAll('#'+i).length)}})()`;
+async function timecards(B) {
+  for (const w of [390, 900, 1100, 1200, 1440, 1920]) for (const view of ['app', 'form']) for (const who of ['own', 'crew']) {
+    await withPage(B, w, async pg => {
+      await pg.eval('openTimecards()');
+      await pg.wait("!!TC.card&&!TC.loading&&!!document.querySelector('#tcRosterBtn')");
+      if (who === 'crew') { // office opens a foreman's card with a crew
+        await pg.eval("document.querySelector('[data-tc]').click()");
+        await pg.wait("!!document.querySelector('#tcMine')&&!TC.loading&&!!document.querySelector('#tcRosterBtn')");
+      }
+      await pg.sleep(100);
+      const label = 'time card ' + view + ' ' + who + ' ' + w;
+      await noOverflow(pg, label);
+      const m = await pg.eval(TC_JS);
+      if (w < 900) {
+        assert.ok(!m.top, label + ': phones keep the one-column screen (no name row)');
+        assert.ok(await pg.eval("!!document.querySelector('.tccrew #tcCrewTog')"), label + ': phone My crew toggle stays on its section');
+        return;
+      }
+      assert.ok(m.top && m.name && m.ctl, label + ': name row with controls');
+      assert.ok(m.roster && m.addw && m.crew, label + ': Crew list & rates, + Add worker and My crew sit on the name row');
+      if (view === 'form') {
+        assert.ok(m.copy, label + ': Copy these days to whole crew sits on the name row');
+        assert.strictEqual(m.fw, who === 'crew', label + ': worker picker on the name row when there is more than one worker');
+      }
+      assert.ok(m.ids.every(n => n <= 1), label + ': no duplicate controls ' + m.ids);
+      assert.ok(m.ctl.l >= m.name.r - 1, label + ': controls right of the name');
+      assert.ok(m.ctl.t < m.name.b && m.ctl.b > m.name.t, label + ': controls on the same row as the name');
+      assert.ok(m.top.b - m.top.t <= 100, label + ': name row is compact (' + Math.round(m.top.b - m.top.t) + ' px)');
+      assert.ok(m.top.t - m.bar.b <= 70, label + ': no big gap under the pay period bar');
+      assert.ok(m.card.t - m.top.b <= 16, label + ': the card starts right under the name row');
+      assert.ok(Math.abs(m.side.t - m.card.t) <= 2, label + ': side panel starts level with the card');
+      if ((w === 1200 || w === 1440) && who === 'own') assert.ok(m.card.t <= 380, label + ': card top ' + Math.round(m.card.t) + ' px from the page top');
+      if (who === 'crew') {
+        // My crew fold from the name row: closes and opens, the crew list under the card follows
+        const open0 = await pg.eval("document.querySelector('#tcCrewTog').getAttribute('aria-expanded')==='true'");
+        await pg.eval("document.querySelector('#tcCrewTog').click()");
+        await pg.wait("document.querySelector('#tcCrewTog').getAttribute('aria-expanded')==='" + !open0 + "'");
+        assert.strictEqual(await pg.eval("!!document.querySelector('.tccrewb')"), !open0, label + ': My crew toggles the crew list');
+        assert.ok(await pg.eval("!!document.querySelector('.tctop #tcCrewTog')"), label + ': toggle stays on the name row');
+        await pg.eval("document.querySelector('#tcCrewTog').click()");
+        await pg.wait("document.querySelector('#tcCrewTog').getAttribute('aria-expanded')==='" + open0 + "'");
+        if (view === 'form') {
+          await pg.eval("const s=document.querySelector('#tcFW');s.value='1';s.dispatchEvent(new Event('change'))");
+          await pg.wait("TC.fw===1&&document.querySelector('#tcPaper').dataset.i==='1'");
+          assert.strictEqual(await pg.eval("document.querySelector('.tctop [data-copyall]').dataset.copyall"), '1', label + ': Copy follows the picked worker');
+        }
+        await noOverflow(pg, label + ' after toggles');
+      }
+      await shot(pg, 'timecard-' + view + '-' + who, w);
+    }, "try{localStorage.setItem('acv.tcView','" + view + "')}catch(e){}\n");
+    ok('time card ' + view + ' ' + who + ' at ' + w + ' px');
+  }
+}
+
 (async () => {
   const B = await launch();
   if (!B) {
@@ -164,6 +224,7 @@ async function lookahead(B) {
   }
   try {
     await lookahead(B);
+    await timecards(B);
   } finally { await B.close(); }
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
