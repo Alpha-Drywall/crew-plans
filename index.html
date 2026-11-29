@@ -686,7 +686,9 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkit>.tkeye,.tksh>.tkshe{order:20;margin-left:2px}
 .tkit.on{border-color:var(--head);background:#f6f7f9}
 .tkit .sw{width:14px;height:14px;border-radius:4px;flex:0 0 auto}
-.tkit .c{font-weight:700;font-size:13px;word-break:break-word}
+.tkit .c{font-weight:700;font-size:13px;word-break:break-word;overflow-wrap:anywhere}
+.tkit>.grow{flex:1 1 6em;min-width:0}.tkv:not(.tvc) .tkit{flex-wrap:wrap}.tkit .q{flex:0 0 auto;max-width:42%}.tkit .small{overflow-wrap:anywhere}
+.tkv .tkside{overflow-x:hidden}.tkxs button{min-width:0;max-width:100%}
 .tkit .q{text-align:right;font-size:13px;font-weight:700;white-space:nowrap}
 .tkeye,.tkdot{border:0;background:none;font-size:14px;padding:2px 4px;color:var(--muted)}
 .tkxa{padding:2px 7px;letter-spacing:-2px}
@@ -3155,9 +3157,9 @@ function installHelp(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(
 function displayBox(){
   const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">Display</span><button class="ico" data-close aria-label="Close">✕</button></h2><p class="muted" style="margin-top:0">Only changes how the app looks on this device.</p><div id="dispRows"></div><div class="mbtns"><button class="btn" data-reset>Reset</button><button class="btn primary" data-x>Done</button></div>');
   const draw=()=>{const d=dispGet();$('#dispRows',m).innerHTML=
-    '<div class="vprow"><div class="vplab">Text size<span>Whole app; the takeoff sheet has its own under ⚙ View</span></div><div class="hseg">'+[['S','Small'],['M','Medium'],['L','Large']].map(x=>'<button type="button" data-ts="'+x[0]+'"'+(d.text===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>'+
+    '<div class="vprow"><div class="vplab">Text size<span>'+vl('Whole app, and the takeoff sheet unless you pick its own under ⚙ View','Toda la app, y la hoja de cuantificación salvo que elijas la suya en ⚙ Vista')+'</span></div><div class="hseg">'+[['S','Small'],['M','Medium'],['L','Large']].map(x=>'<button type="button" data-ts="'+x[0]+'"'+(d.text===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>'+
     '<div class="vprow"><div class="vplab">High contrast<span>Darker text and thicker lines for bright sunlight</span></div><div class="hseg">'+[[false,'Off'],[true,'On']].map(x=>'<button type="button" data-hc="'+x[0]+'"'+(d.hc===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>';
-    $$('[data-ts]',m).forEach(b=>b.onclick=()=>{viewSet('app',{text:b.dataset.ts},DISP_DEF);dispApply();draw()});
+    $$('[data-ts]',m).forEach(b=>b.onclick=()=>{viewSet('app',{text:b.dataset.ts},DISP_DEF);dispApply();if($('#tkv'))tkvViewApply(false);draw()});
     $$('[data-hc]',m).forEach(b=>b.onclick=()=>{viewSet('app',{hc:b.dataset.hc==='true'},DISP_DEF);dispApply();draw()})};
   draw();$('[data-x]',m).onclick=()=>m.close();$('[data-close]',m).onclick=()=>m.close();
   $('[data-reset]',m).onclick=()=>{lsSet('acv.view.app',null);dispApply();draw()};
@@ -3185,12 +3187,17 @@ function vwApply(){const el=$('#viewer');if(!el)return;el.classList.toggle('vtr'
 function mkHideSet(on){const el=$('#viewer');if(!el)return;el.classList.toggle('nomk',!!on);const b=$('#mkHide');if(b){b.classList.toggle('on',!!on);b.setAttribute('aria-pressed',String(!!on));b.textContent=on?'🙈 Markups hidden':'👁 Markups'}}
 
 /* ---- takeoff sheet viewer: items panel ---- */
-const TKVW_DEF={side:'right',width:290,hidden:false,style:'detail',text:'M',big:'auto',narrow:'sheet',sheetH:0,by:'item',tabs:'top'};
-function tkvwGet(){const o=viewGet('takeoff',TKVW_DEF);return {side:vpick(o.side,['left','right'],'right'),width:clamp(Math.round(num(o.width,290)),200,2000),hidden:o.hidden===true,style:vpick(o.style,['detail','compact'],'detail'),text:vpick(o.text,['S','M','L'],'M'),big:vpick(o.big,['auto','on','off'],'auto'),narrow:vpick(o.narrow,['sheet','drawer'],'sheet'),sheetH:Math.max(0,Math.round(num(o.sheetH,0))),by:vpick(o.by,['item','sheet'],'item'),tabs:vpick(o.tabs,['top','bottom','hidden'],'top')}}
+/* Defaults depend on the device, and only fill in what the user has not saved: desktop / laptop (fine pointer + hover, 1024px+) = Compact, small text, 320 wide, no big buttons; phones and tablets keep Detailed, Medium, 290, Auto. text 'auto' = not chosen: follows the whole-app Text size (tkvwTextEff). */
+const tkvwDesktop=(fine,hover,w)=>!!fine&&!!hover&&w>=1024;
+function tkvwEnv(){const q=s=>{try{return matchMedia(s).matches}catch(e){return false}};return tkvwDesktop(q('(pointer:fine)'),q('(hover:hover)'),innerWidth)}
+function tkvwDefaults(desk){if(desk===undefined)desk=tkvwEnv();return {side:'right',width:desk?320:290,hidden:false,style:desk?'compact':'detail',text:'auto',big:desk?'off':'auto',narrow:'sheet',sheetH:0,by:'item',tabs:'top'}}
+/* the takeoff text size: its own ⚙ View choice if made; else the whole-app Text size if that was chosen; else small on a desktop, medium on a phone / tablet */
+const tkvwTextEff=(own,app,desk)=>['S','M','L'].includes(own)?own:['S','M','L'].includes(app)?app:desk?'S':'M';
+function tkvwGet(){const desk=tkvwEnv(),D=tkvwDefaults(desk),o=viewGet('takeoff',D);return {side:vpick(o.side,['left','right'],'right'),width:clamp(Math.round(num(o.width,D.width)),200,2000),hidden:o.hidden===true,style:vpick(o.style,['detail','compact'],D.style),textOwn:['S','M','L'].includes(o.text),text:tkvwTextEff(o.text,vpick(viewGet('app').text,['S','M','L'],''),desk),big:vpick(o.big,['auto','on','off'],D.big),narrow:vpick(o.narrow,['sheet','drawer'],'sheet'),sheetH:Math.max(0,Math.round(num(o.sheetH,0))),by:vpick(o.by,['item','sheet'],'item'),tabs:vpick(o.tabs,['top','bottom','hidden'],'top')}}
 const tkvwMaxW=()=>Math.max(200,Math.round(innerWidth*(tkvwNarrow()&&tkvwGet().narrow==='drawer'?.86:.6)));
 const tkvwNarrow=()=>innerWidth<760;
 const tkvwCoarse=()=>{try{return matchMedia('(pointer:coarse)').matches}catch(e){return false}};
-function tkvwSet(p,keepStage){const o=viewSet('takeoff',p,TKVW_DEF);tkvViewApply(keepStage);return o}
+function tkvwSet(p,keepStage){const o=viewSet('takeoff',p,tkvwDefaults());tkvViewApply(keepStage);return o}
 /* adds the panel button, ⚙ View and the resize handle to an open takeoff viewer (called from tkvSide, once per viewer) */
 function tkvViewInit(){
   const el=$('#tkv');if(!el||el._vw)return;const side=$('#tkSide',el),bar=$('.vbar',el);if(!side||!bar)return;el._vw=1;
@@ -3222,7 +3229,7 @@ function tkvGripBind(g){
     if(TKV&&TKV.W){const r1=st.getBoundingClientRect();if(r0.left!==r1.left){TKV.t.x+=r0.left-r1.left;tkvT()}}});
   const up=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;g.classList.remove('drag');try{g.releasePointerCapture(e.pointerId)}catch(_){}if(d.w)tkvwSet(d.v?{sheetH:d.w}:{width:d.w},false)};
   g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up);
-  g.addEventListener('dblclick',e=>{e.preventDefault();tkvwSet(vert()?{sheetH:0}:{width:TKVW_DEF.width})});
+  g.addEventListener('dblclick',e=>{e.preventDefault();tkvwSet(vert()?{sheetH:0}:{width:tkvwDefaults().width})});
   g.addEventListener('keydown',e=>{const o=tkvwGet();if(vert()){const d=e.key==='ArrowUp'?24:e.key==='ArrowDown'?-24:0;if(!d)return;e.preventDefault();const cur=$('#tkSide',el).getBoundingClientRect().height;tkvwSet({sheetH:Math.round(clamp(cur+d,110,innerHeight*.75))});return}
     const d=e.key==='ArrowLeft'?(o.side==='left'?-20:20):e.key==='ArrowRight'?(o.side==='left'?20:-20):0;if(!d)return;e.preventDefault();tkvwSet({width:clamp(Math.min(o.width,tkvwMaxW())+d,200,tkvwMaxW())})});
 }
@@ -3279,11 +3286,11 @@ function tkvViewPop(btn){vpopOpen(btn,()=>{const o=tkvwGet(),nw=tkvwNarrow(),cw=
     nw&&o.narrow!=='drawer'?null:{label:'Width',v:wopts.some(x=>x[0]===cw)?cw:'',opts:wopts,set:v=>tkvwSet({width:+v,hidden:false}),note:nw?'':'Or drag the panel edge; double-click it to reset'},
     {label:'Style',v:o.style,opts:[['detail','Detailed','Code, height, width, totals on this sheet and all sheets'],['compact','Compact','Color, code and this sheet’s total']],set:v=>tkvwSet({style:v})},
     {label:'Sheet tabs',v:o.tabs,opts:[['top','Top'],['bottom','Bottom'],['hidden','Hidden']],set:v=>tkvwSet({tabs:v}),note:'One tab per open sheet. Ctrl+Tab or Alt+← / → switches; middle-click or × closes; drag to reorder'},
-    {label:'Text size',v:o.text,opts:[['S','S'],['M','M'],['L','L']],set:v=>tkvwSet({text:v}),note:'Items list and tool buttons'},
+    {label:'Text size',v:o.text,opts:[['S','S'],['M','M'],['L','L']],set:v=>tkvwSet({text:v}),note:vl('Items list and tool buttons. Overrides the app Text size when set','Lista de partidas y botones. Reemplaza el tamaño de texto de la app si lo eliges')},
     {label:'Big buttons for touch',v:o.big,opts:[['auto','Auto'],['on','On'],['off','Off']],set:v=>tkvwSet({big:v}),note:'Auto = on for iPads and phones'},
     nw?{label:'On this small screen',v:o.narrow,opts:[['sheet','Bottom sheet'],['drawer','Side drawer']],set:v=>tkvwSet({narrow:v}),note:o.narrow==='sheet'?'Drag the bar above the list to make it taller':'Slides over the sheet from the '+o.side}:null].concat(tkdrRows()),
-    foot:'<div class="vpfoot"><button type="button" class="btn sm" data-vreset>Reset to default</button></div>',
-    bind:(el,redraw)=>{$('[data-vreset]',el).onclick=()=>{lsSet('acv.view.takeoff',null);lsSet('acv.view.tkdraw',null);lsSet('acv.tkSnap',null);if(typeof TKV!=='undefined'&&TKV){TKV.snap=true;TKV.ortho=false}tkvViewApply();tkdrSet({});redraw()}}}})}
+    foot:'<div class="vpfoot"><button type="button" class="btn sm" data-vreset>'+vl('Reset view to defaults','Restablecer vista')+'</button></div>',
+    bind:(el,redraw)=>{$('[data-vreset]',el).onclick=()=>{try{lsSet('acv.view.takeoff',null);lsSet('acv.view.tkdraw',null);lsSet('acv.tkSnap',null)}catch(e){}if(typeof TKV!=='undefined'&&TKV){TKV.snap=true;TKV.ortho=false}tkvViewApply();tkdrSet({});redraw()}}}})}
 window.addEventListener('keydown',e=>{if(e.key!=='\\'||e.ctrlKey||e.metaKey||e.altKey||!$('#tkv')||$('.mwrap')||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||'')||(e.target&&e.target.isContentEditable))return;e.preventDefault();tkvwSet({hidden:!tkvwGet().hidden})});
 window.addEventListener('resize',()=>{if($('#tkv')){tkvViewApply(false);if(typeof tkEstDirty==='function')tkEstDirty()}});
 dispApply();
@@ -6873,7 +6880,7 @@ function tkpCollAll(c,open){const co=tkColl();
   if(tkpBy()==='sheet')(c.sheets||[]).forEach(s=>{if(s.id===c.sid){if(open)delete co['vs:'+s.id];else co['vs:'+s.id]=1}else{if(open)co['vo:'+s.id]=1;else delete co['vo:'+s.id]}});
   else{TK_SECS.forEach(k=>{if(open)delete co['v:'+k];else co['v:'+k]=1});((c.d&&c.d.items)||[]).forEach(it=>{if(open)co['xi:'+it.id]=1;else delete co['xi:'+it.id]})}
   lsSet('acv.tkCollapsed',Object.keys(co).length?JSON.stringify(co):null)}
-const tkpBy=()=>vpick(viewGet('takeoff',TKVW_DEF).by,['item','sheet'],'item');
+const tkpBy=()=>vpick(viewGet('takeoff',tkvwDefaults()).by,['item','sheet'],'item');
 /* sheet groups in By sheet: the open sheet starts expanded, the rest collapsed; each remembered on this device */
 function tkpShOpen(c,sid){return sid===c.sid?!tkIsColl('vs:'+sid):tkIsColl('vo:'+sid)}
 function tkpShKey(c,sid){return (sid===c.sid?'vs:':'vo:')+sid}
@@ -6958,7 +6965,7 @@ function tkpRender(root,c,act){
   qi.onkeydown=e=>{if(e.key==='Escape'&&qi.value){e.stopPropagation();qi.value='';qi.oninput()}};
   $('#tkNew',root).onclick=()=>act({t:'new'});{const xa=$('#tkXAll',root),ca=$('#tkCAll',root),rd=()=>tkpRender(root,c,act);if(xa)xa.onclick=()=>{tkpCollAll(c,true);rd()};if(ca)ca.onclick=()=>{tkpCollAll(c,false);rd()}}const ae=$('#tkAllEye',root);if(ae)ae.onclick=()=>act({t:'eyes',on:ae.dataset.on==='1'});const sc=$('#tkSc',root);if(sc)sc.onclick=e=>{e.preventDefault();act({t:'scale'})};$$('[data-autosc]',root).forEach(a=>a.onclick=e=>{e.preventDefault();act({t:'autoscale',all:a.dataset.autosc==='all'})});
   const pb=$('#tkPop',root);if(pb){pb.hidden=!tkpCan();pb.onclick=()=>act({t:'pop'})}
-  $$('[data-by]',root).forEach(b=>b.onclick=()=>{viewSet('takeoff',{by:b.dataset.by},TKVW_DEF);act({t:'by',v:b.dataset.by});redraw()});
+  $$('[data-by]',root).forEach(b=>b.onclick=()=>{viewSet('takeoff',{by:b.dataset.by},tkvwDefaults());act({t:'by',v:b.dataset.by});redraw()});
   tkpBindList($('#tkpL',root),c,act,redraw);
 }
 /* right-click an item in the items panel (docked or popped out) */
@@ -6970,7 +6977,7 @@ function tkpItemCtx(id,cx,cy,c,act,redraw){const o=document.getElementById('tkCt
   const bind=()=>$$('[data-ic]',m).forEach(b=>b.onclick=()=>{const k=b.dataset.ic;
     if(k==='blay'){m.innerHTML='<div class="tkctxh">Add layout to all its areas</div>'+Object.keys(TK_LAY_NAME).map(p=>'<button data-ic="blay:'+p+'">'+TK_LAY_NAME[p]+'</button>').join('')+'<button data-ic="back">‹ Back</button>';bind();return}
     if(k==='back'){close();tkpItemCtx(id,cx,cy,c,act,redraw);return}
-    close();if(k==='undo'){act({t:'undo'});return}if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},TKVW_DEF);lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
+    close();if(k==='undo'){act({t:'undo'});return}if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},tkvwDefaults());lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
 function tkpBindList(el,c,act,redraw){
   $$('[data-it]',el).forEach(r=>{r.onclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;act({t:'pick',id:r.dataset.it,sheet:r.dataset.its||null})};r.ondblclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;e.preventDefault();act({t:'editf',id:r.dataset.it})};r.oncontextmenu=e=>{e.preventDefault();tkpItemCtx(r.dataset.it,e.clientX,e.clientY,c,act,redraw)}});
   $$('[data-rec]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();act({t:'dip',id:b.dataset.rec,sheet:b.dataset.recs||null})});
