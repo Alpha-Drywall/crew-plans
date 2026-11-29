@@ -1,0 +1,150 @@
+# Alpha Operations Help guide
+
+The same short how-to topics the app shows under ☰ → Help → Help guide (English). Generated from HELP_TOPICS in index.html by .github/scripts/build-help-doc.js; do not edit by hand.
+
+Last updated: 2026-11-29
+
+Who sees what in the app: view-only crew see Field topics; foremen see Field and Foreman topics; office sees all.
+
+## Field topics
+
+### Find and view plans {#plans}
+
+1. From Home, tap your job. It opens on the Plans tab.
+2. The menu above the sheets picks Current sheets, Revised sheets or RFI / PR / ASI pages.
+3. Tap a sheet to open it. Drag to move, pinch to zoom, ⤢ Fit shows the whole sheet.
+4. The ‹ › arrows on the sheet go to the previous or next sheet. ‹ Sheets goes back to the list.
+5. Plans always shows the newest version. A REVISED tag means the sheet changed.
+
+### Mark progress {#progress}
+
+1. Open the job, tap the Progress tab, then open a sheet.
+2. Pick the scope color first: framing, board, tape and so on.
+3. 🖍 Highlight: drag along the walls that got done. ▭ Area: drag a box over a finished room or ceiling.
+4. ↶ Undo takes back your last mark. Do it at the end of each day.
+5. Only see ✋ Move and 📍 Pin? Your invite is view-only. Ask the office if you need to mark progress.
+
+### Take or attach photos {#photos}
+
+1. Open a sheet, tap 📍 Pin, then tap the spot on the sheet.
+2. Pick Issue, Question, Extra work or Note, and type what is going on.
+3. Tap + Photo to take a picture or pick one from your phone. You can add several. Then tap Save.
+4. Tap a pin to see it again. Tap a photo to see it full screen; swipe or use the arrows for the next one.
+5. Receipt photos go in Expenses (see Turn in a receipt).
+
+### Turn in a receipt {#receipt}
+
+1. On Home tap 🧾 Expenses: turn in a receipt (or ☰ → Turn in a receipt / my receipts).
+2. Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture.
+3. Fill in Amount, Date and Store / vendor.
+4. Paid with: Alpha card, or My own money (reimburse me) if you paid and need it back.
+5. Pick the Category and the Job (or No job / shop). Cost code is optional.
+6. Tap Turn in receipt. You can change or delete it for 7 days; after that it is locked.
+
+### No signal and save problems {#offline}
+
+1. No signal? Keep working on jobs you already opened. Changes are saved on the phone.
+2. The small Offline tag shows how many changes are waiting. They upload by themselves when signal comes back. Tap the tag to check.
+3. While changes are waiting, do not sign out, clear the browser or delete the app.
+4. A message like "1 change couldn't be saved" means the server refused it. It says what it was (Receipt, Time card, Daily report…).
+5. "You may not have permission anymore" usually means your access changed. Ask the office.
+6. ☰ → Help → Recent save problems lists them (it shows only when there are some). Enter it again, or show the list to the office. Clear this list when done.
+
+### Update the app {#update}
+
+1. When a new version is out, a blue "New version ready · tap to update" button shows. Tap it.
+2. No button but something looks old? Close the app all the way and open it again, or reload the page in the browser.
+3. Wait until no changes are waiting (see No signal) before you close it.
+4. Crew phones: do not clear the browser data for the app. Your crew access lives on that phone and you would need a new invite link.
+5. Office and foreman logins: still stuck? ☰ → Sign out clears the saved copy on that device; then sign in again.
+
+### Sign-in help {#signin}
+
+1. Crew: open the invite link the office texted you. No account is needed.
+2. New phone, or the app forgot you? Ask the office for a new invite link.
+3. Foremen: open your invite link first, then tap ⏱ Time cards → Make my foreman login. Confirm the email on that phone.
+4. With a login, use Office & foreman sign in with your email. Forgot it? Tap Forgot password? and follow the email.
+5. "No jobs on this login yet" means the office still has to add you to your jobs.
+
+## Foreman topics
+
+### Fill in the time card {#timecard}
+
+1. On Home tap ⏱ Time cards. The pay period runs Wednesday to Tuesday; ‹ › switch periods.
+2. + Add worker picks people from the crew list or types someone new. They show under My crew (tap it to fold).
+3. App view: tap a worker, then on each day tap + Line and pick the job, the code and the hours (8, 10, 12 or type). Up to 3 lines a day. Same as copies the day before.
+4. Form view looks like the printed card. Tap a day to fill it in, then Done. Switch views at the top; the phone remembers.
+5. Job: pick it from the list (names start with the job number), 1 - Office, Vacation, Off, or Other job… to type the Job #.
+6. Codes: 001 Office, 112 Framing, 122 Hanging, 132 Finishing, 142 Misc / Clean / Sup / Layout, 152 Acoustical, 162 Insulation, 172 Extra work.
+7. When the period is done tap Submit time cards. You can fix it and Submit again until payroll.
+
+### Daily report {#daily}
+
+1. Open the job and tap the Daily Report tab. One report per day; pick the day (you can go back and fix an old one).
+2. App view is the phone form; Form view looks like the paper report. Same report either way.
+3. Fill in the work, crew on site, materials that came (check Short if something did not), delays and problems. Type your name and sign.
+4. Send to general contractor? Yes emails the PDF to the GC email on the job. No GC email? Ask the office to add it. The PM is not emailed automatically.
+5. Tap Save daily report. The PDF is filed to the job's Daily Reports folder; the report shows ✓ In job folder and ✓ Sent to GC when done.
+6. Filing needs the job name to start with the job number (like 331 - ...). If it says ⚠ Not filed, tell the office.
+
+### Turn in a receipt for a crew member {#turninfor}
+
+1. For someone with no login: open 🧾 Expenses and start a receipt as usual.
+2. Under Turn in for, pick the crew member (names come from the crew list). Myself is the default.
+3. Take the photo, fill in the rest and tap Turn in receipt.
+4. The receipt is listed under that person (and reimbursed to them if they paid). You show as who entered it, and can edit it for 7 days.
+
+## Office topics
+
+### Time card review and Excel {#tcoffice}
+
+1. Time cards (Operations bar). Crew time cards at the bottom shows each foreman: Not started, Draft, Submitted, Saved to Excel or Not saved yet.
+2. Tap a foreman to open his card; Back to my card returns to yours.
+3. Submitting fills in a copy of the Excel time card in the Timecards folder shown under the name (Change folder to move it). The status line shows where it went or why not.
+4. Crew list & rates: everyone picks workers from this list; rates set here fill in on the cards. Office people are left off.
+5. Filing uses the company Microsoft connection (☰ → Admin tools). Reconnect only if its sign-in changed.
+
+### Expenses review and exports {#expoffice}
+
+1. Expenses → All receipts. Filter by Month, Person, Job, Category and Paid with, or only the ones missing a photo or amount.
+2. Totals split Alpha card and Reimburse, with what each person is owed.
+3. ⬇ QuickBooks CSV, ⬇ Excel and ⬇ PDF export what the filters show. Receipt links in the CSV and Excel work for 7 days.
+4. People can change or delete their own receipts for 7 days, then they lock.
+5. Delete is a soft delete: the receipt is hidden from lists and exports but kept, and the message has Undo.
+
+### Daily reports: filing and email {#droffice}
+
+1. Each saved report shows Filing to job folder…, ✓ In job folder or ⚠ Not filed with the reason; with Send to GC, Sending to GC… then ✓ Sent to GC. The app retries by itself.
+2. Not filed? Check the job name starts with the job number (⋯ → Edit job) and the Microsoft connection (☰ → Admin tools).
+3. GC addresses: ⋯ → Edit job → GC email for daily reports (several, separated by commas). Reports go to the GC only when the foreman picks Yes.
+4. The PM is not emailed automatically; reports are in the job's Daily Reports folder.
+5. Hours on a report come from the foreman's time card. ⚠ No hours means no time card hours on that job that day.
+
+### Crew lookahead {#lookahead}
+
+1. Lookahead (Operations bar). By person plans each worker; By job shows how many are on each job.
+2. Tap a day to put someone on a job. With a mouse, drag to fill several days. Select several, then Assign them all at once.
+3. Copy last week repeats last week. Same as time card puts each person on the job they last worked.
+4. + Plan another job adds a job to the board; ✕ takes it off (Undo in the message brings it back).
+
+### Bids and takeoff pointers {#bids}
+
+1. Bids (Estimating): Bid list, Summary and Takeoff tabs. My bids / All bids switches whose bids you see.
+2. + New bid: Create bid just adds it; Create & send to Claude also asks Claude to set it up. Claude stops at Ready for your review and never emails a GC.
+3. In a bid, the ☰ Takeoff menu has + Takeoff item, Upload plans, Send to bid sheet and Markup PDF.
+4. Pick an item, press Take off to start recording (red dot) and again to pause. Check the scale on each sheet.
+5. Plans | Estimate shows every item in one table; Export To Excel saves it.
+6. ⋯ More on a bid: In for review, Didn't bid, Delete (Restore is under Deleted bids). Mark awarded asks for the job name with the job number first.
+
+### Banked hours switch {#bank}
+
+1. Only on an office person's own time card, and off until you turn it on.
+2. Turn on Use banked hours. The line shows Banked: hours left.
+3. Tap Details to set Bank at start (hrs), who gets your PDF in Teams, and Preview PDF. The phone remembers if Details is open.
+4. The summary shows Worked, Paid, From bank, To bank and Bank after.
+
+### Claude connector {#claude}
+
+1. The Claude connector works with office logins only (each person signs in with their own app login); foremen and crew cannot use it.
+
+Still stuck? Ask your office.
