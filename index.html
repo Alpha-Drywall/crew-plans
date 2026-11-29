@@ -1252,6 +1252,9 @@ function harmonizeNums(items){
 const gid=s=>s.group_id||s.id;
 const curSheets=()=>S.sheets.filter(s=>s.is_current!==false);
 const versionsOf=s=>S.sheets.filter(x=>gid(x)===gid(s)).sort((a,b)=>num(b.rev,1)-num(a.rev,1));
+/* all revisions of one sheet (same group_id) share one name: a rename is written to every row of the group, not only the row on screen */
+const groupRows=(list,id)=>{const s=(list||[]).find(x=>x.id===id);return s?list.filter(x=>gid(x)===gid(s)):[]};
+const cleanSheetName=v=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);
 const sheetNum=n=>String(n||'').split(' – ')[0].trim().toUpperCase().replace(/\s+/g,'');
 const revSort=s=>num(s.rev,1);
 function sheetFilter(){const j=S.job&&S.job.id;let o={};try{o=JSON.parse(lsGet('acv.sf.'+j)||'{}')||{}}catch(e){}return {rev:o.rev||'',old:o.old===true}}
@@ -1277,6 +1280,12 @@ function sheetBadge0(s){
   return s.rev_label?'<span class="revb">'+esc(revText(s).toUpperCase())+'</span>':''}
 const recentRev=s=>hasVersions(s)&&s.revised_at&&(Date.now()-new Date(s.revised_at).getTime())<14*864e5;
 function sheetLabel(num,title){title=title?String(title).replace(/\s+/g,' ').trim():'';return num?(title?num+' – '+title:num):(title||'')}
+/* Words in a title block that are NOT the sheet's title: the consultant credits (STRUCTURAL ENGINEER, ELECTRICAL, ...) and spec Division lines also contain TITLE_KW words, so they used to win and name a floor plan "A-101 – STRUCTURAL." or "A-001A – DIVISION 26 ELECTRICAL" */
+const BAD_TITLE=/\bDIVISION\s*\d|\bENGINEER(S|ING)?\b|\bCONSULTANTS?\b|^(STRUCTURAL|ELECTRICAL|MECHANICAL|PLUMBING|CIVIL|LANDSCAPE|GENERAL)$/;
+const cleanTitle=t=>String(t||'').replace(/\s+/g,' ').replace(/^[\s.,;:\-–]+|[\s.,;:\-–]+$/g,'');
+const titleOk=t=>{t=cleanTitle(t).toUpperCase();return !!t&&!BAD_TITLE.test(t)};
+/* the app's own thumbnails (<id>_t.jpg) and other preview files are never sheets: they are skipped when added with Add plans / Upload plans */
+const isThumbFile=f=>/[_\-. ](t|thumb|thumbs|thumbnail)\.(jpe?g|png|webp|gif)$/i.test(String((f&&f.name)||''))||/^thumbs\.db$/i.test(String((f&&f.name)||''));
 /* fast path: PDFs that still have a text layer */
 async function nameFromText(page,vp){
   try{
@@ -1287,7 +1296,7 @@ async function nameFromText(page,vp){
       const inBlock=(x>vp.width*.6&&y>vp.height*.65)||x>vp.width*.84;
       const up=str.toUpperCase();
       if(/^[A-Z]{1,3}[-.]?\d{1,3}(\.\d{1,3})?[A-Z]?$/.test(up)){const sc=size*(inBlock?3:1);if(sc>ns){ns=sc;num=up}}
-      else if(inBlock&&TITLE_KW.test(up)&&str.length<=60){if(size>ts){ts=size;title=str}}
+      else if(inBlock&&TITLE_KW.test(up)&&str.length<=60&&titleOk(str)){if(size>ts){ts=size;title=cleanTitle(str)}}
     }
     return {num,title};
   }catch(e){return {num:null,title:null}}
@@ -1325,7 +1334,7 @@ async function ocrTitle(w,c){
     const ki=sim.indexOf(kw);if(ki<0)continue;let a=ki,b=ki;
     while(a>0&&sim[a].bbox.x0-sim[a-1].bbox.x1<h*1.5)a--;while(b<sim.length-1&&sim[b+1].bbox.x0-sim[b].bbox.x1<h*1.5)b++;
     const t=sim.slice(a,b+1).map(x=>x.text).join(' ').replace(/[^A-Za-z0-9 ()&.,'\/-]/g,'').replace(/\s+/g,' ').trim();
-    const sc=h*kw.confidence;const nw=t.split(' ').length;if(t.length>=4&&t.length<=48&&nw<=7&&(!best||sc>best.sc))best={t,sc};
+    const sc=h*kw.confidence;const nw=t.split(' ').length;if(t.length>=4&&t.length<=48&&nw<=7&&titleOk(t)&&(!best||sc>best.sc))best={t:cleanTitle(t),sc};
   }
   return best;
 }
@@ -1791,7 +1800,13 @@ async function openJob(id){
 }
 function reloadJob(){loadSheets();loadAreas();loadLogs();loadMembers();if(S.tab==='labor')loadLabor()}
 function jobId(){return S.job&&S.job.id}
-async function loadSheets(){const id=jobId();if(!id)return;try{const d=await q(sb.from('sheets').select('*').eq('job_id',id).order('sort'));if(jobId()!==id)return;S.sheets=d;S.loaded.sheets=true;if(S.tab==='plans')render()}catch(e){toast(errMsg(e))}}
+let sheetsSeq=0;
+async function loadSheets(){const id=jobId();if(!id)return;const my=++sheetsSeq;try{const d=await q(sb.from('sheets').select('*').eq('job_id',id).order('sort'));if(jobId()!==id||my!==sheetsSeq)return;S.sheets=d;S.loaded.sheets=true;sheetsRepaint()}catch(e){toast(errMsg(e))}}
+/* S.sheets changed (reloaded, or a rename applied): repaint every place that shows sheet names. The takeoff viewer keeps its own pointers to sheet rows (TKV.sh, TKV.list) and the pop-out keeps a copy, so they are re-pointed here too */
+function sheetsRepaint(){
+  if(typeof tkSheetsSync==='function')tkSheetsSync();
+  if(S.view==='job'&&(S.tab==='plans'||S.tab==='progress')&&!(typeof TKV!=='undefined'&&TKV))render();
+}
 async function loadBudget(){const id=jobId();if(!id||!isAdminRole()){S.budget=null;return}try{const d=await q(sb.from('job_budget').select('amounts').eq('job_id',id).maybeSingle());if(jobId()===id)S.budget=d?d.amounts||{}:null}catch(e){S.budget=null}}
 async function loadAreas(){const id=jobId();if(!id)return;await loadBudget();try{const d=await q(sb.from('areas').select('*').eq('job_id',id).order('created_at'));if(jobId()!==id)return;S.areas=d;S.loaded.areas=true;if(S.tab==='progress')render()}catch(e){toast(errMsg(e))}}
 async function loadLogs(){const id=jobId();if(!id)return;if(S.tab!=='labor')S.loaded.labor=false;try{const d=await q(sb.from('logs').select('*').eq('job_id',id).order('date',{ascending:false}).limit(300));if(jobId()!==id)return;S.logs=d;S.loaded.logs=true;loadMat();if(S.tab!=='log')tmNagSync();if(S.tab==='log'){renderLogList();const b=$('#logForm');if(b&&b._fillIfEmpty)b._fillIfEmpty()}}catch(e){toast(errMsg(e))}}
@@ -4278,7 +4293,7 @@ async function autoNameSheets(){
   $('[data-x]',m).onclick=()=>m.close();
   $('[data-ok]',m).onclick=async()=>{
     const b=$('[data-ok]',m);b.disabled=true;let n=0;
-    const was=[];for(const inp of $$('[data-i]',m)){const f=found[+inp.dataset.i];const v=inp.value.trim().slice(0,80);if(v&&v!==f.s.name&&await run(sb.from('sheets').update({name:v}).eq('id',f.s.id))){n++;was.push([f.s.id,f.s.name])}}
+    const was=[];for(const inp of $$('[data-i]',m)){const f=found[+inp.dataset.i];const v=inp.value.trim().slice(0,80);if(v&&v!==f.s.name){const gr=groupRows(S.sheets,f.s.id);if(await run(sb.from('sheets').update({name:v}).in('id',gr.map(x=>x.id)))){n++;gr.forEach(x=>was.push([x.id,x.name]))}}}
     m.close();toast('Renamed '+n+' sheet'+(n===1?'':'s')+'.',n?{fn:async()=>{for(const [id,nm] of was)await run(sb.from('sheets').update({name:nm}).eq('id',id));loadSheets();toast('Names put back.')}}:undefined);loadSheets();
   };
 }
@@ -4337,7 +4352,7 @@ async function organizeSheets(){
   $('[data-ok]',m).onclick=async()=>{
     const b=$('[data-ok]',m);b.disabled=true;b.textContent='Saving…';const on=(k,i)=>{const c=$('[data-k="'+k+'"][data-i="'+i+'"]',m);return c&&c.checked};const val=(k,i,f)=>{const e=$('[data-v="'+k+'"][data-i="'+i+'"]'+(f?'[data-f="'+f+'"]':''),m);return e?e.value.trim():''};
     let n=0;const was=[];const up=async(id,o)=>{const cur=S.sheets.find(x=>x.id===id)||{},pv={};Object.keys(o).forEach(k=>{pv[k]=cur[k]===undefined?null:cur[k]});if(await run(sb.from('sheets').update(o).eq('id',id))){n++;was.push([id,pv])}};
-    for(let i=0;i<P.names.length;i++)if(on('names',i)){const v=val('names',i).slice(0,80);if(v)await up(P.names[i].s.id,{name:v})}
+    for(let i=0;i<P.names.length;i++)if(on('names',i)){const v=val('names',i).slice(0,80);if(v){await up(P.names[i].s.id,{name:v});for(const o of groupRows(S.sheets,P.names[i].s.id))if(o.id!==P.names[i].s.id&&o.name!==v)await up(o.id,{name:v})}}
     for(let i=0;i<P.revs.length;i++)if(on('revs',i)){const v=val('revs',i).slice(0,40);await up(P.revs[i].s.id,{rev_label:v||null})}
     for(let i=0;i<P.dups.length;i++)if(on('dups',i)){const d=P.dups[i],g=gid(d.keep);let maxR=num(d.keep.rev,1);
       for(const o of d.old){await up(o.id,{group_id:g,is_current:false});maxR=Math.max(maxR,num(o.rev,1)+1)}
@@ -4347,12 +4362,33 @@ async function organizeSheets(){
     m.close();toast('Saved '+n+' change'+(n===1?'':'s')+'.',n?{fn:async()=>{for(const [id,pv] of was.slice().reverse())await run(sb.from('sheets').update(pv).eq('id',id));loadSheets();toast('Changes undone.')}}:undefined);loadSheets();
   };
 }
+/* Rename a sheet everywhere at once: S.sheets is updated first (takeoff tabs, title, picker, Plans and Progress repaint at once), then the name is written to every revision row of the sheet, then the list is re-read so what shows is what the database has. A failed write puts the old names back. Undo restores each row's previous name. */
+async function renameSheet(id,name){
+  const v=cleanSheetName(name);const rows=groupRows(S.sheets,id);const s=rows.find(x=>x.id===id);
+  if(!v||!s)return false;if(rows.every(x=>x.name===v))return true;
+  const was=rows.map(x=>[x.id,x.name]);const ids=rows.map(x=>x.id);
+  const setLocal=pairs=>{pairs.forEach(([i,n])=>{S.sheets.forEach(x=>{if(x.id===i)x.name=n})});sheetsRepaint()};
+  setLocal(ids.map(i=>[i,v]));
+  const ok=await run(sb.from('sheets').update({name:v}).in('id',ids));
+  if(!ok){setLocal(was);return false}
+  toast('Renamed to '+v+'.',{fn:async()=>{let bad=false;for(const [i,n] of was){if(!await run(sb.from('sheets').update({name:n}).eq('id',i)))bad=true}if(!bad)setLocal(was);loadSheets();if(!bad)toast('Name put back.')}});
+  loadSheets();return true;
+}
+async function renameSheetPrompt(id){
+  const s=S.sheets.find(x=>x.id===id);if(!s)return;
+  const f=await formBox('Rename sheet',[{k:'name',label:'Sheet name',value:s.name||'',req:true}],'Rename');
+  if(f&&f.name)return renameSheet(id,f.name);
+}
 async function editSheet(id){
   const s=S.sheets.find(x=>x.id===id);if(!s)return;
   const m=modal('<h2>Sheet '+esc(s.name)+'</h2><form><label class="field"><span>Sheet name</span><input name="n" value="'+esc(s.name)+'"></label><label class="field"><span>Revision (e.g. Rev 3, RFI 20, ASI 2)</span><input name="rv" value="'+esc(s.rev_label||'')+'" placeholder="Leave blank if original"></label><label class="field"><span>If this is an RFI / PR / ASI page: its name</span><input name="cr" value="'+esc(s.change_ref||'')+'" placeholder="e.g. RFI 31"></label><label class="field"><span>…and the sheets it changes</span><input name="cs" value="'+esc((s.changes||[]).join(', '))+'" placeholder="e.g. 3.40, 3.15"></label><label class="field"><span>Order (lower shows first)</span><input name="o" type="number" value="'+esc(Math.round(num(s.sort)))+'"></label><label class="field" style="display:flex;align-items:center;gap:10px"><input type="checkbox" name="pg" style="width:22px;height:22px"'+(s.on_progress?' checked':'')+'><span style="margin:0">Show on Progress tab (crew highlights progress on it)</span></label><div class="mbtns"><button type="button" class="btn danger" data-del>Delete sheet</button><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save</button></div></form>');
   $('[data-x]',m).onclick=()=>m.close();
   $('form',m).onsubmit=async e=>{e.preventDefault();const n=$('[name=n]',m).value.trim().slice(0,80);const o=num($('[name=o]',m).value,num(s.sort));const pg=$('[name=pg]',m).checked;const rv=$('[name=rv]',m).value.trim().slice(0,40)||null;const cr=$('[name=cr]',m).value.trim().slice(0,40)||null;const cs=$('[name=cs]',m).value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,40);m.close();const was={name:s.name,sort:s.sort,on_progress:!!s.on_progress,rev_label:s.rev_label===undefined?null:s.rev_label,change_ref:s.change_ref===undefined?null:s.change_ref,changes:s.changes||[]};
-    if(n&&await run(sb.from('sheets').update({name:n,sort:o,on_progress:pg,rev_label:rv,change_ref:cr,changes:cs}).eq('id',id))){loadSheets();toast('Sheet saved.',{fn:async()=>{if(await run(sb.from('sheets').update(was).eq('id',id)))loadSheets()}})}};
+    if(n&&await run(sb.from('sheets').update({name:n,sort:o,on_progress:pg,rev_label:rv,change_ref:cr,changes:cs}).eq('id',id))){
+      const gr=groupRows(S.sheets,id).filter(x=>x.id!==id&&x.name!==n),gwas=gr.map(x=>[x.id,x.name]);/* the other revisions of this sheet take the new name too */
+      if(gr.length&&await run(sb.from('sheets').update({name:n}).in('id',gr.map(x=>x.id))))S.sheets.forEach(x=>{if(gr.some(g=>g.id===x.id))x.name=n});
+      S.sheets.forEach(x=>{if(x.id===id)x.name=n});sheetsRepaint();loadSheets();
+      toast('Sheet saved.',{fn:async()=>{let bad=!(await run(sb.from('sheets').update(was).eq('id',id)));for(const [i,nm] of gwas){if(!await run(sb.from('sheets').update({name:nm}).eq('id',i)))bad=true}loadSheets()}})}};
   /* Delete sheet: hidden at once, but the row, its markups and the image files are only really deleted when the Undo window ends (a sheet's markups go with it and can't be put back) */
   $('[data-del]',m).onclick=async()=>{m.close();const vs=versionsOf(s);const prev=vs.filter(v=>v.id!==s.id)[0];
     const msg=vs.length>1&&s.is_current!==false?'Deleted '+revText(s)+' of '+s.name+' and its markups. '+revText(prev)+' is the current version again.':'Deleted sheet '+s.name+(vs.length>1?' (all '+vs.length+' versions)':'')+' and its markups.';
@@ -4366,9 +4402,10 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>re
 async function addPlans(files){
   const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
   const pending=curSheets().length>0;const allMade=[];
-  const pb=progressBox('Starting…');let added=0;
+  const pb=progressBox('Starting…');let added=0,skippedThumbs=0;
   try{
     for(const file of files){
+      if(isThumbFile(file)){skippedThumbs++;continue}
       const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);const base=file.name.replace(/\.[^.]+$/,'').slice(0,40);
       if(isPdf){
         pb.set('Loading PDF reader…');let lib;try{lib=await loadPdfJs()}catch(e){toast("Couldn't load the PDF reader. Check your signal.");break}
@@ -4402,7 +4439,7 @@ async function addPlans(files){
       }else toast(file.name+' is not a PDF or image.');
     }
   }catch(e){toast(errMsg(e))}
-  pb.close();
+  pb.close();if(skippedThumbs)toast('Skipped '+skippedThumbs+' thumbnail file'+(skippedThumbs>1?'s':'')+' (names ending in _t), they are not sheets.');
   if(pending&&allMade.length){await checkNewSheets(allMade);return}
   if(added){toast('Added '+added+' sheet'+(added>1?'s':'')+'.');loadSheets()}
 }
@@ -4461,11 +4498,11 @@ async function commitNew(made,picks){
       let old=S.sheets.find(s=>s.id===baseId);if(!old){await q(sb.from('sheets').update({is_current:true,sort:++order}).eq('id',x.id));nw++;continue}
       const g=gid(old);const vs=S.sheets.filter(v=>gid(v)===g);const maxRev=Math.max(...vs.map(v=>num(v.rev,1)));
       const label=x.rev.label||(x.rev.date?'Issued '+usDate(x.rev.date):'Updated '+usDate(today()));
-      if(older){await q(sb.from('sheets').update({group_id:g,rev:x.rev.ord!=null?x.rev.ord:Math.max(0,num(old.rev,1)-1),rev_label:label,sort:num(old.sort),is_current:false}).eq('id',x.id));ol++;continue}
+      if(older){await q(sb.from('sheets').update({name:old.name,group_id:g,rev:x.rev.ord!=null?x.rev.ord:Math.max(0,num(old.rev,1)-1),rev_label:label,sort:num(old.sort),is_current:false}).eq('id',x.id));ol++;continue}
       const cur=curOf[g]||S.sheets.find(v=>gid(v)===g&&v.is_current!==false)||old;
       pb.set('Updating '+old.name+'…');
       const newRev=x.rev.ord!=null&&x.rev.ord>maxRev?x.rev.ord:maxRev+1;
-      await q(sb.from('sheets').update({group_id:g,rev:newRev,rev_label:label,sort:num(old.sort),is_current:true,revised_at:now,on_progress:!!old.on_progress}).eq('id',x.id));
+      await q(sb.from('sheets').update({name:old.name,group_id:g,rev:newRev,rev_label:label,sort:num(old.sort),is_current:true,revised_at:now,on_progress:!!old.on_progress}).eq('id',x.id));
       await q(sb.from('sheets').update({is_current:false}).eq('id',cur.id));
       carried+=num(await q(sb.rpc('carry_markups',{old_sheet:cur.id,new_sheet:x.id})));rv++;
       S.sheets.push({...old,id:x.id,group_id:g,rev:newRev,rev_label:label,is_current:true});cur.is_current=false;curOf[g]={id:x.id};
@@ -6107,8 +6144,8 @@ function tkUploadPlans(){
 function tkMenu(){
   const el=$('#tkv');if(!el||!TK)return;if($('#tkMenu',el)){tkMenuClose();return}
   const jn=(S.job&&S.job.id===TK.job&&S.job.name)||'';
-  el.insertAdjacentHTML('beforeend','<div class="tkmenu" id="tkMenu"><div class="tkmbg" data-mx></div><div class="tkms" role="dialog" aria-modal="true" aria-label="Takeoff menu"><div class="tkmh"><div class="grow"><div class="tkmt">Takeoff</div>'+(jn?'<div class="tkmj">'+esc(jn)+'</div>':'')+'</div><button class="tkmx" data-mx aria-label="Close the menu" title="Close (Esc)">×</button></div><div class="tkmc" id="tkMenuB"></div><div class="tkmf"><button class="btn" id="tkExit" title="Leave the takeoff and go back to the job">‹ Back to the job</button><button class="btn" id="tkHome" title="Leave the takeoff and go to the home page (all jobs)">⌂ Home</button></div></div></div>');
-  const m=$('#tkMenu',el);$$('[data-mx]',m).forEach(b=>b.onclick=tkMenuClose);$('#tkExit',m).onclick=()=>{tkMenuClose();tkClose()};$('#tkHome',m).onclick=()=>{tkMenuClose();goHome()};
+  el.insertAdjacentHTML('beforeend','<div class="tkmenu" id="tkMenu"><div class="tkmbg" data-mx></div><div class="tkms" role="dialog" aria-modal="true" aria-label="Takeoff menu"><div class="tkmh"><div class="grow"><div class="tkmt">Takeoff</div>'+(jn?'<div class="tkmj">'+esc(jn)+'</div>':'')+'</div><button class="tkmx" data-mx aria-label="Close the menu" title="Close (Esc)">×</button></div><div class="tkmc" id="tkMenuB"></div><div class="tkmf"><button class="btn" id="tkRen" title="Rename the sheet that is open (also on a sheet tab: right-click or long-press)">✎ Rename sheet</button><button class="btn" id="tkExit" title="Leave the takeoff and go back to the job">‹ Back to the job</button><button class="btn" id="tkHome" title="Leave the takeoff and go to the home page (all jobs)">⌂ Home</button></div></div></div>');
+  const m=$('#tkMenu',el);$$('[data-mx]',m).forEach(b=>b.onclick=tkMenuClose);$('#tkRen',m).onclick=()=>{tkMenuClose();if(TKV&&TKV.id)tkRenameSheet(TKV.id)};$('#tkExit',m).onclick=()=>{tkMenuClose();tkClose()};$('#tkHome',m).onclick=()=>{tkMenuClose();goHome()};
   m.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('.mwrap')){e.preventDefault();e.stopPropagation();tkMenuClose()}});
   const bk=$('#tkBack',el);if(bk)bk.setAttribute('aria-expanded','true');tkRenderBody();const f=$('#tkAdd',m)||$('.tkmx',m);if(f)f.focus();
 }
@@ -6366,7 +6403,7 @@ async function tkOpen(sid,ok){
   {const tb=$('#tkBody');if(tb)tb.innerHTML='<div class="empty">The takeoff viewer is open.</div>'}
   const el=document.createElement('div');el.id='tkv';el.className='tkv';document.body.appendChild(el);document.body.classList.add('noscroll');
   const jn=(S.job&&S.job.id===TK.job&&S.job.name)||'';
-  el.innerHTML='<div class="vbar"><button id="tkHomeB" class="tkmb" title="Home: all jobs (saves the takeoff first)" aria-label="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="vlbl"> Home</span></button><button id="tkBack" class="tkmb" title="Takeoff menu: items, sheets, Send to bid sheet, Markup PDF, download rows" aria-label="Takeoff menu" aria-haspopup="dialog" aria-expanded="false"><span class="tkmi" aria-hidden="true">☰</span> Takeoff<span class="vlbl"> menu</span></button><div class="vt">'+(jn?'<div class="vtj" id="tkJob" title="'+esc(jn)+'">'+esc(jn)+'</div>':'')+'<div class="vtn" title="'+esc(sh.name||'Sheet')+'">'+esc(sh.name||'Sheet')+(ni>=0&&list.length>1?' <span class="vtc">('+(ni+1)+'/'+list.length+')</span>':'')+'</div></div><button id="tkPrev"'+(ni<=0?' disabled':'')+'>‹</button><button id="tkNext"'+(ni<0||ni>=list.length-1?' disabled':'')+'>›</button></div><div class="tktabs" id="tkTabs" role="tablist" aria-label="Open sheets"></div>'+
+  el.innerHTML='<div class="vbar"><button id="tkHomeB" class="tkmb" title="Home: all jobs (saves the takeoff first)" aria-label="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="vlbl"> Home</span></button><button id="tkBack" class="tkmb" title="Takeoff menu: items, sheets, Send to bid sheet, Markup PDF, download rows" aria-label="Takeoff menu" aria-haspopup="dialog" aria-expanded="false"><span class="tkmi" aria-hidden="true">☰</span> Takeoff<span class="vlbl"> menu</span></button><div class="vt">'+(jn?'<div class="vtj" id="tkJob" title="'+esc(jn)+'">'+esc(jn)+'</div>':'')+'<div class="vtn" title="'+esc(sh.name||'Sheet')+'">'+tkvTitleHtml(sh,ni,list)+'</div></div><button id="tkPrev"'+(ni<=0?' disabled':'')+'>‹</button><button id="tkNext"'+(ni<0||ni>=list.length-1?' disabled':'')+'>›</button></div><div class="tktabs" id="tkTabs" role="tablist" aria-label="Open sheets"></div>'+
     '<div class="tkwrap"><div id="tkStage"><div id="tkBoard"><img id="tkImg" alt="" draggable="false"></div><svg id="tkInk" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="tkHatch" patternUnits="userSpaceOnUse" width="24" height="24" patternTransform="rotate(45)"><rect width="24" height="24" fill="#fff" fill-opacity=".55"/><line x1="0" y1="0" x2="0" y2="24" stroke="#c62828" stroke-width="5" stroke-opacity=".6"/></pattern><clipPath id="tkClip"><rect id="tkClipR" width="1" height="1"/></clipPath></defs><g id="tkXf" clip-path="url(#tkClip)"><g id="tkShapes"></g><g id="tkLive"></g></g></svg><svg id="tkSel" class="tksel" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><canvas id="tkOv" class="tkov" aria-hidden="true"></canvas><canvas id="tkMag" class="tkmag" aria-hidden="true"></canvas><div class="tkcr" id="tkCr" aria-live="off"></div><div class="hint" id="tkHint">Loading sheet…</div><div class="tkread" id="tkRead"></div></div>'+
     '<div class="tkside" id="tkSide"></div></div>'+
     '<div class="vtools"><div class="trow"><span class="undobar"><button class="tb" id="tkHU" data-hu aria-label="Undo">↶ Undo</button><button class="tb" id="tkHR" data-hr aria-label="Redo">↷ Redo</button></span><button class="tb" data-tm="draw">✏ Take off</button><button class="tb" data-tm="pan">✋ Move</button><button class="tb" data-tm="select">☝ Select</button><button class="tb" data-tm="scale">📐 Scale</button><button class="tb" data-tm="measure">📏 Measure</button><button class="tb" id="tkDone">✓ Finish</button><button class="tb" id="tkUndo">↶ Undo point</button><button class="tb" id="tkSnap">Snap: on</button><button class="tb" id="tkOrtho" title="Lock lines level / plumb (or hold Shift)" aria-pressed="false">⊥ Ortho</button><span class="tkseg" title="Area: click the corners, or drag a rectangle (+ Layout lays out joists / ACT grid / CRC &amp; furring). Linear: each click adds a corner until ✓ Finish. Segments: every 2 clicks make one straight piece. Count: each click counts one."><button class="tb" data-lm="area">Area</button><select class="tb tklay" id="tkLay" title="+ Layout: draw the area as a joist / ACT grid / CRC & furring layout (or right-click an area → Add layout)" aria-label="Layout"><option value="">+ Layout: Off</option><option value="joists">Layout: Joists</option><option value="act">Layout: ACT</option><option value="crc">Layout: CRC</option><option value="dwg">Layout: Drywall susp.</option></select><button class="tb" data-lm="run">Linear</button><button class="tb" data-lm="seg">Segments</button><button class="tb" data-lm="count">Count</button></span><button class="tb" id="tkWm" title="Draw takeoff lines thinner or thicker">Line: 1x</button><button class="tb" id="tkCopy">⧉ Copy to sheet…</button><button class="tb" id="tkFit">⤢ Fit</button></div></div>';
@@ -6406,6 +6443,27 @@ function tkTabGo(sid){if(!TKV||!sid||sid===TKV.id)return;const s=tkSheets().find
 function tkTabX(sid){if(!TKT||!TKV)return;const r=tkTabClose(TKT.ids,sid,TKV.id);TKT.ids=r.ids;delete TKT.t[sid];
   if(!r.act){TKT.act=null;tkTabsSave();if(TKV.draft.length)tkvFinish();tkClose();return}
   if(r.act!==TKV.id){TKT.act=TKV.id;tkTabsSave();tkTabGo(r.act);return}TKT.act=r.act;tkTabsSave();tkTabsRender()}
+/* the viewer's title: sheet name and (n/total) */
+function tkvTitleHtml(sh,ni,list){return esc(sh.name||'Sheet')+(ni>=0&&list.length>1?' <span class="vtc">('+(ni+1)+'/'+list.length+')</span>':'')}
+/* the sheet list changed under an open takeoff viewer: re-point it at the fresh rows and repaint title, tabs, menu and pop-out */
+function tkSheetsSync(){
+  if(!TKV||!TK||!TKV.id)return;
+  const cur=tkSheets(),row=S.sheets.find(x=>x.id===TKV.id);
+  if(row)TKV.sh=row;TKV.list=cur;TKV.ni=cur.findIndex(x=>x.id===TKV.id);
+  const sh=TKV.sh;const t=$('.vbar .vtn');if(t&&sh){t.title=sh.name||'Sheet';t.innerHTML=tkvTitleHtml(sh,TKV.ni,TKV.list)}
+  const nx=$('#tkNext'),pv=$('#tkPrev');if(pv)pv.disabled=TKV.ni<=0;if(nx)nx.disabled=TKV.ni<0||TKV.ni>=TKV.list.length-1;
+  tkTabsRender();if($('#tkMenu'))tkRenderBody();tkpPush();
+}
+/* sheet tab menu (right-click, or long-press on touch): Undo, Rename sheet, Close tab */
+function tkTabMenu(sid){
+  const s=S.sheets.find(x=>x.id===sid);if(!s||!tkOk())return;
+  if(Date.now()-(tkTabMenu.at||0)<800)return;tkTabMenu.at=Date.now();/* a long-press can fire both the timer and the browser's own contextmenu */
+  const m=modal('<h2>'+esc(s.name||'Sheet')+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+'<button class="btn" data-a="r">Rename sheet</button><button class="btn" data-a="c">Close tab</button><button class="btn" data-a="x">Cancel</button></div>');
+  undoMenuHook(m);$('[data-a=x]',m).onclick=()=>m.close();
+  $('[data-a=c]',m).onclick=()=>{m.close();tkTabX(sid)};
+  $('[data-a=r]',m).onclick=()=>{m.close();tkRenameSheet(sid)};
+}
+function tkRenameSheet(sid){return renameSheetPrompt(sid)}
 function tkTabsRender(){
   const b=$('#tkTabs');if(!b||!TKT||!TKV||!TK)return;const by=new Map(tkSheets().map(s=>[s.id,s])),sh=TK.data.shapes||[];
   const h=TKT.ids.map(id=>{const s=by.get(id);if(!s)return '';const nm=s.name||'Sheet',on=id===TKV.id,warn=!tkScaleOf(id)&&sh.some(d=>d.sheet===id);
@@ -6417,6 +6475,11 @@ function tkTabsBind(b){
   if(!b)return;let D=null,skip=false;const tabOf=e=>e.target&&e.target.closest&&e.target.closest('.tktab');
   b.addEventListener('click',e=>{const t=tabOf(e);if(!t||skip){skip=false;return}if(e.target.closest('[data-tabx]')){e.stopPropagation();tkTabX(t.dataset.tab);return}tkTabGo(t.dataset.tab)});
   b.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+  b.addEventListener('contextmenu',e=>{const t=tabOf(e);if(!t)return;e.preventDefault();clearTimeout(LP);tkTabMenu(t.dataset.tab)});
+  let LP=0,LPx=0,LPy=0;
+  b.addEventListener('pointerdown',e=>{const t=tabOf(e);if(!t||e.pointerType==='mouse'||e.target.closest('[data-tabx]'))return;LPx=e.clientX;LPy=e.clientY;clearTimeout(LP);LP=setTimeout(()=>{LP=0;skip=true;setTimeout(()=>{skip=false},700);tkTabMenu(t.dataset.tab)},550)});
+  b.addEventListener('pointermove',e=>{if(LP&&Math.hypot(e.clientX-LPx,e.clientY-LPy)>8){clearTimeout(LP);LP=0}});
+  ['pointerup','pointercancel'].forEach(k=>b.addEventListener(k,()=>{clearTimeout(LP);LP=0}));
   b.addEventListener('auxclick',e=>{const t=tabOf(e);if(t&&e.button===1){e.preventDefault();tkTabX(t.dataset.tab)}});
   b.addEventListener('pointerdown',e=>{const t=tabOf(e);if(!t||e.pointerType!=='mouse'||e.button!==0||e.target.closest('[data-tabx]'))return;D={id:t.dataset.tab,x:e.clientX,pid:e.pointerId,moved:false}});
   b.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.pid)return;if(!D.moved){if(Math.abs(e.clientX-D.x)<6)return;D.moved=true;try{b.setPointerCapture(e.pointerId)}catch(_){}}
