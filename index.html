@@ -489,6 +489,35 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .mcard h3{margin:18px 0 8px;font-size:16px}
 .mbtns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.expmain{max-width:760px;margin:0 auto}
+.exptl{margin:4px 2px 10px;font-size:20px}
+.expf [hidden],.exph [hidden]{display:none!important}
+.exph{border:2px dashed var(--line);border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8f9fb;margin-bottom:10px}
+.exph img{max-width:100%;max-height:320px;display:block;cursor:default}
+.expph0{text-align:center;color:var(--muted);font-size:34px;padding:18px}.expph0 div{font-size:14px;font-weight:600;margin-top:4px}
+.expcam{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.expcam .btn{cursor:pointer}
+.expseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.expseg label{display:block;position:relative}.expseg input{position:absolute;opacity:0;pointer-events:none}
+.expseg span{display:flex!important;align-items:center;justify-content:center;text-align:center;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:6px 8px;font-weight:600;font-size:14px;background:#fff;cursor:pointer;color:var(--ink)!important;margin:0!important}
+.expseg input:checked+span{border-color:var(--accent);background:#eef4ff;box-shadow:inset 0 0 0 1px var(--accent)}
+.expseg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.expl{padding:2px 12px}
+.exprow{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 0;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:64px}
+.exprow:last-child{border-bottom:0}
+.exprow img,.expnoimg{width:44px;height:54px;object-fit:cover;border-radius:6px;flex:none;background:#eef0f3}
+.expnoimg{display:flex;align-items:center;justify-content:center;font-size:20px}
+.exprow .grow{min-width:0;display:flex;flex-direction:column;gap:2px}
+.exprow .grow>b,.exprow .grow>.muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.expamt{font-size:16px;white-space:nowrap}
+.exppd{display:inline-block;border-radius:999px;padding:1px 8px;background:#e8f0fe;color:#1d4ed8;font-weight:600;font-size:12px}.exppd.own{background:#fdf2e3;color:#9a3412}
+.expflt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 10px}
+.expflt .field{margin-bottom:8px}
+.expchk{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:14px;min-height:36px}
+.expx{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.expdone{text-align:center;padding:20px 16px}.expok{font-size:40px;color:#15803d;line-height:1;margin-bottom:4px}
+.expbig{display:block;max-width:100%;max-height:50vh;margin:0 auto 10px;border-radius:8px;cursor:zoom-in}
+.expdt td{text-align:left!important;white-space:normal!important}
+.mcard.expmc{max-width:560px}
 .chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-weight:600;font-size:14px;min-height:38px}
 .chip.on{border-color:var(--head);background:var(--head);color:#fff}
 .photos{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
@@ -1064,8 +1093,8 @@ async function run(p,okMsg){try{const d=await q(p);if(okMsg)toast(okMsg);return 
 
 /* ===== offline: local cache + outbox ===== */
 const OFF={db:null,ops:[],flushing:false,online:navigator.onLine!==false,ready:null};
-const OFF_TABLES=['marks','pins','logs','areas','timecards'];
-const OFF_DEFAULTS={crew_roster:{active:true},timecards:{workers:[],status:'draft'},pins:{layer:'plans',kind:'issue',text:'',photos:[],status:'open',done_by:null,done_at:null},marks:{w:0.006,layer:'plans'},areas:{pct:{}},logs:{crew:0,hours:0,work:'',deliveries:'',notes:'',name:'',hours_by_code:{},weather:'',problems:'',sub_progress:'',trade_damage:'',workforce:{},equipment:[],materials:[],extra_work:[],signature:null,send_gc:false,pdf_path:null,filed_at:null,sent_at:null,file_error:null}};
+const OFF_TABLES=['marks','pins','logs','areas','timecards','expenses'];
+const OFF_DEFAULTS={crew_roster:{active:true},expenses:{note:'',job_id:null,job_name:'',receipt_path:null,deleted_at:null},timecards:{workers:[],status:'draft'},pins:{layer:'plans',kind:'issue',text:'',photos:[],status:'open',done_by:null,done_at:null},marks:{w:0.006,layer:'plans'},areas:{pct:{}},logs:{crew:0,hours:0,work:'',deliveries:'',notes:'',name:'',hours_by_code:{},weather:'',problems:'',sub_progress:'',trade_damage:'',workforce:{},equipment:[],materials:[],extra_work:[],signature:null,send_gc:false,pdf_path:null,filed_at:null,sent_at:null,file_error:null}};
 function idb(){if(OFF.db)return OFF.db;OFF.db=new Promise((res,rej)=>{try{const r=indexedDB.open('alpha-crew-view',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('resp');d.createObjectStore('img');d.createObjectStore('outbox',{keyPath:'n',autoIncrement:true})};r.onsuccess=()=>{const d=r.result;d.onclose=()=>{OFF.db=null};d.onversionchange=()=>{try{d.close()}catch(e){}OFF.db=null};res(d)};r.onerror=()=>{OFF.db=null;rej(r.error)}}catch(e){OFF.db=null;rej(e)}});return OFF.db}
 function idbOnce(store,mode,fn){return idb().then(d=>new Promise((res,rej)=>{const tx=d.transaction(store,mode);const r=fn(tx.objectStore(store));let out;if(r)r.onsuccess=()=>{out=r.result};tx.oncomplete=()=>res(out);tx.onerror=tx.onabort=()=>rej(tx.error)}))}
 async function idbDo(store,mode,fn){try{return await idbOnce(store,mode,fn)}catch(e){OFF.db=null;return await idbOnce(store,mode,fn)}}
@@ -1126,7 +1155,7 @@ async function offlineFetch(input,init){
     throw new TypeError('Failed to fetch: not saved on this device yet');
   }
   const objPath=stor?decodeURIComponent(u.pathname.replace(/^\/storage\/v1\/object\/[^/]+\//,'')):'';
-  const queueable=rest?(rpc?rpc==='set_area_pct':(isPractice()?PR_TABLES:OFF_TABLES).includes(name)):(method==='POST'&&/\/(photos|reports)\//.test(objPath));
+  const queueable=rest?(rpc?rpc==='set_area_pct':(isPractice()?PR_TABLES:OFF_TABLES).includes(name)):(method==='POST'&&(/\/(photos|reports)\//.test(objPath)||(!isPractice()&&/^expenses\//.test(objPath))));
   if(!queueable)return fetch(input,init);
   await OFF.ready;
   const sub=(S.me&&S.me.id)||jwtSub(hdr);const prefer=hdr.get('prefer')||'';
@@ -1180,7 +1209,7 @@ async function flushOutbox(){
   }finally{OFF.flushing=false;netPill()}
   if(dropped||gaveUp)toast((dropped+gaveUp)+' change'+(dropped+gaveUp>1?'s':'')+" couldn't be saved"+(gaveUp?' after several tries':'. You may not have permission anymore')+'.');
   else if(sent&&!myOps().length&&OFF.hadOffline){OFF.hadOffline=false;toast('All changes synced.')}
-  if(sent){if(S.job)reloadJob();if(V)loadSheetData()}
+  if(sent){if(S.job)reloadJob();if(V)loadSheetData();if(S.view==='exp')expLoad()}
 }
 function netPill(){
   let p=document.getElementById('netpill');
@@ -1202,7 +1231,7 @@ async function clearDeviceCache(){try{await idbDo('resp','readwrite',st=>st.clea
    Practice: writes to marks, pins, logs, areas, timecards and crew_roster go to PR (this browser only) and are laid over reads; everything else is refused. */
 const PRACTICE_ID='00000000-0000-4000-8000-00000000fe11';
 const PR={ops:[],files:[],n:0};
-const PR_TABLES=OFF_TABLES.concat(['crew_roster']);
+const PR_TABLES=OFF_TABLES.filter(t=>t!=='expenses').concat(['crew_roster']);
 const RO_RPC=['office_names','foreman_accounts','labor_budget'];
 const isPractice=()=>!!(S.asUser&&S.asUser.practice);
 const roView=()=>!!(S.asUser&&!S.asUser.practice);
@@ -1934,8 +1963,9 @@ function render(){
   const app=$('#app');
   if(S.view==='tc'){if(!TC.force&&tcTyping())return;TC.force=false;app.dataset.job='';app.innerHTML=renderTc();bindTc();homeMount();return}
   if(S.view==='dash'){app.dataset.job='';app.innerHTML=renderDash();bindDash();homeMount();return}
+  if(S.view==='exp'){if(!EXP.force&&$('#expView'))return;EXP.force=false;app.dataset.job='';app.innerHTML=renderExp();bindExp();homeMount();return}
   if(S.view==='look'){app.dataset.job='';app.innerHTML=renderLook();bindLook();homeMount();return}
-  if(S.view!=='job'||!S.job){if(homeTabs()&&S.jobsLoaded&&!S.homeBoot){S.homeBoot=1;const hs=homeSec();if(hs==='tc'||hs==='look'||hs==='dash'){homeGo(hs);return}}app.dataset.job='';app.innerHTML=renderJobs();bindJobs();homeMount();return}
+  if(S.view!=='job'||!S.job){if(homeTabs()&&S.jobsLoaded&&!S.homeBoot){S.homeBoot=1;const hs=homeSec();if(hs==='tc'||hs==='look'||hs==='dash'||hs==='exp'){homeGo(hs);return}}app.dataset.job='';app.innerHTML=renderJobs();bindJobs();homeMount();return}
   const j=S.job;
   if(S.tab==='tc'||((S.tab==='log'||S.tab==='labor'||S.tab==='mat')&&!canLog()))S.tab='plans';
   if(S.tab==='billing'&&!billTabOk())S.tab='progress';
@@ -2099,6 +2129,224 @@ function bindDash(){
   $$('[data-dview]').forEach(b=>b.onclick=()=>{lsSet('crewplans.jobView',b.dataset.dview);render()});
   const ds=$('#dSort');if(ds)ds.onchange=()=>{lsSet('crewplans.dashSort',ds.value);render()};
   $$('[data-dj]').forEach(el=>el.onclick=()=>{S.tab=el.dataset.dt;S.fromDash=true;openJob(el.dataset.dj)})}
+/* ===== Expenses: anyone signed in (office, foreman, crew) turns in a receipt from their phone: photo + a few fields, one tap. Nobody approves it; it is just turned in.
+   My receipts: your own, by month, edit / delete for EXP_EDIT_DAYS days, then locked. All receipts (office only): filters, totals, flags, QuickBooks CSV / Excel / PDF.
+   Data: table expenses + photos at files/expenses/<user id>/<id>.jpg (private; signed URLs). The SQL is docs/expenses.sql; until it is run the screen says it needs setup.
+   Offline: the row and photo go through the same outbox as daily reports. Practice mode and View as are read-only here. ===== */
+const EXP_CATS=['Gas','Materials','Meals','Lodging','Tools','Other'];
+const EXP_CAT_ES={Gas:'Gasolina',Materials:'Materiales',Meals:'Comidas',Lodging:'Hospedaje',Tools:'Herramientas',Other:'Otro'};
+const EXP_PAID=[['card','Alpha card','Tarjeta de Alpha'],['own','My own money (reimburse me)','Mi dinero (reembolso)']];
+const EXP_EDIT_DAYS=7;
+const EXP_MAX_BYTES=8*1024*1024;
+const EXP_MAX_AMT=50000;
+const EXP_MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const EXP_QB_HEAD=['Date','Vendor','Amount','Category/Account','Job (class)','Paid with','Person','Memo','Receipt link'];
+const EXP={pane:'new',rows:null,all:null,err:'',setup:null,loading:false,busy:false,force:false,draft:{file:null,url:''},draftV:null,done:null,f:{user:'',job:'',month:'',cat:'',paid:'',flag:false}};
+/* who can do what: submit = any signed-in person on their own login (not practice / view as / field preview); all = office only */
+function expAccess(s){const me=!!(s&&s.me&&s.me.id),ro=!!(s&&(s.asUser||s.viewAs));return {submit:me&&!ro,mine:me,all:me&&!ro&&!!s.isAdmin,ro}}
+/* amount typed on a phone: "$1,234.56", "42.1", "12,50" (comma decimal). {ok,v,err}; v rounded to cents */
+function expAmt(x){let s=String(x==null?'':x).trim().replace(/^\$\s*/,'').replace(/\s+/g,'');
+  if(!s)return {ok:false,v:null,err:'Enter the amount.'};
+  if(/^\d+,\d{1,2}$/.test(s))s=s.replace(',','.');else if(/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(s))s=s.replace(/,/g,'');
+  if(!/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(s))return {ok:false,v:null,err:'Enter the amount in dollars and cents, like 42.17.'};
+  const v=Math.round(parseFloat(s)*100)/100;
+  if(!(v>0))return {ok:false,v:null,err:'The amount has to be more than $0.'};
+  if(v>EXP_MAX_AMT)return {ok:false,v:null,err:'That amount looks too big. Check it.'};
+  return {ok:true,v,err:''}}
+const expCents=v=>Math.round(num(v)*100);
+const expMoney=v=>(num(v)<0?'-$':'$')+Math.abs(num(v)).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const expMonth=d=>/^\d{4}-\d{2}/.test(String(d||''))?String(d).slice(0,7):'';
+function expMonthLabel(m){const [y,mo]=String(m||'').split('-').map(Number);return y&&mo>=1&&mo<=12?EXP_MON[mo-1]+' '+y:'No date'}
+const expPaidLabel=p=>p==='own'?'Own money - reimburse':'Alpha card';
+const expCatLabel=c=>vl(c||'Other',EXP_CAT_ES[c]||c||'Otro');
+const expJobLabel=r=>r&&r.job_id?(r.job_name||'Job'):'No job / shop';
+/* totals in cents so they add up exactly */
+function expTotals(rows){const t={n:0,total:0,card:0,own:0};(rows||[]).forEach(r=>{if(!r||r.deleted_at)return;const c=expCents(r.amount);t.n++;t.total+=c;t[r.paid_with==='own'?'own':'card']+=c});t.total/=100;t.card/=100;t.own/=100;return t}
+/* by month, newest first; each month newest receipt first, with its totals */
+function expGroup(rows){const m={};(rows||[]).forEach(r=>{if(!r||r.deleted_at)return;const k=expMonth(r.date);(m[k]=m[k]||[]).push(r)});
+  return Object.keys(m).sort((a,b)=>a<b?1:a>b?-1:0).map(k=>{const rs=m[k].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.created_at||'').localeCompare(String(a.created_at||'')));return Object.assign({month:k,label:expMonthLabel(k),rows:rs},expTotals(rs))})}
+/* your own receipt can be changed or deleted for EXP_EDIT_DAYS days after it was turned in (one still waiting to upload has no created_at yet: editable) */
+function expEditable(r,me,now){if(!r||!me||r.user_id!==me||r.deleted_at)return false;const t=Date.parse(r.created_at||'');if(!isFinite(t))return true;return (now==null?Date.now():now)-t<EXP_EDIT_DAYS*864e5}
+function expFileErr(f){if(!f)return '';if(!isImgFile(f))return "That isn't a photo. Pick a picture of the receipt.";if(num(f.size)>EXP_MAX_BYTES)return 'That photo is too big (over 8 MB). Take a new picture or pick a smaller one.';return ''}
+function expFlags(r){const f=[];if(!r.receipt_path)f.push('No photo');if(!(num(r.amount)>0))f.push('No amount');return f}
+/* the form's values -> '' when OK, else what to fix */
+function expCheck(v,td){const a=expAmt(v.amount);if(!a.ok)return a.err;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date||''))return 'Pick the date on the receipt.';if(td&&v.date>isoAddD(td,1))return "The date can't be in the future.";if(td&&v.date<isoAddD(td,-730))return 'That date is more than 2 years ago. Check it.';
+  if(!String(v.vendor||'').trim())return 'Enter the store or vendor.';if(!EXP_CATS.includes(v.category))return 'Pick a category.';if(!EXP_PAID.some(p=>p[0]===v.paid_with))return 'Pick how it was paid.';
+  if(!String(v.name||'').trim())return 'Enter your name.';return ''}
+function expFilter(rows,f){f=f||{};return (rows||[]).filter(r=>r&&!r.deleted_at&&(!f.user||r.user_id===f.user)&&(!f.job||(f.job==='none'?!r.job_id:r.job_id===f.job))&&(!f.month||expMonth(r.date)===f.month)&&(!f.cat||r.category===f.cat)&&(!f.paid||r.paid_with===f.paid)&&(!f.flag||expFlags(r).length>0))}
+/* QuickBooks import: MM/DD/YYYY dates, plain 2-decimal amounts, and no cell that a spreadsheet would run as a formula */
+const expUs=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?m[2]+'/'+m[3]+'/'+m[1]:''};
+const expTxt=s=>{s=String(s==null?'':s).replace(/[\r\n]+/g,' ').trim();return /^[=+\-@\t]/.test(s)?"'"+s:s};
+function expQbRows(rows,links){return (rows||[]).filter(r=>r&&!r.deleted_at).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.user_name||'').localeCompare(String(b.user_name||'')))
+  .map(r=>[expUs(r.date),expTxt(r.vendor),num(r.amount)>0?(expCents(r.amount)/100).toFixed(2):'',expTxt(r.category||'Other'),expTxt(expJobLabel(r)),expPaidLabel(r.paid_with),expTxt(r.user_name),expTxt(r.note),(links&&r.receipt_path&&links[r.receipt_path])||''])}
+const expCsv=(rows,links)=>toCsv([EXP_QB_HEAD].concat(expQbRows(rows,links)));
+/* PDF pages: one per month per person (newest month first, then by name) */
+function expPdfGroups(rows){const m={};(rows||[]).forEach(r=>{if(!r||r.deleted_at)return;const k=expMonth(r.date)+'|'+(r.user_id||r.user_name||'');(m[k]=m[k]||[]).push(r)});
+  return Object.keys(m).map(k=>{const rs=m[k].sort((a,b)=>String(a.date).localeCompare(String(b.date)));return Object.assign({month:expMonth(rs[0].date),label:expMonthLabel(expMonth(rs[0].date)),person:rs[0].user_name||'Someone',rows:rs},expTotals(rs))})
+    .sort((a,b)=>(a.month<b.month?1:a.month>b.month?-1:0)||a.person.localeCompare(b.person))}
+const expSetupErr=e=>/PGRST205|PGRST200|42P01|relation .*expenses.* does not exist|Could not find the table|expenses.*schema cache/i.test(String((e&&e.message)||e||'')+' '+((e&&e.code)||''));
+const expRoMsg=()=>isPractice()?vl('Practice mode: receipts are read-only here.','Modo de práctica: los recibos son solo lectura aquí.'):S.asUser?vl('Viewing as someone: receipts are read-only.','Viendo como otra persona: los recibos son solo lectura.'):vl('Switch back to the office view to turn in receipts.','Vuelve a la vista de oficina para entregar recibos.');
+function expSetupNote(){if(lsGet('crewplans.expSetupSeen'))return;lsSet('crewplans.expSetupSeen','1');
+  const m=modal('<h2>'+vl('Expenses needs setup','Gastos necesita configuración')+'</h2><p>'+vl('Turning in receipts isn’t switched on in the database yet. Tell Ken: it needs the one-time setup (docs/expenses.sql).','Entregar recibos todavía no está activado en la base de datos. Avísale a Ken: necesita la configuración de una sola vez (docs/expenses.sql).')+'</p><div class="mbtns"><button class="btn primary" data-x>OK</button></div>');$('[data-x]',m).onclick=()=>m.close()}
+function openExp(pane){if(!expAccess(S).mine)return;S.view='exp';const A=expAccess(S);EXP.pane=pane||(A.submit?'new':'mine');if(EXP.pane==='all'&&!A.all)EXP.pane='mine';EXP.force=true;window.scrollTo(0,0);render();expLoad()}
+async function expLoad(){if(!sb||!S.me||EXP.loading)return;EXP.loading=true;EXP.err='';const A=expAccess(S);
+  try{const mine=await q(sb.from('expenses').select('*').eq('user_id',S.me.id).is('deleted_at',null).order('date',{ascending:false}).limit(1000));
+    EXP.rows=(mine||[]).filter(r=>!r.deleted_at);EXP.setup=true;
+    if(A.all){const all=await q(sb.from('expenses').select('*').is('deleted_at',null).gte('date',isoAddD(today(),-731)).order('date',{ascending:false}).limit(5000));EXP.all=(all||[]).filter(r=>!r.deleted_at)}}
+  catch(e){if(expSetupErr(e)){EXP.setup=false;expSetupNote()}else EXP.err=errMsg(e)}
+  finally{EXP.loading=false}
+  expRepaint()}
+/* re-draw the screen unless someone is filling in the Turn in form (their photo and typing stay put) */
+function expRepaint(){if(S.view!=='exp')return;if(EXP.pane==='new'&&$('#expForm')&&!EXP.done&&EXP.setup!==false){const n=$('#expNote');if(n)n.innerHTML=expNoteHtml();return}EXP.force=true;render()}
+function expNoteHtml(){return EXP.setup===false?'<div class="card" style="background:#fff8e6;border-color:#f5d48a"><b>'+vl('Expenses needs setup (tell Ken)','Gastos necesita configuración (avísale a Ken)')+'</b><div class="muted small" style="margin-top:4px">'+vl('Receipts can’t be turned in until the office runs the one-time database setup.','No se pueden entregar recibos hasta que la oficina haga la configuración de la base de datos.')+'</div></div>':EXP.err?'<div class="card small" style="background:#fff4f2">'+vl('Couldn’t load receipts: ','No se pudieron cargar los recibos: ')+esc(EXP.err)+'</div>':''}
+function expJobs(){return (S.jobs||[]).filter(j=>j&&j.stage!=='bid').slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{numeric:true}))}
+function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category||lsGet('crewplans.expCat')||'Gas',paid=d.paid_with||lsGet('crewplans.expPaid')||'card',job=d.job_id!=null?d.job_id:(r?'':(lsGet('crewplans.expJob')||'')),nm=d.user_name||d.name||myName()||lsGet('crewplans.expName')||'';
+  const jobs=expJobs();const opt=(v,l,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(l)+'</option>';
+  return '<form class="expf" novalidate>'+
+    '<div class="exph"><img data-exprev alt="Receipt photo" hidden><div class="expph0" data-exp0>🧾<div>'+vl('Take a photo of the receipt','Toma una foto del recibo')+'</div></div></div>'+
+    '<div class="expcam"><label class="btn primary"><input type="file" accept="image/*" capture="environment" data-expcam hidden>📷 <span data-expcaml>'+vl('Take photo','Tomar foto')+'</span></label><label class="btn"><input type="file" accept="image/*" data-expcam hidden>🖼 '+vl('From photos','De fotos')+'</label></div>'+
+    '<div class="two"><label class="field"><span>'+vl('Amount','Cantidad')+'</span><input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" value="'+esc(d.amount!=null&&d.amount!==''?(typeof d.amount==='number'?d.amount.toFixed(2):d.amount):'')+'"></label>'+
+    '<label class="field"><span>'+vl('Date','Fecha')+'</span><input name="date" type="date" max="'+esc(isoAddD(td,1))+'" value="'+esc(d.date||td)+'"></label></div>'+
+    '<label class="field"><span>'+vl('Store / vendor','Tienda / proveedor')+'</span><input name="vendor" maxlength="80" autocomplete="off" placeholder="'+esc(vl('e.g. Maverik, Home Depot','ej. Maverik, Home Depot'))+'" value="'+esc(d.vendor||'')+'"></label>'+
+    '<div class="field"><span>'+vl('Paid with','Pagado con')+'</span><div class="expseg" role="radiogroup">'+EXP_PAID.map(p=>'<label><input type="radio" name="paid_with" value="'+p[0]+'"'+(p[0]===paid?' checked':'')+'><span>'+esc(vl(p[1],p[2]))+'</span></label>').join('')+'</div></div>'+
+    '<div class="two"><label class="field"><span>'+vl('Category','Categoría')+'</span><select name="category">'+EXP_CATS.map(c=>opt(c,expCatLabel(c),c===cat)).join('')+'</select></label>'+
+    '<label class="field"><span>'+vl('Job','Trabajo')+'</span><select name="job_id">'+opt('',vl('No job / shop','Sin trabajo / taller'),!job)+jobs.map(j=>opt(j.id,j.name||'Job',j.id===job)).join('')+(r&&r.job_id&&!jobs.some(j=>j.id===r.job_id)?opt(r.job_id,r.job_name||'Job',true):'')+'</select></label></div>'+
+    '<label class="field"><span>'+vl('Note (optional)','Nota (opcional)')+'</span><textarea name="note" maxlength="500" placeholder="'+esc(vl('What it was for','Para qué fue'))+'">'+esc(d.note||'')+'</textarea></label>'+
+    '<label class="field"'+(myName()?' hidden':'')+'><span>'+vl('Your name','Tu nombre')+'</span><input name="name" maxlength="60" autocomplete="name" value="'+esc(nm)+'"></label>'+
+    '<button class="btn primary block" type="submit" data-expgo>'+(r?vl('Save changes','Guardar cambios'):vl('Turn in receipt','Entregar recibo'))+'</button></form>'}
+function expRead(root){const g=n=>{const e=$('[name="'+n+'"]',root);return e?String(e.value||'').trim():''};const p=$('[name="paid_with"]:checked',root);
+  return {amount:g('amount'),date:g('date'),vendor:g('vendor').slice(0,80),category:g('category'),paid_with:p?p.value:'',job_id:g('job_id'),note:g('note').slice(0,500),name:g('name').slice(0,60)}}
+async function expShrink(file){const img=await loadImageFile(file);const c=scaledCanvas(img,img.naturalWidth,img.naturalHeight,1600);URL.revokeObjectURL(img.src);const b=await toBlob(c,.7);c.width=c.height=0;return b}
+/* photo pick / retake / submit on a form (the Turn in pane, or the edit box); st keeps the picked file across re-draws */
+function expBindForm(root,st,old,done){const f=$('form',root);if(!f)return;
+  const prev=$('[data-exprev]',root),ph0=$('[data-exp0]',root),camL=$('[data-expcaml]',root);
+  const show=()=>{const u=st.url||(old&&old.receipt_path&&S.urls[old.receipt_path])||'';prev.hidden=!u;ph0.hidden=!!u;if(u)prev.src=u;if(camL)camL.textContent=u?vl('Retake','Tomar otra'):vl('Take photo','Tomar foto')};
+  if(!st.url&&old&&old.receipt_path)urlsFor([old.receipt_path]).then(show);show();
+  prev.onclick=()=>{if(!st.url&&old&&old.receipt_path)showPhoto(old.receipt_path)};
+  $$('[data-expcam]',root).forEach(inp=>inp.onchange=()=>{const fl=inp.files&&inp.files[0];inp.value='';if(!fl)return;const er=expFileErr(fl);if(er){toast(er);return}
+    if(st.url)URL.revokeObjectURL(st.url);st.file=fl;st.url=URL.createObjectURL(fl);show()});
+  f.onsubmit=e=>{e.preventDefault();expSubmit(root,st,old,done)}}
+async function expSubmit(root,st,old,done){
+  if(EXP.busy)return;if(!expAccess(S).submit){toast(expRoMsg());return}
+  if(EXP.setup===false){toast(vl('Expenses needs setup (tell Ken).','Gastos necesita configuración (avísale a Ken).'));return}
+  const v=expRead(root);const er=expCheck(v,today());if(er){toast(er);return}
+  if(!st.file&&!(old&&old.receipt_path)&&!await confirmBox(vl('No photo of the receipt. Turn it in anyway?','No hay foto del recibo. ¿Entregarlo de todos modos?'),vl('Turn in','Entregar'),false))return;
+  const go=$('[data-expgo]',root),lab=go?go.textContent:'';EXP.busy=true;if(go){go.disabled=true;go.textContent=vl('Saving…','Guardando…')}
+  try{const id=old?old.id:uuid();let path=old?old.receipt_path||null:null;
+    if(st.file){const blob=await expShrink(st.file);path='expenses/'+S.me.id+'/'+id+(old?'-'+Date.now().toString(36):'')+'.jpg';await putFile(path,blob);S.urls[path]=URL.createObjectURL(blob)}
+    const job=v.job_id?expJobs().find(j=>j.id===v.job_id)||(old&&old.job_id===v.job_id?{id:old.job_id,name:old.job_name}:null):null;
+    const row={date:v.date,amount:expAmt(v.amount).v,vendor:v.vendor,category:v.category,paid_with:v.paid_with,job_id:job?job.id:null,job_name:job?String(job.name||'').slice(0,160):'',note:v.note,receipt_path:path,user_name:v.name};
+    if(old)await q(sb.from('expenses').update(Object.assign({},row,{updated_at:new Date().toISOString()})).eq('id',old.id));
+    else await q(sb.from('expenses').insert(Object.assign({id,user_id:S.me.id},row)));
+    lsSet('crewplans.expCat',v.category);lsSet('crewplans.expPaid',v.paid_with);lsSet('crewplans.expJob',v.job_id||null);if(!myName())lsSet('crewplans.expName',v.name);
+    if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';
+    const saved=Object.assign({id,user_id:S.me.id,created_at:old?old.created_at:null},old||{},row);
+    const rs=(EXP.rows||[]).filter(x=>x.id!==id);rs.unshift(saved);EXP.rows=rs;if(EXP.all){const al=EXP.all.filter(x=>x.id!==id);al.unshift(saved);EXP.all=al}
+    const off=navigator.onLine===false||!OFF.online;
+    if(done)done(saved,off);
+  }catch(e){toast(errMsg(e))}
+  finally{EXP.busy=false;if(go&&go.isConnected){go.disabled=false;go.textContent=lab}}}
+function expRowHtml(r,who){const fl=expFlags(r),lk=!expEditable(r,S.me&&S.me.id)&&r.user_id===(S.me&&S.me.id);
+  return '<button type="button" class="exprow" data-exo="'+esc(r.id)+'">'+(r.receipt_path?'<img data-path="'+esc(r.receipt_path)+'" alt="">':'<span class="expnoimg" title="No photo">🧾</span>')+
+    '<span class="grow"><b>'+esc(r.vendor||'(no vendor)')+'</b><span class="muted small">'+esc(fmtDay(r.date))+' · '+esc(expCatLabel(r.category))+' · '+esc(expJobLabel(r))+(who?' · '+esc(r.user_name||'Someone'):'')+'</span>'+
+    '<span class="small"><span class="exppd '+(r.paid_with==='own'?'own':'')+'">'+esc(r.paid_with==='own'?vl('Reimburse','Reembolso'):vl('Alpha card','Tarjeta Alpha'))+'</span>'+(fl.length?' <span class="dflag">'+esc(fl.join(' · '))+'</span>':'')+(lk?' <span class="muted" title="'+esc(vl('Locked after 7 days','Bloqueado después de 7 días'))+'">🔒</span>':'')+'</span></span>'+
+    '<b class="expamt">'+(num(r.amount)>0?expMoney(r.amount):'–')+'</b></button>'}
+function expTotHtml(t){return '<b>'+expMoney(t.total)+'</b> · '+vl('Alpha card','Tarjeta Alpha')+' '+expMoney(t.card)+' · '+vl('Reimburse','Reembolso')+' '+expMoney(t.own)}
+function renderExp(){const A=expAccess(S);
+  let h='<div class="top"><button id="exBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1><button id="exRef" aria-label="Refresh"'+(EXP.loading?' disabled':'')+'>↻</button></div><main id="expView" class="expmain">';
+  h+='<h2 class="exptl">🧾 '+vl('Expenses','Gastos')+'</h2><div class="chips" role="tablist">'+[['new',vl('Turn in','Entregar')],['mine',vl('My receipts','Mis recibos')]].concat(A.all?[['all',vl('All receipts','Todos los recibos')]]:[]).map(p=>'<button type="button" role="tab" class="chip'+(p[0]===EXP.pane?' on':'')+'" aria-selected="'+(p[0]===EXP.pane)+'" data-expp="'+p[0]+'">'+p[1]+'</button>').join('')+'</div><div id="expNote">'+expNoteHtml()+'</div>';
+  if(EXP.pane==='new'){
+    if(!A.submit)h+='<div class="card">'+esc(expRoMsg())+'</div>';
+    else if(EXP.done){const d=EXP.done;h+='<div class="card expdone"><div class="expok">✓</div><b style="font-size:19px">'+vl('Turned in','Entregado')+'</b><div style="margin-top:4px">'+expMoney(d.amount)+' · '+esc(d.vendor)+' · '+esc(fmtDay(d.date))+'</div><div class="muted small" style="margin-top:4px">'+esc(d.paid_with==='own'?vl('Reimburse me','Reembolso'):vl('Alpha card','Tarjeta de Alpha'))+' · '+esc(expJobLabel(d))+'</div>'+(d.off?'<div class="small" style="margin-top:8px;color:#9a3412">'+vl('Saved on this phone. It uploads when you have signal.','Guardado en este teléfono. Se sube cuando tengas señal.')+'</div>':'')+'<div style="display:grid;gap:10px;margin-top:14px"><button class="btn primary" data-exagain>'+vl('Turn in another','Entregar otro')+'</button><button class="btn" data-expp="mine">'+vl('My receipts','Mis recibos')+'</button></div></div>'}
+    else if(EXP.setup===false)h+='';
+    else h+='<div class="card" id="expForm">'+expFormHtml(null)+'</div>'}
+  else{const all=EXP.pane==='all'&&A.all,src=all?EXP.all:EXP.rows;
+    if(!src)h+='<div class="empty">'+(EXP.loading?vl('Loading receipts…','Cargando recibos…'):EXP.setup===false?'':vl('No receipts loaded.','No hay recibos.'))+'</div>';
+    else if(all)h+=expAllHtml(src);
+    else{const G=expGroup(src);h+=G.length?G.map(g=>'<div class="logday"><span>'+esc(g.label)+'</span><span class="muted small">'+g.n+' · '+expTotHtml(g)+'</span></div><div class="card expl">'+g.rows.map(r=>expRowHtml(r,false)).join('')+'</div>').join('')+'<p class="muted small" style="text-align:center">'+vl('You can change or delete a receipt for 7 days after you turn it in.','Puedes cambiar o borrar un recibo durante 7 días después de entregarlo.')+'</p>':'<div class="empty"><b>'+vl('No receipts yet','Todavía no hay recibos')+'</b>'+(A.submit?vl('Tap Turn in to send your first one.','Toca Entregar para mandar el primero.'):'')+'</div>'}}
+  return h+'</main>'}
+function expAllHtml(src){const f=EXP.f,rows=expFilter(src,f),t=expTotals(rows),ppl={},jobs={},mons={};
+  src.forEach(r=>{ppl[r.user_id]=r.user_name||ppl[r.user_id]||'Someone';if(r.job_id)jobs[r.job_id]=r.job_name||jobs[r.job_id]||'Job';const m=expMonth(r.date);if(m)mons[m]=1});
+  const sel=(k,lab,opts)=>'<label class="field"><span>'+lab+'</span><select data-exf="'+k+'"><option value="">'+vl('All','Todos')+'</option>'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(f[k])===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
+  const own={};rows.forEach(r=>{if(r.paid_with==='own'&&num(r.amount)>0)own[r.user_name||'Someone']=(own[r.user_name||'Someone']||0)+expCents(r.amount)});
+  const nfl=rows.filter(r=>expFlags(r).length).length;
+  return '<div class="card expflt">'+sel('month',vl('Month','Mes'),Object.keys(mons).sort().reverse().map(m=>[m,expMonthLabel(m)]))+sel('user',vl('Person','Persona'),Object.keys(ppl).map(k=>[k,ppl[k]]).sort((a,b)=>a[1].localeCompare(b[1])))+
+    sel('job',vl('Job','Trabajo'),[['none',vl('No job / shop','Sin trabajo / taller')]].concat(Object.keys(jobs).map(k=>[k,jobs[k]]).sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}))))+sel('cat',vl('Category','Categoría'),EXP_CATS.map(c=>[c,expCatLabel(c)]))+sel('paid',vl('Paid with','Pagado con'),[['card',vl('Alpha card','Tarjeta de Alpha')],['own',vl('Reimburse','Reembolso')]])+
+    '<label class="expchk"><input type="checkbox" data-exflag'+(f.flag?' checked':'')+'> '+vl('Only ones missing a photo or amount','Solo los que no tienen foto o cantidad')+'</label></div>'+
+    '<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="grow small"><b>'+t.n+'</b> '+vl('receipts','recibos')+' · '+expTotHtml(t)+(nfl?' · <span style="color:#b42318;font-weight:700">⚠ '+nfl+' '+vl('need a look','por revisar')+'</span>':'')+
+    (Object.keys(own).length?'<div class="muted small" style="margin-top:4px">'+vl('Reimburse: ','Reembolsar: ')+Object.keys(own).sort().map(k=>esc(k)+' '+expMoney(own[k]/100)).join(' · ')+'</div>':'')+'</div></div>'+
+    '<div class="expx"><button class="btn sm" data-exx="csv">⬇ QuickBooks CSV</button><button class="btn sm" data-exx="xlsx">⬇ Excel</button><button class="btn sm" data-exx="pdf">⬇ PDF</button></div></div>'+
+    (rows.length?'<div class="card expl">'+rows.map(r=>expRowHtml(r,true)).join('')+'</div>':'<div class="empty">'+vl('No receipts match.','Ningún recibo coincide.')+'</div>')}
+function bindExp(){
+  $('#exBack').onclick=()=>{S.view='jobs';render()};
+  $('#exRef').onclick=()=>{EXP.done=null;expLoad()};
+  $$('[data-expp]').forEach(b=>b.onclick=()=>{const fm=$('#expForm');if(fm)EXP.draftV=expRead(fm);EXP.pane=b.dataset.expp;EXP.done=null;EXP.force=true;window.scrollTo(0,0);render();if(EXP.pane!=='new'&&!EXP.loading&&(EXP.pane==='all'?!EXP.all:!EXP.rows))expLoad()});
+  const ag=$('[data-exagain]');if(ag)ag.onclick=()=>{EXP.done=null;EXP.draftV=null;EXP.force=true;render();window.scrollTo(0,0)};
+  const fm=$('#expForm');if(fm)expBindForm(fm,EXP.draft,null,(r,off)=>{EXP.done=Object.assign({},r,{off});EXP.draftV=null;EXP.force=true;window.scrollTo(0,0);render();toast(off?vl('Saved on this phone. It uploads when you have signal.','Guardado en este teléfono. Se sube cuando tengas señal.'):vl('Receipt turned in.','Recibo entregado.'))});
+  $$('[data-exf]').forEach(s=>s.onchange=()=>{EXP.f[s.dataset.exf]=s.value;EXP.force=true;render()});
+  const fl=$('[data-exflag]');if(fl)fl.onchange=()=>{EXP.f.flag=fl.checked;EXP.force=true;render()};
+  $$('[data-exx]').forEach(b=>b.onclick=()=>expExport(b.dataset.exx,expFilter(EXP.all,EXP.f)));
+  $$('[data-exo]').forEach(b=>b.onclick=()=>{const r=(EXP.pane==='all'?EXP.all:EXP.rows||[]).find(x=>x.id===b.dataset.exo)||(EXP.rows||[]).find(x=>x.id===b.dataset.exo);if(r)expView(r)});
+  fillImgs($('#expView'))}
+/* one receipt: photo + details; your own within 7 days: Edit / Delete */
+function expView(r){const A=expAccess(S),ed=A.submit&&expEditable(r,S.me&&S.me.id),mine=S.me&&r.user_id===S.me.id,fl=expFlags(r);
+  const m=modal('<h2>'+esc(r.vendor||'(no vendor)')+' · '+(num(r.amount)>0?expMoney(r.amount):'–')+'</h2>'+(r.receipt_path?'<img class="expbig" data-path="'+esc(r.receipt_path)+'" alt="Receipt photo">':'<div class="expph0">🧾<div>'+vl('No photo','Sin foto')+'</div></div>')+
+    '<table class="ltab expdt"><tbody>'+[[vl('Date','Fecha'),fmtDay(r.date)],[vl('Person','Persona'),r.user_name||''],[vl('Paid with','Pagado con'),r.paid_with==='own'?vl('Own money: reimburse','Su dinero: reembolso'):vl('Alpha card','Tarjeta de Alpha')],[vl('Category','Categoría'),expCatLabel(r.category)],[vl('Job','Trabajo'),expJobLabel(r)],[vl('Note','Nota'),r.note||''],[vl('Turned in','Entregado'),r.created_at?fmtWhen(r.created_at):vl('Waiting to upload','Esperando para subir')]].map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</tbody></table>'+
+    (fl.length?'<p class="small" style="color:#b42318">⚠ '+esc(fl.join(' · '))+'</p>':'')+(mine&&!ed&&A.submit?'<p class="muted small">🔒 '+vl('Locked: receipts can be changed for 7 days after they are turned in.','Bloqueado: los recibos se pueden cambiar durante 7 días después de entregarlos.')+'</p>':'')+
+    '<div class="mbtns">'+(ed?'<button class="btn danger" data-del>'+vl('Delete','Borrar')+'</button><button class="btn" data-ed>'+vl('Edit','Editar')+'</button>':'')+'<button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');
+  $('.mcard',m).classList.add('expmc');fillImgs(m);const big=$('.expbig',m);if(big)big.onclick=()=>showPhoto(r.receipt_path);
+  $('[data-x]',m).onclick=()=>m.close();
+  const de=$('[data-del]',m);if(de)de.onclick=async()=>{m.close();expDelete(r)};
+  const eb=$('[data-ed]',m);if(eb)eb.onclick=()=>{m.close();expEdit(r)}}
+function expEdit(r){const st={file:null,url:''};const m=modal('<h2>'+vl('Edit receipt','Editar recibo')+'</h2><div data-ef>'+expFormHtml(r)+'</div><div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button></div>',()=>{if(st.url)URL.revokeObjectURL(st.url)});
+  $('.mcard',m).classList.add('expmc');$('[data-x]',m).onclick=()=>m.close();
+  expBindForm($('[data-ef]',m),st,r,()=>{m.close();toast(vl('Receipt saved.','Recibo guardado.'));EXP.force=true;render();expLoad()})}
+async function expDelete(r){if(!expAccess(S).submit||!expEditable(r,S.me&&S.me.id)){toast(expRoMsg());return}
+  if(!await confirmBox(vl('Delete this receipt (','¿Borrar este recibo (')+(num(r.amount)>0?expMoney(r.amount):'')+' '+(r.vendor||'')+')?',vl('Delete','Borrar')))return;
+  const at=new Date().toISOString();if(await run(sb.from('expenses').update({deleted_at:at}).eq('id',r.id))==null)return;
+  const drop=()=>{EXP.rows=(EXP.rows||[]).filter(x=>x.id!==r.id);if(EXP.all)EXP.all=EXP.all.filter(x=>x.id!==r.id)};drop();EXP.force=true;render();
+  toast(vl('Receipt deleted.','Recibo borrado.'),{fn:async()=>{if(await run(sb.from('expenses').update({deleted_at:null}).eq('id',r.id))==null)return;EXP.rows=[r].concat(EXP.rows||[]);if(EXP.all)EXP.all=[r].concat(EXP.all);EXP.force=true;render()}})}
+function expDl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000)}
+function expFileName(f,ext){return fileSafe('Alpha expenses'+(f.month?' '+expMonthLabel(f.month):'')+' '+today())+'.'+ext}
+/* signed links (7 days) for the CSV / Excel Receipt link column: photos stay private, the link stops working after a week */
+async function expLinks(rows){const ps=[...new Set(rows.map(r=>r.receipt_path).filter(Boolean))],out={};
+  for(let i=0;i<ps.length;i+=100){try{const {data}=await sb.storage.from(BUCKET).createSignedUrls(ps.slice(i,i+100),7*86400);(data||[]).forEach(d=>{if(d&&d.path&&d.signedUrl)out[d.path]=d.signedUrl})}catch(e){}}return out}
+async function expExport(kind,rows){if(!expAccess(S).all)return;if(!rows.length){toast(vl('Nothing to export.','Nada que exportar.'));return}
+  const pb=progressBox(kind==='pdf'?vl('Building the PDF…','Creando el PDF…'):vl('Building the file…','Creando el archivo…'));
+  try{if(kind==='csv'){const L=await expLinks(rows);expDl(new Blob([expCsv(rows,L)],{type:'text/csv'}),expFileName(EXP.f,'csv'))}
+    else if(kind==='xlsx'){const L=await expLinks(rows);await loadExcel();const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Expenses');ws.addRow(EXP_QB_HEAD).font={bold:true};
+      expQbRows(rows,L).forEach(r=>{const x=ws.addRow(r.map((v,i)=>i===2?(v===''?null:Number(v)):v));x.getCell(3).numFmt='#,##0.00';if(r[8])x.getCell(9).value={text:'Receipt',hyperlink:r[8]}});
+      [12,26,12,16,30,22,20,36,12].forEach((w,i)=>ws.getColumn(i+1).width=w);const t=expTotals(rows);ws.addRow([]);ws.addRow(['','Total',t.total]).font={bold:true};ws.addRow(['','Alpha card',t.card]);ws.addRow(['','Reimburse',t.own]);
+      const buf=await wb.xlsx.writeBuffer();expDl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),expFileName(EXP.f,'xlsx'))}
+    else await expPdf(rows,pb);
+    pb.close();toast(kind==='pdf'?vl('PDF saved.','PDF guardado.'):vl('Saved. Receipt links work for 7 days.','Guardado. Los enlaces de los recibos sirven por 7 días.'))}
+  catch(e){pb.close();toast(errMsg(e))}}
+/* a receipt photo as a small JPEG data URL for the PDF (null when it can't be read) */
+async function expThumb(path,max){try{const [u]=await urlsFor([path]);if(!u)return null;const img=await new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=rej;i.src=u});
+  const c=scaledCanvas(img,img.naturalWidth,img.naturalHeight,max||520);const d=c.toDataURL('image/jpeg',.6);const o={d,w:c.width,h:c.height};c.width=c.height=0;return o}catch(e){return null}}
+/* PDF: one page (or more) per month per person: a table, totals, then the receipt photos */
+async function expPdf(rows,pb){await loadPdfLib();const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});const W=612,L=36,R=576,B=756;let first=true;
+  const G=expPdfGroups(rows);const cols=[['Date',58],['Vendor',120],['Category',66],['Job',140],['Paid with',86],['Amount',70]];
+  const fit=(t,w)=>{t=String(t||'');while(t.length>1&&doc.getTextWidth(t)>w-6)t=t.slice(0,-1);return t};
+  for(let gi=0;gi<G.length;gi++){const g=G[gi];if(pb&&pb.set)pb.set(vl('Page ','Página ')+(gi+1)+' / '+G.length);
+    if(!first)doc.addPage();first=false;let y=48;
+    const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('Alpha Drywall: expense receipts',L,y);doc.setFontSize(11);doc.setFont('helvetica','normal');doc.text(g.person+'  ·  '+g.label,L,y+16);doc.setFontSize(8);doc.setTextColor(110);doc.text('Printed '+today(),R,y,{align:'right'});doc.setTextColor(0);y+=34};
+    head();
+    const th=()=>{doc.setFillColor(238,240,243);doc.rect(L,y,R-L,16,'F');doc.setFont('helvetica','bold');doc.setFontSize(8.5);let x=L;cols.forEach(c=>{doc.text(c[0],c[0]==='Amount'?x+c[1]-4:x+3,y+11,c[0]==='Amount'?{align:'right'}:undefined);x+=c[1]});y+=16;doc.setFont('helvetica','normal')};
+    th();
+    g.rows.forEach(r=>{if(y>B-20){doc.addPage();y=48;head();th()}let x=L;const vals=[expUs(r.date),r.vendor,r.category,expJobLabel(r),r.paid_with==='own'?'Reimburse':'Alpha card',num(r.amount)>0?expMoney(r.amount):'(none)'];
+      doc.setFontSize(8.5);vals.forEach((v,i)=>{const c=cols[i];if(i===5)doc.text(String(v),x+c[1]-4,y+11,{align:'right'});else doc.text(fit(v,c[1]),x+3,y+11);x+=c[1]});doc.setDrawColor(220);doc.line(L,y+15,R,y+15);y+=15});
+    y+=8;doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Total '+expMoney(g.total),R,y+8,{align:'right'});doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Alpha card '+expMoney(g.card)+'   ·   Reimburse '+expMoney(g.own)+'   ·   '+g.n+' receipt'+(g.n===1?'':'s'),L,y+8);y+=26;
+    const ph=g.rows.filter(r=>r.receipt_path);if(!ph.length)continue;
+    const cw=(R-L-24)/4,chh=170;let col=0;
+    for(const r of ph){const t=await expThumb(r.receipt_path,520);if(col===0&&y+chh+24>B){doc.addPage();y=48;head()}
+      const x=L+col*(cw+8);doc.setDrawColor(210);doc.rect(x,y,cw,chh);
+      if(t){const k=Math.min((cw-8)/t.w,(chh-8)/t.h);try{doc.addImage(t.d,'JPEG',x+(cw-t.w*k)/2,y+(chh-t.h*k)/2,t.w*k,t.h*k)}catch(e){}}else{doc.setFontSize(8);doc.text('Photo not available',x+cw/2,y+chh/2,{align:'center'})}
+      doc.setFontSize(7.5);doc.text(fit(expUs(r.date)+'  '+(r.vendor||'')+'  '+(num(r.amount)>0?expMoney(r.amount):''),cw+4),x,y+chh+10);
+      col++;if(col===4){col=0;y+=chh+20}}
+  }
+  doc.save(expFileName(EXP.f,'pdf'))}
 function renderLabor(){
   if(!S.loaded.labor)return '<div class="empty">Loading labor…</div>';
   const C=laborCalc();const noBudget=!C.t.bh;const AL=laborAlerts(C);
@@ -2693,7 +2941,7 @@ const TIPS={
 /* office screens: tapping the dark area or Esc closes the tips, so they never trap the plan */
 const TIP_LOOSE=new Set(['takeoff','takeoffLayout','bids','lookahead','lookaheadJobs','takeoffSelect','takeoffEst','tkCont','summary','bidsUndo','markupSelect','markupCopy','progressCopy']);
 /* newer features: each key waits for its own screen (the test says whether it applies now), then shows once, after any tip or dialog that is already up */
-const homeNow=()=>S.view!=='job'&&S.view!=='tc'&&S.view!=='look'&&S.view!=='dash'&&!V&&!TKV;
+const homeNow=()=>S.view!=='job'&&S.view!=='tc'&&S.view!=='look'&&S.view!=='dash'&&S.view!=='exp'&&!V&&!TKV;
 const bidsPane=()=>homeNow()&&homeTabs()&&homeSec()==='bids'&&!S.tkPick?(lsGet('crewplans.bidPane')==='pipe'?'pipe':'list'):'';
 const TIP_X={
   takeoffSelect:()=>!!(TKV&&$('#tkv')&&!TKE.on&&tkTipOk()),
@@ -3300,14 +3548,15 @@ function renderJobs(){
   if(homeTabs())return h+'<main class="hm'+(densOn('home')?' dense':'')+'">'+(homeSec()==='bids'?renderBidsSec():renderJobsSec())+'</main>';
   h+='<main'+(densOn('home')?' class="dense"':'')+'>';
   if(S.isAdmin)h+='<button class="btn primary block" id="newJob" style="margin-bottom:10px">+ New job</button>';
-  if(canSeeTc())h+='<button class="btn block" id="tcOpen" style="margin-bottom:14px">⏱ Time cards</button>';
+  if(canSeeTc())h+='<button class="btn block" id="tcOpen" style="margin-bottom:10px">⏱ Time cards</button>';
+  if(expAccess(S).mine)h+='<button class="btn block" id="expOpen" style="margin-bottom:14px">🧾 '+vl('Expenses: turn in a receipt','Gastos: entregar un recibo')+'</button>';
   if(!S.jobsLoaded)h+='<div class="empty">Loading jobs…</div>';
   else if(!S.jobs.length)h+='<div class="empty"><b>No jobs yet</b>'+(S.asUser?esc(S.asUser.name)+' isn’t on any jobs right now.':S.isAdmin?'Add a job, upload its plan PDF, then invite your foreman from the job\'s ⋯ menu.':'Open the invite link the office texted you to get access to a job.')+'</div>';
   else h+=(S.jobs.length>3?'<div class="vdrow">'+densChip('home')+'</div>':'')+jobSortBar(S.jobs.length)+sortJobs(S.jobs).map(jobCard).join('');
   return h+'</main>';
 }
 function bindJobs(){
-  setTimeout(()=>{if(S.view!=='job'&&S.view!=='tc'&&S.view!=='look'&&S.view!=='dash'){const k=homeTabs()&&homeSec()==='bids'&&$('[data-bpane]')?'bids':'home';if(a2hsWant())a2hsShow(()=>tipsFor(k));else tipsFor(k)}},900);
+  setTimeout(()=>{if(S.view!=='job'&&S.view!=='tc'&&S.view!=='look'&&S.view!=='dash'&&S.view!=='exp'){const k=homeTabs()&&homeSec()==='bids'&&$('[data-bpane]')?'bids':'home';if(a2hsWant())a2hsShow(()=>tipsFor(k));else tipsFor(k)}},900);
   tipsExtras();
   if($('#newJob'))$('#newJob').onclick=async()=>{
     const v=await formBox('New job',[{k:'name',label:'Job name',req:true,ph:'e.g. Riverside Medical Office'},{k:'addr',label:'Address or GC (optional)',ph:'e.g. 120 Main St / Turner'},{k:'pm',label:'PM',type:'select',value:S.myOfficeId||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No PM']])}],'Create job');
@@ -3327,6 +3576,7 @@ function bindJobs(){
     if(d&&d.id){S.bids=(S.bids||[]).concat([d]);S.tab='takeoff';openJob(d.id);if(en)toast(local?'Bid created. Request kept on this device only: this database has no bid_notes column yet.':'Bid created and sent to Claude. Status: Waiting on Claude.')}
   };
   if($('#tcOpen'))$('#tcOpen').onclick=openTimecards;
+  if($('#expOpen'))$('#expOpen').onclick=()=>openExp();
   if(homeTabs()&&homeSec()==='bids')bindBidsSec();
   $$('[data-view]').forEach(b=>b.onclick=()=>{lsSet('crewplans.jobView',b.dataset.view);render()});
   $$('[data-bview]').forEach(b=>b.onclick=()=>{lsSet('crewplans.bidView',b.dataset.bview);render()});
@@ -3336,6 +3586,7 @@ function bindJobs(){
     if(S.asUser){asMenu();return}
     const H=t=>'<div class="msec">'+t+'</div>',es=tipLang()==='es';
     const m=modal('<h2>Account</h2><p class="muted">'+(S.isAdmin?'Signed in as office: '+esc(S.me.email||who(S.me.id)):S.realAdmin?'Office login, looking at the field view.':isForeman()?'Signed in as foreman: '+esc(S.me.email||''):'Crew access on this phone. Your access comes from invite links; signing out would remove it from this phone.')+'</p><div style="display:grid;gap:10px;margin-top:12px">'+
+      H(vl('Expenses','Gastos'))+'<button class="btn" data-exp>🧾 '+vl('Turn in a receipt / my receipts','Entregar un recibo / mis recibos')+'</button>'+
       H(vl('Account','Cuenta'))+(S.isAdmin||isForeman()?'<button class="btn" data-pw>Change password</button><button class="btn" data-out>Sign out</button>':'<button class="btn primary" data-fm>Make a foreman login</button><button class="btn" data-off>Office or foreman sign in on this device</button>')+
       (S.isAdmin?H(vl('Admin tools','Herramientas de administración'))+'<button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><div class="mnote">One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.</div><button class="btn" data-users>Office users</button>':'')+
       (S.realAdmin?H(vl('View as','Ver como'))+(S.isAdmin?'<button class="btn" data-vam>'+vl('View as…','Ver como…')+'</button>':'<button class="btn primary" data-vas="office">'+vl('Switch back to office view','Volver a la vista de oficina')+'</button>'):'')+
@@ -3345,6 +3596,7 @@ function bindJobs(){
     const o=$('[data-out]',m);if(o)o.onclick=async()=>{if(!await okToSignOut())return;await sb.auth.signOut();await clearDeviceCache();lsSet('crewplans.lastJob',null);location.href=location.pathname+'?office'};
     $('[data-intro]',m).onclick=()=>{primeAudio();m.close();playSplash(true)};
     $('[data-disp]',m).onclick=()=>{m.close();displayBox()};
+    const ex=$('[data-exp]',m);if(ex)ex.onclick=()=>{m.close();openExp()};
     appBind(m);
     $('[data-tips]',m).onclick=()=>{m.close();tipsMenu()};
     $$('[data-vas]',m).forEach(va=>va.onclick=()=>{m.close();setViewAs(va.dataset.vas)});
@@ -3391,15 +3643,15 @@ function jobTabsHtml(ids){const rows=jobTabRows(ids),two=rows.length>1;
   return '<div class="tabs'+(two?' tabs2':'')+'" role="tablist">'+rows.map(r=>'<div class="tg"'+(r.l?' role="group" aria-label="'+r.l+'"':'')+'>'+r.ids.map(t=>'<button role="tab" data-tab="'+t+'">'+JT_LAB[t]+'</button>').join('')+'</div>').join('')+'</div>'}
 /* ===== Home sections (office): one bar under the header for Jobs · Bids · Time cards · Lookahead · Dashboard. The last section is remembered.
    Foremen and view-only crew keep the simple home (their jobs + their time cards). ===== */
-const HS_ICO={jobs:'<path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/>',bids:'<path d="M6.5 3.5h8l4 4v13h-12z"/><path d="M14.5 3.5v4h4M9.5 12.5h6M9.5 16.5h4"/>',tc:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',look:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h3M13.5 14h3"/>',dash:'<path d="M5 20V12M10 20V6M15 20v-5M20 20V9"/>',tk:'<path d="M4 20l1.2-4.2L16 5a2.1 2.1 0 013 3L8.2 18.8z"/><path d="M14 7l3 3"/>'};
-const HOME_SECS=[['jobs','Jobs'],['bids','Bids'],['tc','Time cards'],['look','Lookahead'],['dash','Dashboard']];
+const HS_ICO={jobs:'<path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/>',bids:'<path d="M6.5 3.5h8l4 4v13h-12z"/><path d="M14.5 3.5v4h4M9.5 12.5h6M9.5 16.5h4"/>',tc:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',look:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h3M13.5 14h3"/>',dash:'<path d="M5 20V12M10 20V6M15 20v-5M20 20V9"/>',exp:'<path d="M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',tk:'<path d="M4 20l1.2-4.2L16 5a2.1 2.1 0 013 3L8.2 18.8z"/><path d="M14 7l3 3"/>'};
+const HOME_SECS=[['jobs','Jobs'],['bids','Bids'],['tc','Time cards'],['exp','Expenses'],['look','Lookahead'],['dash','Dashboard']];
 /* two divisions: ESTIMATING = Bids (tracker, takeoff, quotes, in for review); OPERATIONS = everything that runs awarded jobs. Office people / settings live in the ☰ menu on every screen. */
 const homeDivOf=s=>s==='bids'?'est':'ops';
-const OPS_SECS=['jobs','tc','look','dash'];
+const OPS_SECS=['jobs','tc','exp','look','dash'];
 const homeTabs=()=>!!(S.isAdmin&&!S.asUser&&!isPractice()&&!S.viewAs);
-const homeSecOk=s=>s==='jobs'||s==='bids'||(s==='tc'&&canSeeTc())||(s==='look'&&lookCan())||(s==='dash'&&dashOk());
+const homeSecOk=s=>s==='jobs'||s==='bids'||(s==='tc'&&canSeeTc())||(s==='exp'&&expAccess(S).mine)||(s==='look'&&lookCan())||(s==='dash'&&dashOk());
 function homeSec(){let s=lsGet('crewplans.homeSec');if(!s){s=lsGet('crewplans.jobView')==='bids'?'bids':'jobs';lsSet('crewplans.homeSec',s)}if(lsGet('crewplans.jobView')==='bids')lsSet('crewplans.jobView','mine');return HOME_SECS.some(x=>x[0]===s)?s:'jobs'}
-function homeCur(){if(S.view==='tc'||S.view==='look'||S.view==='dash')return S.view;const s=homeSec();return s==='bids'?'bids':'jobs'}
+function homeCur(){if(S.view==='tc'||S.view==='look'||S.view==='dash'||S.view==='exp')return S.view;const s=homeSec();return s==='bids'?'bids':'jobs'}
 /* Bids tab count: YOUR bids due this calendar week (Mon-Sun), not an alert to clear; red only when one is due today */
 function homeBarHtml(){const cur=homeCur(),td=today(),wk=bidComingGroups((S.bids||[]).filter(j=>S.myOfficeId&&j.pm===S.myOfficeId),td).filter(g=>g[0]==='today'||g[0]==='week'),nb=wk.reduce((a,g)=>a+g[2].length,0),due=wk.some(g=>g[0]==='today'),nr=bidRevCount('all'),div=homeDivOf(cur),pane=S.tkPick?'tk':lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   const dv=(d,l,x)=>'<button type="button" data-div="'+d+'"'+(d===div?' class="on" aria-current="page"':'')+'>'+l+x+'</button>';
@@ -3411,7 +3663,7 @@ function homeDivGo(d){if(d==='est')return homeGo('bids');const o=lsGet('crewplan
 /* wraps the screen's dark header and the section bar in one sticky block; on Time cards / Lookahead / Dashboard the back arrow hides (the bar is the way back) */
 function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.querySelector(':scope>.top');if(!top)return;
   const w=document.createElement('div');w.className='jhead hhead';top.replaceWith(w);w.appendChild(top);w.insertAdjacentHTML('beforeend',homeBarHtml());
-  const bk=top.querySelector('#tcBack,#dBack,#lkBack');if(bk&&!(S.view==='tc'&&TC.backJob))bk.style.visibility='hidden';
+  const bk=top.querySelector('#tcBack,#dBack,#lkBack,#exBack');if(bk&&!(S.view==='tc'&&TC.backJob))bk.style.visibility='hidden';
   $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{if(b.dataset.bpane==='tk'){S.tkPick=true;S.tkHasAt=0}else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}window.scrollTo(0,0);render()});$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
   tkContBind(w);
   const on=$('.hsec .on',w);if(on&&on.scrollIntoView&&w.querySelector('.hsec')&&w.querySelector('.hsec').scrollWidth>w.clientWidth)on.scrollIntoView({block:'nearest',inline:'center'})}
@@ -3421,6 +3673,7 @@ function homeGo(s){S.tkPick=false;if(!homeSecOk(s))s='jobs';lsSet('crewplans.hom
   if(s==='tc'){TC.backJob=null;openTimecards();return}
   if(s==='look'){openLook();return}
   if(s==='dash'){openDash();return}
+  if(s==='exp'){openExp();return}
   S.view='jobs';window.scrollTo(0,0);render()}
 const jobCard=j=>{const n=(S.nudges||{})[j.id];return '<div class="card job" data-id="'+esc(j.id)+'"><div class="grow"><div class="name">'+esc(j.name||'Untitled job')+'</div>'+(j.addr?'<div class="muted">'+esc(j.addr)+'</div>':'')+(n?'<div class="small" style="color:#9a3412;margin-top:2px">⚠ Progress not marked · '+n.days+' days of hours</div>':'')+'</div><span class="chev">›</span></div>'};
 function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine';
