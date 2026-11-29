@@ -542,6 +542,12 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .snav{position:absolute;top:50%;transform:translateY(-50%);z-index:6;width:44px;height:64px;border:0;border-radius:12px;background:#1d232bcc;color:#fff;font-size:30px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0004}
 .snav:disabled{opacity:.25}
 #snPrev{left:8px}#snNext{right:8px}
+.pcbar{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:7;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;background:#1d232bf2;color:#fff;padding:6px 8px;border-radius:14px;max-width:96%;font-size:13px}
+.pcbar .btn{min-height:36px;padding:4px 10px;font-size:13px}
+.pcmenu{position:fixed;z-index:60;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:4px;min-width:190px}
+.pcmenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;font-size:14px;min-height:40px}
+.pcmenu button:hover{background:#f1f3f6}
+.pin.sel{outline:3px solid #1e88e5;outline-offset:2px}
 .hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#1d232bdd;color:#fff;font-size:13px;padding:6px 12px;border-radius:999px;pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
 .lrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .lrow:last-child{border-bottom:0}
@@ -4858,13 +4864,13 @@ function renderProgress(){
   if(!S.loaded.sheets)return '<div class="empty">Loading sheets…</div>';
   const ps=progSheets();
   let h='<p class="muted small" style="margin:0 2px 10px">'+(canWrite()?'Open a sheet and highlight the work as it gets done, by scope color.':'Sheets the crew highlights as work gets done.')+'</p>';
-  if(canWrite()&&curSheets().length)h+='<button class="btn primary block" id="progAdd" style="margin-bottom:12px">+ Add sheets from Plans</button>';
+  if(canWrite()&&curSheets().length)h+='<button class="btn primary block" id="progAdd" style="margin-bottom:8px">+ Add sheets from Plans</button><button class="btn block" id="progCopy" style="margin-bottom:12px">Copy markups from Plans…</button>';
   if(!ps.length)return h+'<div class="empty"><b>No progress sheets yet</b>'+(canWrite()?'Use the button above to pick the floor plans and ceiling plans to mark up.':'The office hasn\'t picked the progress sheets for this job yet.')+'</div>';
   return h+'<div class="grid">'+ps.map(s=>'<div class="sheet" data-pid="'+esc(s.id)+'"><img loading="lazy" alt="" data-path="'+esc(s.thumb_path||s.path)+'"><div class="sname">'+esc(s.name||'Sheet')+'</div>'+(canWrite()?'<button class="prm" data-prm="'+esc(s.id)+'" aria-label="Remove from Progress">×</button>':'')+'</div>').join('')+'</div>';
 }
 function bindProgress(){
   $$('[data-pid]').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-prm]'))return;openSheet(el.dataset.pid,'progress')});
-  const pa=$('#progAdd');if(pa)pa.onclick=pickProgressSheets;
+  const pa=$('#progAdd');if(pa)pa.onclick=pickProgressSheets;const pcb=$('#progCopy');if(pcb)pcb.onclick=progCopyPicker;
   $$('[data-prm]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const s=S.sheets.find(x=>x.id===b.dataset.prm);if(!s)return;
     await setProgress([s.id],false,{undo:'Took '+(s.name||'the sheet')+' off the Progress tab. Its markups are kept.'})});
 }
@@ -4875,6 +4881,22 @@ async function setProgress(ids,val,opt){
   S.sheets.forEach(s=>{if(ids.includes(s.id))s.on_progress=val});render();
   const msg=opt&&opt.undo||(val?'Added '+ids.length+' sheet'+(ids.length>1?'s':'')+' to Progress.':'Removed from Progress.');
   toast(msg,{fn:()=>setProgress(ids,!val,{plain:1})});
+}
+/* bulk: copy the Plans pins and / or drawn markups onto the Progress layer, per sheet or the whole job; sheets not on Progress yet are added */
+async function progCopyPicker(){
+  if(!canWrite())return;let mk=[],pn=[];
+  try{[mk,pn]=await Promise.all([q(sb.from('marks').select('*').eq('job_id',S.job.id).eq('layer','plans')),q(sb.from('pins').select('*').eq('job_id',S.job.id).eq('layer','plans'))]);mk=mk||[];pn=pn||[]}catch(e){toast(errMsg(e));return}
+  const rows=curSheets().map(sh=>({sh,m:mk.filter(x=>x.sheet_id===sh.id),p:pn.filter(x=>x.sheet_id===sh.id)})).filter(r=>r.m.length||r.p.length);
+  if(!rows.length){toast('No markups or pins on the Plans sheets to copy.');return}
+  const m=modal('<h2>Copy markups from Plans</h2><p class="muted" style="margin-top:0">Copies onto the Progress layer. Takeoff markups never copy. Anything already copied is skipped. Sheets not on Progress yet are added.</p>'+
+    '<div class="chips" style="margin-bottom:8px"><label class="pickrow"><input type="checkbox" id="pcP" checked><span>Pins (notes, photos)</span></label><label class="pickrow"><input type="checkbox" id="pcM" checked><span>Drawn markups</span></label></div>'+
+    '<div class="picklist">'+rows.map(r=>'<label class="pickrow"><input type="checkbox" value="'+esc(r.sh.id)+'" checked><span>'+esc(r.sh.name||'Sheet')+' <span class="muted small">· '+r.m.length+' markup'+(r.m.length===1?'':'s')+', '+r.p.length+' pin'+(r.p.length===1?'':'s')+(r.sh.on_progress?'':' · not on Progress yet')+'</span></span></label>').join('')+'</div>'+
+    '<div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>Copy</button></div>');
+  const ok=$('[data-ok]',m),boxes=$$('.pickrow input[value]',m),upd=()=>{ok.disabled=!boxes.some(b=>b.checked)||!($('#pcP',m).checked||$('#pcM',m).checked)};upd();
+  $$('input',m).forEach(b=>b.onchange=upd);$('[data-x]',m).onclick=()=>m.close();
+  ok.onclick=async()=>{const ids=boxes.filter(b=>b.checked).map(b=>b.value),wp=$('#pcP',m).checked,wm=$('#pcM',m).checked;m.close();
+    const g=[];if(wm)g.push({table:'marks',rows:mk.filter(x=>ids.includes(x.sheet_id))});if(wp)g.push({table:'pins',rows:pn.filter(x=>ids.includes(x.sheet_id))});
+    await pcDo(g.filter(x=>x.rows.length),{target:'progress',move:false})}
 }
 function pickProgressSheets(){
   const avail=curSheets().filter(s=>!s.on_progress);
@@ -8042,7 +8064,7 @@ async function openSheet(id,layer){
     (sup?'<div class="supbar" id="vSup">SUPERSEDED · '+esc(revText(sh))+(curV?' — tap to open current ('+esc(revText(curV))+')':'')+'</div>':'')+
     '<div id="stage"><div id="board"><img id="planImg" alt="" draggable="false"><svg id="ink" xmlns="http://www.w3.org/2000/svg"><g id="marksG"></g><g id="liveG"></g></svg></div><div id="pinLayer"></div><div class="hint" id="hint">Loading sheet…</div>'+(ni>=0&&nl.length>1?'<button class="snav" id="snPrev" aria-label="Previous sheet"'+(ni===0?' disabled':'')+'>‹</button><button class="snav" id="snNext" aria-label="Next sheet"'+(ni===nl.length-1?' disabled':'')+'>›</button>':'')+'</div>'+
     '<div class="vtools">'+(cw?'<div class="trow" id="phaseRow">'+PHASES.map(p=>'<button class="pc" data-ph="'+p.k+'" style="background:'+p.c+'">'+p.n+'</button>').join('')+'<button class="tb" id="penBtn">Pen: Thin</button></div>':'')+
-    '<div class="trow" id="modeRow"><button class="tb" data-mode="pan">✋ Move</button>'+(!cw&&!sup&&canPin()?'<button class="tb" data-mode="pin">📍 Pin</button>':'')+(cw?'<button class="tb" data-mode="straight">📏 Straight</button><button class="tb" data-mode="line">🖍 Highlight</button><button class="tb" data-mode="box">▭ Area</button><button class="tb" data-mode="pin">📍 Pin</button><button class="tb" data-mode="erase">⌫ Erase</button><button class="tb" id="undoBtn">↶ Undo</button>':'')+
+    '<div class="trow" id="modeRow"><button class="tb" data-mode="pan">✋ Move</button>'+(!cw&&!sup&&canPin()?'<button class="tb" data-mode="pin">📍 Pin</button>':'')+(cw?'<button class="tb" data-mode="select">☝ Select</button><button class="tb" data-mode="straight">📏 Straight</button><button class="tb" data-mode="line">🖍 Highlight</button><button class="tb" data-mode="box">▭ Area</button><button class="tb" data-mode="pin">📍 Pin</button><button class="tb" data-mode="erase">⌫ Erase</button><button class="tb" id="undoBtn">↶ Undo</button>':'')+
     '<button class="tb" id="mkHide" aria-pressed="false" title="Hide markups and pins for a clean look at the sheet">👁 Markups</button><button class="tb" id="fitBtn">⤢ Fit</button></div></div>';
   el.classList.remove('nomk');vwApply();$('#mkHide').onclick=()=>mkHideSet(!el.classList.contains('nomk'));
   V.stage=$('#stage');V.board=$('#board');V.img=$('#planImg');
@@ -8104,9 +8126,10 @@ function syncTools(){
   $$('#phaseRow [data-ph]').forEach(b=>b.classList.toggle('on',b.dataset.ph===V.phase));
   if($('#penBtn'))$('#penBtn').textContent='Pen: '+(V.pen==='thin'?'Thin':'Thick');
   if($('#undoBtn'))$('#undoBtn').disabled=!V.mine.length;
+  pcBar();
 }
 function hint(){const h=$('#hint');if(!h||!V.W)return;const p=phase(V.phase).n;
-  h.textContent={pan:'Drag to move · pinch to zoom · tap a pin to open it',straight:'Drag along a wall for a straight '+p+' line (snaps level/plumb) · two fingers to move',line:'Draw along walls to mark them '+p+' · two fingers to move',box:'Drag a box over a finished area ('+p+') · two fingers to move',pin:'Tap the plan where you want a pin',erase:'Tap a highlight or area to erase it'}[V.mode];h.style.display='block'}
+  h.textContent={pan:'Drag to move · pinch to zoom · tap a pin to open it',straight:'Drag along a wall for a straight '+p+' line (snaps level/plumb) · two fingers to move',line:'Draw along walls to mark them '+p+' · two fingers to move',box:'Drag a box over a finished area ('+p+') · two fingers to move',pin:'Tap the plan where you want a pin',erase:'Tap a highlight or area to erase it',select:'Tap markups or pins to select them, then copy or move them to '+pcName(pcOther(V.layer))+' · right-click a markup for the same'}[V.mode];h.style.display='block'}
 function fit(){if(!V||!V.W)return;const r=V.stage.getBoundingClientRect();const s=Math.min(r.width/V.W,r.height/V.H)*.97;V.minS=s*.6;V.t={s,x:(r.width-V.W*s)/2,y:(r.height-V.H*s)/2};applyT()}
 function applyT(){V.board.style.transform='translate('+V.t.x+'px,'+V.t.y+'px) scale('+V.t.s+')';placePins()}
 function toImg(cx,cy){const r=V.stage.getBoundingClientRect();return {x:(cx-r.left-V.t.x)/V.t.s,y:(cy-r.top-V.t.y)/V.t.s}}
@@ -8134,7 +8157,7 @@ function bindStage(){
     if(g.type==='draw'){if(e.type!=='pointercancel'&&g.moved)commitDraw(g);clearLive();return}
     if(g.type==='pan'&&!g.moved&&e.type!=='pointercancel'&&Date.now()-g.time<600)tap(e.clientX,e.clientY);
   };
-  st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
+  st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);st.addEventListener('contextmenu',pcContext);
   st.addEventListener('wheel',e=>{if(!V||!V.W)return;e.preventDefault();const r=V.stage.getBoundingClientRect();const s=clamp(V.t.s*Math.exp(-e.deltaY*.0015),V.minS,4);const ix=(e.clientX-r.left-V.t.x)/V.t.s,iy=(e.clientY-r.top-V.t.y)/V.t.s;V.t={s,x:e.clientX-r.left-ix*s,y:e.clientY-r.top-iy*s};applyT()},{passive:false});
 }
 const r4=v=>Math.round(clamp(v,0,1)*10000)/10000;
@@ -8160,6 +8183,41 @@ async function commitDraw(g){
   const sheetId=V.id;const ok=await run(sb.from('marks').insert(row));if(ok&&row.layer==='progress'&&S.nudges&&S.nudges[row.job_id]){delete S.nudges[row.job_id]}
   if(!ok&&V&&V.id===sheetId){V.marks=V.marks.filter(m=>m.id!==row.id);V.mine=V.mine.filter(i=>i!==row.id);drawMarks();syncTools()}
 }
+/* ---- copy / move markups between Plans and Progress (drawn marks and pins only; takeoff shapes live in the takeoff tables and never copy) ----
+   a copy's id comes from the source id + target layer, so copying the same thing again finds it already there and skips it (no duplicates, no new column) */
+function pcId(src,layer){const h=[0x811c9dc5,0x1b873593,0xcc9e2d51,0x85ebca6b],t=String(src)+'>'+layer;
+  for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);for(let k=0;k<4;k++){h[k]=Math.imul(h[k]^(c+k*31),0x01000193+k*2)>>>0;h[(k+1)%4]=(h[(k+1)%4]^(h[k]>>>13))>>>0}}
+  const x=h.map(v=>('00000000'+v.toString(16)).slice(-8)).join('');return x.slice(0,8)+'-'+x.slice(8,12)+'-4'+x.slice(13,16)+'-8'+x.slice(17,20)+'-'+x.slice(20,32)}
+const pcOther=l=>l==='progress'?'plans':'progress';
+const pcName=l=>l==='progress'?'Progress':'Plans';
+/* source rows -> rows for the other layer; keeps pin notes, photos and status; skips anything already on the target layer or shaped like a takeoff shape */
+function pcRows(table,rows,target,now){const out=[];
+  (rows||[]).forEach(r=>{if(!r||!r.id||r.layer===target||r.k!=null||r.item!=null)return;const id=pcId(r.id,target);
+    if(table==='marks')out.push({id,job_id:r.job_id,sheet_id:r.sheet_id,layer:target,kind:r.kind,phase:r.phase,pts:r.pts,w:r.w,created_at:now});
+    else out.push({id,job_id:r.job_id,sheet_id:r.sheet_id,layer:target,x:r.x,y:r.y,kind:r.kind,text:r.text||'',photos:Array.isArray(r.photos)?r.photos.slice():[],status:r.status||'open',done_by:r.done_by||null,done_at:r.done_at||null})});
+  return out}
+/* groups = [{table:'marks'|'pins',rows:[source rows]}], opt = {target:'progress'|'plans',move:bool}. Turns the sheet on for Progress when needed. One Undo toast reverses all of it. */
+async function pcDo(groups,opt){
+  if(!canWrite()){toast('Only editors can copy markups.');return null}
+  const target=opt.target,now=new Date().toISOString(),made=[],srcs=[];let turned=[],n=0,dup=0;
+  if(target==='progress'){const need=[...new Set(groups.flatMap(g=>g.rows.map(r=>r.sheet_id)))].filter(id=>{const sh=S.sheets.find(x=>x.id===id);return sh&&!sh.on_progress});
+    if(need.length){if(await run(sb.rpc('set_progress_sheets',{ids:need,val:true}))==null)return null;S.sheets.forEach(x=>{if(need.includes(x.id))x.on_progress=true});turned=need}}
+  for(const g of groups){const rows=pcRows(g.table,g.rows,target,now);if(!rows.length)continue;
+    let have=new Set();try{have=new Set(((await q(sb.from(g.table).select('id').in('id',rows.map(r=>r.id))))||[]).map(r=>r.id))}catch(e){toast(errMsg(e));return null}
+    const fresh=rows.filter(r=>!have.has(r.id));dup+=rows.length-fresh.length;
+    if(fresh.length){if(await run(sb.from(g.table).insert(fresh))==null)return null;made.push({table:g.table,ids:fresh.map(r=>r.id)});n+=fresh.length}
+    if(opt.move){const src=g.rows.filter(r=>r&&r.layer!==target&&r.k==null&&r.item==null);if(src.length){if(await run(sb.from(g.table).delete().in('id',src.map(r=>r.id)))==null)return null;srcs.push({table:g.table,rows:src})}}}
+  const mv=srcs.reduce((a,x)=>a+x.rows.length,0),w=opt.move?'Moved':'Copied';
+  const msg=(n||mv?w+' '+(opt.move?mv:n)+' markup'+((opt.move?mv:n)===1?'':'s')+' to '+pcName(target)+'.':'Nothing new to copy: already on '+pcName(target)+'.')+(dup&&n?' '+dup+' already there.':'')+(turned.length?' '+(turned.length===1?'The sheet is':turned.length+' sheets are')+' now on the Progress tab.':'');
+  const refresh=()=>{if(V)loadSheetData();else if(S.tab==='progress'||S.tab==='plans')render()};
+  const undo=async()=>{
+    for(const m of made)await run(sb.from(m.table).delete().in('id',m.ids));
+    for(const x of srcs)await run(sb.from(x.table).insert(x.rows));
+    if(turned.length&&await run(sb.rpc('set_progress_sheets',{ids:turned,val:false}))!=null)S.sheets.forEach(x=>{if(turned.includes(x.id))x.on_progress=false});
+    refresh()};
+  refresh();if(n||mv)toast(msg,{fn:undo});else toast(msg);
+  return {n,dup,moved:mv,turned,undo};
+}
 /* put a deleted markup / pin row back (same id and values) */
 async function rowBack(table,row,after){if(await run(sb.from(table).insert(row))){after&&after()}}
 async function undo(){const id=V.mine.pop();syncTools();if(!id)return;const row=V.marks.find(m=>m.id===id);V.marks=V.marks.filter(m=>m.id!==id);drawMarks();
@@ -8170,9 +8228,10 @@ function drawMarks(){
   g.innerHTML=V.marks.filter(m=>!S.hidden.has(phase(m.phase).k)).map(m=>{
     const c=phase(m.phase).c;const sw=clamp(num(m.w,.006),.001,.03)*M;const {kind,p}=markGeom(m);
     const dash=m.from_rev?' stroke-dasharray="'+(sw*2.2).toFixed(1)+' '+(sw*1.6).toFixed(1)+'"':'';
-    if(kind==='box'){if(p.length<4)return '';return '<rect x="'+p[0]*V.W+'" y="'+p[1]*V.H+'" width="'+Math.max(0,(p[2]-p[0])*V.W)+'" height="'+Math.max(0,(p[3]-p[1])*V.H)+'" fill="'+c+'" fill-opacity="'+(m.from_rev?'.14':'.28')+'" stroke="'+c+'" stroke-opacity=".85" stroke-width="'+(sw/2)+'"'+dash+'/>'}
+    const halo=V.sel&&V.sel.m.includes(m.id)?pcHalo(kind,p,sw):'';
+    if(kind==='box'){if(p.length<4)return '';return halo+'<rect x="'+p[0]*V.W+'" y="'+p[1]*V.H+'" width="'+Math.max(0,(p[2]-p[0])*V.W)+'" height="'+Math.max(0,(p[3]-p[1])*V.H)+'" fill="'+c+'" fill-opacity="'+(m.from_rev?'.14':'.28')+'" stroke="'+c+'" stroke-opacity=".85" stroke-width="'+(sw/2)+'"'+dash+'/>'}
     if(p.length<4)return '';let s='';for(let i=0;i+1<p.length;i+=2)s+=(p[i]*V.W).toFixed(1)+','+(p[i+1]*V.H).toFixed(1)+' ';
-    return '<polyline points="'+s+'" fill="none" stroke="'+c+'" stroke-opacity="'+(m.from_rev?'.45':'.6')+'" stroke-width="'+sw+'" stroke-linecap="'+(m.from_rev?'butt':'round')+'" stroke-linejoin="round"'+dash+'/>';
+    return halo+'<polyline points="'+s+'" fill="none" stroke="'+c+'" stroke-opacity="'+(m.from_rev?'.45':'.6')+'" stroke-width="'+sw+'" stroke-linecap="'+(m.from_rev?'butt':'round')+'" stroke-linejoin="round"'+dash+'/>';
   }).join('');
 }
 function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay;const l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=clamp(t,0,1);return Math.hypot(px-(ax+t*dx),py-(ay+t*dy))}
@@ -8187,6 +8246,7 @@ function nearestMark(pt){
 async function tap(cx,cy){
   const p=toImg(cx,cy);if(p.x<0||p.y<0||p.x>V.W||p.y>V.H)return;
   if(V.mode==='pin'&&canPin())pinDialog(null,{x:r4(p.x/V.W),y:r4(p.y/V.H)});
+  else if(V.mode==='select'&&canWrite()){const m=nearestMark(p);if(!m){pcSelClear();return}pcSelToggle('m',m.id)}
   else if(V.mode==='erase'&&canWrite()){const m=nearestMark(p);if(!m){toast('No markup there. Zoom in and tap right on it.');return}
     {const v=V,row={...m};V.marks=V.marks.filter(x=>x.id!==m.id);drawMarks();
       if(await run(sb.from('marks').delete().eq('id',m.id)))toast('Erased a '+phase(m.phase).n+' '+(m.kind==='box'?'area':'highlight')+'.',{fn:()=>rowBack('marks',row,()=>{if(V&&V===v){V.marks.push(row);drawMarks()}})});
@@ -8196,9 +8256,33 @@ function visiblePins(){return V.pins.filter(p=>S.pinFilter==='all'||(S.pinFilter
 function buildPins(){
   const L=$('#pinLayer');if(!L||!V||!V.W)return;
   L.innerHTML=visiblePins().map(p=>{const k=pinKind(p.kind);return '<button class="pin '+k.k+(p.status==='done'?' done':'')+'" data-id="'+esc(p.id)+'" aria-label="'+esc(k.n)+'"'+(p.from_rev?' style="outline:2px dashed #ea580c;outline-offset:2px" title="From Rev '+num(p.from_rev,1)+'"':'')+'>'+(p.status==='done'?'✓':k.i)+'</button>'}).join('');
-  $$('.pin',L).forEach(b=>b.onclick=()=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(p)pinDialog(p)});placePins();
+  $$('.pin',L).forEach(b=>{b.classList.toggle('sel',!!(V.sel&&V.sel.p.includes(b.dataset.id)));b.onclick=()=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;if(V.mode==='select'&&canWrite()){pcSelToggle('p',p.id);return}pinDialog(p)}});placePins();
 }
 function placePins(){if(!V||!V.W)return;$$('#pinLayer .pin').forEach(b=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;const x=clamp(num(p.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(p.y),0,1)*V.H*V.t.s+V.t.y;b.style.transform='translate('+x+'px,'+y+'px)'})}
+/* selection on the sheet viewer (Select tool): marks and pins, copy / move to the other layer */
+function pcHalo(kind,p,sw){let s='';if(kind==='box'){if(p.length>=4)s='<rect x="'+p[0]*V.W+'" y="'+p[1]*V.H+'" width="'+Math.max(0,(p[2]-p[0])*V.W)+'" height="'+Math.max(0,(p[3]-p[1])*V.H)+'" fill="none" stroke="#1e88e5" stroke-width="'+sw*1.4+'" stroke-dasharray="'+sw*2+' '+sw+'"/>'}
+  else{for(let i=0;i+1<p.length;i+=2)s+=(p[i]*V.W).toFixed(1)+','+(p[i+1]*V.H).toFixed(1)+' ';s='<polyline points="'+s+'" fill="none" stroke="#1e88e5" stroke-opacity=".55" stroke-width="'+sw*2.2+'" stroke-linecap="round" stroke-linejoin="round"/>'}return s}
+function pcSelCount(){return V&&V.sel?V.sel.m.length+V.sel.p.length:0}
+function pcSelToggle(k,id){if(!V.sel)V.sel={m:[],p:[]};const l=V.sel[k],i=l.indexOf(id);if(i>=0)l.splice(i,1);else l.push(id);drawMarks();buildPins();pcBar()}
+function pcSelClear(){if(!V||!pcSelCount())return;V.sel={m:[],p:[]};drawMarks();buildPins();pcBar()}
+function pcGroups(sel){return [{table:'marks',rows:V.marks.filter(m=>sel.m.includes(m.id))},{table:'pins',rows:V.pins.filter(x=>sel.p.includes(x.id))}].filter(g=>g.rows.length)}
+async function pcSelDo(sel,move){const to=pcOther(V.layer),g=pcGroups(sel);if(!g.length)return;if(V)V.sel={m:[],p:[]};await pcDo(g,{target:to,move});if(V){drawMarks();buildPins();pcBar()}}
+/* the selection bar: only when something is selected, Plans or Progress side */
+function pcBar(){const st=$('#stage');if(!st||!V)return;let b=$('#pcBar');const n=pcSelCount();
+  if(!n||!canWrite()){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='pcBar';b.className='pcbar';b.addEventListener('pointerdown',e=>e.stopPropagation());st.appendChild(b)}
+  const to=pcName(pcOther(V.layer));b.innerHTML='<span>'+n+' selected</span><button class="btn" data-pc="copy">Copy to '+to+'</button><button class="btn" data-pc="move">Move to '+to+'</button><button class="btn" data-pc="x" aria-label="Clear selection">✕</button>';
+  $$('[data-pc]',b).forEach(x=>x.onclick=()=>{const k=x.dataset.pc;if(k==='x')pcSelClear();else pcSelDo(V.sel,k==='move')})}
+/* right-click a markup or pin: copy / move it (or the whole selection when it is part of it) */
+function pcMenu(x,y,sel){const old=$('.pcmenu');if(old)old.remove();const to=pcName(pcOther(V.layer)),n=sel.m.length+sel.p.length;
+  const m=document.createElement('div');m.className='pcmenu';m.innerHTML='<button data-k="copy">Copy '+(n>1?n+' markups ':'')+'to '+to+'</button><button data-k="move">Move '+(n>1?n+' markups ':'')+'to '+to+'</button>';
+  document.body.appendChild(m);m.style.left=Math.max(6,Math.min(x,innerWidth-m.offsetWidth-6))+'px';m.style.top=Math.max(6,Math.min(y,innerHeight-m.offsetHeight-6))+'px';
+  const close=()=>{m.remove();document.removeEventListener('pointerdown',out,true)},out=e=>{if(!m.contains(e.target))close()};setTimeout(()=>document.addEventListener('pointerdown',out,true),0);
+  $$('button',m).forEach(b=>b.onclick=()=>{close();pcSelDo(sel,b.dataset.k==='move')})}
+function pcContext(e){if(!V||!canWrite()||V.sh.is_current===false)return;const pin=e.target.closest&&e.target.closest('.pin');let sel=null;
+  if(pin){e.preventDefault();sel=V.sel&&V.sel.p.includes(pin.dataset.id)?V.sel:{m:[],p:[pin.dataset.id]}}
+  else{const m=V.W&&nearestMark(toImg(e.clientX,e.clientY));if(!m)return;e.preventDefault();sel=V.sel&&V.sel.m.includes(m.id)?V.sel:{m:[m.id],p:[]}}
+  pcMenu(e.clientX,e.clientY,sel)}
 let layersM=null;
 function layersPanel(){
   if(layersM){layersM.close();return}
@@ -8221,7 +8305,7 @@ function pinDialog(pin,at){
     '<label class="field"><span>Note</span><textarea data-text '+(ro?'readonly':'')+' placeholder="What\'s going on here?">'+esc(isNew?'':pin.text||'')+'</textarea></label>'+
     '<div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted)">Photos</span><div class="photos" data-ph></div></div>'+
     (isNew?'':'<div class="muted small">Added by '+esc(who(pin.created_by))+' · '+esc(fmtWhen(pin.created_at))+(pin.status==='done'?'<br>Marked done by '+esc(who(pin.done_by))+' · '+esc(fmtWhen(pin.done_at)):'')+'</div>')+
-    '<div class="mbtns">'+(!isNew&&!ro&&(pin.created_by===S.me.id||isAdminRole())?'<button class="btn danger" data-del>Delete</button>':'')+(!isNew&&!ro?'<button class="btn" data-done>'+(pin.status==='done'?'Reopen':'Mark done')+'</button>':'')+
+    '<div class="mbtns">'+(!isNew&&!ro&&(pin.created_by===S.me.id||isAdminRole())?'<button class="btn danger" data-del>Delete</button>':'')+(!isNew&&!ro&&canWrite()?'<button class="btn" data-pcp="copy">Copy to '+pcName(pcOther(lay))+'</button><button class="btn" data-pcp="move">Move to '+pcName(pcOther(lay))+'</button>':'')+(!isNew&&!ro?'<button class="btn" data-done>'+(pin.status==='done'?'Reopen':'Mark done')+'</button>':'')+
     '<button class="btn" data-x>'+(ro?'Close':'Cancel')+'</button>'+(ro?'':'<button class="btn primary" data-save>Save</button>')+'</div>');
   const syncK=()=>$$('[data-k]',m).forEach(b=>b.classList.toggle('on',b.dataset.k===kind));syncK();
   $$('[data-k]',m).forEach(b=>b.onclick=()=>{kind=b.dataset.k;syncK()});
@@ -8248,6 +8332,7 @@ function pinDialog(pin,at){
   const db=$('[data-done]',m);
   if(db)db.onclick=async()=>{const reopen=pin.status==='done',old={status:pin.status,done_by:pin.done_by||null,done_at:pin.done_at||null};if(await run(sb.from('pins').update(reopen?{status:'open',done_by:null,done_at:null}:{status:'done',done_by:S.me.id,done_at:new Date().toISOString()}).eq('id',pin.id))){m.close();loadSheetData();
     toast(reopen?'Pin reopened.':'Pin marked done.',{fn:async()=>{if(await run(sb.from('pins').update(old).eq('id',pin.id)))loadSheetData()}})}};
+  $$('[data-pcp]',m).forEach(b=>b.onclick=async()=>{m.close();await pcDo([{table:'pins',rows:[pin]}],{target:pcOther(lay),move:b.dataset.pcp==='move'})});
   const dl=$('[data-del]',m);
   if(dl)dl.onclick=async()=>{m.close();const row={...pin};if(await run(sb.from('pins').delete().eq('id',pin.id))){loadSheetData();toast('Pin deleted.',{fn:()=>rowBack('pins',row,loadSheetData)})}};
 }
