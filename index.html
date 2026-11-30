@@ -388,6 +388,8 @@ html.hc .best,html.hc .bwk-s,html.hc .bwk-l,html.hc .bwk-c,html.hc .bwsh .bwrow{
 .bclaude{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap;background:#e6f4f1;color:#0f5c52;border:1px solid #9fd5cb;line-height:1.45}
 .bclaude.s-review{background:#e8f5e9;color:#1b5e20;border-color:#a5d6a7}.bclaude.s-cancelled{background:#f1f3f5;color:#5f6b76;border-color:#d3d9df}
 .bclsub{margin-top:3px}
+.bfu{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap;background:#fff4e5;color:#9a3412;border:1px solid #fdba74;line-height:1.45}
+.bfupl{margin:2px 0 8px}.bfur{margin:0 0 12px;padding:10px 12px;border-left:5px solid #f59e0b}.bfur-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px}.bfur-r{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}.bfur-n{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:2px 0}.bfur-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.bfur-r .btn{flex:none;min-height:40px}
 .bclbar{background:#f3faf8;border:1px solid #c4e4de;border-radius:10px;padding:10px 12px;margin:10px 0}.bclbar .row{gap:8px;flex-wrap:wrap;margin-top:8px}.bclbar .btn{min-height:40px}
 .bclsteps{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 2px;padding:0;list-style:none}.bclsteps li{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #c4e4de;color:#5f6b76;background:#fff}.bclsteps li.on{background:#0f5c52;border-color:#0f5c52;color:#fff;font-weight:700}.bclsteps li.done{background:#e6f4f1;color:#0f5c52}
 .btn.claude{background:#0f5c52;border-color:#0f5c52;color:#fff}
@@ -1531,7 +1533,8 @@ function undoToast(msg,act){
   rec.finish=finish;b.onclick=()=>finish(true);rec.tm=setTimeout(()=>finish(false),act.ms||UT_MS);
   UT.list.push(rec);while(UT.list.length>UT_MAX)UT.list[0].finish(false);
   box.appendChild(t);return rec}
-function undoNewest(){const r=UT.list[UT.list.length-1];if(!r)return false;r.finish(true);return true}
+/* toasts with act.noUndo (e.g. Email follow-up's Log it) are actions, not undos: Ctrl+Z and the menus' Undo skip them */
+function undoNewest(){const r=UT.list.filter(x=>!x.act.noUndo).pop();if(!r)return false;r.finish(true);return true}
 function undoFlushAll(){UT.list.slice().forEach(r=>r.finish(false))}
 window.addEventListener('pagehide',undoFlushAll);
 function undoKey(e){const mod=e.ctrlKey||e.metaKey,k=String(e.key||'').toLowerCase();if(!mod||e.altKey||(k!=='z'&&k!=='y'))return;
@@ -1545,7 +1548,7 @@ document.addEventListener('keydown',undoKey);
 function undoCtx(){
   const tk=typeof TK!=='undefined'&&TK&&(S.tab==='takeoff'||(typeof TKV!=='undefined'&&TKV))?tkHistTop(false):null;
   if(tk)return {label:tk.label,run:()=>tkHistStep(false)};
-  const r=UT.list[UT.list.length-1];if(r)return {label:String(r.msg||'').replace(/\.$/,'').slice(0,60),run:()=>r.finish(true)};
+  const r=UT.list.filter(x=>!x.act.noUndo).pop();if(r)return {label:String(r.msg||'').replace(/\.$/,'').slice(0,60),run:()=>r.finish(true)};
   return null}
 function undoMenuHook(m){$$('[data-undo]',m).forEach(b=>b.onclick=()=>{m.close();undoCtxRun()})}
 function undoCtxRun(){const u=undoCtx();if(u)u.run();else toast('Nothing to undo.')}
@@ -4119,6 +4122,7 @@ const TIPS={
     ['#bidList [data-bm]',"⋯ More: In for review, Didn't bid, Delete. Right-click or long-press a card does the same.","⋯ Más: En revisión, No licitamos, Borrar. Clic derecho o dejar presionada la tarjeta hace lo mismo."],
     ['#newBid',"+ New bid: Create bid just adds it. Create & send to Claude also asks Claude to set it up. Claude stops at Ready for your review and never emails a GC.","+ Nueva licitación: Crear solo la agrega. Crear y enviar a Claude también le pide a Claude que la prepare. Claude se detiene en Listo para tu revisión y nunca escribe al contratista."],
     ['#bidList .bclaude',"The Claude chip shows where Claude is on this bid: Waiting, Plans split, Takeoff done, Bid sheet ready, then Ready for your review. Open the bid to cancel or ask again.","La etiqueta Claude muestra en qué va Claude con esta licitación: En espera, Planos divididos, Takeoff listo, Hoja lista y Listo para tu revisión. Abre la licitación para cancelar o pedir de nuevo."],
+    ['#bidFu',"Follow up: your bids with no result 30 days after the bid date and no follow-up since. Tap ✉ Email follow-up to open the email to the GCs, then Log it if you sent it. Logging a follow-up or setting the result clears it.","Dar seguimiento: tus licitaciones sin resultado 30 días después de la fecha de entrega y sin seguimiento desde entonces. Toca ✉ Enviar seguimiento para abrir el correo a los contratistas y luego Registrar si lo enviaste. Registrar un seguimiento o poner el resultado lo quita."],
     ['#bidSelBtn',"Select: pick several bids, then mark them Didn't bid or delete them together.","Seleccionar: escoge varias licitaciones y márcalas No licitamos o bórralas juntas."],
     ['.hsec [data-bpane="pipe"]',"Summary: pick a year or All time. A year with every bid on record shows bids and win rate; older years show won jobs and $ won only (no win rate). All time has a $ won by year chart and a win rate by estimator that adds up the years with every bid on record.","Resumen: elige un año o Todo el tiempo. Un año con todas las licitaciones registradas muestra licitaciones y porcentaje ganado; los años anteriores muestran solo trabajos y dólares ganados (sin porcentaje ganado). Todo el tiempo tiene una gráfica de lo ganado por año y un porcentaje ganado por estimador que suma los años con todas las licitaciones registradas."],
     ['.hsec [data-bpane="tk"]',"Takeoff: pick a bid and it opens straight on its Takeoff tab. Bids are grouped: To take off, Takeoff started, and Submitted / past due (folded).","Takeoff: escoge una licitación y se abre directo en su pestaña de Takeoff. Se agrupan en: Por cuantificar, Takeoff iniciado y Enviadas / vencidas (cerrado)."],
@@ -5015,6 +5019,15 @@ function bidNoWord(s,bd,td,days){
   if(!bd||!/^\d{4}-\d\d-\d\d/.test(String(bd))||!td)return s;
   return dayDiff(String(bd).slice(0,10),td)>days?'noword':s;
 }
+/* follow-up reminder (in the app only, no push): a Submitted bid (no result yet: not won / lost / no bid / re-bid, not Lost no word) whose bid date was BID_FU_DAYS+ days ago
+   and that has no follow-up logged since the bid date. A follow-up = a note like "Asked ... for results" / "Emailed ... for results" (Log follow-up, Email follow-up's Log it).
+   Logging one clears the reminder; if there is still no result it comes back BID_FU_DAYS after that follow-up. Setting a result clears it for good. null = no reminder, else {since,from,bid,fu} */
+const BID_FU_DAYS=30;
+const bidFuNote=n=>!!n&&!n.kind&&/for results|\b(asked|emailed|called|follow(ed)?[- ]?up)\b/i.test(String(n.text||''));
+function bidFuDue(j,td){if(!j||j.stage!=='bid'||!td)return null;const bd=String(j.bid_date||'').slice(0,10);if(!/^\d{4}-\d\d-\d\d$/.test(bd))return null;
+  if(bidStat(j,td)!=='submitted')return null;
+  let a=bd;(Array.isArray(j.bid_notes)?j.bid_notes:[]).forEach(n=>{const d=String(n&&n.at||'').slice(0,10);if(bidFuNote(n)&&/^\d{4}-\d\d-\d\d$/.test(d)&&d>=a)a=d});
+  const since=dayDiff(a,td);return since>=BID_FU_DAYS?{since,from:a,bid:dayDiff(bd,td),fu:a!==bd||(j.bid_notes||[]).some(n=>bidFuNote(n)&&String(n.at||'').slice(0,10)===bd)}:null}
 /* lost for counting: a real Lost, or no word 90+ days after the bid date */
 const bidLost=s=>s==='lost'||s==='noword';
 /* has a result (Results filter): won, lost, lost (no word), no bid */
@@ -5155,8 +5168,21 @@ function bidWeekGo(iso){const td=today(),w=bidWkNow(),x=w&&w.days.find(d=>d.iso=
 function bidDateBlock(d,td,res,cls){if(!d)return '<div class="bdate none'+(cls||'')+'"><span>No</span><b>date</b></div>';const n=dayDiff(td,d),[y,m,dd]=d.split('-').map(Number);
   return '<div class="bdate'+(res?'':n>=0&&n<=7?' soon':n<0?' past':'')+(cls||'')+'" title="'+esc(fmtDay(d))+'"><span>'+MON3[m-1]+(y!==+td.slice(0,4)?' ’'+String(y).slice(2):'')+'</span><b>'+dd+'</b></div>'}
 const bidRevBadge=rv=>'<span class="brev" title="'+esc('In for review'+(rv.by?' · sent by '+rv.by:'')+(rv.ts?' · '+fmtWhen(rv.ts):rv.at?' · '+shortDay(rv.at):''))+'">In for review</span>';
+const bidFuBadge=fu=>'<span class="bfu" title="'+esc(bidFuWhy(fu))+'">'+vl('Follow up','Dar seguimiento')+'</span>';
+const bidFuWhy=fu=>fu.fu?vl('No answer yet. Last follow-up '+fu.since+' days ago.','Sin respuesta. Último seguimiento hace '+fu.since+' días.'):vl('Bid went in '+fu.bid+' days ago. No result or follow-up yet.','La licitación se entregó hace '+fu.bid+' días. Sin resultado ni seguimiento.');
+/* Follow up reminders on the Bid list (under the week strip): bids due a follow-up (bidFuDue), the estimator's own with My bids, everyone's with All bids. One tap on ✉ opens the email to every GC on the bid. */
+const bidFuList=(bv,td)=>(S.bids||[]).filter(j=>(bv==='all'||(j.pm&&j.pm===S.myOfficeId))&&bidFuDue(j,td)).sort((a,b)=>bidFuDue(b,td).since-bidFuDue(a,td).since||String(a.name).localeCompare(String(b.name)));
+function bidFuHtml(){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'all':'mine',L=bidFuList(bv,td);if(!L.length)return '';
+  const more=!!S.bidFuMore,show=more?L:L.slice(0,3),n=L.length;
+  return '<div class="card bfur" id="bidFu" role="region" aria-label="'+esc(vl('Follow-up reminders','Recordatorios de seguimiento'))+'"><div class="bfur-h"><b>'+vl('Follow up','Dar seguimiento')+'</b><span class="muted small">'+(bv==='all'?vl(n+(n===1?' bid':' bids')+' with no word in '+BID_FU_DAYS+'+ days',n+(n===1?' licitación':' licitaciones')+' sin respuesta en '+BID_FU_DAYS+'+ días'):vl(n===1?'1 of your bids has no word in '+BID_FU_DAYS+'+ days':n+' of your bids have no word in '+BID_FU_DAYS+'+ days',n===1?'1 de tus licitaciones no tiene respuesta en '+BID_FU_DAYS+'+ días':n+' de tus licitaciones no tienen respuesta en '+BID_FU_DAYS+'+ días'))+'</span></div>'+
+    show.map(j=>{const fu=bidFuDue(j,td),gc=bidGcs(j).map(x=>x.name).filter(Boolean);return '<div class="bfur-r" data-fur="'+esc(j.id)+'"><button type="button" class="bfur-n" data-fuo="'+esc(j.id)+'" title="'+esc(vl('Open bid details','Abrir detalles'))+'"><b>'+esc(j.name||'Untitled bid')+'</b><span class="muted small">'+(bv==='all'?estBadge(pmName(j.pm)||'No estimator')+' ':'')+esc([gc.length?gc[0]+(gc.length>1?' +'+(gc.length-1):''):'',vl('Bid ','Entregada ')+shortDay(j.bid_date),bidFuWhy(fu)].filter(Boolean).join(' · '))+'</span></button><button type="button" class="btn sm" data-fue="'+esc(j.id)+'" title="'+esc(vl('Opens a follow-up email in your own email to every GC on this bid (several are blind copied)','Abre un correo de seguimiento en tu correo para todos los contratistas (varios van con copia oculta)'))+'">✉ '+vl('Email follow-up','Enviar seguimiento')+'</button></div>'}).join('')+
+    (n>3?'<button type="button" class="blink" data-fumore>'+(more?vl('Show less','Ver menos'):vl('Show all '+n,'Ver las '+n))+'</button>':'')+'</div>'}
+function bindBidFu(){const c=$('#bidFu');if(!c)return;const find=id=>(S.bids||[]).find(x=>x.id===id);
+  $$('[data-fuo]',c).forEach(b=>b.onclick=()=>{const j=find(b.dataset.fuo);if(j)bidPanel(j)});
+  $$('[data-fue]',c).forEach(b=>b.onclick=()=>{const j=find(b.dataset.fue);if(j)bidFuEmail(j,{all:true})});
+  const mo=$('[data-fumore]',c);if(mo)mo.onclick=()=>{S.bidFuMore=!S.bidFuMore;render()}}
 const bidPill=s=>'<span class="bpill s-'+s+'">'+bidStLabel(s)+'</span>';
-function bidCard(j,td,sel,est){const s=bidStat(j,td),g=bidGcs(j),notes=bidPlainNotes(j.bid_notes),last=notes[notes.length-1],rv=bidReview(j.bid_notes),cl=claudeOf(j),d=j.bid_date,n=d?dayDiff(td,d):null,res=bidRes(s);
+function bidCard(j,td,sel,est){const s=bidStat(j,td),g=bidGcs(j),notes=bidPlainNotes(j.bid_notes),last=notes[notes.length-1],rv=bidReview(j.bid_notes),cl=claudeOf(j),d=j.bid_date,n=d?dayDiff(td,d):null,res=bidRes(s),fu=bidFuDue(j,td);
   let l2=d?(n===0?'<b class="due">Due today</b>':n===1?'<b class="due">Due tomorrow</b>':n>1&&n<=13?'<b class="due">Due '+wkDay(d)+'</b>':'Bid '+shortDay(d)+(d.slice(0,4)!==td.slice(0,4)?', '+d.slice(0,4):'')):'No bid date';
   /* computer rows: estimator, due and GC(s) in their own columns (the l2 line is hidden there) */
   const gcs=g.map(x=>x.name).filter(Boolean),en=pmName(j.pm)||'No estimator',xc='<div class="bxc bxe">'+estBadge(en)+'</div><div class="bxc bxd">'+l2+'</div><div class="bxc bxg"'+(gcs.length?' title="'+esc(gcs.join(', '))+'"':'')+'>'+(gcs.length?esc(gcs.join(', ')):'<span class="muted">No GC</span>')+'</div>';
@@ -5164,7 +5190,7 @@ function bidCard(j,td,sel,est){const s=bidStat(j,td),g=bidGcs(j),notes=bidPlainN
   if(g.length)l2+=' · '+esc(g[0].name)+(g.length>1?' +'+(g.length-1):'');
   let l3='';if(res&&j.bid_result)l3=esc(j.bid_result);else if(last)l3=esc(last.text)+(last.at?' · '+shortDay(last.at):'');else if(!res&&d&&n<-7)l3='<span class="bwarn">No follow-up yet · bid '+(-n)+' days ago</span>';
   const on=sel&&sel.has(j.id);
-  return '<div class="card bidc'+(on?' bsel':'')+'" data-bid="'+esc(j.id)+'" tabindex="0" role="'+(sel?'checkbox':'button')+'"'+(sel?' aria-checked="'+!!on+'"':'')+' aria-label="'+esc(j.name||'Bid')+(sel?'':' details')+'">'+(sel?'<input type="checkbox" class="bchk" tabindex="-1" aria-hidden="true"'+(on?' checked':'')+'>':'')+bidDateBlock(d,td,res)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div>'+(rv&&rv.on||cl&&cl.on?'<div class="brevl">'+(rv&&rv.on?bidRevBadge(rv)+' ':'')+(cl&&cl.on?claudeChip(cl):'')+'</div>':'')+'<div class="muted small bl2">'+l2+'</div>'+(l3?'<div class="small bl3">'+l3+'</div>':'')+'</div>'+xc+
+  return '<div class="card bidc'+(on?' bsel':'')+'" data-bid="'+esc(j.id)+'" tabindex="0" role="'+(sel?'checkbox':'button')+'"'+(sel?' aria-checked="'+!!on+'"':'')+' aria-label="'+esc(j.name||'Bid')+(sel?'':' details')+'">'+(sel?'<input type="checkbox" class="bchk" tabindex="-1" aria-hidden="true"'+(on?' checked':'')+'>':'')+bidDateBlock(d,td,res)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div>'+(rv&&rv.on||cl&&cl.on||fu?'<div class="brevl">'+(fu?bidFuBadge(fu)+' ':'')+(rv&&rv.on?bidRevBadge(rv)+' ':'')+(cl&&cl.on?claudeChip(cl):'')+'</div>':'')+'<div class="muted small bl2">'+l2+'</div>'+(l3?'<div class="small bl3">'+l3+'</div>':'')+'</div>'+xc+
     '<div class="bidr"><div class="amt">'+(j.bid_amount!=null&&j.bid_amount!==''?money(j.bid_amount):'<span class="muted">No $ yet</span>')+'</div>'+bidPill(s)+'</div>'+(sel?'':'<button class="bgo bmore" data-bm="'+esc(j.id)+'" title="More: didn’t bid, delete (can be restored)" aria-label="More for '+esc(j.name||'bid')+'">⋯</button><button class="bgo" data-go="'+esc(j.id)+'" title="Open plans & takeoff" aria-label="Open plans and takeoff for '+esc(j.name||'bid')+'">›</button>')+'</div>'}
 function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   /* the page row: Bid list and Takeoff get theirs from bidScopeBar (My / All bids + actions); the Summary's has the Year menu on the left and the tracker export on the right */
@@ -5172,7 +5198,7 @@ function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'
   let h=S.jobsLoaded&&pane==='list'||S.tkPick?'':pageRow({id:S.jobsLoaded?'pipe':'bids',title:pane==='pipe'?vl('Summary','Resumen'):vl('Bids','Licitaciones'),switches:yr?pipeYearHtml():'',actions:trkBtnHtml()});
   if(!S.jobsLoaded)return h+'<div class="empty">Loading bids…</div>';
   if(S.tkPick)return h+tkPickHtml();
-  return h+(pane==='pipe'?renderPipe():bidScopeBar()+bidNextHtml()+renderBidList()+bidDeletedHtml())}
+  return h+(pane==='pipe'?renderPipe():bidScopeBar()+bidNextHtml()+bidFuHtml()+renderBidList()+bidDeletedHtml())}
 const trkBtnHtml=()=>'<button class="btn sm" id="trkDl" title="Download the bid tracker as an Excel file, one tab per month, Josh / Ken / Rob blocks">⤓ Tracker .xlsx</button>';
 /* Takeoff picker (Estimating third tab): bids only, same My bids / All bids chips as the bid list (remembered). Sections: To take off (no takeoff yet, not submitted/past due), Takeoff started, Submitted / past due (folded). Sort and fold are for this visit only. Picking one opens it on its Takeoff tab. */
 const tkDueTxt=(d,td)=>{if(!d)return 'No bid date';const n=dayDiff(td,d);return n===0?'Due today':n===1?'Due tomorrow':n>1?'Due in '+n+' days':'Bid was '+(-n===1?'due yesterday':(-n)+' days ago')};
@@ -5347,7 +5373,7 @@ function bindBidsSec(){
   const qq=$('#bidQ');if(qq)qq.oninput=()=>{S.bidQ=qq.value;$('#bidList').innerHTML=bidListHtml();bindBidList()};
   if($('#trkDl'))$('#trkDl').onclick=trkDownload;
   const sb2=$('#bidSelBtn');if(sb2)sb2.onclick=()=>{S.bidSel=S.bidSel?null:new Set();render()};
-  bindBidList();bindBidDeleted();tkPickBind();if($('#pipe'))bindPipe()}
+  bindBidList();bindBidDeleted();bindBidFu();tkPickBind();if($('#pipe'))bindPipe()}
 /* save fields on a bid/job row. With msg: shows the message with an Undo that writes the old values back (after = how to redraw, default bidRefresh) */
 const BIDP={paint:null};
 function bidRefresh(){try{BIDP.paint&&BIDP.paint()}catch(e){}try{render()}catch(e){}}
@@ -5390,7 +5416,8 @@ function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Arr
   h+='<div class="bpsec"><h3>GCs invited <span class="muted">'+g.length+'</span></h3><button class="btn sm" data-addgc>+ Add GC</button></div>';
   h+=g.length?'<div class="bgcs">'+g.map((x,i)=>'<div class="bgc"><div class="grow"><div><b>'+esc(x.name||'GC')+'</b>'+(x.result?' <span class="bgres">'+esc(x.result)+'</span>':'')+'</div><div class="muted small">'+[x.contact,x.email?'<a href="mailto:'+esc(x.email)+'">'+esc(x.email)+'</a>':'',x.phone?'<a href="tel:'+esc(String(x.phone).replace(/[^\d+]/g,''))+'">'+esc(x.phone)+'</a>':'',x.invited_at?'Invited '+shortDay(x.invited_at):''].filter(Boolean).map(v=>v.startsWith('<a')?v:esc(v)).join(' · ')+'</div>'+(x.note?'<div class="small">'+esc(x.note)+'</div>':'')+'</div><button class="ico" data-egc="'+i+'" aria-label="Edit '+esc(x.name||'GC')+'">✎</button><button class="ico" data-rgc="'+i+'" aria-label="Remove '+esc(x.name||'GC')+'">✕</button></div>').join('')+'</div>':'<div class="muted small bnone">No GCs yet. Add each GC that invited you; their emails are where the proposal goes.</div>';
   h+=emails.length?'<div class="muted small" style="margin-top:6px">Proposal goes to: '+esc(emails.join(', '))+'</div>':'';
-  h+='<div class="bpsec"><h3>Follow-ups & notes</h3><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-fumail title="Opens a follow-up email in your own email, addressed to the GC (several GCs are blind copied), and logs it here">✉ Email follow-up</button><button class="btn sm primary" data-fu>Log follow-up</button><button class="btn sm" data-note>Add note</button></div></div>';
+  h+='<div class="bpsec"><h3>Follow-ups & notes</h3><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-fumail title="'+esc(vl('Opens a follow-up email in your own email, addressed to the GC (several GCs are blind copied). Then tap Log it if you sent it.','Abre un correo de seguimiento en tu correo, dirigido al contratista (varios van con copia oculta). Luego toca Registrar si lo enviaste.'))+'">✉ '+vl('Email follow-up','Enviar seguimiento')+'</button><button class="btn sm primary" data-fu>Log follow-up</button><button class="btn sm" data-note>Add note</button></div></div>';
+  {const fu=bidFuDue(j,td);if(fu)h+='<div class="small bfupl">'+bidFuBadge(fu)+' <span class="bwarn">'+esc(bidFuWhy(fu))+'</span></div>'}
   h+=notes.length?'<ol class="blog">'+notes.map(n=>'<li><span class="bld">'+(n.at?shortDay(n.at):'–')+'</span><div class="grow">'+esc(n.text)+(n.by?'<div class="muted small">'+esc(n.by)+'</div>':'')+'</div><button class="ico" data-dn="'+n.i+'" aria-label="Delete note">✕</button></li>').join('')+'</ol>':'<div class="muted small bnone">Nothing logged yet. After the bid goes in, tap Log follow-up each time you ask a GC for results.</div>';
   if(j.stage==='bid'&&S.isAdmin)h+='<div class="bpsec bpdel"><span class="muted small">Duplicate, never bid this, or added by mistake? It can be restored later.</span><button class="btn sm danger" data-delbid>Delete bid</button></div>';
   return h}
@@ -5423,14 +5450,7 @@ function bidPanelBind(m,j,paint){const b=$('.bp',m);
   $('[data-fu]',b).onclick=async()=>{const g=bidGcs(j);let who=g.length===1?g[0].name:'';
     if(g.length>1){const v=await formBox('Log follow-up',[{k:'who',label:'Who did you ask for results?',type:'select',value:'',options:[['','All GCs on this bid']].concat(g.map(x=>[x.name,x.name]))},{k:'said',label:'What they said (optional)',ph:'e.g. still reviewing, award next week'}],'Log it');if(!v)return;who=v.who;if(v.said){await bidNote(j,(who?'Asked '+who:'Asked all GCs')+' for results: '+v.said);paint();return}}
     await bidNote(j,who?'Asked '+who+' for results':g.length>1?'Asked all GCs for results':'Asked for results');paint()};
-  $('[data-fumail]',b).onclick=async()=>{const g=bidGcs(j).filter(x=>/@/.test(String(x.email||'')));
-    if(!g.length){toast("No GC email on this bid yet. Add the GC estimator's email (+ Add GC, or ✎ on a GC), then try again.");return}
-    let pick=g;
-    if(g.length>1){const v=await formBox('Email follow-up',[{k:'who',label:'Send to',type:'select',value:'',options:[['','All '+g.length+' GCs (blind copied)']].concat(g.map((x,i)=>[String(i),(x.name||'GC')+(x.contact?' – '+x.contact:'')]))}],'Open email');if(!v)return;if(v.who!=='')pick=[g[+v.who]]}
-    const mm=bidFuMail(j,pick,meOffice()),pn=j.bid_notes;
-    location.href=mm.href;
-    const n=(Array.isArray(pn)?pn:[]).concat([{at:today(),by:meOffice(),text:mm.log}]);
-    if(await bidSave(j,{bid_notes:n})){paint();notesUndoToast(j,pn,'Logged: '+mm.log+". Didn't send it? Tap Undo.",paint)}};
+  $('[data-fumail]',b).onclick=()=>bidFuEmail(j);
   $('[data-note]',b).onclick=async()=>{const v=await formBox('Add note',[{k:'t',label:'Note',type:'textarea',req:true,ph:'e.g. Bid date moved to 12/12; GC says low number was $220,000'}],'Add note');if(v&&v.t&&await bidNote(j,v.t))paint()};
   $$('[data-dn]',b).forEach(x=>x.onclick=async()=>{const n=(j.bid_notes||[]).slice();n.splice(+x.dataset.dn,1);if(await bidSave(j,{bid_notes:n},'Note deleted.',paint))paint()})}
 /* In for review / Mark reviewed / Cancel review: append a review entry to bid_notes (who + when). Office only. */
@@ -5453,6 +5473,19 @@ function bidFuMail(j,list,me){
   const log=one?'Emailed '+(g0.name||'GC')+(g0.contact?' ('+g0.contact+')':'')+' for results':'Emailed '+list.length+' GCs (blind copied) for results';
   return {href,log,to:em,subj,body};
 }
+/* Email follow-up (bid panel and the Follow up reminders): opens the estimator's own email; nothing is logged unless they tap Log it on the toast that follows.
+   Several GCs: All (blind copied) is the default, or pick one. opt.all = straight to all GCs (the reminders' one tap). */
+async function bidFuEmail(j,opt){opt=opt||{};const g=bidGcs(j).filter(x=>/@/.test(String(x.email||'')));
+  if(!g.length){toast(vl("No GC email on this bid yet. Add the GC estimator's email (+ Add GC, or ✎ on a GC), then try again.",'Esta licitación no tiene correo del contratista. Agrega el correo (+ Add GC, o ✎ en un contratista) y vuelve a intentar.'));if(opt.all)bidPanel(j);return false}
+  let pick=g;
+  if(g.length>1&&!opt.all){const v=await formBox(vl('Email follow-up','Enviar seguimiento'),[{k:'who',label:vl('Send to','Enviar a'),type:'select',value:'',options:[['',vl('All '+g.length+' GCs (blind copied)','Los '+g.length+' contratistas (copia oculta)')]].concat(g.map((x,i)=>[String(i),(x.name||'GC')+(x.contact?' – '+x.contact:'')]))}],vl('Open email','Abrir correo'));if(!v)return false;if(v.who!=='')pick=[g[+v.who]]}
+  const mm=bidFuMail(j,pick,meOffice());
+  location.href=mm.href;
+  setTimeout(()=>bidFuLogToast(j,mm),300);return mm}
+/* the non-blocking "Sent it? Log it" toast: one tap logs the line (with Undo); ignoring it logs nothing. Not an undo, so Ctrl+Z skips it. */
+function bidFuLogToast(j,mm,after){after=after||bidRefresh;
+  return toast(vl('Email opened. Sent it? Log it as: ','Se abrió el correo. ¿Lo enviaste? Regístralo como: ')+mm.log,{label:vl('Log it','Registrar'),noUndo:true,ms:20000,fn:async()=>{const pn=j.bid_notes,n=(Array.isArray(pn)?pn:[]).concat([{at:today(),by:meOffice(),text:mm.log}]);
+    if(await bidSave(j,{bid_notes:n})){after();notesUndoToast(j,pn,vl('Logged: ','Registrado: ')+mm.log,after)}}})}
 async function bidNote(j,text){const n=(Array.isArray(j.bid_notes)?j.bid_notes:[]).concat([{at:today(),by:meOffice(),text:String(text).slice(0,500)}]);return bidSave(j,{bid_notes:n},'Logged: '+text)}
 async function bidEdit(j){const others=(S.bids||[]).concat(S.jobs||[]).filter(x=>x.id!==j.id&&pipeIn(x)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const v=await formBox('Edit bid',[{k:'name',label:'Bid / project name',value:j.name,req:true},{k:'bid_date',label:'Bid date',type:'date',value:j.bid_date||''},{k:'bid_folder',label:'Folder in BID TRANSFER (or a full Shared Documents path)',value:j.bid_folder||''},{k:'pm',label:'Estimator',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No estimator']])},{k:'revision_of',label:'Re-bid of (the earlier bid stops counting in the Summary totals)',type:'select',value:j.revision_of||'',options:[['','Not a re-bid']].concat(others.map(x=>[x.id,x.name+(x.bid_date?' ('+shortDay(x.bid_date)+', '+x.bid_date.slice(0,4)+')':'')]))}],'Save');
