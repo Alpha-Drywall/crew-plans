@@ -35,15 +35,16 @@ Files:
 | - | - |
 | `supabase/functions/mcp/index.ts` | Deno entry: reads env, starts the server |
 | `supabase/functions/mcp/handler.js` | MCP over streamable HTTP (JSON responses, no event stream), OAuth discovery, token + office check |
-| `supabase/functions/mcp/tools.js` | the 9 read tools and the argument checks |
+| `supabase/functions/mcp/tools.js` | the 10 read tools and the argument checks |
 | `supabase/functions/mcp/writes.js` | the Phase 2 tools (preview by default, `confirm=true` to write) |
 | `supabase/functions/mcp/app_lib.js` | **generated** copy of the app's own math from `index.html` (takeoff rows, bid status, awarded scoreboard, time card hours) so numbers match the app. Rebuild with `node .github/scripts/build-mcp-lib.js` |
+| `supabase/functions/mcp/matorder_lib.js` | **generated** copy of `lib/matorder.js` (material orders from the takeoff) as an ES module. Rebuilt by the same `node .github/scripts/build-mcp-lib.js`; `mcp-test.js` fails if it differs from `lib/matorder.js` |
 | `oauth-consent.html` | sign-in / consent page Supabase Auth sends people to (served by GitHub Pages) |
 | `.github/scripts/mcp-test.js` | tests (run in CI) |
 
-Read tools: `list_jobs`, `get_job`, `list_bids`, `get_bid`, `get_takeoff_rows`, `list_sheets`, `get_daily_reports`, `time_card_summary`, `awarded_jobs_scoreboard`. Jobs and bids can be named by id, job number ("330") or part of the name. Time card summaries give hours only, never pay rates.
+Read tools: `list_jobs`, `get_job`, `list_bids`, `get_bid`, `get_takeoff_rows`, `list_sheets`, `get_daily_reports`, `time_card_summary`, `awarded_jobs_scoreboard`, `get_material_orders` (purchase orders built from the takeoff, with quote prices; see `docs/MATERIAL-ORDERS.md`). Jobs and bids can be named by id, job number ("330") or part of the name. Time card summaries give hours only, never pay rates.
 
-Phase 2 tools (see "Phase 2" below): `create_bid`, `add_sheets`, `set_takeoff`, `draft_rfi_from_pin` (text only, saves nothing), `add_daily_report`, `add_change_order_note`, `add_expense`.
+Phase 2 tools (see "Phase 2" below): `create_bid`, `add_sheets`, `set_takeoff`, `draft_rfi_from_pin` (text only, saves nothing), `add_daily_report`, `add_change_order_note`, `add_expense`, `draft_material_order`.
 
 ## One-time setup (Ken or whoever has the Supabase dashboard)
 
@@ -60,7 +61,7 @@ Nothing here is done yet. These change the live project, so do them on purpose.
    npm i -g supabase            # or: brew install supabase/tap/supabase
    supabase login               # opens the browser; no password typed into any file
    # from the repo folder
-   node .github/scripts/build-mcp-lib.js          # refresh the app math copy from index.html
+   node .github/scripts/build-mcp-lib.js          # refresh the app math copy from index.html and the material order rules from lib/matorder.js
    supabase functions deploy mcp --project-ref fgdjqhkrpbxjsuobyhwl --no-verify-jwt
    ```
    `--no-verify-jwt` is required: the function must answer Claude's first, token-less request with the 401 that starts sign-in, and it checks every token itself. **Use it on every redeploy** (without it Supabase's gateway answers with its own 401 and Claude can't find the sign-in).
@@ -134,6 +135,7 @@ The server tells Claude to show the preview and get the user's OK first. The too
 | `draft_rfi_from_pin` | Returns RFI text built from a pin: project, GC, sheet, where on the sheet, question, who raised it and when. | Save or send anything. |
 | `add_daily_report` | Inserts a `logs` row for the caller on a day they have no report: supervisor, weather, work, problems, subs, damage, workforce, equipment, materials. `send_gc: false`. | Replace a report, email the GC, sign it, or make the PDF. Open it in the app and Save to make the PDF. |
 | `add_change_order_note` | Appends one note to the job's notes, e.g. `Change order #3 (submitted) $1,250.50: …` by "Ken (Claude)". This works the same way as Add note in the app. | Change the contract amount, the pay app or billing. |
+| `draft_material_order` | Builds a material order for a numbered job from its takeoff (else the bid linked to the job, or `takeoff_from`) with `lib/matorder.js`, split into Ken's PO tabs numbered from the job's next free PO #. The preview shows every tab, line, CHECK flag, what stays off the PO and why, and what no takeoff gives. `confirm=true` inserts one `material_orders` row per tab with `status: 'draft'` and `source.by` = "Ken (Claude)". Refuses a PO # already used. | Send, email, mark sent, edit or delete an order. A vendor email (from `office_settings` `vendors`) is only returned as text. Needs `docs/material-orders.sql` run first; until then it previews and refuses to save. |
 | `add_expense` | Turns in an expense for the caller in the app's Expenses (`public.expenses`, from `docs/expenses.sql`): date, amount (0 to 50,000), vendor, category (Gas / Materials / Meals / Lodging / Tools / Other), `paid_with` `card` or `own`, job (`job_id` + `job_name`), note, and `user_name` = the office user. The database sets `user_id` and the times. The caller can change it in the app for 7 days. | Attach a receipt photo (add it in the app), turn one in for someone else, or edit or delete one. |
 
 Not included on purpose: Send to bid sheet (Ken presses it), any delete, and anything that emails or sends.
@@ -149,6 +151,7 @@ Not included on purpose: Send to bid sheet (Ken presses it), any delete, and any
     - `takeoffs`: insert, or update `data`, `rev`, `updated_at` and `updated_by`. Never fewer items, marks or scales, and never Send to bid sheet.
     - `logs`: insert your own report only, with `send_gc` off.
     - `expenses`: insert only (no edits, and so no app-style "Delete", which sets `deleted_at`).
+    - `material_orders` (once `docs/material-orders.sql` is run): insert or edit only while `status = 'draft'`. Never sent, never deleted.
     - Storage bucket `files`: upload `<job>/sheets/<id>.jpg` or `_t.jpg`. Never overwrite or delete.
   - Every other public table refuses inserts and updates from these tokens.
   - Normal app sign-ins are not affected. Every rule reads "allowed unless it's a Claude token".
@@ -165,7 +168,7 @@ Not included on purpose: Send to bid sheet (Ken presses it), any delete, and any
   5. Re-run the file after adding new tables, so they get the no-delete and no-write rules too.
   6. To undo: run the ROLLBACK section at the bottom of the file.
 
-  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 62 checks (with the real `docs/expenses.sql` loaded) covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
+  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 62 checks (with the real `docs/expenses.sql` loaded; the 8 `material_orders` checks added with `draft_material_order` have not been run yet) covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
   **Not verified against the live project:**
   - the real existing policies, triggers and column types (assumed: `bid_notes` and `takeoffs.data` are jsonb; `logs` has `user_id` and `send_gc`);
   - that Supabase OAuth tokens carry `client_id` and normal sessions don't;

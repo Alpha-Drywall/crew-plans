@@ -14,6 +14,8 @@
 --                                            never fewer items, marks or scales than before)
 --         - add a daily report as yourself  (logs: insert, own user_id, never "send to GC")
 --         - add an expense                  (expenses: insert, only if that table exists)
+--         - save a DRAFT material order     (material_orders: insert or edit a row only while status = 'draft', only if that
+--                                            table exists; see docs/material-orders.sql. Never marks one sent, never deletes)
 --       Anything else (time cards, pins, members, office users, sheets edits, ...) is refused for Claude tokens.
 --     * Normal app sign-ins (no client_id) are NOT affected at all: every rule below is "allowed unless it is a Claude token".
 --
@@ -46,7 +48,7 @@ comment on function public.is_connector_session() is 'Alpha Operations connector
 -- 2. Every public table: Claude tokens can never DELETE; and, except the tables handled in step 3, never INSERT or UPDATE.
 do $$
 declare t record;
-  allow_write constant text[] := array['jobs','sheets','takeoffs','logs','expenses'];
+  allow_write constant text[] := array['jobs','sheets','takeoffs','logs','expenses','material_orders'];
 begin
   for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
            where n.nspname = 'public' and c.relkind in ('r','p') loop
@@ -96,6 +98,18 @@ begin
   if to_regclass('public.expenses') is not null then
     create policy connector_guard_no_update on public.expenses as restrictive for update to public
       using (not public.is_connector_session()) with check (not public.is_connector_session());
+  end if;
+
+  -- material_orders (when docs/material-orders.sql has been run): drafts only. Same two policies that file makes, re-made here so
+  -- running this script again (in either order) never leaves the table blocked for the connector or open past 'draft'.
+  if to_regclass('public.material_orders') is not null then
+    drop policy if exists connector_guard_mo_insert on public.material_orders;
+    drop policy if exists connector_guard_mo_update on public.material_orders;
+    create policy connector_guard_mo_insert on public.material_orders as restrictive for insert to public
+      with check (not public.is_connector_session() or status = 'draft');
+    create policy connector_guard_mo_update on public.material_orders as restrictive for update to public
+      using (not public.is_connector_session() or status = 'draft')
+      with check (not public.is_connector_session() or status = 'draft');
   end if;
 end $$;
 

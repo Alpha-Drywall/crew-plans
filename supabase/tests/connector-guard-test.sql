@@ -47,6 +47,10 @@ insert into public.admins values ('o1', 'Ken', '00000000-0000-4000-8000-00000000
 -- optional Cost code on a receipt; loaded twice to prove it re-runs
 \ir ../../docs/expenses-cost-code.sql
 \ir ../../docs/expenses-cost-code.sql
+-- material orders (office-only table, connector drafts only); loaded twice to prove it re-runs
+\ir ../../docs/material-orders.sql
+\ir ../../docs/material-orders.sql
+grant all on public.material_orders to authenticated;
 insert into public.jobs (id, name, stage, bid_notes) values ('11111111-1111-4111-8111-111111111111', '330 - U OF U OR5', 'job', '[{"text":"Night work only"}]'),
   ('22222222-2222-4222-8222-222222222222', 'Spare job', 'job', null);
 insert into public.sheets (id, job_id, name, sort) values ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'A101', 1);
@@ -98,6 +102,9 @@ select public.chk('app: change the cost code', $q$update public.expenses set cos
 select public.chk('app: clear the cost code', $q$update public.expenses set cost_code = null where cost_code = '112'$q$, 'ok');
 select public.chk('app: only a listed cost code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '999')$q$, 'blocked');
 select public.chk('app: turn an entered-for expense back into my own', $q$update public.expenses set payee_name = null, entered_by = null, entered_by_name = null where payee_name = 'Dan'$q$, 'ok');
+select public.chk('app: save a material order draft', $q$insert into public.material_orders (job_id, po_no, status, vendor) values ('11111111-1111-4111-8111-111111111111', '330-001', 'draft', 'LKL')$q$, 'ok');
+select public.chk('app: mark a material order sent', $q$update public.material_orders set status = 'sent', sent_at = now() where po_no = '330-001'$q$, 'ok');
+select public.chk('app: no one deletes a material order', $q$delete from public.material_orders$q$, 'blocked');
 select public.chk('app: delete pin', $q$delete from public.pins where text = 'x'$q$, 'ok');
 select public.chk('app: delete job', $q$delete from public.jobs where id = '22222222-2222-4222-8222-222222222222'$q$, 'ok');
 select public.chk('app: upload anywhere in files', $q$insert into storage.objects (bucket_id, name) values ('files', 'x/reports/r.pdf')$q$, 'ok');
@@ -121,6 +128,8 @@ select public.chk('claude: add to takeoff', $q$update public.takeoffs set data =
 select public.chk('claude: new takeoff', $q$insert into public.takeoffs values ('22222222-2222-4222-8222-222222222222', '{"items":[{"id":"x"}]}', 1, now(), 'ken')$q$, 'ok');
 select public.chk('claude: own daily report', $q$insert into public.logs (job_id, user_id, date, work) values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000a', '2026-11-27', 'w')$q$, 'ok');
 select public.chk('claude: expense', $q$insert into public.expenses (user_name, date, amount, vendor, category, paid_with, job_id, job_name, note) values ('Ken', '2026-11-27', 84.17, 'Home Depot', 'Tools', 'own', '11111111-1111-4111-8111-111111111111', '330 - U OF U OR5', 'Blades')$q$, 'ok');
+select public.chk('claude: draft_material_order (draft row)', $q$insert into public.material_orders (job_id, po_no, status, vendor, note) values ('11111111-1111-4111-8111-111111111111', '330-002', 'draft', 'LKL', 'Ken (Claude)')$q$, 'ok');
+select public.chk('claude: edit a draft order, still a draft', $q$update public.material_orders set note = 'Ken (Claude) - revised' where po_no = '330-002'$q$, 'ok');
 select public.chk('claude: upload sheet image', $q$insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/44444444-4444-4444-8444-444444444444.jpg')$q$, 'ok');
 select public.chk('claude: upload thumbnail', $q$insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/44444444-4444-4444-8444-444444444444_t.jpg')$q$, 'ok');
 -- never deletes
@@ -133,6 +142,9 @@ select public.chk('claude: delete time card', $q$delete from public.timecards$q$
 select public.chk('claude: delete office user', $q$delete from public.admins$q$, 'blocked');
 select public.chk('claude: delete expense', $q$delete from public.expenses$q$, 'blocked');
 select public.chk('claude: delete file', $q$delete from storage.objects$q$, 'blocked');
+select public.chk('claude: delete a material order', $q$delete from public.material_orders$q$, 'blocked');
+select public.chk('claude: add an order already sent', $q$insert into public.material_orders (job_id, po_no, status) values ('11111111-1111-4111-8111-111111111111', '330-003', 'sent')$q$, 'blocked');
+select public.chk('claude: mark a draft order sent', $q$update public.material_orders set status = 'sent' where po_no = '330-002'$q$, 'blocked');
 -- only the allowed writes
 select public.chk('claude: insert numbered job', $q$insert into public.jobs (name, stage) values ('332 - X', 'job')$q$, 'blocked');
 select public.chk('claude: rename job', $q$update public.jobs set name = 'renamed' where id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
