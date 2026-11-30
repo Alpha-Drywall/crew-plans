@@ -5302,7 +5302,7 @@ function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Arr
   h+='<div class="bpsec"><h3>GCs invited <span class="muted">'+g.length+'</span></h3><button class="btn sm" data-addgc>+ Add GC</button></div>';
   h+=g.length?'<div class="bgcs">'+g.map((x,i)=>'<div class="bgc"><div class="grow"><div><b>'+esc(x.name||'GC')+'</b>'+(x.result?' <span class="bgres">'+esc(x.result)+'</span>':'')+'</div><div class="muted small">'+[x.contact,x.email?'<a href="mailto:'+esc(x.email)+'">'+esc(x.email)+'</a>':'',x.phone?'<a href="tel:'+esc(String(x.phone).replace(/[^\d+]/g,''))+'">'+esc(x.phone)+'</a>':'',x.invited_at?'Invited '+shortDay(x.invited_at):''].filter(Boolean).map(v=>v.startsWith('<a')?v:esc(v)).join(' · ')+'</div>'+(x.note?'<div class="small">'+esc(x.note)+'</div>':'')+'</div><button class="ico" data-egc="'+i+'" aria-label="Edit '+esc(x.name||'GC')+'">✎</button><button class="ico" data-rgc="'+i+'" aria-label="Remove '+esc(x.name||'GC')+'">✕</button></div>').join('')+'</div>':'<div class="muted small bnone">No GCs yet. Add each GC that invited you; their emails are where the proposal goes.</div>';
   h+=emails.length?'<div class="muted small" style="margin-top:6px">Proposal goes to: '+esc(emails.join(', '))+'</div>':'';
-  h+='<div class="bpsec"><h3>Follow-ups & notes</h3><div class="row" style="gap:8px"><button class="btn sm primary" data-fu>Log follow-up</button><button class="btn sm" data-note>Add note</button></div></div>';
+  h+='<div class="bpsec"><h3>Follow-ups & notes</h3><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-fumail title="Opens a follow-up email in your own email, addressed to the GC (several GCs are blind copied), and logs it here">✉ Email follow-up</button><button class="btn sm primary" data-fu>Log follow-up</button><button class="btn sm" data-note>Add note</button></div></div>';
   h+=notes.length?'<ol class="blog">'+notes.map(n=>'<li><span class="bld">'+(n.at?shortDay(n.at):'–')+'</span><div class="grow">'+esc(n.text)+(n.by?'<div class="muted small">'+esc(n.by)+'</div>':'')+'</div><button class="ico" data-dn="'+n.i+'" aria-label="Delete note">✕</button></li>').join('')+'</ol>':'<div class="muted small bnone">Nothing logged yet. After the bid goes in, tap Log follow-up each time you ask a GC for results.</div>';
   if(j.stage==='bid'&&S.isAdmin)h+='<div class="bpsec bpdel"><span class="muted small">Duplicate, never bid this, or added by mistake? It can be restored later.</span><button class="btn sm danger" data-delbid>Delete bid</button></div>';
   return h}
@@ -5335,6 +5335,14 @@ function bidPanelBind(m,j,paint){const b=$('.bp',m);
   $('[data-fu]',b).onclick=async()=>{const g=bidGcs(j);let who=g.length===1?g[0].name:'';
     if(g.length>1){const v=await formBox('Log follow-up',[{k:'who',label:'Who did you ask for results?',type:'select',value:'',options:[['','All GCs on this bid']].concat(g.map(x=>[x.name,x.name]))},{k:'said',label:'What they said (optional)',ph:'e.g. still reviewing, award next week'}],'Log it');if(!v)return;who=v.who;if(v.said){await bidNote(j,(who?'Asked '+who:'Asked all GCs')+' for results: '+v.said);paint();return}}
     await bidNote(j,who?'Asked '+who+' for results':g.length>1?'Asked all GCs for results':'Asked for results');paint()};
+  $('[data-fumail]',b).onclick=async()=>{const g=bidGcs(j).filter(x=>/@/.test(String(x.email||'')));
+    if(!g.length){toast("No GC email on this bid yet. Add the GC estimator's email (+ Add GC, or ✎ on a GC), then try again.");return}
+    let pick=g;
+    if(g.length>1){const v=await formBox('Email follow-up',[{k:'who',label:'Send to',type:'select',value:'',options:[['','All '+g.length+' GCs (blind copied)']].concat(g.map((x,i)=>[String(i),(x.name||'GC')+(x.contact?' – '+x.contact:'')]))}],'Open email');if(!v)return;if(v.who!=='')pick=[g[+v.who]]}
+    const mm=bidFuMail(j,pick,meOffice()),pn=j.bid_notes;
+    location.href=mm.href;
+    const n=(Array.isArray(pn)?pn:[]).concat([{at:today(),by:meOffice(),text:mm.log}]);
+    if(await bidSave(j,{bid_notes:n})){paint();notesUndoToast(j,pn,'Logged: '+mm.log+". Didn't send it? Tap Undo.",paint)}};
   $('[data-note]',b).onclick=async()=>{const v=await formBox('Add note',[{k:'t',label:'Note',type:'textarea',req:true,ph:'e.g. Bid date moved to 12/12; GC says low number was $220,000'}],'Add note');if(v&&v.t&&await bidNote(j,v.t))paint()};
   $$('[data-dn]',b).forEach(x=>x.onclick=async()=>{const n=(j.bid_notes||[]).slice();n.splice(+x.dataset.dn,1);if(await bidSave(j,{bid_notes:n},'Note deleted.',paint))paint()})}
 /* In for review / Mark reviewed / Cancel review: append a review entry to bid_notes (who + when). Office only. */
@@ -5343,6 +5351,20 @@ async function bidReviewSet(j,state){if(!S.isAdmin||!BID_REV_TXT[state])return f
   const n=(Array.isArray(j.bid_notes)?j.bid_notes:[]).concat([bidReviewNote(state,meOffice(),today(),new Date().toISOString())]);
   if(!await bidSave(j,{bid_notes:n},state==='in'?'In for review: '+(j.name||'bid')+'.':state==='done'?'Marked reviewed.':'Review canceled.'))return false;
   return true}
+/* Email follow-up on a bid: a mailto: link that opens the estimator's own email with Alpha's follow-up wording (same as the bid-follow-up skill).
+   One GC = To: that GC; several = all blind copied (BCC), "Hello,". Returns the link and the line logged on the bid. */
+function bidFuMail(j,list,me){
+  const em=[...new Set((list||[]).flatMap(g=>String(g.email||'').split(/[\s,;]+/)).map(x=>x.trim()).filter(x=>/@/.test(x)))];
+  const one=(list||[]).length===1,g0=one?list[0]:null,first=one?String(g0.contact||'').trim().split(/\s+/)[0]:'';
+  const dt=/^\d{4}-\d{2}-\d{2}/.test(String(j.bid_date||''))?(+j.bid_date.slice(5,7))+'/'+(+j.bid_date.slice(8,10)):'';
+  const subj='Follow Up - Alpha Drywall '+String(j.name||'').trim()+' Proposal';
+  const body=(first?'Hi '+first+',':'Hello,')+'\n\nI wanted to follow up on the Alpha Drywall proposal for '+String(j.name||'').trim()+(dt?' that we submitted on '+dt:'')+'. Do you have an update on where things stand or when you expect to award? If you have any questions on our scope or pricing, just let me know.\n\nThanks!\n'+(me||'')+'\nAlpha Drywall, LLC\nwww.alpha-drywall.com';
+  const enc=x=>encodeURIComponent(x).replace(/%40/g,'@');
+  const q='subject='+enc(subj)+'&body='+enc(body);
+  const href=one?'mailto:'+enc(em.join(','))+'?'+q:'mailto:?bcc='+enc(em.join(','))+'&'+q;
+  const log=one?'Emailed '+(g0.name||'GC')+(g0.contact?' ('+g0.contact+')':'')+' for results':'Emailed '+list.length+' GCs (blind copied) for results';
+  return {href,log,to:em,subj,body};
+}
 async function bidNote(j,text){const n=(Array.isArray(j.bid_notes)?j.bid_notes:[]).concat([{at:today(),by:meOffice(),text:String(text).slice(0,500)}]);return bidSave(j,{bid_notes:n},'Logged: '+text)}
 async function bidEdit(j){const others=(S.bids||[]).concat(S.jobs||[]).filter(x=>x.id!==j.id&&pipeIn(x)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const v=await formBox('Edit bid',[{k:'name',label:'Bid / project name',value:j.name,req:true},{k:'bid_date',label:'Bid date',type:'date',value:j.bid_date||''},{k:'bid_folder',label:'Folder in BID TRANSFER (or a full Shared Documents path)',value:j.bid_folder||''},{k:'pm',label:'Estimator',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No estimator']])},{k:'revision_of',label:'Re-bid of (the earlier bid stops counting in the Summary totals)',type:'select',value:j.revision_of||'',options:[['','Not a re-bid']].concat(others.map(x=>[x.id,x.name+(x.bid_date?' ('+shortDay(x.bid_date)+', '+x.bid_date.slice(0,4)+')':'')]))}],'Save');
