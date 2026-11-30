@@ -79,9 +79,11 @@ jobs:
         run: node .github/scripts/tkdefaults-test.js
       - name: Test drawing an arc segment (Arc to next point, saved arc entry, collinear fallback, undo, arc length, Extend line)
         run: node .github/scripts/arc-draw-test.js
-      - name: Test material orders from the takeoff (lib/matorder.js studs by length, track, board, fasteners, alternates and thermal insulation off the PO, vendor names, CHECK flags, 35-line PO tabs, Dalling and First Watch match rates)
+      - name: Test material orders from the takeoff (lib/matorder.js studs by length, track, board, fasteners, alternates and thermal insulation off the PO, vendor names, CHECK flags, 35-line PO tabs, Dalling and First Watch match rates, IFA Elko long-word codes and board-only wood walls)
         run: node .github/scripts/matorder-test.js
-      - name: Test the Claude connector (mcp edge function, office users only; OAuth discovery, 401 / 403 refusals, every tool, write tools only with confirm and never delete, consent page)
+      - name: Test the PO export (Alpha's real PO template filled from lib/matorder.js, every cell where the module says, formulas and unused tabs kept, valid workbook)
+        run: node .github/scripts/po-xlsx-test.js
+      - name: Test the Claude connector (mcp edge function, office users only; OAuth discovery, 401 / 403 refusals, every tool, write tools only with confirm and never delete, material order drafts, bundled lib/matorder.js in sync, consent page)
         run: node .github/scripts/mcp-test.js
       - name: Test Expenses (amounts, month totals, QuickBooks CSV, 7-day edit window, office-only view, practice read-only, needs-setup message, Turn in for a crew member, optional cost code)
         run: node .github/scripts/expenses-test.js

@@ -12,7 +12,7 @@ const isoNow = () => new Date().toISOString();
 const uuid = () => crypto.randomUUID();
 
 export function registerWrites(tool, H) {
-  const { A, rows, findJob, officeList, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, JOB_ARG, ANY_ARG } = H;
+  const { A, MatOrder, moMissing, moLineOut, rows, findJob, officeList, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, JOB_ARG, ANY_ARG } = H;
   const W = { write: true }, WD = { write: true, destructive: true };
   const by = ctx => (ctx.office && ctx.office.name ? ctx.office.name : 'Office') + ' (Claude)';
   const preview = (plan, extra) => Object.assign({ preview: true, confirmed: false, nothing_changed: true, would: plan.summary }, plan.show || {}, extra || {}, { next: 'Show this to the user. If they OK it, call again with the same arguments and confirm=true.' });
@@ -275,5 +275,119 @@ export function registerWrites(tool, H) {
       const r = await ctx.db.from('expenses').insert(row).select('id').single();
       if (r.error) throw new Error(/expenses/.test(r.error.message) && /exist|schema cache/.test(r.error.message) ? 'Expenses is not set up in the database yet (run docs/expenses.sql). Nothing saved.' : r.error.message);
       return done(plan, { expense_id: r.data.id });
+    }, W);
+  /* ---------- draft_material_order (public.material_orders, docs/material-orders.sql): DRAFT rows only ---------- */
+  // The order is built by lib/matorder.js (bundled as matorder_lib.js): moBuild -> moSplit (Ken's PO tabs, 35 lines each) -> one draft row per tab.
+  const MO_NUM = { sp: [8, 48], chSp: [8, 48], studWaste: [0, 50], trackWaste: [0, 50], boardWaste: [0, 50], trackLen: [8, 30], deflLen: [8, 30], hatLen: [8, 30], joistLen: [8, 60],
+    crcLen: [8, 30], rcLen: [8, 30], beadLen: [8, 12], tapeLfPerSf: [0.1, 2], mudSfPerCtn: [50, 2000], apSfPerBkt: [200, 5000], openLf: [0, 40], studsPerOpening: [0, 20], colPerim: [1, 100] };
+  const MO_SCOPE = ['insul', 'batts', 'act', 'wood', 'alt'];
+  function moSettings(v) { // the stored material_orders.settings = moBuild opts, checked key by key
+    if (v == null) return {};
+    if (typeof v !== 'object' || Array.isArray(v)) throw new Error('settings must be an object of order rules.');
+    const o = {};
+    for (const k of Object.keys(v)) {
+      const x = v[k];
+      if (MO_NUM[k]) { if (!(typeof x === 'number' && x >= MO_NUM[k][0] && x <= MO_NUM[k][1])) throw new Error('settings.' + k + ' must be a number from ' + MO_NUM[k][0] + ' to ' + MO_NUM[k][1] + '.'); o[k] = x; }
+      else if (k === 'boardStock') { if (!/^4x(8|9|10|12|14)$/.test(String(x))) throw new Error('settings.boardStock must be 4x8, 4x9, 4x10, 4x12 or 4x14.'); o[k] = String(x); }
+      else if (k === 'mil' || k === 'flange') { if (!/^\d{2,3}$/.test(String(x))) throw new Error('settings.' + k + ' must be like ' + (k === 'mil' ? '33' : '162') + '.'); o[k] = String(x); }
+      else if (k === 'boardConsolidate') { if (typeof x !== 'boolean') throw new Error('settings.boardConsolidate is true (default: a small minority board length is ordered at the main length) or false.'); o[k] = x; }
+      else if (k === 'boardFoldPct' || k === 'boardFoldMin') { if (!(typeof x === 'number' && x >= 0 && x <= 500)) throw new Error('settings.' + k + ' must be a number from 0 to 500.'); o[k] = x; }
+      else if (k === 'foldOverride') { if (!x || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).length > 200) throw new Error('settings.foldOverride must be {"FOLD:<board>@<len>": false}.'); o[k] = {};
+        for (const q of Object.keys(x)) { if (!/^FOLD:.{1,80}$/.test(q) || typeof x[q] !== 'boolean') throw new Error('settings.foldOverride takes "FOLD:<board>@<len>": false (keep that length apart).'); o[k][q] = x[q]; } }
+      else if (k === 'hang') { if (typeof x !== 'boolean') throw new Error('settings.hang is true (Ken\'s hanging rules for gyp walls, default) or false.'); o[k] = x; }
+      else if (k === 'laydownLen') { if (![8, 10, 12, 14].includes(x)) throw new Error('settings.laydownLen is 8, 10, 12 or 14.'); o[k] = x; }
+      else if (k === 'hangOverride') { if (!x || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).length > 500) throw new Error('settings.hangOverride must be {"HANG:<row id>": "standup" | "laydown"}.'); o[k] = {};
+        for (const q of Object.keys(x)) { if (!/^HANG:.{1,80}$/.test(q) || !['standup', 'laydown'].includes(x[q])) throw new Error('settings.hangOverride takes "HANG:<row id>": "standup" | "laydown".'); o[k][q] = x[q]; } }
+      else if (k === 'scope') { if (!x || typeof x !== 'object' || Array.isArray(x)) throw new Error('settings.scope must be {insul, batts, act, wood, alt} true / false.'); o.scope = {};
+        for (const q of Object.keys(x)) { if (!MO_SCOPE.includes(q) || typeof x[q] !== 'boolean') throw new Error('settings.scope takes ' + MO_SCOPE.join(', ') + ' as true / false.'); o.scope[q] = x[q]; } }
+      else if (k === 'codeMap' || k === 'lenOverride' || k === 'prices') {
+        if (!x || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).length > 300) throw new Error('settings.' + k + ' must be an object (300 keys at most).'); o[k] = {};
+        for (const q of Object.keys(x)) { const y = x[q]; if (String(q).length > 80) throw new Error('settings.' + k + ' key too long: ' + q);
+          if (k === 'codeMap') { if (typeof y !== 'string' || !y.trim() || y.length > 80) throw new Error('settings.codeMap values are vendor item names.'); o[k][q] = y.trim(); }
+          else if (k === 'lenOverride') { if (!(typeof y === 'number' && y > 0 && y <= 60)) throw new Error('settings.lenOverride values are stick lengths in feet.'); o[k][q] = y; }
+          else { const pr = y && typeof y === 'object' ? y.price : y; if (!(typeof pr === 'number' && pr >= 0 && pr < 100000)) throw new Error('settings.prices values are quote prices (number or {price, per}).');
+            o[k][q] = y && typeof y === 'object' ? clean({ price: pr, per: ['LF', 'SF', 'EA', 'PC'].includes(y.per) ? y.per : undefined }) : pr; } } }
+      else throw new Error('Unknown setting "' + k + '". Settings: ' + Object.keys(MO_NUM).concat(['boardStock', 'mil', 'flange', 'scope', 'codeMap', 'lenOverride', 'prices', 'hang', 'laydownLen', 'hangOverride', 'boardConsolidate', 'boardFoldPct', 'boardFoldMin', 'foldOverride']).join(', '));
+    }
+    return o;
+  }
+  async function moTakeoff(ctx, j, from) { // the job's own takeoff; else the bid linked to the job (same as the app); or the one named
+    const load = async x => { const [tk, sh] = await Promise.all([takeoffData(ctx, x.id), currentSheets(ctx, x.id)]); return { src: x, updated: tk.updated, rows: A.tkRows(tk.data, sh) }; };
+    if (from) return load(await findJob(ctx, from, 'any'));
+    const own = await load(j);
+    if (own.rows.length) return own;
+    const bids = (await allJobs(ctx)).filter(b => b.stage === 'bid' && !A.bidDeleted(b) && (A.bidLink(b.bid_notes) || {}).job === j.id);
+    for (const b of bids) { const t = await load(b); if (t.rows.length) return t; }
+    return own;
+  }
+  const moUsedNos = (list, no) => { const out = new Set(); for (const p of list) { const k = String(p || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^po/, ''); const m = new RegExp('^(?:' + no + ')?(\\d{3})$').exec(k); if (m) out.add(+m[1]); } return out; };
+  tool('draft_material_order', 'Draft a material order',
+    'Build a material order (purchase order) for a numbered job from its takeoff with the app\'s order rules (studs by Ken\'s stick rule, track, board, fasteners, finishing; alternates and thermal insulation stay off the PO until the settings say they are in the contract), split into Ken\'s PO tabs ' +
+    '(studs / track and accessories / board and finishing / insulation, 35 lines each, numbered from the job\'s next free PO #). confirm=false (default) previews every tab and line with its CHECK flags. ' +
+    'confirm=true saves each tab as a DRAFT row in material orders, marked as started by you through Claude. It never sends, emails, marks sent, changes or deletes an order. A vendor email address, when known, is only given back as text for you to use.',
+    { job: JOB_ARG, takeoff_from: { type: 'string', description: 'Use this job\'s or bid\'s takeoff instead (optional; default: the job\'s own takeoff, else the bid linked to the job).' },
+      vendor: textArg('Vendor name as on the PO template Vendors list, e.g. LKL, FBM, L&W Supply (optional).', 60), vendor_contact: textArg('Vendor contact (optional; default from the vendors list).', 120),
+      date_wanted: textArg('Date wanted on site, YYYY-MM-DD (optional).'), date_ordered: textArg('Date of order, YYYY-MM-DD (default today).'),
+      time_needed: textArg('Exact time needed, e.g. 7AM (optional).', 20), ship_via: { type: 'string', enum: ['Jobsite', 'Will call', 'Shop'], description: 'Ship via (default Jobsite).' },
+      site_contact: textArg('Alpha contact on site (optional).', 60), site_phone: textArg('On-site phone number (optional).', 30), requested_by: textArg('Requested by (default: you).', 60), ordered_by: textArg('Ordered by (default: you).', 60),
+      note: textArg('Note for the PO (B50), e.g. delivery instructions (optional).', 1000),
+      settings: { type: 'object', description: 'Order rules (optional), the same as the app\'s order builder: sp, chSp, studWaste, trackWaste, boardWaste, boardStock (4x8 / 4x10 / 4x12...), trackLen, deflLen, hatLen, joistLen, mil, flange, ' +
+        'scope {insul, batts, act, wood, alt: true when in the contract}, codeMap {part: vendor item name}, lenOverride {line lenKey: stick ft}, prices {vendor item: price}, ' +
+        'hangOverride {"HANG:<takeoff row id>": "standup" | "laydown"} to set how a gyp wall is hung (else Ken\'s rule: stand-up when a 9\'/10\'/12\' sheet reaches, laid down over 12\' and 8\' and under), hang false = flat SF / stock math, ' +
+        'foldOverride {"FOLD:<board>@<len>": false} keeps a small board length on its own line (by default it is ordered at the main length, boardConsolidate).' },
+      only: { type: 'array', items: { type: 'string', enum: ['studs', 'track', 'board', 'insul'] }, description: 'Only these PO tabs (optional; default all).' },
+      start_po: { type: 'integer', minimum: 1, maximum: 999, description: 'First PO # to use (optional; default the job\'s next free number).' }, confirm: CONFIRM }, ['job'],
+    async (a, ctx) => {
+      const j = await findJob(ctx, a.job, 'job'), no = A.tcJobNo(j.name);
+      if (!no) throw new Error(j.name + ' has no job number, so its POs (e.g. 331-001) cannot be numbered. Nothing built.');
+      const settings = moSettings(a.settings);
+      if (a.only) for (const c of a.only) if (!['studs', 'track', 'board', 'insul'].includes(c)) throw new Error('only takes studs, track, board, insul.');
+      const dOrd = day(a.date_ordered, 'date_ordered') || ctx.today, dWant = day(a.date_wanted, 'date_wanted');
+      const tk = await moTakeoff(ctx, j, a.takeoff_from);
+      if (!tk.rows.length) throw new Error('No takeoff rows on ' + tk.src.name + (a.takeoff_from ? '' : ' or a bid linked to it') + '. Nothing built.');
+      const lines = MatOrder.moBuild(tk.rows, settings);
+      // PO numbers already used on this job: orders saved before, and POs loaded from PDF / paste on the Materials tab
+      let existing = [], setUp = true;
+      try { existing = await rows(ctx.db.from('material_orders').select('po_no,status').eq('job_id', j.id)); } catch (e) { if (moMissing(e)) setUp = false; else throw e; }
+      let mats = [];
+      try { const b = (await rows(ctx.db.from('job_budget').select('labor').eq('job_id', j.id).limit(1)))[0]; const m = b && b.labor && b.labor.materials; mats = (m && Array.isArray(m.lines) ? m.lines.map(l => l && l.po) : []).concat(m && Array.isArray(m.pos) ? m.pos.map(x => x && (x.po || x.name)) : []); } catch (e) { mats = []; }
+      const used = moUsedNos(existing.map(x => x.po_no).concat(mats), no);
+      const start = a.start_po ? Math.floor(+a.start_po) : (used.size ? Math.max(...used) + 1 : 1);
+      let tabs = MatOrder.moSplit(lines, { start, max: 35 });
+      if (a.only && a.only.length) { const keep = tabs.filter(t => a.only.includes(t.cat)); let k = start; tabs = keep.map(t => Object.assign({}, t, { no: String(k++).padStart(3, '0') })); }
+      if (!tabs.length) throw new Error('Nothing goes on a PO: every line is off (alternates / thermal insulation not in the contract) or the tabs asked for are empty. Nothing built.');
+      const clash = tabs.map(t => +t.no).filter(x => used.has(x));
+      // vendor: office_settings 'vendors' (the PO template's Vendors tab) when it is there, else what was typed
+      let vend = null;
+      if (a.vendor) { try { const v = (await rows(ctx.db.from('office_settings').select('value').eq('key', 'vendors').limit(1)))[0]; const L = v && Array.isArray(v.value) ? v.value : [];
+        const k = String(a.vendor).trim().toLowerCase(); vend = L.find(x => x && String(x.name || '').trim().toLowerCase() === k) || L.find(x => x && String(x.name || '').toLowerCase().startsWith(k)) || null; } catch (e) { vend = null; } }
+      const who = String(ctx.office.name || '').slice(0, 60), label = by(ctx);
+      const hdr = { job_no: no, job_name: A.tcJobShort(j.name) || j.name, addr1: j.addr || '', addr2: '', pm: '', pm_title: '', requested_by: a.requested_by || who, ordered_by: a.ordered_by || who,
+        site_contact: a.site_contact || '', site_phone: a.site_phone || '', vendor: { name: vend ? vend.name : (a.vendor || ''), addr1: vend ? vend.addr1 || '' : '', city: vend ? vend.city || '' : '', phone: vend ? vend.phone || '' : '' },
+        vendor_contact: a.vendor_contact || (vend && vend.contact) || '', date_ordered: dOrd, date_wanted: dWant || '', note: a.note || '' };
+      const cells = MatOrder.moToPoTabs(tabs, hdr);
+      const source = { by: label, takeoff_job: tk.src.id, takeoff_name: tk.src.name, takeoff_updated: tk.updated || null, built_on: ctx.today, mo_version: MatOrder.MO_VERSION,
+        rows: tk.rows.map(r => clean({ id: r.id, code: r.code, qty: r.qty, unit: r.unit })) };
+      const R = tabs.map(t => ({ job_id: j.id, po_no: no + '-' + t.no, status: 'draft', vendor: String(hdr.vendor.name).slice(0, 60), vendor_contact: String(hdr.vendor_contact).slice(0, 120),
+        ship_to: [j.addr].filter(Boolean).join(', ').slice(0, 240), ship_via: a.ship_via || 'Jobsite', date_ordered: dOrd, date_wanted: dWant, time_needed: String(a.time_needed || '').slice(0, 20),
+        site_contact: String(hdr.site_contact).slice(0, 60), site_phone: String(hdr.site_phone).slice(0, 30), requested_by: String(hdr.requested_by).slice(0, 60), ordered_by: String(hdr.ordered_by).slice(0, 60),
+        note: String(a.note || '').slice(0, 1000), lines: t.lines, settings, source }));
+      const off = lines.filter(l => l.off), checks = lines.filter(l => !l.off && l.flags.some(f => /^CHECK:/.test(f))).length;
+      const email = vend && vend.email ? String(vend.email) : '';
+      const plan = { summary: 'Save ' + R.length + ' DRAFT material order' + (R.length > 1 ? 's' : '') + ' on ' + j.name + ' (' + R.map(r => r.po_no).join(', ') + ')' + (hdr.vendor.name ? ' for ' + hdr.vendor.name : '') +
+          ', built from the takeoff of ' + tk.src.name + ', started by ' + label + '. Nothing is sent.',
+        show: { takeoff_of: jobRef(tk.src), takeoff_saved: tk.updated || undefined,
+          tabs: tabs.map((t, i) => clean({ po: R[i].po_no, title: t.title, lines: t.lines.map(moLineOut), flags: t.flags.length ? t.flags : undefined })),
+          kept_off_the_po: off.length ? off.map(l => clean({ desc: l.desc, qty: l.qty, unit: l.unit, why: l.scope === 'insul' ? 'thermal insulation not in the contract (settings.scope.insul)' : 'add alternate not accepted (settings.scope.' + l.scope + ')' })) : undefined,
+          check_lines: checks, not_in_any_takeoff: MatOrder.MO_MISSING, po_template_cells: { start_here: cells.startHere, vendor_cells: cells.tabs[0] && cells.tabs[0].cells },
+          vendor_email: email ? email + ' (text only: the connector never emails; draft the email yourself)' : undefined,
+          vendor_not_on_list: a.vendor && !vend ? 'No vendors list in the app yet, or "' + a.vendor + '" is not on it: the PO has the name only (no address, phone or contact).' : undefined } };
+      if (!setUp) { if (!a.confirm) return preview(plan, { warning: 'Material orders are not set up in the database yet (docs/material-orders.sql). The preview works; saving does not.' }); throw new Error('Material orders are not set up in the database yet (docs/material-orders.sql has not been run). Nothing saved.'); }
+      if (!a.confirm) return preview(plan, clash.length ? { warning: 'PO # ' + clash.map(x => no + '-' + String(x).padStart(3, '0')).join(', ') + ' already used on this job. Use start_po to pick free numbers.' } : {});
+      if (clash.length) throw new Error('PO # ' + clash.map(x => no + '-' + String(x).padStart(3, '0')).join(', ') + ' already used on ' + j.name + '. Nothing saved.');
+      const r = await ctx.db.from('material_orders').insert(R).select('id,po_no,status');
+      if (r.error) throw new Error(moMissing(r.error) ? 'Material orders are not set up in the database yet (docs/material-orders.sql has not been run). Nothing saved.' : r.error.message);
+      return done(plan, { orders: (r.data || []).map(o => ({ id: o.id, po: o.po_no, status: o.status })), vendor_email: plan.show.vendor_email,
+        next: 'Open the job\'s Materials tab in the app to review, export the PO and mark it sent. The connector never sends it.' });
     }, W);
 }
