@@ -42,11 +42,11 @@ const DB = {
   pins: [{ id: 'p1', job_id: J330, sheet_id: 's9', layer: 'plans', x: 0.8, y: 0.2, kind: 'question', text: 'Head of wall detail at corridor? Deflection track not shown.', photos: ['a.jpg'], status: 'open', user_id: 'u-fm', created_at: '2026-11-26T15:00:00Z' }],
   logs: [{ id: 'l1', job_id: J330, date: '2026-11-25', name: 'Fred Foreman', work: 'Framed level 2 corridor', weather: 'Clear', hours: 16, hours_by_code: { 112: 16 }, signature: 'data:image/png;base64,AAAA' },
     { id: 'l2', job_id: J330, date: '2026-10-01', name: 'Fred Foreman', work: 'Old report' }],
-  material_orders: [{ id: 'mo1', job_id: J331, po_no: '331-001', status: 'sent', vendor: 'LKL', vendor_contact: 'Jared', date_ordered: '2026-11-20', date_wanted: '2026-12-01', ship_via: 'Jobsite', note: 'Top off truck with metal',
+  material_orders: [{ id: 'mo1', job_id: J331, po_no: '331-001', status: 'sent', vendor: 'LKL', vendor_contact: 'Sales desk', date_ordered: '2026-11-20', date_wanted: '2026-12-01', ship_via: 'Jobsite', note: 'Top off truck with metal',
     lines: [{ id: 'STUD|362S162-43|12|1||', qty: 68, unit: 'PCS', desc: '362S162-43 STUD', len: 12, cut: 1, cost_code: 111, price: 1.675, price_per: 'LF', loc: 'P1', flags: [] },
       { id: 'SCREWS|x', qty: 1, unit: 'BX', desc: '#7x7/16" PAN FRAMING DRILL PT (10M)', len: null, cut: 1, cost_code: 111, price: null, price_per: null, loc: '', flags: ['CHECK: framing screws: 4 per stud'] }],
     source: { by: 'Josh (Claude)', takeoff_job: B1, takeoff_name: 'TownePlace Suites Idaho Falls', mo_version: 1 }, sent_at: '2026-11-20T18:00:00Z', updated_at: '2026-11-20T18:00:00Z' }],
-  office_settings: [{ key: 'vendors', value: [{ name: 'LKL', addr1: '134 North 1600 West', city: 'Orem, UT 84057', phone: '801-555-0100', contact: 'Jared', email: 'orders@lkl.example' }] }],
+  office_settings: [{ key: 'vendors', value: [{ name: 'LKL', addr1: '1 Sample Rd', city: 'Sample City, UT 00000', phone: '801-555-0100', contact: 'Sales desk', email: 'orders@lkl.example' }] }],
   job_budget: [{ job_id: J331, labor: { materials: { lines: [{ id: 'm1', po: '331-002', sup: 'FBM', item: 'R-13', qty: 10 }] } } }],
   timecards: [{ id: 'tc1', owner: 'u-fm', foreman: 'Fred Foreman', period_start: '2026-11-25', status: 'submitted', workers: [
     { name: 'Fred Foreman', rate: 40, days: { 0: [{ job: '330 - U OF U OR5', code: '112', hrs: 8 }], 1: [{ job: '331 - NORDIC VALLEY', code: '122', hrs: 6 }, { job: '330', code: '112', hrs: 2 }] } },
@@ -293,7 +293,7 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
   await t('get_material_orders: office read of the orders (PO #, status, vendor, dates, who started it), lines with prices on request, filters; not set up yet = a plain note', async () => {
     const { out } = await call('get_material_orders', { job: '331' });
     assert.strictEqual(out.count, 1); assert.strictEqual(out.job.number, '331');
-    assert.deepStrictEqual(out.orders[0], { id: 'mo1', po: '331-001', job: '331 - NORDIC VALLEY WWTP', status: 'sent', vendor: 'LKL', vendor_contact: 'Jared', date_ordered: '2026-11-20', date_wanted: '2026-12-01', ship_via: 'Jobsite',
+    assert.deepStrictEqual(out.orders[0], { id: 'mo1', po: '331-001', job: '331 - NORDIC VALLEY WWTP', status: 'sent', vendor: 'LKL', vendor_contact: 'Sales desk', date_ordered: '2026-11-20', date_wanted: '2026-12-01', ship_via: 'Jobsite',
       note: 'Top off truck with metal', started_by: 'Josh (Claude)', built_from: { takeoff_of: 'TownePlace Suites Idaho Falls', rules_version: 1 }, line_count: 2, check_lines: 1, sent_at: '2026-11-20T18:00:00Z', updated: '2026-11-20' });
     const p = (await call('get_material_orders', { po: '331-001' })).out;
     assert.deepStrictEqual(p.orders[0].lines[0], { qty: 68, unit: 'PCS', desc: '362S162-43 STUD', len: 12, cost_code: 111, price: 1.675, price_per: 'LF', location: 'P1' });
@@ -416,7 +416,7 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     assert.deepStrictEqual(p.tabs.flatMap(x => x.lines.map(l => l.desc + '|' + l.qty)), MatOrder.moSplit(lines).flatMap(x => x.lines.map(l => l.desc + '|' + l.qty)), 'same lines as the module gives');
     assert(p.tabs[0].lines.some(l => /^362S162-20 STUD$/.test(l.desc) && l.len === 10));
     assert.match(p.vendor_email, /^orders@lkl\.example \(text only: the connector never emails/);
-    assert.deepStrictEqual(p.po_template_cells.vendor_cells, { B5: 'LKL', B6: '134 North 1600 West', B7: 'Orem, UT 84057', B8: '801-555-0100', C11: 'Jared', A13: '2026-11-29', C13: '2026-12-10', B50: 'Call before delivery' });
+    assert.deepStrictEqual(p.po_template_cells.vendor_cells, { B5: 'LKL', B6: '1 Sample Rd', B7: 'Sample City, UT 00000', B8: '801-555-0100', C11: 'Sales desk', A13: '2026-11-29', C13: '2026-12-10', B50: 'Call before delivery' });
     assert.strictEqual(p.po_template_cells.start_here.D5, '331');
     assert(Array.isArray(p.not_in_any_takeoff) && p.not_in_any_takeoff.length > 3, 'what a takeoff never gives is listed');
     for (const bad of [{ settings: { sp: 99 } }, { settings: { colour: 'red' } }, { settings: { scope: { insul: 'yes' } } }, { settings: { boardStock: '5x12' } }, { date_wanted: '12/10/2026' }, { only: ['studs', 'nails'] }, { settings: { hangOverride: { 'HANG:i1': 'sideways' } } }, { settings: { hang: 'no' } }]) {
@@ -434,7 +434,7 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     assert.strictEqual(w.table, 'material_orders'); assert.strictEqual(w.op, 'insert');
     assert.deepStrictEqual(w.rows.map(r => r.po_no), p.tabs.map(x => x.po)); assert.deepStrictEqual(w.rows.map(r => r.po_no), ['331-003', '331-004']);
     for (const [i, r] of w.rows.entries()) {
-      assert.strictEqual(r.status, 'draft'); assert.strictEqual(r.job_id, J331); assert.strictEqual(r.vendor, 'LKL'); assert.strictEqual(r.vendor_contact, 'Jared');
+      assert.strictEqual(r.status, 'draft'); assert.strictEqual(r.job_id, J331); assert.strictEqual(r.vendor, 'LKL'); assert.strictEqual(r.vendor_contact, 'Sales desk');
       assert.strictEqual(r.date_ordered, '2026-11-29'); assert.strictEqual(r.date_wanted, '2026-12-10'); assert.strictEqual(r.ship_via, 'Jobsite'); assert.strictEqual(r.ordered_by, 'Ken');
       assert.strictEqual(r.source.by, 'Ken (Claude)'); assert.strictEqual(r.source.takeoff_job, B1); assert.strictEqual(r.source.mo_version, 1);
       assert.deepStrictEqual(r.settings, { trackLen: 10, scope: { insul: true } });
