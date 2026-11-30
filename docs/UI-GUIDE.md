@@ -9,8 +9,8 @@ How the top of every office screen is built, so new screens look and sit the sam
 | Zone | What it is | Where |
 |---|---|---|
 | 1. Top bar | Dark bar: logo, ESTIMATING / OPERATIONS, the section tabs (and Continue takeoff), ☰ at the right. One per app, never per page. | `.hhead` (built by `homeMount()` / `homeBarHtml()`) |
-| 2. Page row | White row right under the top bar: page title and the page's own switches on the left, page actions on the right, Form \| App right-most. | `.pgrow` (built by `pageRow()`) |
-| 3. Tabs | Only on item pages (a job or a bid): Plans, Progress, Daily Report, Takeoff, Materials, Money. | `.jhead .tabs` (job page header, not changed by the page row) |
+| 2. Page row | White row right under the top bar: page title and the page's own switches on the left, page actions on the right, Form \| App right-most. On item pages ‹ Back comes first, before the title. | `.pgrow` (built by `pageRow()`) |
+| 3. Tabs | Only on item pages (a job or a bid): Plans, Progress, Daily Report, Takeoff, Materials, Money. Right under the page row. | `.jhead .tabs` (job page header, not changed by the page row) |
 
 Zones 1 and 2 use the same frame: `--w-hdr` wide, centered, `--pr-in` in from each side. The page title starts at the same x as the logo, on every screen, whatever the page column under it is doing (a 760 px receipt form, a full-width lookahead board or a 1240 px job list).
 
@@ -34,7 +34,7 @@ The top bar is 60 px tall on computers. On computers the page row is sticky righ
 
 ## Title
 
-- One title per screen, in the page row, plain words, no emoji: Jobs, Bids, Summary, Takeoff, Dashboard, My time card – Ken, Expenses, Crew lookahead.
+- One title per screen, in the page row, plain words, no emoji: Jobs, Bids, Summary, Takeoff, Dashboard, My time card – Ken, Expenses, Crew lookahead. On a job or bid page the title is the job / bid name (a long name ends in …; the address, PM and BID date follow in small grey text on computers).
 - `--pr-title`, weight 800, one line; a long title ends in … instead of pushing the actions off the row.
 - New words go through `vl('English','Español')` so the Spanish setting works.
 
@@ -49,7 +49,9 @@ Things that change **what this page shows**: My / All, Turn in / My receipts / A
 
 Things that **do something**: + New job / + New bid (the one orange button), Compact, Select, ⤓ Tracker .xlsx, ↻ refresh, 📺 TV mode.
 
-- Order: view options (Compact, Select), then the main action (+ New), then exports / refresh / TV mode.
+- ↻ refresh is on Dashboard, Expenses, Jobs and the Bid list (Jobs and Bids: reloads the jobs and bids, their notes and the Follow up reminders, no page reload).
+
+- Order: view options (Compact, Select), then the main action (+ New), then ↻ refresh, then exports / TV mode.
 - **Form | App is always the right-most item** when the page has one (`pageRow({formApp})` puts it last). Moving it is only a placement change: the choice is still saved per device (`acv.tcView`, `acv.drView`, `acv.billView`) and the form under it is the same.
 - Tools that work on the board itself (lookahead Select several, Copy last week, Same as time card, Show Saturdays) stay on a slim tools card at the top of the page, not in the page row.
 
@@ -73,18 +75,25 @@ Page width (☰ → Display, saved per device): Auto, Narrow, Medium and Wide ch
 ## Back button rule (from the takeoff viewer, PR #146)
 
 - List screens (everything in the top bar's section tabs) have **no back button**: the section tabs are the way around.
-- Item screens (a job, a bid, the takeoff viewer, a plan sheet) put **‹ Back left-most**, and it **says where it goes**: ‹ Job, ‹ Bid, ‹ Takeoff list, ‹ Sheets. Browser Back does the same thing. Home still goes home.
-- The back button for item pages goes in the page row's left slot in a later step; this step only does list screens.
+- Item screens (a job, a bid, the takeoff viewer, a plan sheet) put **‹ Back left-most**, and it **says where it goes**: ‹ Jobs, ‹ Bids, ‹ Dashboard, ‹ Job, ‹ Bid, ‹ Takeoff list, ‹ Sheets. Browser Back does the same thing. Home still goes home.
+- Job and bid pages (office): ‹ Back is the first item in the page row (`pageRow({back})`, id `back`), and it names the list it goes back to: ‹ Jobs, ‹ Bids (or ‹ Summary), ‹ Dashboard. It does what the old ‹ in the dark bar did. The dark bar above it keeps the logo, Home and ⋯ (job menu) and no longer repeats the name.
+- The takeoff viewer and the plan sheet viewer keep their own bars and their own ‹ Back (‹ Job, ‹ Bid, ‹ Takeoff list, ‹ Sheets).
 
 ## Who gets the page row
 
-Office logins on the office home (`homeTabs()`): Jobs, Bids (Bid list), Summary, Takeoff list, Dashboard, Time cards, Expenses (all three tabs), Crew lookahead. Foremen and view-only crew keep their own screens; the page row is never built for them.
+Office logins (`homeTabs()`):
 
-Not yet (step 3): Daily Report and Billing (Form | App on those is inside the job page, under the job's own header and tabs), job pages, plan sheets and the takeoff viewer.
+- List screens: Jobs, Bids (Bid list), Summary, Takeoff list, Dashboard, Time cards, Expenses (all three tabs), Crew lookahead. The row sits right under the top bar (`pageRowMount()`).
+- Item pages: the job page (every tab: Plans, Progress, Daily Report, Takeoff, Materials, Money, with Billing and Labor under Money) and the bid page. The row sits inside the job page's header, between the dark bar and the job tabs, so it stays with the tabs while the page scrolls (it does not stick on its own). Daily Report and Billing build their Form | App switch as before and `jobRowFa()` moves that same switch to the row's right-most slot while the tab is open: same saved choice (`acv.drView`, `acv.billView`), same forms.
+
+Foremen and view-only crew keep their own screens; the page row is never built for them (their job page keeps ‹ and the job name in the dark bar).
+
+Not in the row (they keep their own bars): plan sheets (the plan sheet viewer) and the takeoff viewer.
 
 ## Do / don't
 
 - Do build a new list screen's header with `pageRow({id, title, switches, actions, formApp})` as the first thing in its `main`. `pageRowMount()` lifts it under the top bar.
+- Do give an item page's row a `back` button (first) and, when a tab has Form | App, a `faSlot` for it (last).
 - Do keep ids and handlers when moving a control into the row; tips and tests rely on them.
 - Don't put a page title inside a card, or a second title in the page body.
 - Don't put Form | App anywhere but the right end of the row.
