@@ -132,9 +132,10 @@ Who sees what in the app: view-only crew see Field topics; foremen see Field and
 1. Bids (Estimating): Bid list, Summary and Takeoff tabs. My bids / All bids switches whose bids you see.
 2. + New bid: Create bid just adds it; Create & send to Claude also asks Claude to set it up. Claude stops at Ready for your review and never emails a GC.
 3. In a bid, the ☰ Takeoff menu has + Takeoff item, Upload plans, Send to bid sheet and Markup PDF.
-4. Pick an item, press Take off to start recording (red dot) and again to pause. Check the scale on each sheet.
-5. Plans | Estimate shows every item in one table; Export To Excel saves it.
-6. ⋯ More on a bid: In for review, Didn't bid, Delete (Restore is under Deleted bids). Mark awarded asks for the job name with the job number first.
+4. ‹ at the top left of the takeoff goes back to where you opened it: ‹ Job (the job tab you came from), ‹ Bid, ‹ Bids or ‹ Takeoff list. Home still goes home.
+5. Pick an item, press Take off to start recording (red dot) and again to pause. Check the scale on each sheet.
+6. Plans | Estimate shows every item in one table; Export To Excel saves it.
+7. ⋯ More on a bid: In for review, Didn't bid, Delete (Restore is under Deleted bids). Mark awarded asks for the job name with the job number first.
 
 ### Claude connector {#claude}
 
