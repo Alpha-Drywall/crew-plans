@@ -2,7 +2,7 @@
 
 The same short how-to topics the app shows under ☰ → Help → Help guide (English). Generated from HELP_TOPICS in index.html by .github/scripts/build-help-doc.js; do not edit by hand.
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 Who sees what in the app: view-only crew see Field topics; foremen see Field and Foreman topics; office sees all.
 
@@ -33,6 +33,8 @@ Who sees what in the app: view-only crew see Field topics; foremen see Field and
 5. Receipt photos go in Expenses (see Turn in a receipt).
 
 ### Turn in a receipt {#receipt}
+
+Foremen and office only: view-only crew don't see this topic.
 
 1. On Home tap 🧾 Expenses: turn in a receipt (or ☰ → Turn in a receipt / my receipts).
 2. Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture.

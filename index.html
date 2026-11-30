@@ -1655,7 +1655,7 @@ function failLogHtml(){const a=failLogGet().slice().reverse();if(!a.length)retur
    HELP_TOPICS is the one source: the sheet here and docs/HELP-GUIDE.md (node .github/scripts/build-help-doc.js) both come from it.
    Who sees what (helpAudience): view-only crew = Field topics; foremen (own login, or crew links with edit access) = Field + Foreman; office = all.
    How-to text only: no pay rates or dollar amounts, no passwords, keys, links or admin addresses. Bump HELP_UPDATED when the topics change. ===== */
-const HELP_UPDATED='2026-11-29';
+const HELP_UPDATED='2026-11-30';
 const HELP_AUD={field:['Field','Campo'],foreman:['Foreman','Mayordomo'],office:['Office','Oficina']};
 const HELP_TOPICS=[
   {id:'plans',aud:'field',t:['Find and view plans','Buscar y ver planos'],s:[
@@ -1676,7 +1676,7 @@ const HELP_TOPICS=[
     ['Tap + Photo to take a picture or pick one from your phone. You can add several. Then tap Save.','Toca + Photo para tomar una foto o escoger una del teléfono. Puedes poner varias. Luego toca Save.'],
     ['Tap a pin to see it again. Tap a photo to see it full screen; swipe or use the arrows for the next one.','Toca un pin para verlo otra vez. Toca una foto para verla en pantalla completa; desliza o usa las flechas para la siguiente.'],
     ['Receipt photos go in Expenses (see Turn in a receipt).','Las fotos de recibos van en Gastos (mira Entregar un recibo).']]},
-  {id:'receipt',aud:'field',t:['Turn in a receipt','Entregar un recibo'],s:[
+  {id:'receipt',aud:'field',noViewOnly:true,t:['Turn in a receipt','Entregar un recibo'],s:[
     ['On Home tap 🧾 Expenses: turn in a receipt (or ☰ → Turn in a receipt / my receipts).','En Inicio toca 🧾 Expenses (Gastos) (o ☰ → Entregar un recibo / mis recibos).'],
     ['Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture.','Toca 📷 Take photo (o 🖼 From photos) y que salga todo el recibo en la foto.'],
     ['Fill in Amount, Date and Store / vendor.','Llena Amount (cantidad), Date (fecha) y Store / vendor (tienda).'],
@@ -1760,7 +1760,8 @@ const HELP_TOPICS=[
 function helpAudience(s){s=s||{};if(s.isAdmin)return 'office';const me=s.me;if(!me||s.viewAs==='viewer')return 'field';
   if(!me.is_anonymous)return 'foreman';return (s.myRoles||[]).some(m=>m&&m.role==='editor')?'foreman':'field'}
 const HELP_RANK={field:0,foreman:1,office:2};
-function helpTopicsFor(aud){const r=HELP_RANK[aud]==null?0:HELP_RANK[aud];return HELP_TOPICS.filter(t=>HELP_RANK[t.aud]<=r)}
+/* noViewOnly: a Field topic for foremen and office only (view-only crew have no Expenses, so they don't get Turn in a receipt) */
+function helpTopicsFor(aud){const r=HELP_RANK[aud]==null?0:HELP_RANK[aud];return HELP_TOPICS.filter(t=>HELP_RANK[t.aud]<=r&&!(r===0&&t.noViewOnly))}
 /** Text of a topic in one language (0 = English, 1 = Spanish): title and steps. */
 function helpText(t,li){return {title:t.t[li]||t.t[0],steps:t.s.map(x=>x[li]||x[0])}}
 const helpNorm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
