@@ -3,8 +3,8 @@
 // 360 / 390 / 820 / 1180 / 1440 px and checks: no sideways scrolling, the layout used at each width, and the lookahead TV mode
 // (enter, view only, rows fit the screen, refresh through the board's own loader, exit with the button or Esc), the office list pages
 // (jobs, bids, receipts, time cards, job Plans and Daily Report tabs) and the ☰ Display → Page width choice (Auto / Narrow / Medium / Wide).
-// List pages (jobs, bids, summary, dashboard) sit in a centered column on computers with rows that fill it; the office header is one slim bar lined up
-// with that column; the Summary's $ won by year chart (8 years of won bids from the seed) always fits its card, even after the Page width changes.
+// List pages (jobs, bids, summary, dashboard) sit in a centered column on computers with rows that fill it; the office top bar is one slim bar that is
+// identical on every section (logo, Estimating | Operations and ☰ never move, Expenses and Lookahead included, every Page width); the Summary's $ won by year chart (8 years of won bids from the seed) always fits its card, even after the Page width changes.
 // Also the time card page on computers (900 / 1100 / 1200 / 1440 / 1920): name and crew controls on one row, the card high on the page, side panel level with it.
 // WIDE_SHOTS=<dir> also saves a screenshot of each page at each width.
 const fs = require('fs');
@@ -274,11 +274,15 @@ async function fills(pg, label) {
   if (f.head) assert.strictEqual(f.head.w, f.iw, label + ': the header spans the window');
   return f;
 }
-/** The slim office header on computers: one bar (title, Estimating | Operations, section tabs, ☰ / refresh), its edges on the content column. */
-const HEAD_JS = `(()=>{const h=document.querySelector('.hhead');if(!h)return null;const b=e=>e?e.getBoundingClientRect():null;const t=b(h.querySelector('h1 .ttl')),d=b(h.querySelector('.hdiv')),s=b(h.querySelector('.hsec')),
-  last=[...h.querySelectorAll('.top>button')].filter(x=>x.getClientRects().length&&x.getBoundingClientRect().left>innerWidth/2).pop(),l=b(last)||{left:1e9,right:b(h.querySelector('.hsec')).right},m=document.querySelector('#app main'),mr=m.getBoundingClientRect(),ms=getComputedStyle(m);
-  return {h:Math.round(b(h).height),row:[t,d,s].every(r=>r&&r.top<b(h).top+b(h).height&&r.bottom>b(h).top)&&t.right<=d.left&&d.right<=s.left+1&&s.right<=l.left+1,
-    ttl:Math.round(t.left),cl:Math.round(mr.left+parseFloat(ms.paddingLeft)),menu:Math.round(l.right),cr:Math.round(mr.right-parseFloat(ms.paddingRight))}})()`;
+/** The office top bar on computers: one slim bar (logo + title, Estimating | Operations, section tabs, ↻ / ☰). Returns the x of each fixed part
+ *  (logo, the two switch buttons, ☰) so sections can be compared, and whether the tabs fit (no tab overlaps the next, no label cut off, nothing past the bar). */
+const HEAD_JS = `(()=>{const h=document.querySelector('.hhead');if(!h||!h.getClientRects().length)return null;const b=e=>e?e.getBoundingClientRect():null;const t=b(h.querySelector('h1 .ttl')),d=b(h.querySelector('.hdiv')),s=b(h.querySelector('.hsec')),
+  mb=h.querySelector('#acct'),l=b(mb)||{left:1e9,right:1e9},hb=b(h),R=x=>Math.round(x);
+  const tabs=[...h.querySelectorAll('.hsec button')].filter(x=>x.getClientRects().length).map(x=>({r:x.getBoundingClientRect(),cut:x.scrollWidth>x.clientWidth+1}));
+  const sec=h.querySelector('.hsec');
+  return {h:R(hb.height),row:[t,d,s,l].every(r=>r&&r.top<hb.top+hb.height&&r.bottom>hb.top)&&t.right<=d.left&&d.right<=s.left+1&&s.right<=l.left+1,
+    logo:R(t.left),sw:[...h.querySelectorAll('.hdiv button')].map(x=>R(x.getBoundingClientRect().left)).join(','),menu:mb?R(l.left)+'-'+R(l.right):'none',menus:h.querySelectorAll('#acct').length,
+    fit:tabs.every((x,i)=>!x.cut&&(i===0||x.r.left>=tabs[i-1].r.right-1))&&sec.scrollWidth<=sec.clientWidth+1&&(!tabs.length||tabs[tabs.length-1].r.right<=l.left+1)}})()`;
 /** How the page is laid out right now: main width and class, card grid columns, receipt table heads, report list beside the form. */
 const LAYOUT_JS = `(()=>{const m=document.querySelector('#app main'),r=m.getBoundingClientRect(),cols=e=>e?getComputedStyle(e).gridTemplateColumns.split(' ').filter(Boolean).length:0;
   const g=document.querySelector('#app .cgrid'),gd=g&&getComputedStyle(g).display==='grid';const hd=document.querySelector('.exphd');const lf=document.querySelector('#logForm'),ll=document.querySelector('#logList');
@@ -289,6 +293,7 @@ const LAYOUT_JS = `(()=>{const m=document.querySelector('#app main'),r=m.getBoun
 async function pages(B) {
   for (const w of WIDTHS) {
     await withPage(B, w, async pg => {
+      const bars = {};
       for (const [name, go, ready] of PAGES) {
         await pg.eval(go); await pg.wait(ready, 10000); await pg.sleep(120);
         await noOverflow(pg, name + ' ' + w);
@@ -316,7 +321,8 @@ async function pages(B) {
           const H = await pg.eval(HEAD_JS);
           assert.ok(H && H.row, name + ' ' + w + ': header is one bar (title, divisions, tabs, menu)');
           assert.ok(H.h <= 72, name + ' ' + w + ': header is slim (' + H.h + ' px)');
-          assert.ok(Math.abs(H.ttl - H.cl) <= 4 && Math.abs(H.menu - H.cr) <= 12, name + ' ' + w + ': header edges line up with the column (' + JSON.stringify(H) + ')');
+          bars[name] = H;
+          assert.ok(H.fit, name + ' ' + w + ': the section tabs fit the bar (no overlap, no cut-off labels)');
         }
         if (!['receipts-all', 'receipts-mine', 'timecards'].includes(name) || wide) await fills(pg, name + ' ' + w);
         if (name.startsWith('receipts')) {
@@ -334,6 +340,8 @@ async function pages(B) {
         if (w !== 360) await shot(pg, name, w);
         if (name === 'receipts-mine') { await pg.eval("homeGo('jobs')"); }
       }
+      const keys = Object.keys(bars), same = k => keys.every(x => bars[x][k] === bars[keys[0]][k]);
+      if (keys.length) assert.ok(same('logo') && same('sw') && same('menu') && same('h'), w + ': top bar identical on every section (' + JSON.stringify(bars) + ')');
     });
     ok('office pages at ' + w + ' px');
   }
@@ -432,6 +440,43 @@ async function pageWidth(B) {
   ok('Page width choice in Display: saved per device, applied right away and after reload, hidden on phones');
 }
 
+/** The top bar is the same on every office section: the logo, Estimating | Operations and ☰ sit at the same x on Jobs, Time cards, Expenses (Turn in and
+ *  All receipts), Dashboard, Lookahead, Bids and Summary, in Auto / Medium / Wide / Narrow at 1200 and 1440 (and Wide in a 960 half-screen window).
+ *  Every section has ☰; the tabs always fit (no overlap, no cut-off labels). Expenses used to shrink the bar to its 760 px form and pile the tabs up. */
+const BAR_PAGES = [
+  ['jobs', "homeGo('jobs')", "!!document.querySelector('main.hm')"],
+  ['timecards', "homeGo('tc')", "!!document.querySelector('main.tcm')&&!TC.loading"],
+  ['expenses-turn-in', "openExp('new')", "!!document.querySelector('#expView')"],
+  ['expenses-all', "openExp('all')", "!!document.querySelector('#expView .expt')"],
+  ['dashboard', "homeGo('dash')", "!!document.querySelector('main.dmain')"],
+  ['lookahead', "openLook()", "!!document.querySelector('#lkGrid table')&&!LK.loading"],
+  ['bids', "lsSet('crewplans.bidPane','list');homeGo('bids')", "!!document.querySelector('main.hm .bidc')"],
+  ['summary', "lsSet('crewplans.bidPane','pipe');homeGo('bids')", "!!document.querySelector('#pipe')"],
+];
+async function topBar(B) {
+  for (const [w, modes] of [[1200, ['auto', 'medium', 'wide', 'narrow']], [1440, ['auto', 'medium', 'wide', 'narrow']], [960, ['wide']]]) for (const mode of modes) {
+    await withPage(B, w, async pg => {
+      const bars = {};
+      for (const [name, go, ready] of BAR_PAGES) {
+        await pg.eval(go); await pg.wait(ready, 10000); await pg.sleep(100);
+        const H = await pg.eval(HEAD_JS), lbl = name + ' ' + mode + ' ' + w;
+        assert.ok(H, lbl + ': the one-bar header shows');
+        assert.ok(H.row && H.h <= 72, lbl + ': one slim bar (' + JSON.stringify(H) + ')');
+        assert.strictEqual(H.menus, 1, lbl + ': ☰ on every section, once');
+        assert.ok(H.fit, lbl + ': the section tabs fit the bar (no overlap, no cut-off labels)');
+        await noOverflow(pg, lbl);
+        bars[name] = H;
+        if (name === 'expenses-all') await pg.eval("homeGo('jobs')");
+      }
+      for (const k of ['logo', 'sw', 'menu', 'h']) {
+        const v = Object.values(bars).map(b => b[k]);
+        assert.ok(v.every(x => x === v[0]), mode + ' ' + w + ': top bar ' + k + ' identical on every section ' + JSON.stringify(Object.fromEntries(Object.entries(bars).map(e => [e[0], e[1][k]]))));
+      }
+    }, "localStorage.setItem('acv.pageWidth'," + JSON.stringify(mode) + ");");
+    ok('top bar identical on every section (logo, Estimating | Operations, ☰) ' + mode + ' at ' + w + ' px');
+  }
+}
+
 (async () => {
   const B = await launch();
   if (!B) {
@@ -443,6 +488,7 @@ async function pageWidth(B) {
     await timecards(B);
     await pages(B);
     await pageWidth(B);
+    await topBar(B);
   } finally { await B.close(); }
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

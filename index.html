@@ -899,26 +899,32 @@ html.t-wd .bxh.sel{padding-left:103px}html.t-wd .bxh>.grow{flex:1 1 260px;min-wi
  html.t-wd .mw-wide .expflt .expchk{grid-column:auto;margin-bottom:8px}
 /* crew time cards on the wide time card page: two columns */
 html.t-wd .tcm.wide .tcrows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
-/* office header on computers (Auto / Medium / Wide from 1100 px): one slim bar instead of three stacked rows. Logo + title left, Estimating | Operations next to it,
-   the section tabs (and Continue) in the middle, ☰ / refresh right; its edges line up with the list column under it. Phones, iPads and Narrow keep the stacked header. */
- html.t-wd .hhead{display:flex;align-items:center;gap:0 20px;background:var(--head);box-shadow:0 2px 6px #0000001f;min-height:60px;
-   padding:env(safe-area-inset-top) max(var(--hin,24px),calc((100% - var(--hw,var(--w-list)))/2 + var(--hin,24px))) 0;box-sizing:border-box}
- html.t-wd:has(#app main.mw-wide) .hhead{--hw:var(--w-wide);--hin:var(--pad-wide)}
- html.t-wd:has(#app main.lkm) .hhead{--hw:100%}html.t-wd.pw-medium:has(#app main.lkm) .hhead{--hw:var(--w-med)}
- html.t-wd:has(#app main.expmain:not(.mw-wide)) .hhead{--hw:760px;--hin:14px}
+/* office top bar on computers (any window 1100 px and up, every Page width incl. Narrow; also Wide on a smaller window): one slim bar instead of three stacked rows.
+   Logo + title left, Estimating | Operations next to it, the section tabs (and Continue) right after, ↻ (Dashboard / Expenses) and ☰ at the right on every section.
+   The bar sits in one fixed frame (--w-hdr, centered, 24 px in) on every section: it does not follow the page column under it, so the logo, the switch and ☰
+   never move when you change sections or Estimating / Operations. Phones and iPads keep the stacked header. html.hd-wd is set by pwClasses. */
+ html.hd-wd .hhead{display:flex;align-items:center;gap:0 20px;background:var(--head);box-shadow:0 2px 6px #0000001f;min-height:60px;
+   padding:env(safe-area-inset-top) max(24px,calc((100% - var(--w-hdr))/2 + 24px)) 0;box-sizing:border-box}
+ html.hd-wd{--w-hdr:1360px}
+ html.hd-wd .hhead .hsec{justify-content:flex-start!important}html.hd-wd .hhead .hsec button{flex:none}
+ html.hd-wd .hhead .top>.tr{min-width:88px;justify-content:flex-end}
+ /* the bar never squeezes or overlaps its tabs: hdrFit() steps down only as far as the window (and its fonts) need: hf1 = words only, hf2 = icons only
+    (the lit tab keeps its color and underline; the name shows on hover). The logo and the switch never change. */
+ html.hd-wd .hhead.hf1 .hsec button:not(.hcont)>svg{display:none}html.hd-wd .hhead.hf1 .hsec button:not(.hcont){padding:0 12px}
+ html.hd-wd .hhead.hf2 .hsec button:not(.hcont)>svg{display:block}html.hd-wd .hhead.hf2 .hsec button:not(.hcont)>span{display:none}html.hd-wd .hhead.hf2 .hsec button:not(.hcont){padding:0 12px;min-width:0}
  html.t-wd .tcm.wide .tctop{justify-content:flex-start}html.t-wd .tcm.wide .tctopc{justify-content:flex-start}
  html.t-wd.t-tc:not(.pw-medium) main.tcm.wide{max-width:var(--w-list);padding-left:24px;padding-right:24px}
- html.t-wd .hhead>.top{display:contents}
- html.t-wd .hhead .top>button[style*="hidden"]{display:none}
- html.t-wd .hhead .top>button:first-child{order:0;margin-right:-12px}
- html.t-wd .hhead .top>h1{order:1;flex:none;font-size:18px;overflow:visible}
- html.t-wd .hhead .top>h1 .ttl{justify-content:flex-start;letter-spacing:.5px}html.t-wd .hhead .top>h1 .brand{width:30px;height:30px}
- html.t-wd .hhead .hdiv{order:2;flex:none;padding:0;background:none;gap:4px}
- html.t-wd .hhead .hdiv button{flex:none;min-height:32px;padding:0 14px;font-size:12px}
- html.t-wd .hhead .hsec{order:3;flex:1 1 auto;align-self:stretch;justify-content:center;gap:4px;padding:0;border:0;box-shadow:none;min-width:0}
- html.t-wd .hhead .hsec button:not(.hcont){min-height:60px;padding:0 14px;font-size:14.5px}
- html.t-wd .hhead .hsec button.hcont{margin:auto 4px}
- html.t-wd .hhead .top>:last-child:not(h1){order:4;flex:none;margin-right:-8px}
+ html.hd-wd .hhead>.top{display:contents}
+ html.hd-wd .hhead .top>button[style*="hidden"]{display:none}
+ html.hd-wd .hhead .top>button:first-child{order:0;margin-right:-12px}
+ html.hd-wd .hhead .top>h1{order:1;flex:none;font-size:18px;overflow:visible}
+ html.hd-wd .hhead .top>h1 .ttl{justify-content:flex-start;letter-spacing:.5px}html.hd-wd .hhead .top>h1 .brand{width:30px;height:30px}
+ html.hd-wd .hhead .hdiv{order:2;flex:none;padding:0;background:none;gap:4px}
+ html.hd-wd .hhead .hdiv button{flex:none;min-height:32px;padding:0 14px;font-size:12px}
+ html.hd-wd .hhead .hsec{order:3;flex:1 1 auto;align-self:stretch;justify-content:center;gap:4px;padding:0;border:0;box-shadow:none;min-width:0}
+ html.hd-wd .hhead .hsec button:not(.hcont){min-height:60px;padding:0 14px;font-size:14.5px}
+ html.hd-wd .hhead .hsec button.hcont{margin:auto 4px}
+ html.hd-wd .hhead .top>:last-child:not(h1){order:4;flex:none;margin-right:-8px}
 /* job tabs on computers: a centered row of even tabs, not six tabs stretched across the window */
  html.t-wd .jhead .tabs:not(.tabs2){justify-content:center}html.t-wd .jhead .tabs:not(.tabs2) button{flex:0 1 180px}
 /* Summary on computers: a compact won card (the total on the left, the estimator scoreboard beside it), the KPI tiles, then cards side by side:
@@ -4364,7 +4370,7 @@ const PW_K='acv.pageWidth';
 const PW_VALS=['narrow','medium','wide'];
 const pwGet=()=>{const v=lsGet(PW_K);return PW_VALS.includes(v)?v:'auto'};
 const pwOn=(w,pref,min)=>w>=700&&pref!=='narrow'&&(pref==='wide'||w>=min);
-function pwClasses(w,pref){return {'t-md':pwOn(w,pref,700),'t-tc':pwOn(w,pref,900),'t-wd':pwOn(w,pref,1100),'pw-narrow':pref==='narrow','pw-medium':pref==='medium','pw-wide':pref==='wide'}}
+function pwClasses(w,pref){return {'t-md':pwOn(w,pref,700),'t-tc':pwOn(w,pref,900),'t-wd':pwOn(w,pref,1100),'hd-wd':w>=1100||pwOn(w,pref,1100),'pw-narrow':pref==='narrow','pw-medium':pref==='medium','pw-wide':pref==='wide'}}
 /** Set the classes; true when the layout tier changed (time cards then re-draw: their wide layout is built in JS). */
 function pwApply(){const h=document.documentElement,c=pwClasses(innerWidth,pwGet());let ch=false;
   Object.keys(c).forEach(k=>{if(h.classList.contains(k)!==c[k]){h.classList.toggle(k,c[k]);if(k.startsWith('t-'))ch=true}});return ch}
@@ -4412,7 +4418,10 @@ function bindJobs(){
   const jq=$('#jobQ');if(jq)jq.oninput=()=>{S.jobQ=jq.value;render();const n=$('#jobQ');if(n){n.focus();const l=n.value.length;try{n.setSelectionRange(l,l)}catch(e){}}};
   const js=$('#jobSort');if(js)js.onchange=()=>{lsSet('crewplans.jobSort',js.value);if(js.value==='size'&&!S.jobSize)loadJobSizes();render()};
   if(S.isAdmin&&!S.jobSize&&(lsGet('crewplans.jobSort')||'')==='size'&&!S.jobSizeT){S.jobSizeT=1;loadJobSizes()}
-  $('#acct').onclick=()=>{
+  $('#acct').onclick=acctMenu;
+}
+/* the ☰ account menu: the same on every office section (Jobs, Bids, Time cards, Expenses, Lookahead, Dashboard) */
+function acctMenu(){
     if(S.asUser){asMenu();return}
     const H=t=>'<div class="msec">'+t+'</div>',es=tipLang()==='es';
     const m=modal('<h2>Account</h2><p class="muted">'+(S.isAdmin?'Signed in as office: '+esc(S.me.email||who(S.me.id)):S.realAdmin?'Office login, looking at the field view.':isForeman()?'Signed in as foreman: '+esc(S.me.email||''):'Crew access on this phone. Your access comes from invite links; signing out would remove it from this phone.')+'</p><div style="display:grid;gap:10px;margin-top:12px">'+
@@ -4439,7 +4448,6 @@ function bindJobs(){
     const pw=$('[data-pw]',m);if(pw)pw.onclick=()=>{m.close();setPasswordBox('Change password')};
     const fm=$('[data-fm]',m);if(fm)fm.onclick=()=>{m.close();makeForemanLogin()};
     const of=$('[data-off]',m);if(of)of.onclick=async()=>{m.close();if(!await okToSignOut())return;if(!await confirmBox('This phone or computer will stop being signed in as crew. You\'d need a new invite link to get crew access back here. Continue to office sign in?','Continue',false))return;location.href=location.pathname+'?office'};
-  };
 }
 async function jobMenu(){
   const j=S.job;
@@ -4493,9 +4501,21 @@ function homeBarHtml(){const cur=homeCur(),td=today(),wk=bidComingGroups((S.bids
    :'<nav class="hsec" aria-label="Estimating sections">'+[['list','Bid list'],['pipe','Summary'],['tk','Takeoff']].map(p=>'<button type="button" data-bpane="'+p[0]+'"'+(p[0]===pane?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+HS_ICO[p[0]==='list'?'bids':p[0]==='tk'?'tk':'dash']+'</svg><span>'+p[1]+'</span></button>').join('')+'</nav>')}
 function homeDivGo(d){if(d==='est')return homeGo('bids');const o=lsGet('crewplans.opsSec');homeGo(OPS_SECS.includes(o)&&homeSecOk(o)?o:'jobs')}
 /* wraps the screen's dark header and the section bar in one sticky block; on Time cards / Lookahead / Dashboard the back arrow hides (the bar is the way back) */
+/* computer top bar: drop to a smaller tab style only when the tabs don't fit (measured, so it works with any font / zoom). The ↻ / ☰ group keeps room for
+   both buttons on every section, and the style used is remembered for this window size, so Estimating and Operations and all their sections look the same. */
+const HF={k:'',l:0};
+function hdrFit(w){w=w||$('#app .hhead');if(!w)return;w.classList.remove('hf1','hf2');if(!document.documentElement.classList.contains('hd-wd'))return;
+  const sec=w.querySelector('.hsec');if(!sec)return;const k=innerWidth+'|'+(typeof pwGet==='function'?pwGet():'');if(HF.k!==k){HF.k=k;HF.l=0}
+  const lv=['hf1','hf2'];let l=0;while(l<lv.length&&sec.scrollWidth>sec.clientWidth+1)w.classList.add(lv[l++]);
+  l=Math.max(l,HF.l);HF.l=l;lv.forEach((c,i)=>w.classList.toggle(c,i<l));
+  $$('button',sec).forEach(b=>{const t=b.querySelector('span');if(t&&!b.classList.contains('hcont'))b.title=l>=2?t.textContent:''})}
+window.addEventListener('resize',()=>hdrFit());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>hdrFit());
 function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.querySelector(':scope>.top');if(!top)return;
   const w=document.createElement('div');w.className='jhead hhead';top.replaceWith(w);w.appendChild(top);w.insertAdjacentHTML('beforeend',homeBarHtml());
   const bk=top.querySelector('#tcBack,#dBack,#lkBack,#exBack');if(bk&&!(S.view==='tc'&&TC.backJob))bk.style.visibility='hidden';
+  {const tr=document.createElement('div');tr.className='tr';const rf=top.querySelector('#dRef,#exRef');if(rf)tr.appendChild(rf);let a=top.querySelector('#acct');
+   if(!a){a=document.createElement('button');a.id='acct';a.setAttribute('aria-label','Account');a.textContent='☰';a.onclick=acctMenu}tr.appendChild(a);top.appendChild(tr)}
+  hdrFit(w);
   $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{if(b.dataset.bpane==='tk'){S.tkPick=true;S.tkHasAt=0}else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}window.scrollTo(0,0);render()});$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
   tkContBind(w);
   const on=$('.hsec .on',w);if(on&&on.scrollIntoView&&w.querySelector('.hsec')&&w.querySelector('.hsec').scrollWidth>w.clientWidth)on.scrollIntoView({block:'nearest',inline:'center'})}
