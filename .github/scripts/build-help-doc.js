@@ -28,6 +28,7 @@ function buildDoc(H) {
     for (const t of list) {
       const x = H.helpText(t, 0);
       out.push('### ' + x.title + ' {#' + t.id + '}', '');
+      if (t.noViewOnly) out.push('Foremen and office only: view-only crew don\'t see this topic.', '');
       x.steps.forEach((s, i) => out.push((i + 1) + '. ' + s));
       out.push('');
     }

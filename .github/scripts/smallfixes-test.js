@@ -161,6 +161,21 @@ const T = load(['TK_SECS', 'tkLenPx', 'tkAreaPx', 'tkShapeQty', 'tkPresetFpp', '
   })();
 }
 
+/* ---- 3 Help: view-only crew don't get the Turn in a receipt topic ---- */
+{
+  const { loadHelp, buildDoc, DOC } = require('./build-help-doc.js');
+  const H = loadHelp(html), ids = aud => Array.from(H.helpTopicsFor(aud), x => x.id);
+  const who = { viewer: { me: { id: 'a', is_anonymous: true }, myRoles: [{ role: 'viewer' }] }, preview: { me: { id: 'p', is_anonymous: true }, realAdmin: true, viewAs: 'viewer' },
+    crewEdit: { me: { id: 'b', is_anonymous: true }, myRoles: [{ role: 'editor' }] }, foreman: { me: { id: 'c', is_anonymous: false }, isAdmin: false }, office: { me: { id: 'd' }, isAdmin: true, realAdmin: true } };
+  for (const k of ['viewer', 'preview']) { const l = ids(H.helpAudience(who[k])); assert.ok(!l.includes('receipt') && l.includes('plans') && l.includes('photos'), k + ': Field topics without Turn in a receipt'); }
+  assert.ok(!Array.from(H.helpFilter(H.helpTopicsFor('field'), 'recibo'), x => x.id).includes('receipt'), 'view-only search never finds it (Spanish)');
+  for (const k of ['crewEdit', 'foreman', 'office']) assert.ok(ids(H.helpAudience(who[k])).includes('receipt'), k + ' still gets Turn in a receipt');
+  const r = H.HELP_TOPICS.find(x => x.id === 'receipt'); assert.ok(r.t[1] && r.s.every(x => x[1]), 'Spanish kept');
+  assert.strictEqual(fs.readFileSync(DOC, 'utf8'), buildDoc(H), 'docs/HELP-GUIDE.md rebuilt');
+  assert.ok(fs.readFileSync(DOC, 'utf8').includes('Foremen and office only: view-only crew don\'t see this topic.'), 'the doc says who sees it');
+  ok('3 Help: view-only crew and the View-only preview don\'t get Turn in a receipt; edit crew links, foremen and office still do');
+}
+
 /* ---- 3 + 4 screens ---- */
 const MOCK0 = fs.readFileSync(path.join(__dirname, 'fixtures', 'mock-supabase.js'), 'utf8'), SEED = fs.readFileSync(path.join(__dirname, 'fixtures', 'seed-office.js'), 'utf8');
 const J0 = '11111111-1111-4111-8111-111111111111';
