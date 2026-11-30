@@ -83,6 +83,8 @@ jobs:
         run: node .github/scripts/expenses-test.js
       - name: Test the Daily Report Form view / App view switch (remembered per device, App view default, every field in Form view, same saved row as App view, Spanish labels)
         run: node .github/scripts/drform-test.js
+      - name: Test the pay app Form view / App view switch on the Billing tab (remembered per device, App view default, line sheet saves the same billing as App view, G702 / G703 math, blanks for what the app does not keep, no dollars for who cannot see them)
+        run: node .github/scripts/payform-test.js
       - name: Test the time card Form view / App view switch (remembered per device, App view default, day sheet saves the same card, Saturdays and days off red, job + code summary, no dollars for who can't see them, My crew fold, side panel)
         run: node .github/scripts/tcform-test.js
       - name: Test the offline save problem report (what each dropped change was, HTTP status and server reason without links or tokens, permission vs refused wording, Spanish, last 20 kept)

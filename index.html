@@ -717,6 +717,49 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .tcp-red{color:#d00;font-style:italic;font-weight:700}
 .tcp-wk{display:flex;justify-content:flex-end;gap:8px;align-items:baseline;margin-top:6px;color:#d00;font-weight:700;font-style:italic;flex-wrap:wrap}
 .tcshw .mcard{max-height:92vh}
+/* Billing (pay app): Form view / App view switch, Form view laid out like Alpha's pay app workbook (Payment sheet G702 format + Continuation Sheet G703), the line sheet */
+.billvw{justify-content:flex-end;margin:6px 0 4px}
+.pap{background:#fff;color:#000;border:2px solid #000;padding:8px 6px;margin-top:6px;font-size:11px;line-height:1.25}
+.pap-ttl{text-align:center;margin-bottom:6px}.pap-ttl b{font-size:13px;letter-spacing:.02em}.pap-ttl span{display:block;font-size:10px;font-style:italic}
+.pap-hd{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:2px 16px;border-bottom:1px solid #000;padding-bottom:6px}
+.pap-fl{display:flex;align-items:flex-end;gap:4px;min-width:0;margin:2px 0}.pap-fl>b{white-space:nowrap;font-size:10px}
+.pap-u{flex:1;min-width:0;border-bottom:1px solid #000;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:15px;padding:0 2px}
+.pap-blank .pap-u{border-bottom-style:dotted}
+.pap-sum{margin:6px 0;border-bottom:1px solid #000;padding-bottom:6px;max-width:640px}
+.pap-sl{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:6px;align-items:end;padding:2px 0}
+.pap-st i{display:block;font-size:9px;color:#444;font-style:normal}
+.pap-sv{font-weight:700;text-align:right;white-space:nowrap;border-bottom:1px solid #000;min-width:104px;padding:0 2px}
+.pap-na{font-weight:400;color:#8a8f96;font-size:9.5px;font-style:italic}
+.pap-bx{margin-top:5px;font-size:10.5px;background:#f1f5fb;padding:4px 6px;border-radius:4px}
+.pap-csh{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin:6px 0 4px}.pap-csh span{font-size:10px}
+.pap-grid{border:1px solid #000}
+.pap-r{display:grid;grid-template-columns:26px minmax(0,2.4fr) repeat(5,minmax(0,1fr)) 54px repeat(2,minmax(0,1fr));border-top:1px solid #c4c4c4}
+.pap-r>span{min-width:0;padding:0 3px;border-left:1px solid #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;line-height:20px}
+.pap-r>.pap-a{border-left:0;text-align:center}.pap-r>.pap-b{text-align:left}
+.pap-r>span.na{background:#f4f4f4}.pap-r>span.neg{color:#b42318}
+.pap-hr{border-top:0;border-bottom:2px solid #000}
+.pap-hr>span{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;white-space:normal;font-size:8.5px;line-height:1.1;padding:2px 1px;font-weight:700}
+.pap-hr i,.pap-hr em{font-style:normal}.pap-hr .pap-sh{display:none}
+.pap-l{cursor:pointer}.pap-l:hover,.pap-l:focus-visible{background:#fffbe0;outline:2px solid var(--head);outline-offset:-2px}
+.pap-t{font-weight:700;border-top:1px solid #000;background:#f6f6f6}
+.pap-note{margin-top:6px;font-size:11px}
+@media(max-width:699px){
+  .pap{font-size:10px;padding:6px 4px}.pap-hd{grid-template-columns:1fr;gap:0}.pap-sv{min-width:88px}
+  .pap-r{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 16px minmax(0,1.1fr) 38px minmax(0,1.05fr) 16px}
+  .pap-r>span{line-height:17px;padding:0 2px;font-size:9.5px}.pap-r>.pap-a,.pap-r>.pap-b{font-size:10.5px}
+  .pap-r>.pap-a{grid-row:1;grid-column:1;text-align:left;font-weight:700}.pap-r>.pap-b{grid-row:1;grid-column:2/-1;border-left:0;font-weight:700}
+  .pap-r>.pap-c,.pap-r>.pap-d,.pap-r>.pap-e,.pap-r>.pap-f,.pap-r>.pap-g,.pap-r>.pap-h,.pap-r>.pap-i,.pap-r>.pap-j{grid-row:2;border-top:1px dotted #bdbdbd}
+  .pap-r>.pap-c{grid-column:1;border-left:0}.pap-r>.pap-d{grid-column:2}.pap-r>.pap-e{grid-column:3}.pap-r>.pap-f{grid-column:4}.pap-r>.pap-g{grid-column:5}.pap-r>.pap-h{grid-column:6}.pap-r>.pap-i{grid-column:7}.pap-r>.pap-j{grid-column:8}
+  .pap-hr>span{font-size:8px;padding:1px}.pap-hr .pap-lg{display:none}.pap-hr .pap-sh{display:block}
+  .pap-hr>.pap-a,.pap-hr>.pap-b{flex-direction:row;gap:4px;justify-content:flex-start;border-top:0}}
+.pfsh .mcard{max-height:92vh}
+.pfsheet .tcshh{align-items:center;gap:8px;margin-bottom:6px}.pfsheet .tcshh h2{margin:0;font-size:19px}.pfsheet .tcshh .btn{min-width:48px;min-height:48px;font-size:22px}
+.pfs-prev{margin:4px 0 10px;padding:6px 8px;background:#f4f6f8;border-radius:8px}
+.pfs-in{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pfs-in input{min-height:56px;font-size:22px;text-align:right;width:100%;box-sizing:border-box}
+.pfs-q{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.pfs-q .btn{min-height:48px}
+.pfs-live{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+.pfs-live>div{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;padding:6px 8px}.pfs-live span{font-size:12px;color:#555}.pfs-live b{font-size:17px}
+.pfs-live>.pfs-low{grid-column:1/-1;color:#b42318;font-weight:700;border-color:#f3b2ab;background:#fff4f2}
 .tcshh{align-items:center;gap:8px;margin-bottom:6px}.tcshh h2{margin:0;font-size:20px}.tcshh .btn{min-width:48px;min-height:48px;font-size:22px}
 .tcsheet .tcl{padding:8px}.tcsheet .tcl select{min-height:50px;font-size:16px}.tcsheet .tcl input{min-height:50px;width:80px;font-size:18px}
 .tcsheet .tchq button{min-width:48px;height:48px;font-size:16px}.tcsheet .tcl .ico{width:44px;height:44px}.tcsheet .tcdb .btn{min-height:48px}.tcshe{margin:10px 2px}
@@ -2499,7 +2542,7 @@ function render(){
   $$('[data-money]').forEach(b=>b.classList.toggle('on',b.dataset.money===S.tab));
   if(S.tab==='plans'){$('#tabBody').innerHTML=renderPlans();bindPlans();fillImgs($('#tabBody'))}
   else if(S.tab==='progress'){$('#tabBody').innerHTML=renderProgress();bindProgress();fillImgs($('#tabBody'))}
-  else if(S.tab==='billing'){$('#tabBody').innerHTML=renderBilling();bindBillingTab()}
+  else if(S.tab==='billing'){$('#tabBody').className=billView()==='form'?'mw-grid tb-billing':'';$('#tabBody').innerHTML=renderBilling();bindBillingTab()}
   else if(S.tab==='labor'){$('#tabBody').innerHTML=renderLabor();bindLabor();if(!S.loaded.labor&&!S.laborLoading)loadLabor()}
   else if(S.tab==='mat'){$('#tabBody').innerHTML=renderMat();bindMat();if(!matHere())loadMat()}
   else if(S.tab==='takeoff'){$('#tabBody').innerHTML=renderTakeoff();bindTakeoff()}
@@ -5871,7 +5914,7 @@ const billTabOk=()=>!!(isAdminRole()&&S.isAdmin&&!S.asUser&&!S.viewAs&&!isPracti
 /* every time card (office reads all), split at the job cost sheet date for billHoursByCode; null = no job cost sheet or couldn’t read */
 async function billTcRead(L){const cost=laborCost(L);if(!cost||!S.job)return null;
   try{const cards=(await q(sb.from('timecards').select('owner,foreman,period_start,workers')))||[];const K=tcJobKey(S.job);return tcJobSplit(cards,K[0],K[1],billCut(cost))}catch(e){return null}}
-async function loadBilling(){const id=jobId();if(!id||!isAdminRole())return;try{const [d]=await Promise.all([q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle()),S.loaded.labor||S.laborLoading?null:loadLabor()]);if(jobId()!==id)return;const L=(d&&d.labor)||{};S.billing=L.billing||null;
+async function loadBilling(){const id=jobId();if(!id||!isAdminRole())return;S.billEdit=null;try{const [d]=await Promise.all([q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle()),S.loaded.labor||S.laborLoading?null:loadLabor()]);if(jobId()!==id)return;const L=(d&&d.labor)||{};S.billing=L.billing||null;
     const T=await billTcRead(L);if(jobId()!==id)return;S.billTc=T}catch(e){S.billing=null}S.loaded.billing=true;if(S.tab==='billing')render()}
 const billMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 /* the month shown on the Billing card: this month unless the office stepped back or ahead (‹ ›); limited to 24 months back and next month */
@@ -5884,42 +5927,138 @@ function billPcts(h,lines,oldNames){const p=h&&Array.isArray(h.pcts)?h.pcts:[];c
   const nm=h&&Array.isArray(h.names)&&h.names.length===p.length?h.names:Array.isArray(oldNames)&&oldNames.length===p.length?oldNames:null;
   if(!nm)return ls.map((l,i)=>i<p.length?num(p[i]):0);
   const used=new Set();return ls.map((l,i)=>{const k=billKey(l&&l.n);let j=nm.findIndex((x,jj)=>!used.has(jj)&&billKey(x)===k);if(j<0&&nm.length===ls.length&&!used.has(i)&&!ls.some(o=>billKey(o&&o.n)===billKey(nm[i])))j=i;if(j<0)return 0;used.add(j);return num(p[j])})}
-function billingCard(){const B=S.billing;
-  if(!S.loaded.billing)return '<div class="card muted small" style="margin-bottom:12px">Loading billing…</div>';
-  if(!B||!Array.isArray(B.lines)||!B.lines.length)return '<div class="card" id="billCard" style="margin-bottom:12px"><b>Billing</b><div class="muted small">No pay app lines for this job yet. Tap <b>Load pay app (.xlsx)</b> to read them from the GC pay app, or they come from the job’s BILLING pay app.</div></div>';
+/* ===== Billing: one place that works out the month shown (lines, last month, this month's confirmed %s, % from hours) for App view and Form view ===== */
+function billCtx(){const B=S.billing;
   const hist=(B.history||[]).slice().sort((a,b)=>a.period<b.period?-1:1);const cur=billSel();const now=cur===billMonth();
   const prev=hist.filter(h=>h.period<cur).pop();const mine=hist.find(h=>h.period===cur);const ed=canEditLaborRate();
   const pv=prev?billPcts(prev,B.lines):null,mv=mine?billPcts(mine,B.lines):null;
   const C=S.loaded.labor&&S.labor?laborCalc():null;const H=billHoursByCode(C,S.billTc);const noHrs=!Object.keys(H).length;
   const rows=B.lines.map((l,i)=>{const last=pv?pv[i]:0;const crew=now?billHoursPct(l,H,B.lines):null;const code=PCT_SKIP.test(String(l.n||''))||BILL_MAT.test(String(l.n||''))?null:lineCode(l.n);const sug=Math.min(100,Math.max(last,crew==null?last:crew));const val=mv?mv[i]:sug;return {l,i,last,crew,code,sug,val}});
-  const tot=B.lines.reduce((a,l)=>a+num(l.v),0);
+  const X={B,hist,cur,now,prev,mine,ed,pv,mv,H,noHrs,rows,tot:B.lines.reduce((a,l)=>a+num(l.v),0)};const v=billDraft(X);rows.forEach((r,i)=>{r.val=v[i]});return X}
+/* what's typed this month but not confirmed yet: kept per job + month so switching Form view / App view (or tapping lines in Form view) keeps it; Confirm saves it. Default = the saved / suggested %s. */
+function billDraft(X){const e=S.billEdit,id=S.job&&S.job.id;
+  if(e&&e.job===id&&e.per===X.cur&&Array.isArray(e.v)&&e.v.length===X.rows.length)return e.v.slice();
+  return X.rows.map(r=>Math.min(100,Math.max(0,r2(num(r.val)))))}
+function billDraftSet(X,i,p){const v=billDraft(X);v[i]=Math.min(100,Math.max(0,r2(num(p))));S.billEdit={job:S.job&&S.job.id,per:X.cur,v};X.rows.forEach((r,k)=>{r.val=v[k]});return v}
+function billingCard(){const B=S.billing;
+  if(!S.loaded.billing)return '<div class="card muted small" style="margin-bottom:12px">Loading billing…</div>';
+  if(!B||!Array.isArray(B.lines)||!B.lines.length)return '<div class="card" id="billCard" style="margin-bottom:12px"><b>Billing</b><div class="muted small">No pay app lines for this job yet. Tap <b>Load pay app (.xlsx)</b> to read them from the GC pay app, or they come from the job’s BILLING pay app.</div></div>';
+  const X=billCtx();const {hist,cur,now,mine,ed,H,noHrs,rows,tot}=X;const form=billView()==='form';
   const c0=billMonth();const canPrev=cur>billAdd(c0,-24),canNext=cur<billAdd(c0,1);
-  return '<div class="card" id="billCard" style="margin-bottom:12px"><div class="row" style="gap:6px;align-items:center"><button class="btn sm" data-bmon="-1" aria-label="Previous month"'+(canPrev?'':' disabled')+'>‹</button><b class="grow" style="font-size:17px;text-align:center">Billing · '+esc(billMonthText(cur))+'</b>'+(mine?'<span class="badge">Confirmed</span>':'')+'<button class="btn sm" data-bmon="1" aria-label="Next month"'+(canNext?'':' disabled')+'>›</button></div>'+
+  return '<div class="card'+(form?' billform':'')+'" id="billCard" style="margin-bottom:12px"><div class="row" style="gap:6px;align-items:center"><button class="btn sm" data-bmon="-1" aria-label="Previous month"'+(canPrev?'':' disabled')+'>‹</button><b class="grow" style="font-size:17px;text-align:center">Billing · '+esc(billMonthText(cur))+'</b>'+(mine?'<span class="badge">Confirmed</span>':'')+'<button class="btn sm" data-bmon="1" aria-label="Next month"'+(canNext?'':' disabled')+'>›</button></div>'+
+    '<div class="row billvw">'+billToggleHtml(form?'form':'app')+'</div>'+
     (!now?'<div class="small" style="margin:4px 0;padding:6px 8px;border-radius:8px;background:#eef3fb;color:#1d3f91">Looking at '+esc(billMonthText(cur))+(cur<c0?' (past month)':' (next month)')+'. % from hours is only shown for this month. <a href="#" data-bmon="0">Back to '+esc(billMonthText(c0))+'</a></div>':'')+
     (B.source?'<div class="muted small">Lines from '+esc(B.source)+(B.loaded_at?' · loaded '+esc(fmtWhen(B.loaded_at)):'')+'</div>':'')+
-    '<div class="muted small" style="margin:2px 0 8px">% from hours = time card hours on each cost code vs. the job’s budgeted hours, for reference (labor lines only; type the material %s yourself). Type this month’s % for each line, then '+(ed?'Confirm.':'the job’s PM confirms.')+' Never below last month.</div>'+
+    (form?'<div class="muted small" style="margin:2px 0 4px">'+esc(ed?vl('Tap a line to set its % complete (or $ to date). The totals update as you go; then Confirm.','Toca una línea para poner su % completo (o $ a la fecha). Los totales se actualizan; luego Confirm.'):vl('The job’s PM sets the %s and confirms.','El PM del trabajo pone los % y confirma.'))+'</div>'+
+      '<div id="payForm">'+payFormHtml(X,S.job)+'</div>'
+    :'<div class="muted small" style="margin:2px 0 8px">% from hours = time card hours on each cost code vs. the job’s budgeted hours, for reference (labor lines only; type the material %s yourself). Type this month’s % for each line, then '+(ed?'Confirm.':'the job’s PM confirms.')+' Never below last month.</div>'+
     (!now?'':!S.loaded.labor?'<div class="muted small" style="margin:-4px 0 8px">Loading hours…</div>':noHrs?'<div class="small" style="margin:-4px 0 8px;padding:6px 8px;border-radius:8px;background:#fff4e5;color:#9a3412">No budget hours on the Labor tab yet, so there’s no % from hours. Last month’s % is filled in.</div>':'')+
     '<div style="overflow-x:auto"><table class="ltab" id="billTab"><thead><tr><th>Line</th><th>Scheduled</th><th>Last billed</th><th>% from hours</th><th>This month %</th><th>To date</th></tr></thead><tbody>'+
     rows.map(r=>'<tr><td>'+esc(r.l.n)+'</td><td>'+money(r.l.v)+'</td><td>'+r2(r.last)+'%</td><td>'+(r.crew==null?'–':r.crew+'%')+(r.code&&H[r.code]?'<div class="muted small" style="white-space:normal;min-width:88px">'+esc(billHrsNote(r.code,H[r.code]))+'</div>':'')+(r.crew!=null&&r.crew<r.last?' <span class="muted small">(below last)</span>':'')+'</td><td>'+(ed?'<input data-bp="'+r.i+'" type="number" inputmode="decimal" min="0" max="100" step="any" value="'+r2(r.val)+'" style="width:70px;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:right">':r2(r.val)+'%')+'</td><td data-bd="'+r.i+'">'+money(num(r.l.v)*r.val/100)+'</td></tr>').join('')+
-    '</tbody><tfoot><tr><th>Total</th><th>'+money(tot)+'</th><th></th><th></th><th></th><th data-btot></th></tr></tfoot></table></div>'+
+    '</tbody><tfoot><tr><th>Total</th><th>'+money(tot)+'</th><th></th><th></th><th></th><th data-btot></th></tr></tfoot></table></div>')+
     '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="grow muted small" data-bthis></span>'+(ed?'<button class="btn sm primary" id="billOk">'+(mine?'Update':'Confirm')+' for '+esc(billMonthText(cur))+'</button>':'')+'</div>'+
     (hist.length?'<div class="muted small" style="margin-top:6px">Confirmed: '+hist.map(h=>'<a href="#" data-bgo="'+esc(h.period)+'">'+esc(billMonthText(h.period))+'</a>'+(h.from?' ('+esc(h.from)+')':h.by?' ('+esc(who(h.by))+')':'')).join(', ')+'</div>':'')+'</div>'}
-function bindBilling(){const B=S.billing;if(!B||!B.lines||!$('#billTab'))return;
+function bindBilling(){const B=S.billing;if(!B||!B.lines||!$('#billCard')||!($('#billTab')||$('#payForm')))return;
   const go=p=>{S.billPer=p;S.billPerJob=S.job&&S.job.id;render()};
   $$('[data-bmon]').forEach(b=>b.onclick=e=>{e.preventDefault();const n=+b.dataset.bmon;go(n?billAdd(billSel(),n):billMonth())});
   $$('[data-bgo]').forEach(a=>a.onclick=e=>{e.preventDefault();go(a.dataset.bgo)});
-  const hist=(B.history||[]).slice().sort((a,b)=>a.period<b.period?-1:1);const cur=billSel();const prev=hist.filter(h=>h.period<cur).pop();const pv=prev?billPcts(prev,B.lines):null;
-  const vals=()=>{const mine=hist.find(h=>h.period===cur);const mv=mine?billPcts(mine,B.lines):null;return B.lines.map((l,i)=>{const el=$('[data-bp="'+i+'"]');return el?Math.min(100,Math.max(0,r2(num(el.value)))):(mv?mv[i]:0)})};
+  $$('[data-blv]').forEach(b=>b.onclick=()=>{if(billView()===b.dataset.blv)return;billSetView(b.dataset.blv);render()});
+  const X=billCtx();const {cur,pv,mine}=X;
+  const vals=()=>billDraft(X);
   const upd=()=>{const v=vals();let td=0,th=0;B.lines.forEach((l,i)=>{const d=num(l.v)*v[i]/100;td+=d;th+=d-num(l.v)*(pv?pv[i]:0)/100;const c=$('[data-bd="'+i+'"]');if(c)c.textContent=money(d)});const t=$('[data-btot]');if(t)t.textContent=money(td);const x=$('[data-bthis]');if(x)x.textContent='Billed to date '+money(td)+' · this month '+money(th)};
-  $$('[data-bp]').forEach(el=>el.oninput=upd);upd();
+  $$('[data-bp]').forEach(el=>el.oninput=()=>{billDraftSet(X,+el.dataset.bp,el.value);upd()});upd();
+  payFormBind(X,upd);
   const ok=$('#billOk');if(ok&&canEditLaborRate())ok.onclick=async()=>{const v=vals();
     const low=B.lines.findIndex((l,i)=>pv&&v[i]<pv[i]);if(low>=0&&!(await confirmBox(B.lines[low].n+' is below what was billed last month. Confirm anyway?','Confirm',false)))return;
     const d=await q(sb.from('job_budget').select('labor').eq('job_id',S.job.id).maybeSingle());const L=(d&&d.labor)||{};const bill=Object.assign({},L.billing||B);
     bill.history=(bill.history||[]).filter(h=>h.period!==cur).concat([{period:cur,pcts:v,names:B.lines.map(l=>l.n),at:new Date().toISOString(),by:S.me&&S.me.id}]);
     const jid=S.job.id,prevB=L.billing||B;
-    if(await run(sb.from('job_budget').upsert({job_id:jid,labor:Object.assign({},L,{billing:bill})},{onConflict:'job_id'}))){S.billing=bill;if(S.labor)S.labor.billing=bill;render();
+    if(await run(sb.from('job_budget').upsert({job_id:jid,labor:Object.assign({},L,{billing:bill})},{onConflict:'job_id'}))){S.billing=bill;if(S.labor)S.labor.billing=bill;S.billEdit=null;render();
       toast('Billing '+(mine?'updated':'confirmed')+' for '+billMonthText(cur)+'.',{fn:async()=>{const d2=await q(sb.from('job_budget').select('labor').eq('job_id',jid).maybeSingle());const L2=(d2&&d2.labor)||{};
-        if(await run(sb.from('job_budget').upsert({job_id:jid,labor:Object.assign({},L2,{billing:prevB})},{onConflict:'job_id'}))){if(S.job&&S.job.id===jid){S.billing=prevB;if(S.labor)S.labor.billing=prevB;render()}toast('Billing change undone.')}}})}}}
+        if(await run(sb.from('job_budget').upsert({job_id:jid,labor:Object.assign({},L2,{billing:prevB})},{onConflict:'job_id'}))){if(S.job&&S.job.id===jid){S.billing=prevB;if(S.labor)S.labor.billing=prevB;S.billEdit=null;render()}toast('Billing change undone.')}}})}}}
+/* ===== Billing: Form view / App view. App view = the table above; Form view = the pay app drawn like Alpha's pay app workbook (Payment sheet in AIA G702 format + Continuation Sheet G703).
+   Both edit the same %s (S.billEdit draft) and save through the same Confirm (job_budget.labor.billing.history). The choice is per device (localStorage acv.billView), default App view.
+   Only what the app keeps is filled in: lines + scheduled values, last confirmed month's % (previous), this month's % (to date). Not kept, left blank on the form:
+   materials presently stored, retainage % / $ (and the G702 lines built on it: earned less retainage, previous certificates, payment due), contract date. ===== */
+const BILL_VIEW_K='acv.billView';
+function billView(){return lsGet(BILL_VIEW_K)==='form'?'form':'app'}
+function billSetView(v){v=v==='form'?'form':'app';lsSet(BILL_VIEW_K,v);return v}
+function billToggleHtml(v){return '<div class="drvw bilvw" role="group" aria-label="'+esc(vl('Pay app layout','Diseño de la solicitud de pago'))+'">'+[['form',vl('Form view','Vista de formulario')],['app',vl('App view','Vista de la app')]].map(([k,l])=>'<button type="button" data-blv="'+k+'" aria-pressed="'+(v===k)+'"'+(v===k?' class="on"':'')+'>'+esc(l)+'</button>').join('')+'</div>'}
+/* a change order line (the pay app loader names them "C.O.#1 …" / "CO # 1 - …"; "Change Order 2" too) */
+const billIsCO=n=>/^\s*(c\.?\s*o\.?\s*#?\s*\d|change\s+order\b)/i.test(String(n||''));
+/* the Continuation Sheet (G703) math for every line and the G702 lines from it. lines [{n,v}], pv = last confirmed month's %s (null = none), v = this month's %s (to date).
+   D previous = C × last %, G total to date = C × this %, E this period = G − D, I balance to finish = C − G. F stored and J retainage aren't kept (null). */
+function payFormCalc(lines,pv,v){
+  const rows=(lines||[]).map((l,i)=>{const sv=r2(num(l&&l.v)),pp=pv?Math.min(100,Math.max(0,num(pv[i]))):0,p=Math.min(100,Math.max(0,num(v&&v[i])));const d=r2(sv*pp/100),g=r2(sv*p/100);
+    return {i,item:i+1,n:String(l&&l.n||''),co:billIsCO(l&&l.n),sv,prevPct:r2(pp),pct:r2(p),d,e:r2(g-d),f:null,g,bal:r2(sv-g),ret:null}});
+  const tot=rs=>{const o={sv:0,d:0,e:0,g:0,bal:0};rs.forEach(r=>{o.sv+=r.sv;o.d+=r.d;o.e+=r.e;o.g+=r.g;o.bal+=r.bal});Object.keys(o).forEach(k=>{o[k]=r2(o[k])});o.pct=o.sv?r2(o.g/o.sv*100):0;o.n=rs.length;return o};
+  const orig=tot(rows.filter(r=>!r.co)),co=tot(rows.filter(r=>r.co)),all=tot(rows);
+  return {rows,orig,co,all,g702:{orig:orig.sv,net:co.sv,sum:all.sv,done:all.g,prev:all.d,per:all.e,bal:all.bal,ret:null,earned:null,prevCert:null,due:null,balRet:null}}}
+/* application # for a month: "Pay App N" on that month's (or an earlier) loaded pay app, counting the confirmed months after it; null when no loaded pay app says its number */
+function payFormAppNo(hist,cur){const hs=(hist||[]).filter(h=>h&&h.period).slice().sort((a,b)=>a.period<b.period?-1:a.period>b.period?1:0);
+  const no=h=>{const m=String(h&&h.from||'').match(/pay\s*app(?:lication)?\s*(?:no\.?|#)?\s*0*(\d+)/i);return m?+m[1]:null};
+  const mine=hs.find(h=>h.period===cur);if(mine&&no(mine)!=null)return no(mine);
+  const before=hs.filter(h=>h.period<cur);for(let j=before.length-1;j>=0;j--){const n=no(before[j]);if(n!=null)return n+(before.length-1-j)+1}return null}
+/* the header block: GC, project + address, job #, application #, period to (last day of the billing month), application date (when that month was confirmed) */
+function payFormHead(X,job){const j=job||{};const [y,m]=String(X.cur).split('-').map(Number);const last=new Date(y,m,0);
+  const nm=String(j.name||'').replace(/^\s*0*\d+\s*[-–—]\s*/,'').trim()||String(j.name||'');const jn=String(j.name||'').match(/^\s*0*(\d+)/);
+  return {gc:String(j.gc_name||''),project:nm,addr:String(j.addr||''),jobNo:jn?jn[1]:'',appNo:payFormAppNo(X.hist,X.cur),
+    periodTo:y?last.toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}):'',appDate:X.mine&&X.mine.at?new Date(X.mine.at).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}):''}}
+const papN=v=>v==null?'':Math.abs(v)<0.005?'-':(v<0?'(':'')+Math.round(Math.abs(v)).toLocaleString()+(v<0?')':'');
+const papD=v=>v==null?'':(v<0?'-$':'$')+Math.abs(num(v)).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const papP=p=>{const v=Math.round(num(p)*10)/10;return v+'%'};
+const PAP_COLS=[['A','ITEM','#'],['B','DESCRIPTION OF WORK','DESCRIPTION OF WORK'],['C','SCHEDULED VALUE','SCHED.'],['D','FROM PREVIOUS APPLICATION (D + E)','PREV.'],['E','THIS PERIOD','THIS PER.'],['F','MATERIALS PRESENTLY STORED (NOT IN D OR E)',''],['G','TOTAL COMPLETED AND STORED TO DATE (D+E+F)','TO DATE'],['H','% (G ÷ C)','%'],['I','BALANCE TO FINISH (C − G)','BAL.'],['J','RETAINAGE','']];
+/* one Continuation Sheet row: cells A–J. line rows are buttons for the PM (tap = the line sheet) */
+function papRow(r,cls,tap){const c=(k,v,x)=>'<span class="pap-'+k+(x?' '+x:'')+'">'+v+'</span>';
+  return '<div class="pap-r '+cls+'"'+(tap&&r.i!=null?' role="button" tabindex="0" data-pfl="'+r.i+'" aria-label="'+esc((r.item?r.item+'. ':'')+r.n+': '+papP(r.pct))+'"':'')+(r.i!=null?' data-prow="'+r.i+'"':'')+'>'+
+    c('a',esc(r.item==null?'':r.item))+c('b',esc(r.n))+c('c',papN(r.sv))+c('d',papN(r.d))+c('e',papN(r.e),r.e<-0.005?'neg':'')+c('f','',r.i!=null?'na':'')+c('g',papN(r.g))+c('h',papP(r.pct))+c('i',papN(r.bal))+c('j','',r.i!=null?'na':'')+'</div>'}
+/* Form view: the pay app as paper. money is always shown here: the Billing tab is office only (billTabOk), foremen and crew never get it. */
+function payFormHtml(X,job){const B=S.billing;const v=X.rows.map(r=>r.val);const P=payFormCalc(B.lines,X.pv,v);const hd=payFormHead(X,job);const G=P.g702;const tap=!!X.ed;
+  const f=(l,val,x)=>'<div class="pap-fl'+(x?' '+x:'')+'"><b>'+l+'</b><span class="pap-u">'+(val?esc(val):'&nbsp;')+'</span></div>';
+  const miss=esc(vl('not kept in the app','no se guarda en la app'));
+  const ln=(no,l,val,sub,x)=>'<div class="pap-sl'+(x?' '+x:'')+'"><span class="pap-sn">'+no+'</span><span class="pap-st">'+l+(sub?'<i>'+sub+'</i>':'')+'</span><span class="pap-sv">'+(val==null?'<i class="pap-na">'+miss+'</i>':esc(papD(val)))+'</span></div>';
+  let h='<div class="pap" data-pap>';
+  h+='<div class="pap-ttl"><b>APPLICATION AND CERTIFICATE FOR PAYMENT</b><span>in AIA DOCUMENT G702 FORMAT</span></div>';
+  h+='<div class="pap-hd"><div>'+f('TO OWNER / GC:',hd.gc)+f('PROJECT:',hd.project)+(hd.addr?f('',hd.addr,'pap-ad'):'')+f('FROM CONTRACTOR:','Alpha Drywall, LLC')+'</div>'+
+    '<div>'+f('APPLICATION NO.:',hd.appNo==null?'':String(hd.appNo))+f('FOR WORK THROUGH:',hd.periodTo)+f('SUB PROJECT NUMBER:',hd.jobNo)+f('THIS APPLICATION DATE:',hd.appDate)+f('CONTRACT DATE:','','pap-blank')+'</div></div>';
+  h+='<div class="pap-sum">'+ln('1.','ORIGINAL CONTRACT SUM',G.orig)+ln('2.','Net change by Change Orders',G.net)+ln('3.','CONTRACT SUM TO DATE',G.sum,'(Line 1 + 2)')+
+    ln('4.','TOTAL COMPLETED &amp; STORED TO DATE',G.done,'(Column G on G703)')+ln('5.','RETAINAGE',null,'(Column J on G703)')+ln('6.','TOTAL EARNED LESS RETAINAGE',null,'(Line 4 less Line 5)')+
+    ln('7.','LESS PREVIOUS CERTIFICATES FOR PAYMENT',null,'(Line 6 from prior certificate)')+ln('8.','CURRENT PAYMENT DUE',null)+ln('9.','BALANCE TO FINISH INCLUDING RETAINAGE',null,'(Line 3 less Line 6)')+
+    '<div class="pap-bx">'+esc(vl('Before retainage:','Antes de la retención:'))+' <b data-pbprev>'+esc(papD(G.prev))+'</b> '+esc(vl('billed before this period','facturado antes de este periodo'))+' · <b data-pbper>'+esc(papD(G.per))+'</b> '+esc(vl('this period','este periodo'))+' · <b data-pbbal>'+esc(papD(G.bal))+'</b> '+esc(vl('balance to finish','saldo por terminar'))+'</div></div>';
+  h+='<div class="pap-cs"><div class="pap-csh"><b>CONTINUATION SHEET</b><span>AIA DOCUMENT G703 FORMAT</span><span>'+esc(vl('Application No.','Solicitud No.'))+' '+esc(hd.appNo==null?'–':String(hd.appNo))+' · '+esc(vl('Period ending','Periodo hasta'))+' '+esc(hd.periodTo)+'</span></div>';
+  h+='<div class="pap-grid"><div class="pap-r pap-hr">'+PAP_COLS.map(([k,lg,sh])=>'<span class="pap-'+k.toLowerCase()+'"><i>'+k+'</i><em class="pap-lg">'+esc(lg)+'</em><em class="pap-sh">'+esc(sh)+'</em></span>').join('')+'</div>';
+  const o=P.rows.filter(r=>!r.co),c=P.rows.filter(r=>r.co);
+  o.forEach(r=>{h+=papRow(r,'pap-l',tap)});
+  const tr=(label,t)=>papRow({item:null,i:null,n:label,sv:t.sv,d:t.d,e:t.e,g:t.g,pct:t.pct,bal:t.bal},'pap-t',false);
+  if(c.length){h+=tr('ORIGINAL CONTRACT TOTALS',P.orig);c.forEach(r=>{h+=papRow(r,'pap-l',tap)});h+=tr('CHANGE ORDER TOTALS',P.co);h+=tr('REVISED CONTRACT TOTALS',P.all)}
+  else h+=tr('GRAND TOTALS',P.all);
+  h+='</div><div class="muted small pap-note">'+esc(vl('Blank on this form (not kept in the app): materials presently stored (F), retainage (J and lines 5–9), contract date. The GC’s own form and the Excel pay app still carry them.','En blanco (no se guarda en la app): materiales almacenados (F), retención (J y líneas 5–9), fecha del contrato. El formulario del contratista y el Excel los llevan.'))+'</div></div>';
+  return h+'</div>'}
+/* Form view: tap a line → the line sheet; keyboard Enter / Space too */
+function payFormBind(X,upd){const root=$('#payForm');if(!root)return;
+  $$('[data-pfl]',root).forEach(el=>{const open=()=>payFormSheet(X,+el.dataset.pfl,upd);el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}})}
+/* redraw the form after a change in the line sheet (same draft), keeping the page where it is */
+function payFormRefresh(X,upd){const root=$('#payForm');if(!root)return;root.innerHTML=payFormHtml(X,S.job);payFormBind(X,upd);if(upd)upd()}
+/* the line sheet: big inputs for one line's % complete to date or $ to date; live D / E / G / I; ‹ › to the next line; Done. Writes the same draft App view's inputs write. */
+function payFormSheet(X,i,upd){if(!X.ed)return;const old=$('.mwrap.pfsh');if(old)old.close();
+  const m=modal('<div data-pfsh></div>');m.classList.add('tcshw','pfsh');m.firstChild.classList.add('pfsheet');let k=i;
+  const draw=()=>{const r=X.rows[k],l=r.l,sv=r2(num(l.v)),last=X.pv?num(X.pv[k]):0;const p=r.val;const H=X.H||{};
+    const nav=(d,t,dis)=>'<button type="button" class="btn sm" data-pfn="'+d+'"'+(dis?' disabled':'')+' aria-label="'+esc(d<0?vl('Previous line','Línea anterior'):vl('Next line','Línea siguiente'))+'">'+t+'</button>';
+    $('[data-pfsh]',m).innerHTML='<div class="row tcshh">'+nav(-1,'‹',k<=0)+'<div class="grow"><h2>'+esc((k+1)+'. '+l.n)+'</h2><div class="muted small">'+esc(vl('Scheduled value','Valor programado'))+' '+esc(papD(sv))+'</div></div>'+nav(1,'›',k>=X.rows.length-1)+'</div>'+
+      '<div class="pfs-prev small">'+esc(vl('Previous application','Solicitud anterior'))+': <b>'+esc(papP(last))+'</b> · '+esc(papD(r2(sv*last/100)))+(r.crew!=null?' · '+esc(vl('% from hours','% por horas'))+' <b>'+r.crew+'%</b>'+(r.code&&H[r.code]?' <span class="muted">('+esc(billHrsNote(r.code,H[r.code]))+')</span>':''):'')+'</div>'+
+      '<div class="pfs-in"><label class="field"><span>'+esc(vl('% complete to date (G ÷ C)','% completo a la fecha (G ÷ C)'))+'</span><input data-pfp type="number" inputmode="decimal" min="0" max="100" step="any" value="'+r2(p)+'"></label>'+
+      '<label class="field"><span>'+esc(vl('$ completed to date (G)','$ completado a la fecha (G)'))+'</span><input data-pfd type="number" inputmode="decimal" min="0" step="any" value="'+r2(sv*p/100)+'"></label></div>'+
+      '<div class="pfs-q"><button type="button" class="btn" data-pfq="'+r2(last)+'">'+esc(vl('Same as last','Igual que antes'))+' ('+esc(papP(last))+')</button>'+(r.crew!=null?'<button type="button" class="btn" data-pfq="'+r.crew+'">'+esc(vl('% from hours','% por horas'))+' ('+r.crew+'%)</button>':'')+'<button type="button" class="btn" data-pfq="100">100%</button></div>'+
+      '<div class="pfs-live" data-pflive></div>'+
+      '<div class="mbtns"><button type="button" class="btn primary" data-pfx>'+esc(vl('Done','Listo'))+'</button></div>';
+    const P=$('[data-pfp]',m),D=$('[data-pfd]',m);
+    const live=()=>{const r=X.rows[k];const g=r2(sv*r.val/100),d=r2(sv*last/100);$('[data-pflive]',m).innerHTML='<div><span>'+esc(vl('This period (E)','Este periodo (E)'))+'</span><b>'+esc(papD(r2(g-d)))+'</b></div><div><span>'+esc(vl('Total to date (G)','Total a la fecha (G)'))+'</span><b>'+esc(papD(g))+'</b></div><div><span>'+esc(vl('Balance to finish (I)','Saldo por terminar (I)'))+'</span><b>'+esc(papD(r2(sv-g)))+'</b></div>'+(r.val<last?'<div class="pfs-low">'+esc(vl('Below the previous application.','Menos que la solicitud anterior.'))+'</div>':'')};
+    const setP=(pp,from)=>{billDraftSet(X,k,pp);const nv=X.rows[k].val;if(from!=='p')P.value=r2(nv);if(from!=='d')D.value=r2(sv*nv/100);live();payFormRefresh(X,upd)};
+    P.oninput=()=>setP(P.value,'p');D.oninput=()=>setP(sv?num(D.value)/sv*100:0,'d');
+    $$('[data-pfq]',m).forEach(b=>b.onclick=()=>setP(+b.dataset.pfq,''));
+    $$('[data-pfn]',m).forEach(b=>b.onclick=()=>{k=Math.min(X.rows.length-1,Math.max(0,k+(+b.dataset.pfn)));draw()});
+    $('[data-pfx]',m).onclick=()=>m.close();live()};
+  draw();const P=$('[data-pfp]',m);if(P&&!matchMedia('(pointer:coarse)').matches)P.focus();return m}
 function renderBilling(){
   if(!billTabOk())return '<div class="empty">Office only.</div>';
   if(!S.loaded.billing&&!S.billLoading){S.billLoading=true;loadBilling().finally(()=>{S.billLoading=false})}
