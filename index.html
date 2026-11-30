@@ -147,13 +147,28 @@ button{cursor:pointer}
   .tabs.tabs2 button.on{background:#ffffff14;border-radius:8px 8px 0 0}}
 main{padding:14px 14px calc(30px + env(safe-area-inset-bottom));max-width:860px;margin:0 auto}
 /* page widths. Phones (<700) and iPads (700–1099) keep the 860 px column; on computers / TVs (1100+) pages opt in:
-   main.mw-form = forms (--w-form), main.mw-wide = lists and tables, the window wide with side padding (--w-wide). */
-:root{--w-read:860px;--w-form:1100px;--w-wide:1920px;--pad-wide:clamp(16px,2.4vw,40px)}
+   main.mw-list = lists of cards (jobs, bids, summary): a centered column (--w-list) with full-width rows, so nothing sits pinned left of a big empty page;
+   main.mw-grid = thumbnail grids and two-pane pages (job Plans, Daily Report): a wider centered column (--w-grid);
+   main.mw-wide = tables and boards (receipts): the window wide with side padding (--w-wide); main.mw-form = forms (--w-form).
+   ☰ Display → Page width: Narrow = the 860 column everywhere, Medium = every page capped to --w-med, Wide = a little more room for lists and grids. */
+:root{--w-read:860px;--w-list:1100px;--w-grid:1400px;--w-form:1100px;--w-wide:1920px;--w-med:1080px;--pad-wide:clamp(16px,2.4vw,40px)}
+@media(min-width:1400px){:root{--w-list:1240px}}
+html.pw-wide{--w-list:1400px;--w-grid:1680px}
+html.pw-medium{--w-list:var(--w-med);--w-grid:var(--w-med);--w-form:var(--w-med);--w-wide:var(--w-med)}
  html.t-wd main.mw-form{max-width:var(--w-form)}
+ html.t-wd main.mw-list{max-width:var(--w-list);padding-left:24px;padding-right:24px}
+ html.t-wd main.mw-grid{max-width:var(--w-grid);padding-left:var(--pad-wide);padding-right:var(--pad-wide)}
  html.t-wd main.mw-wide{max-width:var(--w-wide);padding-left:var(--pad-wide);padding-right:var(--pad-wide)}
-/* card grids: one column on phones, two from iPad width, as many ~380 px columns as fit in a wide page */
+ html.pw-medium.t-wd:not(.lktv) main.lkm,html.pw-medium.t-tc main.tcm.wide{max-width:var(--w-med)}
+ html.pw-narrow main.dmain,html.pw-narrow:not(.lktv) main.lkm{max-width:var(--w-read)}
+/* card grids: one column on phones, two from iPad width. On computers the job cards sit in equal columns that fill the column width:
+   two across, three from 1400 px (two again in Medium); rows line up and cards in a row share one height. */
+.jq{display:none}
+html.t-wd .jtools{gap:10px!important}html.t-wd .jq{display:block;flex:1 1 auto;max-width:420px;margin-right:auto;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:6px 12px;font:inherit;font-size:15px;background:#fff}
 html.t-md .cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
-html.t-wd .mw-wide .cgrid{grid-template-columns:repeat(auto-fill,minmax(380px,1fr))}
+html.t-wd main.mw-list .cgrid:not(.bgrid){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+html.t-wd main.mw-list .cgrid:not(.bgrid)>.card{min-width:0}
+@media(min-width:1400px){html.t-wd:not(.pw-medium) main.mw-list .cgrid:not(.bgrid){grid-template-columns:repeat(3,minmax(0,1fr))}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .row{display:flex;align-items:center;gap:10px}
 .grow{flex:1;min-width:0}
@@ -234,10 +249,22 @@ input[type=range]{width:100%;height:32px}
 .ltab td.used{}
 .ltab .over{color:var(--danger);font-weight:700}
 .lscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.dmain{max-width:1100px}.dtab td{vertical-align:top}.dtab .dnm{font-weight:700;line-height:1.25}.drow{cursor:pointer}.drow:active td{background:#fff8e6}
+.dmain{max-width:var(--w-form)}.dtab td{vertical-align:top}.dtab .dnm{font-weight:700;line-height:1.25}.drow{cursor:pointer}.drow:active td{background:#fff8e6}
 .dtab tr.dhot td:first-child{box-shadow:inset 3px 0 0 #d92d20}.dtab td .small{font-size:12px;font-weight:400}
 .dflag{display:inline-block;font-size:11.5px;font-weight:700;line-height:1.3;padding:1px 7px;border-radius:999px;margin:4px 4px 0 0;background:#fde8e6;color:#b42318;white-space:nowrap}.dflag.w{background:#fff1e0;color:#9a3412}
 .dcon{display:none}@media (min-width:600px){.dtab .dcon{display:table-cell}.dcon2{display:none}}
+/* Dashboard, iPad and up: KPI tiles, then the job table with a bar under each % (and a Needs attention panel beside it on computers). Phones keep the plain table. */
+.dkpis,.dside,.dbar{display:none}
+html.t-md .dkpis{display:grid}html.t-md .dkpis .kb{font-size:28px}.dwarn{color:#b42318}
+html.t-md .dbar{display:block;height:5px;border-radius:3px;background:#e7eaee;margin:5px 0 1px auto;width:72px;overflow:hidden}html.t-md .dbar b{display:block;height:100%;background:#5d6670;border-radius:3px}html.t-md .dbar.o b{background:var(--danger)}
+html.t-md .dtab{font-size:14.5px}html.t-md .dtab th,html.t-md .dtab td{padding:9px 10px;border-left:0;border-right:0}html.t-md .dtab td:not(:first-child){font-variant-numeric:tabular-nums;font-weight:600;min-width:84px}html.t-md .dtab td .muted{font-weight:400}
+html.t-md .dtab th{white-space:nowrap;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;background:#fff;border-top:0}html.t-md .dtab .dnm{font-size:15px}
+html.t-wd main.dmain{max-width:var(--w-list);padding-left:24px;padding-right:24px}
+html.t-wd .dgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;column-gap:16px;align-items:start}html.t-wd .dfoot{grid-column:1/-1}
+html.t-wd .dside{display:block;position:sticky;top:76px}html.t-wd .dside .card{padding:14px 16px}
+.dattl{display:grid;gap:2px;margin:8px -6px 4px}.datt{display:block;text-align:left;background:none;border:0;border-radius:8px;padding:7px 6px;font:inherit;color:inherit;cursor:pointer}.datt:hover,.datt:focus-visible{background:#f3f4f6}
+.datt .dnm{display:block;font-weight:700;font-size:14px;line-height:1.25}.datt .dflag{margin-top:3px}
+.dcnt{display:grid;gap:3px;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;color:var(--muted)}.dcnt b{color:var(--ink);font-variant-numeric:tabular-nums}
 .logday{font-weight:700;margin:18px 2px 8px;display:flex;justify-content:space-between}
 .logday .muted{font-weight:400}
 /* home sections bar + bids tracker + pipeline */
@@ -424,7 +451,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .chd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .chd b{font-size:16px}
 .legend .sw,.wrn .sw,.ptip .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
-.chart{position:relative;width:100%;min-height:200px}
+.chart{position:relative;width:100%;max-width:100%;min-width:0;min-height:200px}
 .chart svg{display:block;overflow:visible}
 .chart .ax{font-size:11px;fill:#5d6670;font-variant-numeric:tabular-nums}
 .chart .vl{font-size:11.5px;font-weight:700;fill:var(--ink)}
@@ -792,9 +819,21 @@ body:has(#fvPill) .mcard{padding-bottom:72px}#tmLog{scroll-margin-top:140px}
 .lkjobs .chip i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.lkjobs .chip span{font-weight:500;font-size:13px}
 .lksel{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff;font-size:15px;margin-top:10px}
 .lkwarn summary{cursor:pointer;font-size:14px}.lkwh{font-weight:700;margin:8px 0 2px}
-/* bid cards: one column up to iPad width (each card has amount, status and menu); 520 px columns on wide pages */
-html:not(.t-wd) .cgrid.bgrid{display:block}
-html.t-wd .mw-wide .cgrid.bgrid{grid-template-columns:repeat(auto-fill,minmax(520px,1fr))}
+/* bid cards: one per row everywhere. On computers each row is a table row: date, name, estimator, due, GC, amount, status, menu, all lined up under a column head. */
+html:root .cgrid.bgrid{display:block}
+.bidc .bxc,.bxh{display:none}
+html.t-wd .bidc .bl2{display:none}
+html.t-wd .bidc>.grow{flex:1 1 260px;min-width:230px}
+html.t-wd .bidc .bxc{display:block;flex:none;font-size:14px;color:#38414b;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.t-wd .bidc .bxe,html.t-wd .bxh .bxe{width:128px}html.t-wd .bidc .bxd,html.t-wd .bxh .bxd{width:132px}html.t-wd .bidc .bxg,html.t-wd .bxh .bxg{flex:0 1 190px;min-width:80px}
+html.t-wd main.mw-list{container-type:inline-size}
+@container (max-width:1000px){html.t-wd .bidc .bxg,html.t-wd .bxh .bxg{display:none}html.t-wd .bidc>.grow,html.t-wd .bxh>.grow{min-width:0}}
+html.t-wd .bidc .bxe .best{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+html.t-wd .bidr{flex-direction:row;align-items:center;gap:12px}
+html.t-wd .bidr .amt,html.t-wd .bxh .bxa{width:112px;text-align:right}
+html.t-wd .bidr>.bpill,html.t-wd .bxh .bxs{width:118px;text-align:center;box-sizing:border-box}
+html.t-wd .bxh{display:flex;align-items:center;gap:12px;margin-top:10px;padding:0 9px 6px 71px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+html.t-wd .bxh.sel{padding-left:103px}html.t-wd .bxh>.grow{flex:1 1 260px;min-width:230px}html.t-wd .bxh>span{flex:none}html.t-wd .bxh .bxm{width:85px}html.t-wd .bxh.sel .bxm{width:0}
 /* receipts: a table with columns on wide pages; phones and iPads keep the two-line rows */
 .expmeta>i{font-style:normal}.exphd{display:none}
  html.t-wd .mw-wide .expt{padding:0 14px;overflow-x:auto}
@@ -817,11 +856,50 @@ html.t-wd .mw-wide .cgrid.bgrid{grid-template-columns:repeat(auto-fill,minmax(52
  html.t-wd .mw-wide .expflt .expchk{grid-column:auto;margin-bottom:8px}
 /* crew time cards on the wide time card page: two columns */
 html.t-wd .tcm.wide .tcrows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
-/* job Plans tab on computers: bigger thumbnails across the window */
-html.t-wd #tabBody.tb-plans .grid:not(.gS):not(.gL):not(.lst){grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+/* office header on computers (Auto / Medium / Wide from 1100 px): one slim bar instead of three stacked rows. Logo + title left, Estimating | Operations next to it,
+   the section tabs (and Continue) in the middle, ☰ / refresh right; its edges line up with the list column under it. Phones, iPads and Narrow keep the stacked header. */
+ html.t-wd .hhead{display:flex;align-items:center;gap:0 20px;background:var(--head);box-shadow:0 2px 6px #0000001f;min-height:60px;
+   padding:env(safe-area-inset-top) max(var(--hin,24px),calc((100% - var(--hw,var(--w-list)))/2 + var(--hin,24px))) 0;box-sizing:border-box}
+ html.t-wd:has(#app main.mw-wide) .hhead{--hw:var(--w-wide);--hin:var(--pad-wide)}
+ html.t-wd:has(#app main.lkm) .hhead{--hw:100%}html.t-wd.pw-medium:has(#app main.lkm) .hhead{--hw:var(--w-med)}
+ html.t-wd:has(#app main.expmain:not(.mw-wide)) .hhead{--hw:760px;--hin:14px}
+ html.t-wd .tcm.wide .tctop{justify-content:flex-start}html.t-wd .tcm.wide .tctopc{justify-content:flex-start}
+ html.t-wd.t-tc:not(.pw-medium) main.tcm.wide{max-width:var(--w-list);padding-left:24px;padding-right:24px}
+ html.t-wd .hhead>.top{display:contents}
+ html.t-wd .hhead .top>button[style*="hidden"]{display:none}
+ html.t-wd .hhead .top>button:first-child{order:0;margin-right:-12px}
+ html.t-wd .hhead .top>h1{order:1;flex:none;font-size:18px;overflow:visible}
+ html.t-wd .hhead .top>h1 .ttl{justify-content:flex-start;letter-spacing:.5px}html.t-wd .hhead .top>h1 .brand{width:30px;height:30px}
+ html.t-wd .hhead .hdiv{order:2;flex:none;padding:0;background:none;gap:4px}
+ html.t-wd .hhead .hdiv button{flex:none;min-height:32px;padding:0 14px;font-size:12px}
+ html.t-wd .hhead .hsec{order:3;flex:1 1 auto;align-self:stretch;justify-content:center;gap:4px;padding:0;border:0;box-shadow:none;min-width:0}
+ html.t-wd .hhead .hsec button:not(.hcont){min-height:60px;padding:0 14px;font-size:14.5px}
+ html.t-wd .hhead .hsec button.hcont{margin:auto 4px}
+ html.t-wd .hhead .top>:last-child:not(h1){order:4;flex:none;margin-right:-8px}
+/* job tabs on computers: a centered row of even tabs, not six tabs stretched across the window */
+ html.t-wd .jhead .tabs:not(.tabs2){justify-content:center}html.t-wd .jhead .tabs:not(.tabs2) button{flex:0 1 180px}
+/* Summary on computers: a compact won card (the total on the left, the estimator scoreboard beside it), the KPI tiles, then cards side by side:
+   Win rate by estimator | Top GCs (a year with bid history), or $ won by year | Top GCs (All time). A card with no partner spans the row. */
+ html.t-wd #pipe{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;align-items:start}
+ html.t-wd #pipe:has(>#pipeCard){grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+ #pipe>*{grid-column:1/-1}
+ html.t-wd #pipe:has(>#pipeCard)>#pipeCard,html.t-wd #pipe:has(>.pgrid)>.pgrid{grid-column:1}
+ html.t-wd #pipe:has(>#pipeCard)>#gcCard,html.t-wd #pipe:has(>.pgrid)>#gcCard{grid-column:2}
+ html.t-wd #pipe>.pgrid{margin-bottom:12px}html.t-wd #pipe>.pgrid,html.t-wd #pipe>.pgrid>.card,html.t-wd #pipe>#gcCard,html.t-wd #pipe>#pipeCard{min-width:0}
+ html.t-wd #pipe>#awCard{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:repeat(7,auto) 1fr;column-gap:24px;align-content:start;padding:14px 18px}
+ html.t-wd #pipe>#awCard>*{grid-column:1;min-width:0}
+ html.t-wd #pipe>#awCard>#awBoard{grid-column:2;grid-row:1/-1;margin-top:0;border-top:0;padding-top:0;border-left:1px solid #ffffff1f;padding-left:22px}
+ html.t-wd #pipe>#awCard .herob{min-height:0;padding:8px 14px}html.t-wd #pipe>#awCard .herob .kb{font-size:30px}
+ html.t-wd main.hm>.hbar:first-child:has(>#trkDl:only-child):has(+.bscope){float:right;margin:0 0 0 12px;position:relative;z-index:1}
+ html.t-wd main.hm{position:relative}html.t-wd main.hm>.hbar:first-child:has(>#trkDl:only-child):has(+#pipe){position:absolute;top:14px;right:24px;margin:0;z-index:1}
+ html.t-wd main.hm>.hbar:first-child:has(+#pipe)+#pipe>.pyr{padding-right:150px}
+ html.t-wd #pipe>#awCard>#awBoard{align-self:start}
+ html.t-wd #pipe>#awCard .awms{min-height:0}html.t-wd #pipe>#awCard .awr{min-height:40px;padding:5px 6px}
+/* job Plans tab on computers: big thumbnails (240 px and up) that stretch to fill each row of a centered column */
+html.t-wd #tabBody.tb-plans .grid:not(.gS):not(.gL):not(.lst){grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
  html.t-wd #tabBody.tb-plans .grid.lst{max-width:var(--w-form)}
-/* Daily Report tab on computers: the form on the left (its own layout), saved reports beside it */
- html.t-wd #tabBody.tb-log{display:grid;grid-template-columns:minmax(0,860px) minmax(340px,1fr);column-gap:24px;align-items:start}
+/* Daily Report tab on computers: the form on the left (its own layout), saved reports beside it, in a centered column */
+ html.t-wd #tabBody.tb-log{display:grid;grid-template-columns:minmax(0,800px) minmax(340px,1fr);column-gap:24px;align-items:start;max-width:min(var(--w-grid),1320px)}
  html.t-wd #tabBody.tb-log>#tmLog,html.t-wd #tabBody.tb-log>#logForm{grid-column:1;min-width:0}
  html.t-wd #tabBody.tb-log>#logList{grid-column:2;grid-row:1/span 2;min-width:0}
  html.t-wd #tabBody.tb-log>#logList .vdrow{margin-top:0}
@@ -2310,7 +2388,7 @@ function sortJobs(list,mode){const m=mode||lsGet('crewplans.jobSort')||'num';con
   if(m==='size'&&S.isAdmin){const Z=S.jobSize||{};return a.sort((x,y)=>num(Z[y.id])-num(Z[x.id])||jobNum(y)-jobNum(x))}
   return a.sort((x,y)=>jobNum(y)-jobNum(x)||nm(x,y))}
 function jobSortBar(n){if(n<2)return '';const m=lsGet('crewplans.jobSort')||'num';const opts=JOB_SORTS.filter(o=>o[0]!=='size'||(S.isAdmin&&!S.asUser&&!S.practice));
-  return '<div class="row" style="justify-content:flex-end;gap:6px;margin:0 2px 8px"><span class="muted small">Sort</span><select id="jobSort" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;background:#fff">'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===m?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'}
+  return '<div class="row jtools" style="justify-content:flex-end;gap:6px;margin:0 2px 8px"><input type="search" id="jobQ" class="jq" placeholder="Search jobs" aria-label="Search jobs" value="'+esc(S.jobQ||'')+'" autocomplete="off"><span class="muted small">Sort</span><select id="jobSort" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;background:#fff">'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===m?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'}
 async function loadNudges(){try{const since=new Date(Date.now()-60*864e5);const sinceD=since.toISOString().slice(0,10);
   const [logs,marks,areas,ps,cards]=await Promise.all([q(sb.from('logs').select('job_id,date,hours').gte('date',sinceD)),q(sb.from('marks').select('job_id,created_at').eq('layer','progress').gte('created_at',since.toISOString())),q(sb.from('areas').select('job_id,updated_at')),q(sb.from('sheets').select('job_id').eq('on_progress',true).eq('is_current',true)),q(sb.from('timecards').select('owner,foreman,period_start,workers').gte('period_start',tcPeriodOf(sinceD))).then(c=>S.asUser?(c||[]).filter(x=>x.owner===S.me.id):c).catch(()=>[])]);
   const uses=new Set((ps||[]).map(x=>x.job_id));const last={};const bump=(j,t)=>{if(t&&(!last[j]||t>last[j]))last[j]=t};
@@ -2409,7 +2487,7 @@ function render(){
   if(!app.querySelector('[data-jobshell]')||app.dataset.job!==j.id||app.dataset.tab!==S.tab||app.dataset.role!==S.role){
     app.dataset.job=j.id;app.dataset.tab=S.tab;app.dataset.role=S.role;
     app.innerHTML='<div data-jobshell><div class="jhead"><div class="top"><button id="back" aria-label="Back">‹</button><div class="jl" id="jt2"></div><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div><div class="jn" id="jt"></div></h1><div class="tr"><button id="jhome" aria-label="Home: all jobs" title="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="dsk">Home</span></button>'+(isAdminRole()?'<button id="jmenu" aria-label="Job menu">⋯</button>':'')+'</div></div>'+
-      jobTabsHtml(j.stage==='bid'?(tkOk()?['takeoff','plans']:['plans']):['plans','progress'].concat(tkOk()?['takeoff']:[],canLog()?['log'].concat(billTabOk()?[]:['labor'],['mat']):[],billTabOk()?['money']:[]))+'</div>'+(billTabOk()&&(S.tab==='billing'||S.tab==='labor')?moneySeg():'')+'<main id="tabBody"'+(S.tab==='plans'||S.tab==='log'?' class="mw-wide tb-'+S.tab+'"':'')+'></main></div>';
+      jobTabsHtml(j.stage==='bid'?(tkOk()?['takeoff','plans']:['plans']):['plans','progress'].concat(tkOk()?['takeoff']:[],canLog()?['log'].concat(billTabOk()?[]:['labor'],['mat']):[],billTabOk()?['money']:[]))+'</div>'+(billTabOk()&&(S.tab==='billing'||S.tab==='labor')?moneySeg():'')+'<main id="tabBody"'+(S.tab==='plans'||S.tab==='log'?' class="mw-grid tb-'+S.tab+'"':'')+'></main></div>';
     $('#back').onclick=()=>closeJob();$('#jhome').onclick=goHome;
     $$('.tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab==='money'?(S.moneyTab||'billing'):b.dataset.tab;window.scrollTo(0,0);render()});
     $$('[data-money]').forEach(b=>b.onclick=()=>{S.tab=S.moneyTab=b.dataset.money;window.scrollTo(0,0);render()});
@@ -2539,24 +2617,36 @@ function renderDash(){
   const R={};jobs.forEach(j=>{R[j.id]=dashCalc(j,D.L[j.id],D.A[j.id],D.prog.has(j.id),D.G[j.id],(S.nudges||{})[j.id],(D.T||{})[j.id])});
   jobs=sm==='att'?sortJobs(jobs,'num').sort((x,y)=>R[y.id].flags-R[x.id].flags||R[y.id].over-R[x.id].over):sortJobs(jobs,sm);
   const att=jobs.filter(j=>R[j.id].flags).length;
+  /* iPad and up: KPI tiles from the same rows (no new reads), the table beside a Needs attention panel on computers */
+  const rs=jobs.map(j=>R[j.id]),sum=f=>rs.reduce((a,r)=>a+num(f(r)),0),con=sum(r=>r.contract),bil=sum(r=>r.billed$),wd=rs.filter(r=>r.done!=null&&r.contract>0),wdc=wd.reduce((a,r)=>a+r.contract,0),
+    avgDone=wdc?wd.reduce((a,r)=>a+r.done*r.contract,0)/wdc:null,ov=rs.filter(r=>r.over).length,ub=rs.filter(r=>r.under).length,np=rs.filter(r=>r.nudge).length;
+  const kpi=(v,l,sub,cls)=>'<div class="kpi'+(cls?' '+cls:'')+'"><div class="kb">'+v+'</div><div class="kl">'+l+'</div>'+(sub?'<div class="ks">'+sub+'</div>':'')+'</div>';
+  const kpis='<div class="kpis dkpis">'+kpi(jobs.length,'Job'+(jobs.length===1?'':'s'),att?'<b class="dwarn">'+att+' need'+(att===1?'s':'')+' attention</b>':'Nothing flagged')+
+    kpi(con?moneyK(con):'–','Contract',con?rs.filter(r=>r.contract).length+' with pay app lines':'No pay app lines yet')+
+    kpi(con?moneyK(bil):'–','Billed to date',con?dashP(bil/con*100)+' of contract':'')+
+    kpi(dashP(avgDone),'Done (from hours)',avgDone!=null?'weighted by contract':'No budget hours yet')+'</div>';
+  const attL=jobs.filter(j=>R[j.id].flags);
+  const side='<aside class="dside"><div class="card"><div class="chd"><b>Needs attention</b><span class="muted small">'+att+'</span></div>'+(attL.length?'<div class="dattl">'+attL.slice(0,12).map(j=>'<button type="button" class="datt" data-dj="'+esc(j.id)+'" data-dt="'+R[j.id].tab+'"><span class="dnm">'+esc(j.name||'Untitled job')+'</span><span>'+dashFlagsHtml(R[j.id])+'</span></button>').join('')+'</div>'+(attL.length>12?'<div class="muted small">+'+(attL.length-12)+' more in the table</div>':''):'<div class="muted small">No flags on these jobs.</div>')+
+    '<div class="dcnt small">'+[[ov,'over / near budget'],[ub,'under-billed'],[np,'progress not marked']].map(x=>'<span><b>'+x[0]+'</b> '+x[1]+'</span>').join('')+'</div></div></aside>';
+  const bar=(v,o)=>v==null?'':'<i class="dbar'+(o?' o':'')+'"><b style="width:'+Math.max(0,Math.min(100,v)).toFixed(1)+'%"></b></i>';
   h+='<div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-dview="mine">My jobs</button><button class="chip'+(mode==='all'?' on':'')+'" data-dview="all">All jobs</button></div>';
   h+='<div class="row" style="gap:6px;margin:0 2px 8px;flex-wrap:wrap"><span class="grow small"><b>'+jobs.length+' job'+(jobs.length===1?'':'s')+'</b>'+(att?' · <span style="color:#b42318;font-weight:700">'+att+' need'+(att===1?'s':'')+' attention</span>':'')+'</span><span class="muted small">Sort</span><select id="dSort" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;background:#fff">'+[['att','Needs attention']].concat(JOB_SORTS).map(o=>'<option value="'+o[0]+'"'+(o[0]===sm?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>';
   if(S.dashErr)h+='<div class="card small" style="background:#fff4f2">Couldn’t refresh: '+esc(S.dashErr)+'</div>';
   if(!jobs.length)return h+'<div class="empty"><b>No jobs'+(mode==='mine'?' with you as PM':'')+'</b>'+(mode==='mine'?'Tap All jobs to see everyone’s.':'')+'</div></main>';
-  h+='<div class="card lscroll" style="padding:8px"><table class="ltab dtab"><thead><tr><th>Job</th><th>Done</th><th>Billed</th><th>Man days used</th><th class="dcon">Contract</th></tr></thead><tbody>'+
+  h+=kpis+'<div class="dgrid"><div class="dmainc"><div class="card lscroll" style="padding:8px"><table class="ltab dtab"><thead><tr><th>Job</th><th>Done</th><th>Billed</th><th>Man days used</th><th class="dcon">Contract</th></tr></thead><tbody>'+
     jobs.map(j=>{const r=R[j.id];const pm=pmName(j.pm);
       return '<tr class="drow'+(r.flags?' dhot':'')+'" data-dj="'+esc(j.id)+'" data-dt="'+r.tab+'"><td><div class="dnm">'+esc(j.name||'Untitled job')+'</div><div class="muted small">'+(pm?'PM '+esc(pm):'No PM')+'<span class="dcon2">'+(r.contract?' · '+money(r.contract):'')+'</span></div>'+(r.flags?'<div>'+dashFlagsHtml(r)+'</div>':'')+'</td>'+
-        '<td>'+dashP(r.done)+'</td>'+
-        '<td'+(r.under?' class="over"':'')+'>'+dashP(r.billed)+(r.period?'<div class="muted small">'+esc(dashMon(r.period))+'</div>':'')+'</td>'+
-        '<td'+(r.used!=null&&r.used>100?' class="over"':'')+'>'+dashP(r.used)+(r.md?'<div class="muted small">'+f0(r.usedMd)+' of '+f0(r.md)+'</div>':'')+'</td>'+
-        '<td class="dcon">'+(r.contract?money(r.contract):'–')+'</td></tr>'}).join('')+'</tbody></table></div>';
+        '<td>'+dashP(r.done)+bar(r.done)+'</td>'+
+        '<td'+(r.under?' class="over"':'')+'>'+dashP(r.billed)+bar(r.billed)+(r.period?'<div class="muted small">'+esc(dashMon(r.period))+'</div>':'')+'</td>'+
+        '<td'+(r.used!=null&&r.used>100?' class="over"':'')+'>'+dashP(r.used)+bar(r.used,r.used>100)+(r.md?'<div class="muted small">'+f0(r.usedMd)+' of '+f0(r.md)+'</div>':'')+'</td>'+
+        '<td class="dcon">'+(r.contract?money(r.contract):'–')+'</td></tr>'}).join('')+'</tbody></table></div></div>'+side+'<div class="dfoot">';
   h+='<details class="card small"><summary><b>What the columns mean</b></summary><div style="margin-top:6px;display:grid;gap:4px">'+
     '<div><b>Done</b> = labor hours used ÷ budgeted hours on each trade’s cost code (112 Framing, 122 Hanging, 132 Finishing, 161 Insulation), job cost sheet used plus time card hours it hasn’t caught up to yet, capped at 100% and weighted by pay app $, the same “% from hours” as the Billing tab. No pay app lines: weighted by each code’s budgeted hours. – = no budget hours.</div>'+
     '<div><b>Billed</b> = $ billed to date on the last confirmed billing month ÷ contract (pay app lines). Month shown below.</div>'+
     '<div><b>Man days used</b> = used ÷ budget man days from the job cost sheet, same as the Labor tab.</div>'+
     '<div><b>Under-billed</b> = Done is '+DASH_UNDERBILL+'+ points ahead of Billed. <b>Over budget / near budget</b> = the Labor tab alerts (a cost code over 100% / at '+LABOR_WARN+'%+ of its budgeted hours). <b>Progress not marked</b> = '+NUDGE_DAYS+'+ days of crew hours since the last progress markup.</div>'+
     '<div>Tap a job to open it (Labor tab for labor flags, Billing tab for under-billed, Progress tab otherwise).</div></div></details>'+
-    '<div class="muted small" style="text-align:center">Loaded '+esc(fmtWhen(D.at))+(S.dashLoading?' · refreshing…':'')+'</div>';
+    '<div class="muted small" style="text-align:center">Loaded '+esc(fmtWhen(D.at))+(S.dashLoading?' · refreshing…':'')+'</div></div></div>';
   return h+'</main>'}
 function bindDash(){
   $('#dBack').onclick=()=>{S.view='jobs';render()};
@@ -4086,7 +4176,7 @@ function displayBox(){
   const draw=()=>{const d=dispGet();$('#dispRows',m).innerHTML=
     '<div class="vprow"><div class="vplab">Text size<span>'+vl('Whole app, and the takeoff sheet unless you pick its own under ⚙ View','Toda la app, y la hoja de cuantificación salvo que elijas la suya en ⚙ Vista')+'</span></div><div class="hseg">'+[['S','Small'],['M','Medium'],['L','Large']].map(x=>'<button type="button" data-ts="'+x[0]+'"'+(d.text===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>'+
     '<div class="vprow"><div class="vplab">High contrast<span>Darker text and thicker lines for bright sunlight</span></div><div class="hseg">'+[[false,'Off'],[true,'On']].map(x=>'<button type="button" data-hc="'+x[0]+'"'+(d.hc===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>'+
-    (innerWidth>=700?'<div class="vprow" id="pwRow"><div class="vplab">'+vl('Page width','Ancho de página')+'<span>'+vl('Auto fits the window. Narrow: one column, like the phone (half-screen windows). Wide: the computer layout (TV, sharing your screen).','Auto se ajusta a la ventana. Angosto: una columna, como en el teléfono (ventanas a media pantalla). Ancho: el diseño de computadora (TV, compartir pantalla).')+'</span></div><div class="hseg">'+[['auto',vl('Auto','Auto')],['narrow',vl('Narrow','Angosto')],['wide',vl('Wide','Ancho')]].map(x=>'<button type="button" data-pw="'+x[0]+'"'+(pwGet()===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>':'');
+    (innerWidth>=700?'<div class="vprow" id="pwRow"><div class="vplab">'+vl('Page width','Ancho de página')+'<span>'+vl('Auto fits the window. Narrow: one column, like the phone (half-screen windows). Medium: a centered column about 1080 px wide on every page. Wide: the computer layout (TV, sharing your screen).','Auto se ajusta a la ventana. Angosto: una columna, como en el teléfono (ventanas a media pantalla). Mediano: una columna centrada de unos 1080 px en todas las páginas. Ancho: el diseño de computadora (TV, compartir pantalla).')+'</span></div><div class="hseg">'+[['auto',vl('Auto','Auto')],['narrow',vl('Narrow','Angosto')],['medium',vl('Medium','Mediano')],['wide',vl('Wide','Ancho')]].map(x=>'<button type="button" data-pw="'+x[0]+'"'+(pwGet()===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div></div>':'');
     $$('[data-ts]',m).forEach(b=>b.onclick=()=>{viewSet('app',{text:b.dataset.ts},DISP_DEF);dispApply();if($('#tkv'))tkvViewApply(false);draw()});
     $$('[data-hc]',m).forEach(b=>b.onclick=()=>{viewSet('app',{hc:b.dataset.hc==='true'},DISP_DEF);dispApply();draw()});
     $$('[data-pw]',m).forEach(b=>b.onclick=()=>{pwSet(b.dataset.pw);draw()})};
@@ -4224,22 +4314,24 @@ window.addEventListener('keydown',e=>{if(e.key!=='\\'||e.ctrlKey||e.metaKey||e.a
 window.addEventListener('resize',()=>{if($('#tkv')){tkvViewApply(false);if(typeof tkEstDirty==='function')tkEstDirty()}});
 dispApply();
 /* ---- page width (per device, ☰ → Display): Auto follows the window; Narrow keeps the phone / iPad one-column pages on any window;
+   Medium follows the window like Auto but caps every page (boards and tables too) to a centered ~1080 px column;
    Wide uses the computer layout from 700 px up (a big TV, sharing a screen). Phones (<700) always get the phone layout.
    The choice + window width become classes on <html> that the layout CSS keys on: t-md (iPad layout and up), t-tc (wide time card), t-wd (computer). ---- */
 const PW_K='acv.pageWidth';
-const pwGet=()=>{const v=lsGet(PW_K);return v==='narrow'||v==='wide'?v:'auto'};
+const PW_VALS=['narrow','medium','wide'];
+const pwGet=()=>{const v=lsGet(PW_K);return PW_VALS.includes(v)?v:'auto'};
 const pwOn=(w,pref,min)=>w>=700&&pref!=='narrow'&&(pref==='wide'||w>=min);
-function pwClasses(w,pref){return {'t-md':pwOn(w,pref,700),'t-tc':pwOn(w,pref,900),'t-wd':pwOn(w,pref,1100),'pw-narrow':pref==='narrow','pw-wide':pref==='wide'}}
+function pwClasses(w,pref){return {'t-md':pwOn(w,pref,700),'t-tc':pwOn(w,pref,900),'t-wd':pwOn(w,pref,1100),'pw-narrow':pref==='narrow','pw-medium':pref==='medium','pw-wide':pref==='wide'}}
 /** Set the classes; true when the layout tier changed (time cards then re-draw: their wide layout is built in JS). */
 function pwApply(){const h=document.documentElement,c=pwClasses(innerWidth,pwGet());let ch=false;
   Object.keys(c).forEach(k=>{if(h.classList.contains(k)!==c[k]){h.classList.toggle(k,c[k]);if(k.startsWith('t-'))ch=true}});return ch}
-function pwSet(v){lsSet(PW_K,v==='narrow'||v==='wide'?v:null);if(pwApply()&&typeof S!=='undefined'&&S.view==='tc'){TC.force=true;render()}if(typeof LK!=='undefined'&&LK.tv)lookTvFitNow()}
+function pwSet(v){lsSet(PW_K,PW_VALS.includes(v)?v:null);if(pwApply()&&typeof S!=='undefined'&&S.view==='tc'){TC.force=true;render()}if(typeof LK!=='undefined'&&LK.tv)lookTvFitNow()}
 pwApply();
 window.addEventListener('resize',()=>{if(pwApply()&&S.view==='tc'){TC.force=true;render()}});
 
 function renderJobs(){
   let h='<div class="top"><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1><button id="acct" aria-label="Account">☰</button></div>';
-  if(homeTabs())return h+'<main class="hm mw-wide'+(densOn('home')?' dense':'')+'">'+(homeSec()==='bids'?renderBidsSec():renderJobsSec())+'</main>';
+  if(homeTabs())return h+'<main class="hm mw-list'+(densOn('home')?' dense':'')+'">'+(homeSec()==='bids'?renderBidsSec():renderJobsSec())+'</main>';
   h+='<main'+(densOn('home')?' class="dense"':'')+'>';
   if(S.isAdmin)h+='<button class="btn primary block" id="newJob" style="margin-bottom:10px">+ New job</button>';
   if(canSeeTc())h+='<button class="btn block" id="tcOpen" style="margin-bottom:10px">⏱ Time cards</button>';
@@ -4274,6 +4366,7 @@ function bindJobs(){
   if(homeTabs()&&homeSec()==='bids')bindBidsSec();
   $$('[data-view]').forEach(b=>b.onclick=()=>{lsSet('crewplans.jobView',b.dataset.view);render()});
   $$('[data-bview]').forEach(b=>b.onclick=()=>{lsSet('crewplans.bidView',b.dataset.bview);render()});
+  const jq=$('#jobQ');if(jq)jq.oninput=()=>{S.jobQ=jq.value;render();const n=$('#jobQ');if(n){n.focus();const l=n.value.length;try{n.setSelectionRange(l,l)}catch(e){}}};
   const js=$('#jobSort');if(js)js.onchange=()=>{lsSet('crewplans.jobSort',js.value);if(js.value==='size'&&!S.jobSize)loadJobSizes();render()};
   if(S.isAdmin&&!S.jobSize&&(lsGet('crewplans.jobSort')||'')==='size'&&!S.jobSizeT){S.jobSizeT=1;loadJobSizes()}
   $('#acct').onclick=()=>{
@@ -4372,12 +4465,15 @@ function homeGo(s){S.tkPick=false;if(!homeSecOk(s))s='jobs';lsSet('crewplans.hom
   if(s==='exp'){openExp();return}
   S.view='jobs';window.scrollTo(0,0);render()}
 const jobCard=j=>{const n=(S.nudges||{})[j.id];return '<div class="card job" data-id="'+esc(j.id)+'"><div class="grow"><div class="name">'+esc(j.name||'Untitled job')+'</div>'+(j.addr?'<div class="muted">'+esc(j.addr)+'</div>':'')+(n?'<div class="small" style="color:#9a3412;margin-top:2px">⚠ Progress not marked · '+n.days+' days of hours</div>':'')+'</div><span class="chev">›</span></div>'};
-function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine';
+/* jobs search (computers only: the box is hidden below 1100 px, and so is its filter) */
+const jobQOn=()=>document.documentElement.classList.contains('t-wd')&&!!String(S.jobQ||'').trim();
+const jobQMatch=j=>{const q=String(S.jobQ||'').trim().toLowerCase();return !q||(String(j.name||'')+' '+String(j.addr||'')+' '+(pmName(j.pm)||'')).toLowerCase().includes(q)};
+function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine',qq=jobQOn(),all=qq?S.jobs.filter(jobQMatch):S.jobs,none='<div class="empty"><b>No jobs match “'+esc(String(S.jobQ||'').trim())+'”</b>Clear the search to see them all.</div>';
   let h='<div class="hbar"><div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">My jobs</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">All jobs</button></div>'+densChip('home')+'<button class="btn primary sm" id="newJob">+ New job</button></div>';
   if(!S.jobsLoaded)return h+'<div class="empty">Loading jobs…</div>';
   if(!S.jobs.length)return h+'<div class="empty"><b>No jobs yet</b>Add a job, upload its plan PDF, then invite your foreman from the job\'s ⋯ menu.</div>';
-  if(mode==='mine'){const mine=sortJobs(S.jobs.filter(j=>j.pm&&j.pm===S.myOfficeId));return h+jobSortBar(mine.length)+(mine.length?'<div class="cgrid">'+mine.map(jobCard).join('')+'</div>':'<div class="empty"><b>No jobs with you as PM</b>Tap All jobs to see everyone\'s.</div>')}
-  h+=jobSortBar(S.jobs.length);const groups={};sortJobs(S.jobs).forEach(j=>{const k=pmName(j.pm)||'No PM';(groups[k]=groups[k]||[]).push(j)});
+  if(mode==='mine'){const mine0=S.jobs.filter(j=>j.pm&&j.pm===S.myOfficeId),mine=sortJobs(qq?mine0.filter(jobQMatch):mine0);return h+jobSortBar(mine0.length)+(mine.length?'<div class="cgrid">'+mine.map(jobCard).join('')+'</div>':qq&&mine0.length?none:'<div class="empty"><b>No jobs with you as PM</b>Tap All jobs to see everyone\'s.</div>')}
+  h+=jobSortBar(S.jobs.length);if(!all.length)return h+none;const groups={};sortJobs(all).forEach(j=>{const k=pmName(j.pm)||'No PM';(groups[k]=groups[k]||[]).push(j)});
   Object.keys(groups).sort((a,b)=>a==='No PM'?1:b==='No PM'?-1:a.localeCompare(b)).forEach(k=>{h+='<div class="logday"><span>'+esc(k)+'</span><span class="muted">'+groups[k].length+' job'+(groups[k].length===1?'':'s')+'</span></div><div class="cgrid">'+groups[k].map(jobCard).join('')+'</div>'});
   return h}
 
@@ -4540,11 +4636,13 @@ const bidRevBadge=rv=>'<span class="brev" title="'+esc('In for review'+(rv.by?' 
 const bidPill=s=>'<span class="bpill s-'+s+'">'+bidStLabel(s)+'</span>';
 function bidCard(j,td,sel,est){const s=bidStat(j,td),g=bidGcs(j),notes=bidPlainNotes(j.bid_notes),last=notes[notes.length-1],rv=bidReview(j.bid_notes),cl=claudeOf(j),d=j.bid_date,n=d?dayDiff(td,d):null,res=bidRes(s);
   let l2=d?(n===0?'<b class="due">Due today</b>':n===1?'<b class="due">Due tomorrow</b>':n>1&&n<=13?'<b class="due">Due '+wkDay(d)+'</b>':'Bid '+shortDay(d)+(d.slice(0,4)!==td.slice(0,4)?', '+d.slice(0,4):'')):'No bid date';
+  /* computer rows: estimator, due and GC(s) in their own columns (the l2 line is hidden there) */
+  const gcs=g.map(x=>x.name).filter(Boolean),en=pmName(j.pm)||'No estimator',xc='<div class="bxc bxe">'+estBadge(en)+'</div><div class="bxc bxd">'+l2+'</div><div class="bxc bxg"'+(gcs.length?' title="'+esc(gcs.join(', '))+'"':'')+'>'+(gcs.length?esc(gcs.join(', ')):'<span class="muted">No GC</span>')+'</div>';
   if(est)l2=estBadge(est)+l2;
   if(g.length)l2+=' · '+esc(g[0].name)+(g.length>1?' +'+(g.length-1):'');
   let l3='';if(res&&j.bid_result)l3=esc(j.bid_result);else if(last)l3=esc(last.text)+(last.at?' · '+shortDay(last.at):'');else if(!res&&d&&n<-7)l3='<span class="bwarn">No follow-up yet · bid '+(-n)+' days ago</span>';
   const on=sel&&sel.has(j.id);
-  return '<div class="card bidc'+(on?' bsel':'')+'" data-bid="'+esc(j.id)+'" tabindex="0" role="'+(sel?'checkbox':'button')+'"'+(sel?' aria-checked="'+!!on+'"':'')+' aria-label="'+esc(j.name||'Bid')+(sel?'':' details')+'">'+(sel?'<input type="checkbox" class="bchk" tabindex="-1" aria-hidden="true"'+(on?' checked':'')+'>':'')+bidDateBlock(d,td,res)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div>'+(rv&&rv.on||cl&&cl.on?'<div class="brevl">'+(rv&&rv.on?bidRevBadge(rv)+' ':'')+(cl&&cl.on?claudeChip(cl):'')+'</div>':'')+'<div class="muted small">'+l2+'</div>'+(l3?'<div class="small bl3">'+l3+'</div>':'')+'</div>'+
+  return '<div class="card bidc'+(on?' bsel':'')+'" data-bid="'+esc(j.id)+'" tabindex="0" role="'+(sel?'checkbox':'button')+'"'+(sel?' aria-checked="'+!!on+'"':'')+' aria-label="'+esc(j.name||'Bid')+(sel?'':' details')+'">'+(sel?'<input type="checkbox" class="bchk" tabindex="-1" aria-hidden="true"'+(on?' checked':'')+'>':'')+bidDateBlock(d,td,res)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div>'+(rv&&rv.on||cl&&cl.on?'<div class="brevl">'+(rv&&rv.on?bidRevBadge(rv)+' ':'')+(cl&&cl.on?claudeChip(cl):'')+'</div>':'')+'<div class="muted small bl2">'+l2+'</div>'+(l3?'<div class="small bl3">'+l3+'</div>':'')+'</div>'+xc+
     '<div class="bidr"><div class="amt">'+(j.bid_amount!=null&&j.bid_amount!==''?money(j.bid_amount):'<span class="muted">No $ yet</span>')+'</div>'+bidPill(s)+'</div>'+(sel?'':'<button class="bgo bmore" data-bm="'+esc(j.id)+'" title="More: didn’t bid, delete (can be restored)" aria-label="More for '+esc(j.name||'bid')+'">⋯</button><button class="bgo" data-go="'+esc(j.id)+'" title="Open plans & takeoff" aria-label="Open plans and takeoff for '+esc(j.name||'bid')+'">›</button>')+'</div>'}
 function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   let h='<div class="hbar"><button class="btn sm" id="trkDl" style="margin-left:auto" title="Download the bid tracker as an Excel file, one tab per month, Josh / Ken / Rob blocks">⤓ Tracker .xlsx</button></div>';
@@ -4634,8 +4732,9 @@ function bidListHtml(){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'a
   S.bidVis=vis;S.bidKeys=keys;
   const anyC=keys.some(k=>bidCollOn(st,k));
   if(sel)h+='<div class="bselbar" role="toolbar" aria-label="Selected bids"><b>'+sel.size+' selected</b><button class="btn sm" data-bsall>'+(vis.length&&vis.every(id=>sel.has(id))?'Select none':'Select all '+vis.length)+'</button><span class="grow"></span><button class="btn sm" data-bsnb'+(sel.size?'':' disabled')+'>Mark didn’t bid</button><button class="btn sm danger" data-bsdel'+(sel.size?'':' disabled')+'>Delete</button></div>';
+  const bxh='<div class="bxh'+(sel?' sel':'')+'" aria-hidden="true"><span class="grow">Bid</span><span class="bxe">Estimator</span><span class="bxd">Bid date</span><span class="bxg">GC</span><span class="bxa">Amount</span><span class="bxs">Status</span><span class="bxm"></span></div>';
   h+='<div class="bsum"><span>'+list.length+' bid'+(list.length===1?'':'s')+(tot?' · '+moneyK(tot)+' bid':'')+(est?' · '+esc(est):'')+'</span>'+(keys.length&&!q?'<button type="button" class="blink" data-bcall="'+(anyC?'open':'close')+'">'+(anyC?'Expand all':'Collapse all')+'</button>':'')+'</div>';
-  return h+body}
+  return h+bxh+body}
 function bidListRepaint(){const t=$('#bidList');if(!t)return;t.innerHTML=bidListHtml();bindBidList()}
 function bindBidList(){const t=$('#bidList');if(!t)return;const sel=S.bidSel,find=id=>(S.bids||[]).find(x=>x.id===id);
   $$('.bidc',t).forEach(el=>{const open=()=>{const j=find(el.dataset.bid);if(!j)return;if(sel){if(sel.has(j.id))sel.delete(j.id);else sel.add(j.id);bidListRepaint();const n=$('.bidc[data-bid="'+CSS.escape(j.id)+'"]');if(n)n.focus();return}bidPanel(j)};
@@ -5035,7 +5134,7 @@ function pipeChartSvg(T,W,td){const P=pipeSeries(T,td),n=P.items.length,H=(W<520
   /* $ won bars by year (stacked by credited estimator) with the $ and the job count on each bar, running $ won line */
   const val=m=>m.wonAmt,mx=Math.max(0,...P.items.map(m=>Math.max(m.wonAmt,Object.keys(m.wby).reduce((a,k)=>a+m.wby[k],0)))),N=niceMax(mx),y=v=>Tp+ph-(v/N.max)*ph;
   const N2=niceMax(P.tot.wonAmt),y2=v=>Tp+ph-(v/N2.max)*ph,band=pw/n,bw=Math.max(8,Math.min(40,band*.62)),names=T.names;
-  let s='<svg width="'+W+'" height="'+H+'" role="img" aria-label="Dollars won by year with a running total">';
+  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="height:auto;max-width:100%" role="img" aria-label="Dollars won by year with a running total">';
   for(let v=0;v<=N.max+1e-6;v+=N.step)s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'" stroke="'+(v?'#eceef1':'#c3c9d1')+'"/><text x="'+(L-6)+'" y="'+(y(v)+4).toFixed(1)+'" text-anchor="end" class="ax">'+(v?moneyK(v):'$0')+'</text>';
   for(let v=N2.step;v<=N2.max+1e-6;v+=N2.step)s+='<text x="'+(W-R+6)+'" y="'+(y2(v)+4).toFixed(1)+'" text-anchor="start" class="ax ax2">'+moneyK(v)+'</text>';
   /* value labels (abbreviated like $2.1M): the biggest bar first, then the rest left to right wherever they do not run into a label already placed */
@@ -5051,7 +5150,9 @@ function pipeChartSvg(T,W,td){const P=pipeSeries(T,td),n=P.items.length,H=(W<520
   P.items.forEach((m,i)=>{s+='<circle cx="'+(L+band*i+band/2).toFixed(1)+'" cy="'+y2(m.cWonAmt).toFixed(1)+'" r="2.8" fill="#1d232b"/>'});
   P.items.forEach((m,i)=>{s+='<rect class="hit" data-m="'+i+'" data-k="'+esc(m.key)+'" x="'+(L+band*i)+'" y="'+Tp+'" width="'+band+'" height="'+ph+'" fill="transparent"/>'});
   return s+'</svg><div class="ptip" hidden></div>'}
-function pipeDraw(){const el=$('#pipeMon'),T=S.pipeT;if(!el||!T)return;const td=today(),W=Math.max(280,Math.floor(el.clientWidth));el.innerHTML=pipeChartSvg(T,W,td);const tip=$('.ptip',el),P=pipeSeries(T,td);
+/* the chart is drawn for its card's width (viewBox, width 100%: it can never push the page wider); a ResizeObserver redraws it when the card changes width (window resize, ☰ Display → Page width) */
+function pipeDraw(){const el=$('#pipeMon'),T=S.pipeT;if(!el||!T)return;const td=today(),W=Math.max(280,Math.floor(el.clientWidth));el.dataset.w=W;el.innerHTML=pipeChartSvg(T,W,td);
+  if(window.ResizeObserver&&el.__ro!==1){el.__ro=1;let t;new ResizeObserver(()=>{const w=Math.max(280,Math.floor(el.clientWidth));if(!el.isConnected||String(w)===el.dataset.w)return;clearTimeout(t);t=setTimeout(()=>{if(el.isConnected)pipeDraw()},60)}).observe(el)}const tip=$('.ptip',el),P=pipeSeries(T,td);
   const names2=by=>T.names.concat(Object.keys(by).filter(n=>!T.names.includes(n))).filter(n=>by[n]);
   const show=(r,e)=>{const i=+r.dataset.m,m=P.items[i];$$('.hit',el).forEach(x=>x.classList.toggle('on',x===r));const by=m.wby;
     tip.innerHTML='<b>'+m.label+'</b><div>'+m.won+' job'+(m.won===1?'':'s')+' won'+(m.wonAmt?' · '+moneyK(m.wonAmt):'')+'</div><div class="muted">Running: '+moneyK(m.cWonAmt)+' won</div>'+names2(by).map(n=>'<div class="tr"><i class="sw" style="background:'+estColor(n)+'"></i>'+esc(n)+'<span>'+money(by[n])+'</span></div>').join('');
