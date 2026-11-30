@@ -1207,6 +1207,56 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
  body.tkprint .tkes .tkns{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @media (max-width:760px){.tkwrap{flex-direction:column}.tkside{width:auto;max-height:34vh;border-left:0;border-top:1px solid var(--line)}}
+/* ===== Field shell (foremen and view-only crew only; the office never gets it): a left rail on iPads and wider (768 px and up), a bottom tab bar on phones.
+   Built by fnPaint() as #fnav outside #app, so page renders never wipe it. html.fn-on / fn-rail / fn-tab say which one shows. ===== */
+:root{--fn-w:96px;--fn-h:64px}
+#fnav{display:none}
+html.fn-on #fnav{display:flex;position:fixed;z-index:70;background:var(--head);color:#fff;gap:6px;box-sizing:border-box}
+html.fn-rail #fnav{top:0;bottom:0;left:0;width:calc(var(--fn-w) + env(safe-area-inset-left));flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 8px calc(10px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));overflow-y:auto}
+html.fn-tab #fnav{left:0;right:0;bottom:0;height:calc(var(--fn-h) + env(safe-area-inset-bottom));flex-direction:row;padding:4px calc(4px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(4px + env(safe-area-inset-left))}
+#fnav .fnb{appearance:none;border:0;background:transparent;color:#cfd6de;font:inherit;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:12px;cursor:pointer;text-align:center;line-height:1.15;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#fnav .fnb svg{width:26px;height:26px;flex:none}
+#fnav .fnb span{font-size:13px}
+#fnav .fnb.on{background:var(--accent);color:var(--accent-ink)}
+#fnav .fnb[aria-disabled=true]{opacity:.4}
+#fnav .fnb:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+html.fn-rail #fnav .fnb{width:100%;min-height:76px;padding:8px 4px;flex:none}
+html.fn-rail #fnav .fnb[data-fn=more]{margin-top:auto}
+html.fn-tab #fnav .fnb{flex:1 1 0;min-width:0;min-height:56px;padding:4px 2px}
+html.fn-tab #fnav .fnb span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+html.fn-rail body{padding-left:calc(var(--fn-w) + env(safe-area-inset-left))}
+html.fn-tab body{padding-bottom:calc(var(--fn-h) + env(safe-area-inset-bottom))}
+html.fn-rail #viewer{left:calc(var(--fn-w) + env(safe-area-inset-left))}
+html.fn-tab #viewer{bottom:calc(var(--fn-h) + env(safe-area-inset-bottom))}
+html.fn-tab #viewer .vtools{padding-bottom:8px}
+html.fn-rail .a2hs{left:calc(var(--fn-w) + env(safe-area-inset-left))}
+html.fn-tab .a2hs{bottom:calc(var(--fn-h) + env(safe-area-inset-bottom))}
+html.fn-tab .fvpill,html.fn-tab #updBar{bottom:calc(var(--fn-h) + 12px + env(safe-area-inset-bottom))!important}
+html.fn-tab .toasts{bottom:calc(var(--fn-h) + 70px + env(safe-area-inset-bottom))}
+html.fn-tab .netpill{bottom:calc(var(--fn-h) + 14px + env(safe-area-inset-bottom))}
+html.fn-rail .netpill{left:calc(var(--fn-w) + 10px + env(safe-area-inset-left))}
+html.fn-rail .fvpill{left:calc(50% + var(--fn-w) / 2)}
+/* the rail and tab bar replace the job tabs (Labor and Materials are under More) */
+html.fn-on .jhead .tabs{display:none}
+/* job name first on the field top bar (the rail took the width the big centered brand used) */
+html.fn-rail .jhead .top{grid-template-columns:48px minmax(0,1fr) auto 0 auto}
+html.fn-rail .jhead .top h1{font-size:15px;opacity:.85}
+html.fn-rail .jhead .top h1 .brand{width:24px;height:24px}
+html.fn-rail .jhead .top .jl{font-size:18px}
+/* More: big tap-sized list */
+.fnmore{display:grid;gap:10px;margin-top:6px}
+.fnmore .fnmi{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;text-align:left;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;cursor:pointer}
+.fnmore .fnmi svg{width:24px;height:24px;flex:none}
+.fnmore .fnmi b{display:block;font-size:17px}
+.fnmore .fnmi small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+@media (min-width:768px){.fnmore{grid-template-columns:1fr 1fr}}
+/* glove-size plan tools on field screens: every target 44 px or more, Move / Pin / Highlight (mark) 56 px */
+html.fn-on #viewer .vbar button,html.fn-on #viewer .vbar select{min-height:44px;min-width:44px}
+html.fn-on #viewer .vtools .tb,html.fn-on #viewer .vtools .pc{min-height:48px;min-width:48px;font-size:16px}
+html.fn-on #viewer .vtools [data-mode=pan],html.fn-on #viewer .vtools [data-mode=pin],html.fn-on #viewer .vtools [data-mode=line]{min-height:56px;min-width:88px;font-size:17px;font-weight:800}
+html.fn-on #viewer .vtools .trow{gap:8px}
+html.fn-on #viewer .snav{min-width:56px;min-height:72px}
+html.fn-on #pcBar button{min-height:44px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <style id="viewcss">
@@ -2629,7 +2679,7 @@ async function openJob(id){
   else if(isPractice())S.role=S.asUser.role==='viewer'?'viewer':'editor';
   else{try{const m=await q(sb.from('members').select('role').eq('job_id',id).eq('user_id',S.me.id).maybeSingle());S.role=m?m.role:null}catch(e){S.role=null}}
   if(!S.role){toast("You don't have access to that job.");S.job=null;S.view='jobs';render();return}
-  lsSet('crewplans.lastJob',id);
+  lsSet('crewplans.lastJob',id);fnJobOpened(id);
   if(S.chan){sb.removeChannel(S.chan);S.chan=null}
   const ch=sb.channel('job-'+id);
   const map={sheets:loadSheets,areas:loadAreas,logs:()=>{loadLogs();if(S.tab==='labor')loadLabor()},members:loadMembers};
@@ -2642,7 +2692,7 @@ async function openJob(id){
 function reloadJob(){loadSheets();loadAreas();loadLogs();loadMembers();if(S.tab==='labor')loadLabor()}
 function jobId(){return S.job&&S.job.id}
 let sheetsSeq=0;
-async function loadSheets(){const id=jobId();if(!id)return;const my=++sheetsSeq;try{const d=await q(sb.from('sheets').select('*').eq('job_id',id).order('sort'));if(jobId()!==id||my!==sheetsSeq)return;S.sheets=d;S.loaded.sheets=true;sheetsRepaint()}catch(e){toast(errMsg(e))}}
+async function loadSheets(){const id=jobId();if(!id)return;const my=++sheetsSeq;try{const d=await q(sb.from('sheets').select('*').eq('job_id',id).order('sort'));if(jobId()!==id||my!==sheetsSeq)return;S.sheets=d;S.loaded.sheets=true;sheetsRepaint();fnSheetOpen()}catch(e){toast(errMsg(e))}}
 /* S.sheets changed (reloaded, or a rename applied): repaint every place that shows sheet names. The takeoff viewer keeps its own pointers to sheet rows (TKV.sh, TKV.list) and the pop-out keeps a copy, so they are re-pointed here too */
 function sheetsRepaint(){
   if(typeof tkSheetsSync==='function')tkSheetsSync();
@@ -2708,6 +2758,7 @@ window.addEventListener('hashchange',()=>{if(!tkHashPushed||location.hash==='#ta
 /* ===== render ===== */
 function render(){
   if(!sb||!S.me)return;
+  queueMicrotask(fnPaint);
   if(S.view==='exp'&&!expAccess(S).mine)S.view='jobs';
   if(S.view!=='exp'&&expHash)expHashDrop();
   if(S.sliding){S.pendingRender=true;return}
@@ -2749,6 +2800,97 @@ function render(){
   clearTimeout(S.tipT);S.tipT=setTimeout(()=>{if(S.view==='job'&&!V&&(S.tab!=='takeoff'||tkTipOk()))tipsFor(S.tab==='plans'?'job':S.tab)},1200);
   tipsExtras();
 }
+
+/* ===== Field shell (field redesign PR 1, layout only): foremen and view-only crew (and the office's Field / View-only previews and practice mode) get a left rail
+   on iPads and wider (768 px and up) and a bottom tab bar on phones: Plans, Progress, Daily report, Time card, Receipts (rail; under More on phones), More.
+   View-only crew get Plans, Progress and More. Every destination is an existing screen (job tabs, time card, Expenses); nothing new is saved anywhere but
+   the last sheet opened on each job (acv.lastSheet.<job>, this device only), so a job opens on that sheet. The office never gets this. ===== */
+const FN_ICO={plans:'<path d="M12 3.5 3 8l9 4.5L21 8z"/><path d="m3 12 9 4.5 9-4.5M3 16l9 4.5 9-4.5"/>',progress:'<path d="M4 20.5h16"/><path d="m5 16.5 4.5-9 4 6 2.5-4 3 7"/>',
+  log:'<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 3h6v3H9zM8.5 11h7M8.5 14.5h7M8.5 18h4"/>',tc:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  exp:'<path d="M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 8h6M9 11.5h6M9 15h4"/>',more:'<circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/>',
+  jobs:'<path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/>',mat:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
+  labor:'<path d="M5 20V12M10 20V6M15 20v-5M20 20V9"/>',help:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.8" r=".6"/>',
+  menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
+const fnIco=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(FN_ICO[k]||'')+'</svg>';
+const fnOn=()=>!!(sb&&S.me&&!S.isAdmin&&S.jobsLoaded&&!(typeof TKV!=='undefined'&&TKV));
+const fnRail=()=>window.innerWidth>=768;
+/* view-only crew: invite-link viewers, the View-only preview, Test Viewer and viewing as a viewer (same people who get no Expenses, PR #152) */
+function fnViewOnly(){if(vwPreview())return true;if(S.asUser)return S.asUser.role==='viewer';if(S.viewAs==='field')return false;
+  if(S.me&&S.me.is_anonymous)return !(S.myRoles||[]).some(m=>m.role==='editor');return false}
+function fnItems(rail){const vo=fnViewOnly(),it=[['plans',vl('Plans','Planos')],['progress',vl('Progress','Avance')]];
+  if(!vo)it.push(['log',rail?vl('Daily report','Reporte diario'):vl('Daily','Diario')]);
+  if(canSeeTc())it.push(['tc',rail?vl('Time card','Tarjeta de tiempo'):vl('Time card','Tarjeta')]);
+  if(rail&&expAccess(S).mine)it.push(['exp',vl('Receipts','Recibos')]);
+  it.push(['more',vl('More','Más')]);return it}
+function fnCur(rail){if(S.view==='tc')return 'tc';if(S.view==='exp')return rail?'exp':'more';
+  if(S.view==='job'&&S.job){if(V)return V.layer==='progress'?'progress':'plans';return ['plans','progress','log'].includes(S.tab)?S.tab:'more'}return ''}
+function fnPaint(){
+  const on=fnOn(),h=document.documentElement,rail=on&&fnRail();
+  h.classList.toggle('fn-on',on);h.classList.toggle('fn-rail',rail);h.classList.toggle('fn-tab',on&&!rail);
+  let n=document.getElementById('fnav');if(!on){if(n)n.remove();return}
+  if(!n){n=document.createElement('nav');n.id='fnav';document.body.appendChild(n);n.onclick=e=>{const b=e.target.closest('[data-fn]');if(b)fnGo(b.dataset.fn)}}
+  const cur=fnCur(rail),inJob=S.view==='job'&&S.job;
+  const html=fnItems(rail).map(([k,t])=>'<button type="button" class="fnb'+(k===cur?' on':'')+'" data-fn="'+k+'"'+(k===cur?' aria-current="page"':'')+(k==='log'&&inJob&&!canLog()?' aria-disabled="true"':'')+'>'+fnIco(k)+'<span>'+esc(t)+'</span></button>').join('');
+  n.setAttribute('aria-label',vl('Field screens','Pantallas de campo'));if(n._h!==html){n._h=html;n.innerHTML=html}
+}
+window.addEventListener('resize',()=>debounce('fnPaint',fnPaint,60));
+/* the job the rail goes back to: the one open now, or the last one opened this session or on this device */
+function fnJobId(){const ok=id=>id&&S.jobs.some(j=>j.id===id)?id:null;return ok(S.job&&S.view==='job'&&S.job.id)||ok(S.fnJob)||ok(lsGet('crewplans.lastJob'))}
+function fnJobOpened(id){if(!fnOn())return;const j=S.jobs.find(x=>x.id===id);if(!j)return;S.fnJob=id;if(S.tab==='plans')S.fnSheet=id}
+function fnSheetSeen(id){if(fnOn()&&S.job&&S.view==='job')lsSet('acv.lastSheet.'+S.job.id,id)}
+/* open the last sheet seen on this job (its current revision); no sheet remembered, or it is gone: stay on the sheet list */
+function fnSheetOpen(){const id=jobId();if(!id||S.fnSheet!==id||!S.loaded.sheets)return;S.fnSheet=null;
+  if(!fnOn()||V||S.view!=='job'||S.tab!=='plans')return;
+  let sh=S.sheets.find(s=>s.id===lsGet('acv.lastSheet.'+id));if(!sh)return;
+  if(sh.is_current===false){const c=versionsOf(sh).find(v=>v.is_current!==false);if(c)sh=c}
+  openSheet(sh.id,'plans')}
+/* leave the job screen for the time card or Expenses, keeping the job to come back to (and to open on next time) */
+function fnPark(){if(S.view==='job'&&S.job){const id=S.job.id;S.fnJob=id;closeJob();lsSet('crewplans.lastJob',id)}else if(V)closeSheet()}
+async function fnTab(k){
+  const inJob=S.view==='job'&&S.job&&S.job.stage!=='bid';
+  if(!inJob){const id=fnJobId();
+    if(!id){if(S.view!=='jobs'){if(V)closeSheet();S.view='jobs';S.job=null;render()}toast(vl('Pick a job first.','Primero escoge un trabajo.'));return}
+    if(V)closeSheet();S.tab=k;await openJob(id);return}
+  if(k==='log'||k==='mat'||k==='labor'){if(!canLog()){toast(vl('View only on this job.','Solo lectura en este trabajo.'));return}if(V)closeSheet();S.tab=k;window.scrollTo(0,0);render();return}
+  if(V){const v=V;
+    if(k==='plans'&&v.layer==='plans'){closeSheet();S.tab='plans';render();return}
+    if(k==='progress'&&v.layer==='progress'){closeSheet();S.tab='progress';render();return}
+    const sid=v.id,onP=v.sh.on_progress&&v.sh.is_current!==false;closeSheet();S.tab=k;render();
+    if(k==='plans'||onP)openSheet(sid,k);return}
+  if(S.tab===k)return;
+  S.tab=k;window.scrollTo(0,0);render();if(k==='plans'){S.fnSheet=jobId();fnSheetOpen()}
+}
+/* leaving the time card or Expenses the way their own ‹ does: the card is flushed, a receipt being typed asks first */
+async function fnLeave(){
+  if(S.view==='tc'){try{tcFlush()}catch(e){}return true}
+  if(S.view==='exp'){const fm=$('#expForm');
+    if(EXP.pane==='new'&&fm&&!EXP.done&&expAccess(S).submit){if(expHasDraft(expRead(fm),EXP.draft)&&!await confirmBox(vl('Throw away this receipt?','¿Tirar este recibo?'),vl('Throw away','Tirar')))return false;expClearDraft(EXP.draft)}}
+  return true}
+async function fnGo(k){
+  if(S.goingHome)return;
+  if(k==='more'){fnMore();return}
+  if(k===S.view&&(k==='tc'||k==='exp'))return;
+  if(k==='tc'&&!canSeeTc()||k==='exp'&&!expAccess(S).mine)return;
+  if(!await fnLeave())return;
+  if(k==='tc'){fnPark();openTimecards();return}
+  if(k==='exp'){fnPark();openExp();return}
+  fnTab(k)}
+function fnMore(){
+  const vo=fnViewOnly(),rail=fnRail(),jid=fnJobId(),j=jid&&S.jobs.find(x=>x.id===jid),inJob=S.view==='job'&&S.job;
+  const it=(k,t,sub)=>'<button type="button" class="fnmi" data-fm="'+k+'">'+fnIco(k)+'<span><b>'+t+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span></button>';
+  let h='<h2>'+vl('More','Más')+'</h2><div class="fnmore">'+it('jobs',vl('Switch job','Cambiar de trabajo'),j?esc(j.name||''):vl('All your jobs','Todos tus trabajos'));
+  if(!vo&&j&&(!inJob||canLog())){h+=it('mat',vl('Materials','Materiales'),'');if(!billTabOk())h+=it('labor',vl('Labor','Mano de obra'),'')}
+  if(!rail&&expAccess(S).mine)h+=it('exp',vl('Receipts','Recibos'),vl('Turn in a receipt / my receipts','Entregar un recibo / mis recibos'));
+  h+=it('help',vl('Help guide','Guía de ayuda'),vl('How do I…?','¿Cómo…?'))+it('menu',vl('Menu','Menú'),vl('Language, tips, display and account','Idioma, consejos, pantalla y cuenta'))+
+    '</div><div class="mbtns"><button class="btn" data-x>'+vl('Close','Cerrar')+'</button></div>';
+  const m=modal(h);m.classList.add('fnmw');
+  $('[data-x]',m).onclick=()=>m.close();
+  $$('[data-fm]',m).forEach(b=>b.onclick=()=>{const k=b.dataset.fm;m.close();
+    if(k==='jobs'){fnLeave().then(go=>{if(!go)return;if(S.view==='job'&&S.job)closeJob();else{if(V)closeSheet();S.view='jobs';render()}})}
+    else if(k==='mat'||k==='labor')fnLeave().then(go=>{if(go)fnTab(k)});
+    else if(k==='exp')fnGo('exp');
+    else if(k==='help')helpOpen();
+    else if(k==='menu')acctMenu()})}
 
 /* labor (office edits budget; everyone on the job can view) */
 /* PO PDF paths (labor.materials.pos) are office only: never kept in a foreman, viewer, view-as or practice session */
@@ -4602,7 +4744,7 @@ function bindJobs(){
     if(!v)return;const d=await run(sb.from('jobs').insert({name:v.name.slice(0,120),addr:v.addr.slice(0,160),pm:v.pm||null}).select().single());
     if(d&&d.id){S.jobs.unshift(d);openJob(d.id)}
   };
-  $$('.job').forEach(el=>el.onclick=()=>openJob(el.dataset.id));
+  $$('.job').forEach(el=>el.onclick=()=>{if(fnOn())S.tab='plans';openJob(el.dataset.id)}); /* field screens: a job opens on Plans (its last sheet) */
   if($('#newBid'))$('#newBid').onclick=async()=>{
     const es=tipLang()==='es';
     const v=await formBox('New bid',[{k:'name',label:'Bid / project name',req:true,ph:'e.g. POSTINO\'S'},{k:'gc_name',label:'General contractor (optional)'},{k:'bid_date',label:'Bid date (optional)',type:'date'},{k:'bid_folder',label:'Folder name in BID TRANSFER (for sending the takeoff to the bid sheet)',ph:'same as the name'},{k:'pm',label:'Estimator',type:'select',value:S.myOfficeId||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No estimator']])},
@@ -9766,6 +9908,7 @@ async function openSheet(id,layer){
   const sup=sh.is_current===false;const vers=versionsOf(sh);const curV=vers.find(v=>v.is_current!==false);
   const cw=canWrite()&&!sup;
   V={id,sh,layer,nl,ni,W:0,H:0,t:{x:0,y:0,s:1},minS:.05,mode:'pan',phase:PHASES[0].k,pen:'thin',pts:new Map(),g:null,marks:[],pins:[],mine:[]};
+  fnSheetSeen(id);queueMicrotask(fnPaint);
   const el=$('#viewer');el.hidden=false;document.body.classList.add('noscroll');
   el.innerHTML='<div class="vbar"><button id="vBack">‹ '+(layer==='progress'?'Progress':'Sheets')+'</button><button id="vHome" aria-label="Home: all jobs" title="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg></button><div class="vt">'+(layer==='progress'?'Progress · ':'')+esc(sh.name||'Sheet')+(ni>=0&&nl.length>1?' <span style="font-weight:400;opacity:.7">('+(ni+1)+'/'+nl.length+')</span>':'')+'</div>'+(vers.length>1?'<select id="vVer" aria-label="Revision">'+vers.map(v=>'<option value="'+esc(v.id)+'"'+(v.id===sh.id?' selected':'')+'>'+esc(revText(v))+(v.is_current!==false?' (current)':' (old)')+'</option>').join('')+'</select>':'')+(function(){const cd=sup?[]:changeDocs(sh),ti=Array.isArray(sh.changes)?curSheets().filter(x=>sh.changes.some(c=>normNo(c)===normNo(sheetNo(x)))):[];const all=cd.concat(ti);return all.length?'<select id="vChg" aria-label="Related changes"><option value="">'+(cd.length?'Changes ('+cd.length+')':'Changes these')+'</option>'+(cd.length?'<optgroup label="RFI / PR pages for this sheet">'+cd.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>').join('')+'</optgroup>':'')+(ti.length?'<optgroup label="Sheets this changes">'+ti.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>').join('')+'</optgroup>':'')+'</select>':''})()+'<button id="vLayers">Layers</button></div>'+
     (sup?'<div class="supbar" id="vSup">SUPERSEDED · '+esc(revText(sh))+(curV?' — tap to open current ('+esc(revText(curV))+')':'')+'</div>':'')+
@@ -9825,7 +9968,7 @@ function carryNote(){
 function closeSheet(keep){
   V=null;window.removeEventListener('resize',onResize);
   if(!keep){if(location.hash==='#sheet')try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}sheetHashPushed=false}
-  const el=$('#viewer');el.hidden=true;el.innerHTML='';document.body.classList.remove('noscroll');
+  const el=$('#viewer');el.hidden=true;el.innerHTML='';document.body.classList.remove('noscroll');queueMicrotask(fnPaint);
 }
 window.addEventListener('hashchange',()=>{if(V&&location.hash!=='#sheet'){$$('.mwrap').forEach(m=>m.close());closeSheet()}});
 function setMode(m){V.mode=m;if(m!=='pan'){const vw=$('#viewer');if(vw&&vw.classList.contains('nomk'))mkHideSet(false)}syncTools();hint()}
