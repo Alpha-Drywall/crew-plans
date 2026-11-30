@@ -23,7 +23,7 @@ Interface version: `MO_VERSION = 1`. PRs 2 and 3 build on the shapes below. Any 
 
 **rows**: takeoff rows exactly as `tkRows()`, the connector's `get_takeoff_rows` or the bid sheet TAKEOFF tab give them:
 `{id, sec, code, desc?, qty, unit: 'LF'|'SF'|'EA', h?, pcs?, marks?, note?}`.
-`h` is the height in feet. A height in the code (`HT11`) wins over `h`, because `tkRows` evens `h` up. `pcs` is the piece count a layout already made (joists, CRC, ACT…), and it is used as is. `marks` (or the `note` "3 marks at 12'" of a height split) is the number of wall runs, which gives the end studs. Without it, the module assumes 1 run per 10 LF.
+`h` is the height in feet. A height in the code (`HT11`) wins over `h`, because `tkRows` evens `h` up. `pcs` is the piece count a layout already made (joists, CRC, ACT…), and it is used as is. `marks` (or the `note` "3 marks at 12'" of a height split) is the number of wall runs, which gives the end studs. Without it, the module assumes 1 run per 10 LF. Optional, for How board is hung (not given by `tkRows` today): `runs` (each wall's own length, ft), `openings` (`[{w, sill, head}]`), `pieces` (strip heights of a partial wall) and `hang` (`'standup'` / `'laydown'`).
 
 **opts** (all optional). This is what PR 3 stores in `material_orders.settings` per order and remembers per job:
 
@@ -41,6 +41,7 @@ Interface version: `MO_VERSION = 1`. PRs 2 and 3 build on the shapes below. Any 
 | `lenOverride` | `{}` | stick lengths the office typed, keyed by a line's `lenKeys`. PR 3 keeps these per job. |
 | `hang` | `true` | Ken's hanging rules for gyp walls (see "How board is hung"). They are also off when `boardStock` is given or `lenOverride['BOARD:GYP']` is set: the office picked one stock, so gyp uses the flat SF / stock math. |
 | `laydownLen` | 12 | sheet length for laid-down courses |
+| `boardConsolidate`, `boardFoldPct`, `boardFoldMin`, `foldOverride` | `true`, 10, 20, `{}` | one board length per board type (see "One board length per board type") |
 | `hangOverride` | `{}` | per-wall board direction typed by the office, `{'HANG:<takeoff row id>': 'standup' \| 'laydown'}`. PR 3 keeps it per job, like `lenOverride`. |
 | `prices` | `null` | `{<item>: number | {price, per}}` from MASTER QUOTES column D. Carried through only. When given, a line with no price gets `CHECK: not on quote`. |
 
@@ -75,14 +76,29 @@ Interface version: `MO_VERSION = 1`. PRs 2 and 3 build on the shapes below. Any 
 
 Ken's rules, in `moHang(wall, opts)` (pure, one wall) and used by `moBuild` for every gyp LF row. `wall = {lf, h, sides, openings?: [{w, sill, head}], pieces?: [strip heights], dir?}`.
 
-1. **Stand-up is the default.** Board hangs vertically, 4' wide, when one sheet reaches the wall: over 8' and up to 12'. The sheet is the shortest of 9', 10', 12' that reaches (11' wall: 12' sheets). Sheets = LF × sides / 4.
-2. **Laid down** (horizontal 4' courses of 12' sheets along the wall) when the wall is **over 12'** (a stand-up would leave butt joints: 13', 14' walls) and on **partial-height walls 8' and under** (pony walls, low walls, soffit faces). Courses per side = whole 4' courses plus the leftover strip by rule 4 (13' = 3.5 courses, 15' = 4). Sheets = courses × sides × LF / 12.
+1. **Stand-up** when one sheet reaches the wall: over 8' and up to 12'. Board hangs vertically, 4' wide. The sheet is the shortest of 9', 10', 12' that reaches (11' wall: 12' sheets). Sheets = LF × sides / 4.
+2. **Laid down** (horizontal 4' courses of 12' sheets along the wall) when the wall is **over 12'** (a stand-up would leave butt joints: 13', 14' walls) and when it is **8' or under**: 8' walls are laid down with 12' sheets to keep butt joints down, and so are pony walls, low walls and soffit faces. Courses per side = whole 4' courses plus the leftover strip by rule 4 (13' = 3.5 courses, 15' = 4). Sheets = courses × sides × LF / 12.
+   **Small rooms:** a wall (over 4' and up to 8' high) **under 8' long** can stand up instead (about 2 sheets, on the shortest sheet that reaches: 8' walls on 8' sheets). A wall **8' to 12' long** takes one 12' sheet a course (no joint). Longer walls are laid down as above. This needs each wall's own length, which a takeoff row does not have: its `qty` is the TOTAL LF of that wall type. So it only applies when the row carries `runs: [each wall's length]` (PR 3 can pass the mark lengths). Without them nothing is guessed: the line carries `CHECK: small rooms under 8 ft long may be stood up`, and the per-wall override sets those walls to stand-up.
 3. **Openings on a stand-up wall** (when the row lists them in `openings`): 4' wide or less is **picture-framed**: the board runs straight through at full height and is routed out, nothing comes off. Wider than 4': the stand-ups stop at it, and the sill strip below and the head strip above are **laid down** along the opening width. Doors: the takeoff already credits door openings (wall height minus 4'), so nothing more comes off here.
 4. **Strips** (laid down): only 4' courses. A strip over 2' takes a full course (its offcut can't make another piece). A strip of 2' or less is half a course (two per sheet). Two strips of one opening that add up to 4' or less come out of **one** course (3' pony + 1' header = 1 sheet). 6' window, 3' sill, 2' head = 1.5 courses × 6' / 12' sheets.
 
 **Direction is a per-wall field.** It comes from, in this order: the office's override `opts.hangOverride['HANG:<takeoff row id>']`, a `hang` field on the row, words in the code (`LAID DOWN`, `HORIZ` / `STAND UP`, `VERT`), else the rule above. A line with any wall decided by the rule carries `CHECK: board direction from the default rule ...`; a stated or overridden direction has no such flag.
 
 **Wiring for the screens (PR 3).** `moHangRows(rows, opts)` gives one entry per gyp wall row: `{key: 'HANG:<row id>', row, tag, dir, auto, stated, override, parts: [{dir, len, raw, qty}], flags}`, so the builder can show "stand-up" / "laid down" per wall with a toggle. The toggle sets `settings.hangOverride[key] = 'standup' | 'laydown'` (remembered per job like `lenOverride`) and builds again. On the order, each gyp line's `calc.hang = {dir, keys}` names the walls in it; laid-down lines read `5/8" DRYWALL (LAID DOWN) 4x12` (id `BOARD|GYP|12|1|LAID DOWN|`), stand-up line ids are as before. `moCourses(pieces)` is rule 4 on its own. The connector's `draft_material_order` takes `settings.hangOverride` too.
+
+## One board length per board type (consolidating)
+
+Ken: when one length is clearly the main order, order the few odd sheets at that length too (a few feet of waste beats an extra line). After the lines are built, for each board type (same `part` and scope): the **dominant** line is the one with the most sheets. A **shorter** line of the same board is folded into it when the dominant line has **`boardFoldMin` (20) sheets or more** and the shorter one is **`boardFoldPct` (10) % of the dominant count or less**. The sheet count stays the same (each short piece comes out of one longer sheet).
+
+| case | result |
+| - | - |
+| 40 × 12' + 2 × 8' | 42 × 12' |
+| 112 × 12' + 6 × 8' | 118 × 12' |
+| 80 × 12' + 8 × 8' | 88 × 12' (exactly 10%) |
+| 6 × 12' + 6 × 8' | stays apart (small order) |
+| 20 × 12' + 15 × 8' | stays apart (75%) |
+
+It never folds across board types or into a shorter length, and studs are never folded (their lengths follow the stick rule). It is never silent: the target line gets a plain note (not a CHECK) `8' x 2 folded into 12' (+32 SF); to order them apart set foldOverride["FOLD:GYP@8"] = false` and `calc.folded = [{key, len, qty, extra_sf, dir}]`, so the screens can show the extra SF and an un-fold toggle. Settings: `boardConsolidate` (true), `boardFoldPct` (10), `boardFoldMin` (20), `foldOverride` (`{'FOLD:<board>@<len>[|LAID DOWN]': false}` keeps that length on its own line, remembered per job).
 
 Ceilings (SF rows) keep the SF / stock math. Tape, mud and screws still come from the board SF, so the hanging rules don't change them. Tests: `matorder-test.js` (12' wall on 12' sheets, 13' and 14' laid down, override wins, window 3' through, window 6' with 3' sill and 2' head, pony 3' + header 1' = one sheet, 2.5' strip = a full course, two 2' strips = one sheet). On Dalling the interior gyp is now 78 sheets (it was 68; the real PO 002 had 20, a partial delivery: still a miss, the match count is unchanged at 16). On First Watch 5/8 X is 88 sheets (was 83; the guard is 70 to 90).
 
@@ -174,13 +190,13 @@ Dates are passed through as given (ISO strings). PR 2 formats them. The template
 
 `poXlsx(templateBuf, moToPoTabs(...))` fills a **copy** of Alpha's real PO workbook and returns the `.xlsx` bytes. Node only, no packages.
 
-- **The template** is `lib/po-template.xlsx`: `X START UP FOLDER/MATERIAL/ALPHA DRYWALL PO's 001-100 TEMPLATE.xls` from SharePoint (the copy synced on Ken's computer, last changed 2025-02-06), converted to `.xlsx` by LibreOffice: Start Here, Index, Vendors and tabs 001-100, styles, print areas (`A1:M61`) and formulas. Because this repo is public, the committed copy has the Vendors tab's contact names, emails, email links and cell numbers removed (company names, addresses and main phones kept), one staff name left on tab 052's signature line removed, and the file author fields set to Alpha Drywall. The test checks no email is in it. The PO gets its vendor details from the order (the app's vendors list), not from this tab. The test checks its labels sit where `moToPoTabs` writes (Start Here C4-C13, `QUANTITY` / `DESCRIPTION` / `Length` / `COST CODE` / `PRICE` / `LOCATION REQUIRED` in row 14, `Notes:` A50).
+- **The template is not in this repo** (the repo is public). The real one stays in SharePoint, `X START UP FOLDER/MATERIAL/ALPHA DRYWALL PO's 001-100 TEMPLATE.xls`, and in the office's synced copy of that folder. Save it once as `.xlsx` (Excel Save As, or `soffice --headless --convert-to xlsx`) and give its path: `--template <path>` or the `PO_TEMPLATE` environment variable. Without it the exporter stops with a plain error that says where the template is; an `.xls` is refused with how to convert it. `.gitignore` keeps the template's names out of git. Later the connector and the screens will read it from SharePoint or private storage (not built yet). The real template's layout was checked against the module's cell map when this PR was built: Start Here C4-C13 labels, `QUANTITY` / `DESCRIPTION` / `Length` / `COST CODE` / `PRICE` / `LOCATION REQUIRED` in row 14, `Notes:` A50, print area `A1:M61`, every tab kept (Start Here, Index, Vendors, 001-100).
 - **What it writes**: Start Here D4-D13 (D5 as a number), and per PO tab B5-B8, C11, A13, C13 (ISO dates become Excel dates, which the template shows as mm/dd/yy; words like `asap` stay text), rows 15-49 A / B / G / H / I / J, and B50 only when there is a note (a blank note keeps that tab's template text, which differs between tabs). Unused tabs stay byte for byte as in the template.
 - **Formulas** (PO header from Start Here, Index vendor and date per tab, ship via = vendor) are kept. Their cached values are filled in, so viewers that don't recalculate show the order, and Excel recalculates on open. The `.xls` calc chain is dropped (Excel would "repair" otherwise).
 - **PDF**: `poPdf(xlsxPath, '001', outDir)` prints one PO tab through LibreOffice (`soffice`), from a one-tab copy with the formulas turned into their values. One page per tab. Returns `null` when LibreOffice isn't installed, so it is for an office computer or a helper, not the edge function. PR 3 does the in-app PDF.
-- **CLI**: `node lib/po-xlsx.js order.json out.xlsx [--pdf <dir>]`, where `order.json` is `moToPoTabs` output.
+- **CLI**: `node lib/po-xlsx.js --template <PO template .xlsx> order.json out.xlsx [--pdf <dir>]` (or `PO_TEMPLATE=<path>`), where `order.json` is `moToPoTabs` output.
 - The template's price cells format to 2 decimals (`$ 1.68`). Ken's real Dalling POs show 3 (`$1.675`); the value written is the full quote price.
-- Tests: `.github/scripts/po-xlsx-test.js` (Dalling rows). It also opens the file with openpyxl and makes the PDFs when those are installed (not on the CI runner).
+- Tests: `.github/scripts/po-xlsx-test.js` (Dalling rows) on a tiny synthetic workbook with the same cell layout and made-up values (`.github/scripts/po-template-synth.js`), so no real names or contacts. It also opens the file with openpyxl and makes the PDFs when those are installed (not on the CI runner).
 
 ## Connector tools (edge function `mcp`)
 
@@ -192,7 +208,7 @@ Dates are passed through as given (ISO strings). PR 2 formats them. The template
 
 - The live takeoff of either job. The fixtures are the rows sent to the bid sheets.
 - The connector copy: PR 2 copies `lib/matorder.js` into `supabase/functions/mcp/matorder_lib.js` at build time (like `app_lib.js`), so nothing outside the function folder is imported. Not deployed yet.
-- The PO export was opened with openpyxl and printed with LibreOffice here, not in Excel. The template came through LibreOffice's `.xls` to `.xlsx` conversion.
+- The PO export was opened with openpyxl and printed with LibreOffice here, not in Excel. The real template was converted with LibreOffice's `.xls` to `.xlsx` conversion.
 - `docs/connector-guard.sql` and `supabase/tests/connector-guard-test.sql` were changed for `material_orders` but not run (no database was used for PR 2).
 - The PO template cells for ship via / time needed (not in the design's cell list).
 - `docs/material-orders.sql` has not been run on any database, including a local one.
