@@ -26,7 +26,7 @@ function world(over) {
     tkClose: x => { log.push('tkClose:' + x); ctx.TKV = null; },
     tkFlush: async T => { log.push('flush'); T.ops.splice(0); },
   }, over);
-  vm.runInNewContext(['homeLand', 'closeJob', 'goHome'].map(grab).join('\n') + '\n;globalThis.__f={goHome,closeJob,homeLand}', Object.assign(ctx, { globalThis: ctx }));
+  vm.runInNewContext(['homeLand', 'closeJob', 'goHome', 'tkLeave'].map(grab).join('\n') + '\n;globalThis.__f={goHome,closeJob,homeLand}', Object.assign(ctx, { globalThis: ctx }));
   ctx.f = ctx.__f; return ctx;
 }
 
