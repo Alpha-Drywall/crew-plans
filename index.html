@@ -1552,11 +1552,20 @@ function undoCtxRun(){const u=undoCtx();if(u)u.run();else toast('Nothing to undo
 /* the "Undo" line to put at the TOP of a menu: '<button ...>' html, greyed out when there is nothing to undo */
 function undoMenuBtn(attr,cls){const u=undoCtx();return '<button '+(attr||'data-undo')+(cls?' class="'+cls+'"':'')+(u?'':' disabled')+' title="'+(u?'Undo: '+esc(u.label):'Nothing to undo')+'"><span>↶ Undo'+(u?': '+esc(u.label):'')+'</span></button>'}
 function errMsg(e){const m=String((e&&e.message)||e||'');if(/row-level security|permission denied|42501|Unauthorized|403/i.test(m+(e&&e.code||'')+(e&&e.statusCode||'')))return "You don't have permission to change that.";if(/Failed to fetch|NetworkError|network|Load failed/i.test(m))return 'No connection. Check your signal and try again.';return m||'Something went wrong.'}
-async function q(p){const r=await p;if(r.error)throw r.error;return r.data}
+/* q(p): one request. q(p,tie): every row of a list read, in pages (see qAll): .order(tie) is added last as the unique tie-break, then the same supabase-js builder is re-ranged and re-sent for each page (it sends a fresh request each time it is awaited). */
+async function q(p,tie){if(tie&&p&&typeof p.range==='function'){const b=typeof p.order==='function'?p.order(tie):p;return qAll(()=>b)}const r=await p;if(r.error)throw r.error;return r.data}
 /* every row of a read: the server sends at most 1000 rows per request (Supabase "max rows"), so a plain select silently stops at 1000. qAll reads pages of 1000 with .range() until a short page.
    mk() builds a fresh query each time; order it by a key plus id so rows that share a created_at (bulk imports) are never skipped or repeated between pages. Rows are kept once by id. */
 const Q_PAGE=1000;
 async function qAll(mk,size){size=size||Q_PAGE;const out=[],seen=new Set();for(let i=0;i<500;i++){const d=(await q(mk().range(i*size,i*size+size-1)))||[];let add=0;d.forEach(r=>{const k=r&&r.id!=null?r.id:null;if(k!=null){if(seen.has(k))return;seen.add(k)}out.push(r);add++});if(d.length<size||!add)break}return out}
+/* qAll for a long id list: a very long .in(ids) URL is refused by the server (HTTP 400), so ask for Q_IN ids at a time. mk(part) builds the query for one slice; rows come back slice by slice. */
+const Q_IN=150;
+async function qAllIn(ids,mk,size){const out=[];for(let i=0;i<(ids||[]).length;i+=Q_IN){const part=ids.slice(i,i+Q_IN);(await qAll(()=>mk(part),size)).forEach(r=>out.push(r))}return out}
+/* every time card (no date filter): office pages that split hours at a job cost sheet date need all of them */
+const tcAllRead=()=>qAll(()=>sb.from('timecards').select('id,owner,foreman,period_start,workers').order('period_start').order('id'));
+/* takeoff rows for these job ids: takeoffs has one row per job, so read the whole table in pages and keep the asked-for jobs (an .in() with every bid id is too long a URL). fb = columns to retry with when the first read fails. */
+async function tkRowsRead(ids,fb){const want=new Set(ids||[]);if(!want.size)return [];const rd=c=>qAll(()=>sb.from('takeoffs').select(c).order('job_id'));
+  let r;try{r=await rd('job_id,updated_at,updated_by')}catch(e){if(!fb)throw e;r=await rd(fb)}return (r||[]).filter(x=>x&&want.has(x.job_id))}
 async function run(p,okMsg){try{const d=await q(p);if(okMsg)toast(okMsg);return d==null?true:d}catch(e){toast(errMsg(e));return null}}
 
 /* ===== offline: local cache + outbox ===== */
@@ -2617,8 +2626,8 @@ function viewAsMenu(){
 /* people the office can view as: foreman logins, time card owners and job members (office users left out) */
 async function viewAsPicker(){
   const pb=progressBox('Loading people…');let fa=[],mem=[],cards=[];
-  await Promise.all([q(sb.rpc('foreman_accounts')).then(d=>{fa=d||[]},()=>{}),q(sb.from('members').select('user_id,name,role,job_id')).then(d=>{mem=d||[]},()=>{}),
-    q(sb.from('timecards').select('owner,foreman,period_start').gte('period_start',isoAddD(tcPeriodOf(tcToday()),-182))).then(d=>{cards=d||[]},()=>{})]);pb.close();
+  await Promise.all([q(sb.rpc('foreman_accounts')).then(d=>{fa=d||[]},()=>{}),qAll(()=>sb.from('members').select('user_id,name,role,job_id').order('job_id').order('user_id')).then(d=>{mem=d||[]},()=>{}),
+    qAll(()=>sb.from('timecards').select('id,owner,foreman,period_start').gte('period_start',isoAddD(tcPeriodOf(tcToday()),-182)).order('period_start').order('id')).then(d=>{cards=d||[]},()=>{})]);pb.close();
   const skip=new Set((S.office||[]).map(o=>o.user_id).filter(Boolean));if(S.me)skip.add(S.me.id);const P={};
   const get=(id,n)=>{if(!id||skip.has(id))return null;const p=P[id]=P[id]||{id,name:'',jobs:new Set(),ed:0,acct:false,tc:false};if(n&&!p.name)p.name=String(n).trim();return p};
   fa.forEach(f=>{const p=get(f.user_id,f.name);if(p)p.acct=true});cards.forEach(c=>{const p=get(c.owner,c.foreman);if(p)p.tc=true});
@@ -2636,7 +2645,7 @@ const pmName=id=>{const o=(S.office||[]).find(x=>x.id===id);return o?o.name:''};
 /* Progress reminders: a job needs progress marked when 2+ days with crew hours (daily reports or time cards) were logged after the last progress markup.
    Only jobs that have progress sheets count. Everyone on the job sees it (office and foremen). */
 const NUDGE_DAYS=2;
-async function loadJobSizes(){if(!S.isAdmin||S.asUser||S.practice)return;try{const d=await q(sb.from('job_budget').select('job_id,labor'));const o={};(d||[]).forEach(r=>{const L=r.labor||{};const ls=(L.billing&&L.billing.lines)||[];const t=ls.reduce((a,l)=>a+num(l.v),0);if(t>0)o[r.job_id]=t});S.jobSize=o;render()}catch(e){}}
+async function loadJobSizes(){if(!S.isAdmin||S.asUser||S.practice)return;try{const d=await qAll(()=>sb.from('job_budget').select('job_id,labor').order('job_id'));const o={};(d||[]).forEach(r=>{const L=r.labor||{};const ls=(L.billing&&L.billing.lines)||[];const t=ls.reduce((a,l)=>a+num(l.v),0);if(t>0)o[r.job_id]=t});S.jobSize=o;render()}catch(e){}}
 const JOB_SORTS=[['num','Job # (newest first)'],['numUp','Job # (oldest first)'],['name','Name A\u2013Z'],['act','Recent activity'],['size','Size (contract $)']];
 const jobNum=j=>{const m=String(j.name||'').match(/^\s*0*(\d+)/);return m?+m[1]:-1};
 function sortJobs(list,mode){const m=mode||lsGet('crewplans.jobSort')||'num';const a=list.slice();const nm=(x,y)=>String(x.name||'').localeCompare(String(y.name||''),undefined,{numeric:true});
@@ -2648,7 +2657,7 @@ function sortJobs(list,mode){const m=mode||lsGet('crewplans.jobSort')||'num';con
 function jobSortBar(n){if(n<2)return '';const m=lsGet('crewplans.jobSort')||'num';const opts=JOB_SORTS.filter(o=>o[0]!=='size'||(S.isAdmin&&!S.asUser&&!S.practice));
   return '<div class="row jtools" style="justify-content:flex-end;gap:6px;margin:0 2px 8px"><input type="search" id="jobQ" class="jq" placeholder="Search jobs" aria-label="Search jobs" value="'+esc(S.jobQ||'')+'" autocomplete="off"><span class="muted small">Sort</span><select id="jobSort" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;background:#fff">'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===m?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'}
 async function loadNudges(){try{const since=new Date(Date.now()-60*864e5);const sinceD=since.toISOString().slice(0,10);
-  const [logs,marks,areas,ps,cards]=await Promise.all([q(sb.from('logs').select('job_id,date,hours').gte('date',sinceD)),q(sb.from('marks').select('job_id,created_at').eq('layer','progress').gte('created_at',since.toISOString())),q(sb.from('areas').select('job_id,updated_at')),q(sb.from('sheets').select('job_id').eq('on_progress',true).eq('is_current',true)),q(sb.from('timecards').select('owner,foreman,period_start,workers').gte('period_start',tcPeriodOf(sinceD))).then(c=>S.asUser?(c||[]).filter(x=>x.owner===S.me.id):c).catch(()=>[])]);
+  const [logs,marks,areas,ps,cards]=await Promise.all([qAll(()=>sb.from('logs').select('id,job_id,date,hours').gte('date',sinceD).order('id')),qAll(()=>sb.from('marks').select('id,job_id,created_at').eq('layer','progress').gte('created_at',since.toISOString()).order('id')),qAll(()=>sb.from('areas').select('id,job_id,updated_at').order('id')),qAll(()=>sb.from('sheets').select('id,job_id').eq('on_progress',true).eq('is_current',true).order('id')),qAll(()=>sb.from('timecards').select('id,owner,foreman,period_start,workers').gte('period_start',tcPeriodOf(sinceD)).order('period_start').order('id')).then(c=>S.asUser?(c||[]).filter(x=>x.owner===S.me.id):c).catch(()=>[])]);
   const uses=new Set((ps||[]).map(x=>x.job_id));const last={};const bump=(j,t)=>{if(t&&(!last[j]||t>last[j]))last[j]=t};
   (marks||[]).forEach(m=>bump(m.job_id,m.created_at));(areas||[]).forEach(a=>bump(a.job_id,a.updated_at));
   const days={};(logs||[]).forEach(l=>{if(!uses.has(l.job_id)||!(num(l.hours)>0))return;const lp=last[l.job_id]?String(last[l.job_id]).slice(0,10):'';if(l.date>lp)(days[l.job_id]=days[l.job_id]||new Set()).add(l.date)});
@@ -2696,7 +2705,7 @@ async function openJob(id){
 function reloadJob(){loadSheets();loadAreas();loadLogs();loadMembers();if(S.tab==='labor')loadLabor()}
 function jobId(){return S.job&&S.job.id}
 let sheetsSeq=0;
-async function loadSheets(){const id=jobId();if(!id)return;const my=++sheetsSeq;try{const d=await q(sb.from('sheets').select('*').eq('job_id',id).order('sort'));if(jobId()!==id||my!==sheetsSeq)return;S.sheets=d;S.loaded.sheets=true;sheetsRepaint();fnSheetOpen()}catch(e){toast(errMsg(e))}}
+async function loadSheets(){const id=jobId();if(!id)return;const my=++sheetsSeq;try{const d=await q(sb.from('sheets').select('*').eq('job_id',id).order('sort'),'id');if(jobId()!==id||my!==sheetsSeq)return;S.sheets=d;S.loaded.sheets=true;sheetsRepaint();fnSheetOpen()}catch(e){toast(errMsg(e))}}
 /* S.sheets changed (reloaded, or a rename applied): repaint every place that shows sheet names. The takeoff viewer keeps its own pointers to sheet rows (TKV.sh, TKV.list) and the pop-out keeps a copy, so they are re-pointed here too */
 function sheetsRepaint(){
   if(typeof tkSheetsSync==='function')tkSheetsSync();
@@ -2903,14 +2912,14 @@ async function laborBudgetRead(id){if(isAdminRole()){const b=await q(sb.from('jo
   try{const r=(await q(sb.rpc('labor_budget',{j:id},{get:true})))||{};if(!S.asUser||Object.keys(r).length)return laborNoPos(r)}catch(e){if(!S.asUser)throw e}
   const b=await q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle());const L=Object.assign({},(b&&b.labor)||{});['cost_dollars','rate','rate_note','billing'].forEach(k=>delete L[k]);return laborNoPos(L)}
 async function loadLabor(){const id=jobId();if(!id)return;S.laborLoading=true;
-  try{const [lb,ls]=await Promise.all([laborBudgetRead(id),q(sb.from('logs').select('date,hours,hours_by_code,user_id').eq('job_id',id).order('date'))]);
+  try{const [lb,ls]=await Promise.all([laborBudgetRead(id),qAll(()=>sb.from('logs').select('id,date,hours,hours_by_code,user_id').eq('job_id',id).order('date').order('id'))]);
     if(jobId()!==id)return;const tc=await laborTcRead(lb||{},ls||[]);if(jobId()!==id)return;S.labor=lb||{};S.laborLogs=ls||[];S.laborTc=tc;S.loaded.labor=true}catch(e){toast(errMsg(e))}finally{S.laborLoading=false}
   if(S.tab==='labor')render()}
 /* live time-card hours since the last job cost update (all dates with no job cost). Office reads every card; a foreman reads his own card plus other people's daily reports (their hours come from their cards). */
 const laborCost=L=>L&&L.cost&&Array.isArray(L.cost.history)&&L.cost.history.length?L.cost:null;
 const laborCut=cost=>cost?String(cost.history.map(h=>String(h.date||'')).sort().pop()||cost.as_of||'').slice(0,10):'';
-async function laborTcRead(L,logs){const after=laborCut(laborCost(L));let p=sb.from('timecards').select('owner,foreman,period_start,workers');if(after)p=p.gte('period_start',tcPeriodOf(after));
-  let cards;try{cards=(await q(p))||[]}catch(e){return null}
+async function laborTcRead(L,logs){const after=laborCut(laborCost(L));const mk=()=>{let p=sb.from('timecards').select('id,owner,foreman,period_start,workers');if(after)p=p.gte('period_start',tcPeriodOf(after));return p.order('period_start').order('id')};
+  let cards;try{cards=(await qAll(mk))||[]}catch(e){return null}
   if(!S.isAdmin)cards=cards.filter(c=>c.owner===S.me.id);const K=tcJobKey(S.job);const x=tcJobLive(cards,K[0],K[1],after);
   if(!S.isAdmin)(logs||[]).forEach(l=>{if(l.user_id===S.me.id||(after&&l.date<=after))return;const h=l.hours_by_code||{};LABOR_CODES.forEach(c=>{if(num(h[c.k]))x.by[c.k]=r2((x.by[c.k]||0)+num(h[c.k]))});const u=num(l.hours)-codeHrs(l);if(u>0)x.by.unc=r2((x.by.unc||0)+u);x.hours=r2(x.hours+num(l.hours))});
   x.after=after;return x}
@@ -2974,12 +2983,12 @@ function dashCalc(j,L,areas,hasProg,logs,nudge,tc){const sv=[S.labor,S.laborLogs
   finally{[S.labor,S.laborLogs,S.laborTc,S.areas,PHASES]=sv}}
 /* batch loads: one query per table for every job (logs only for jobs without a job cost sheet, which is all the Labor tab uses them for) */
 async function loadDash(){if(!dashOk()||S.dashLoading)return;S.dashLoading=true;S.dashErr='';render();
-  try{const [bud,ps]=await Promise.all([q(sb.from('job_budget').select('job_id,labor')),q(sb.from('sheets').select('job_id').eq('on_progress',true).eq('is_current',true)).catch(()=>[])]);
+  try{const [bud,ps]=await Promise.all([qAll(()=>sb.from('job_budget').select('job_id,labor').order('job_id')),qAll(()=>sb.from('sheets').select('id,job_id').eq('on_progress',true).eq('is_current',true).order('id')).catch(()=>[])]);
     const L={};(bud||[]).forEach(r=>{L[r.job_id]=r.labor||{}});const A={};const T={};
     const wc=(S.jobs||[]).filter(j=>laborCost(L[j.id]));
-    if(wc.length){const cards=await q(sb.from('timecards').select('owner,foreman,period_start,workers')).catch(()=>null);if(cards)wc.forEach(j=>{const K=tcJobKey(j);T[j.id]=tcJobSplit(cards,K[0],K[1],billCut(laborCost(L[j.id])))})}
+    if(wc.length){const cards=await tcAllRead().catch(()=>null);if(cards)wc.forEach(j=>{const K=tcJobKey(j);T[j.id]=tcJobSplit(cards,K[0],K[1],billCut(laborCost(L[j.id])))})}
     const need=(S.jobs||[]).filter(j=>!laborCost(L[j.id])).map(j=>j.id);const G={};
-    if(need.length){const lg=await q(sb.from('logs').select('job_id,date,hours,hours_by_code').in('job_id',need).order('date')).catch(()=>[]);(lg||[]).forEach(l=>{(G[l.job_id]=G[l.job_id]||[]).push(l)})}
+    if(need.length){const lg=await qAllIn(need,part=>sb.from('logs').select('id,job_id,date,hours,hours_by_code').in('job_id',part).order('date').order('id')).catch(()=>[]);(lg||[]).forEach(l=>{(G[l.job_id]=G[l.job_id]||[]).push(l)})}
     await loadNudges();
     const Z={};Object.keys(L).forEach(id=>{const t=dashBill(L[id]).contract;if(t>0)Z[id]=t});S.jobSize=Z;
     S.dash={L,A,G,T,prog:new Set((ps||[]).map(x=>x.job_id)),at:Date.now()}}
@@ -3143,7 +3152,7 @@ async function expLoad(){if(!sb||!S.me||EXP.loading)return;EXP.loading=true;EXP.
   try{const mine=await q(sb.from('expenses').select('*').eq('user_id',S.me.id).is('deleted_at',null).order('date',{ascending:false}).limit(1000));
     EXP.rows=(mine||[]).filter(r=>!r.deleted_at);EXP.setup=true;expSeeCols(mine);
     try{EXP.crew=crewOnly(await q(sb.from('crew_roster').select('name').eq('active',true).order('name')))}catch(e){EXP.crew=EXP.crew||null}
-    if(A.all){const all=await q(sb.from('expenses').select('*').is('deleted_at',null).gte('date',isoAddD(today(),-731)).order('date',{ascending:false}).limit(5000));EXP.all=(all||[]).filter(r=>!r.deleted_at);expSeeCols(all)}}
+    if(A.all){const all=await q(sb.from('expenses').select('*').is('deleted_at',null).gte('date',isoAddD(today(),-731)).order('date',{ascending:false}),'id');EXP.all=(all||[]).filter(r=>!r.deleted_at);expSeeCols(all)}}
   catch(e){if(expSetupErr(e)){EXP.setup=false;expSetupNote()}else EXP.err=errMsg(e)}
   finally{EXP.loading=false}
   expRepaint()}
@@ -4337,8 +4346,8 @@ function openLook(){if(!lookCan())return;S.view='look';LK.start=LK.start||lookMo
 function closeLook(){lookTvOff(true);S.view='jobs';LK.sel=[];LK.multi=false;render()}
 async function loadLook(){LK.loading=true;if(S.view==='look')render();
   try{const since=tcPeriodOf(isoAddD(LK.start,-35));
-    const [bud,ro,cards,fms]=await Promise.all([q(sb.from('job_budget').select('job_id,lookahead:labor->lookahead')),q(sb.from('crew_roster').select('name').eq('active',true).order('name')).catch(()=>[]),
-      q(sb.from('timecards').select('owner,foreman,period_start,workers').gte('period_start',since)).catch(()=>[]),q(sb.rpc('foreman_accounts')).catch(()=>[])]);
+    const [bud,ro,cards,fms]=await Promise.all([qAll(()=>sb.from('job_budget').select('job_id,lookahead:labor->lookahead').order('job_id')),q(sb.from('crew_roster').select('name').eq('active',true).order('name')).catch(()=>[]),
+      qAll(()=>sb.from('timecards').select('id,owner,foreman,period_start,workers').gte('period_start',since).order('period_start').order('id')).catch(()=>[]),q(sb.rpc('foreman_accounts')).catch(()=>[])]);
     const ids=new Set((S.jobs||[]).map(j=>j.id));const P={};(bud||[]).forEach(r=>{const la=lookClean(r.lookahead);if(ids.has(r.job_id)&&Object.keys(la).length)P[r.job_id]=la});
     LK.plans=P;LK.roster=crewOnly(ro);LK.cards=cards||[];LK.fms=fms||[];LK.loaded=true;LK.at=Date.now()}catch(e){toast(errMsg(e))}
   LK.loading=false;if(S.view==='look')render()}
@@ -5120,7 +5129,7 @@ function tkContBind(w){const nav=$('.hsec[aria-label="Estimating sections"]',w);
   const put=()=>{const old=$('[data-tkcont]',nav);if(old)old.remove();const tk=$('[data-bpane="tk"]',nav);if(!tk)return;tk.insertAdjacentHTML('afterend',tkContHtml());const b=$('[data-tkcont]',nav);if(b){b.onclick=tkContGo;tipsExtras()}};
   put();
   if(tkContOk()&&S.jobsLoaded&&!S.tkRows&&!S.tkRowsBusy&&!tkLastGet()){S.tkRowsBusy=true;const ids=(S.bids||[]).filter(j=>j.stage==='bid').map(j=>j.id);
-    (ids.length?q(sb.from('takeoffs').select('job_id,updated_at,updated_by').in('job_id',ids)).catch(()=>[]):Promise.resolve([])).then(r=>{S.tkRows=r||[]}).catch(()=>{S.tkRows=[]}).finally(()=>{S.tkRowsBusy=false;if($('.hsec[aria-label="Estimating sections"]'))put()})}}
+    (ids.length?tkRowsRead(ids).catch(()=>[]):Promise.resolve([])).then(r=>{S.tkRows=r||[]}).catch(()=>{S.tkRows=[]}).finally(()=>{S.tkRowsBusy=false;if($('.hsec[aria-label="Estimating sections"]'))put()})}}
 function tkPickHtml(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',so=['name','gc'].includes(S.tkSort)?S.tkSort:'due';
   return bidScopeBar(true)+'<div class="bfil"><input type="search" id="tkQ" placeholder="Search bids" aria-label="Search bids for takeoff" value="'+esc(S.tkQ||'')+'" autocomplete="off"><select id="tkSort" aria-label="Sort bids" title="Sort within each section">'+[['due','Sort: Due date'],['name','Sort: Name'],['gc','Sort: GC']].map(x=>'<option value="'+x[0]+'"'+(so===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></div><div id="tkPick">'+tkPickRows()+'</div>'}
 function tkPickBind(){const t=$('#tkPick');if(!t)return;
@@ -5130,7 +5139,7 @@ function tkPickBind(){const t=$('#tkPick');if(!t)return;
   const cb=$('[data-tkcoll]',t);if(cb)cb.onclick=()=>{S.tkPastOpen=!S.tkPastOpen;re();const n=$('[data-tkcoll]',t);if(n)n.focus()};
   $$('[data-tkp]',t).forEach(el=>{const go=()=>{S.openFrom='pick';S.tkPick=false;openJob(el.dataset.tkp)};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
   if(!S.tkHasLoading&&!S.tkHasAt){S.tkHasLoading=true;const ids=(S.bids||[]).filter(j=>j.stage==='bid').map(j=>j.id);
-    (ids.length?q(sb.from('takeoffs').select('job_id,updated_at,updated_by').in('job_id',ids)).catch(()=>q(sb.from('takeoffs').select('job_id').in('job_id',ids))):Promise.resolve([])).then(r=>{S.tkRows=r||[];S.tkHas=new Set((r||[]).map(x=>x.job_id))}).catch(()=>{S.tkHas=new Set()}).finally(()=>{S.tkHasLoading=false;S.tkHasAt=Date.now();const t2=$('#tkPick');if(t2){t2.innerHTML=tkPickRows();tkPickBind()}})}}
+    (ids.length?tkRowsRead(ids,'job_id'):Promise.resolve([])).then(r=>{S.tkRows=r||[];S.tkHas=new Set((r||[]).map(x=>x.job_id))}).catch(()=>{S.tkHas=new Set()}).finally(()=>{S.tkHasLoading=false;S.tkHasAt=Date.now();const t2=$('#tkPick');if(t2){t2.innerHTML=tkPickRows();tkPickBind()}})}}
 const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=='mine'||j.pm===S.myOfficeId)).length;
 /* the Bid list / Takeoff list page row: My bids / All bids on the left; Compact, Select, + New bid (Bid list only) and the tracker export on the right */
 function bidScopeBar(min){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
@@ -5201,7 +5210,8 @@ async function bidNoBidMany(list){if(!S.isAdmin)return false;list=(list||[]).fil
   a.forEach(j=>Object.assign(j,{bid_status:'nobid',result_date:td}));b.forEach(j=>j.bid_status='nobid');
   toast(list.length===1?'Marked didn’t bid: '+(list[0].name||'bid')+'.':list.length+' bids marked didn’t bid.',{fn:async()=>{let ok=true;for(const o of old){if(!await run(sb.from('jobs').update({bid_status:o.st,result_date:o.rd}).eq('id',o.j.id))){ok=false;break}Object.assign(o.j,{bid_status:o.st,result_date:o.rd})}if(ok)toast('Undone.');bidRefresh()}});return true}
 /* remove a job's files in storage (plan sheets, photos, POs) before its row is deleted */
-async function jobFilesRemove(id){try{const files=[];for(const f of ['sheets','photos','po']){const {data}=await sb.storage.from(BUCKET).list(id+'/'+f,{limit:1000});(data||[]).forEach(o=>files.push(id+'/'+f+'/'+o.name))}if(files.length)await sb.storage.from(BUCKET).remove(files)}catch(e){}}
+async function jobFilesRemove(id){try{const files=[];for(const f of ['sheets','photos','po']){for(let off=0;off<500000;off+=1000){const {data}=await sb.storage.from(BUCKET).list(id+'/'+f,{limit:1000,offset:off,sortBy:{column:'name',order:'asc'}});(data||[]).forEach(o=>files.push(id+'/'+f+'/'+o.name));if(!data||data.length<1000)break}}
+  for(let i=0;i<files.length;i+=1000)await sb.storage.from(BUCKET).remove(files.slice(i,i+1000))}catch(e){}}
 /* ----- Delete bid (reversible): a bid that is a duplicate or was added by mistake is soft deleted with one entry {kind:'deleted',by,at,ts} in jobs.bid_notes (no new column; the newest entry wins; Restore appends {kind:'deleted',restored:true,...}; hidden from the notes list).
    loadJobs keeps deleted bids out of S.bids, so every list, tab, count, picker, Awarded, KPI and duplicate check skips them; they live in S.deletedBids (Deleted bids, under the bid list). Plans, takeoff and everything else stay untouched.
    Never for numbered jobs (stage 'job'). Office: bid list ⋯ / bid details / job ⋯ menu / Select → Delete. Claude: alphaBids.deleteBid(id), restoreBid(id), deleted(). ----- */
@@ -5788,12 +5798,12 @@ async function downloadJob(){
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     pb.set('Collecting job data…');
     const [sheets,marks,pins,areas,logs,members]=await Promise.all([
-      q(sb.from('sheets').select('*').eq('job_id',job.id).eq('is_current',true).order('sort')),
-      q(sb.from('marks').select('*').eq('job_id',job.id).eq('layer','plans').order('created_at')),
-      q(sb.from('pins').select('*').eq('job_id',job.id).eq('layer','plans').order('created_at')),
-      q(sb.from('areas').select('*').eq('job_id',job.id).order('created_at')),
-      q(sb.from('logs').select('*').eq('job_id',job.id).order('date')),
-      q(sb.from('members').select('*').eq('job_id',job.id))]);
+      qAll(()=>sb.from('sheets').select('*').eq('job_id',job.id).eq('is_current',true).order('sort').order('id')),
+      qAll(()=>sb.from('marks').select('*').eq('job_id',job.id).eq('layer','plans').order('created_at').order('id')),
+      qAll(()=>sb.from('pins').select('*').eq('job_id',job.id).eq('layer','plans').order('created_at').order('id')),
+      qAll(()=>sb.from('areas').select('*').eq('job_id',job.id).order('created_at').order('id')),
+      qAll(()=>sb.from('logs').select('*').eq('job_id',job.id).order('date').order('id')),
+      qAll(()=>sb.from('members').select('*').eq('job_id',job.id).order('user_id'))]);
     members.forEach(m=>S.people[m.user_id]=m.name);
     const base=fileSafe(job.name);const zip=new window.JSZip();const top=zip.folder(base+' - Alpha Operations '+today());
     const {jsPDF}=window.jspdf;let pdf=null;const pinRows=[['Sheet','Pin #','Type','Status','Note','Added by','Added','Done by','Done','Photos']];
@@ -6010,7 +6020,7 @@ async function saveJobOffline(){
     await Promise.all([loadSheets(),loadAreas(),loadLogs(),loadMembers()]);
     const list=curSheets();const photos=[];let bad=0;
     for(let i=0;i<list.length;i++){const s=list[i];pb.set('Saving sheet '+(i+1)+' of '+list.length+'…');
-      try{const ls=s.on_progress?['plans','progress']:['plans'];const rs=await Promise.all(ls.flatMap(l=>[q(marksQ(s.id,l)),q(pinsQ(s.id,l))]));rs.filter((_,k)=>k%2).map(x=>x||[]).flat().forEach(p=>(Array.isArray(p.photos)?p.photos:[]).forEach(x=>photos.push(x)))}catch(e){bad++}
+      try{const ls=s.on_progress?['plans','progress']:['plans'];const rs=await Promise.all(ls.flatMap(l=>[qAll(()=>marksQ(s.id,l)),qAll(()=>pinsQ(s.id,l))]));rs.filter((_,k)=>k%2).map(x=>x||[]).flat().forEach(p=>(Array.isArray(p.photos)?p.photos:[]).forEach(x=>photos.push(x)))}catch(e){bad++}
       const us=await urlsFor([s.path,s.thumb_path].filter(Boolean),true);if(!us[0]||!us[0].startsWith('blob:'))bad++}
     if(photos.length){pb.set('Saving '+photos.length+' pin photo'+(photos.length>1?'s':'')+'…');await urlsFor(photos,true)}
     pb.close();
@@ -6341,7 +6351,7 @@ const moneySeg=()=>'<div class="msw"><button data-money="billing">Billing</butto
 const billTabOk=()=>!!(isAdminRole()&&S.isAdmin&&!S.asUser&&!S.viewAs&&!isPractice());
 /* every time card (office reads all), split at the job cost sheet date for billHoursByCode; null = no job cost sheet or couldn’t read */
 async function billTcRead(L){const cost=laborCost(L);if(!cost||!S.job)return null;
-  try{const cards=(await q(sb.from('timecards').select('owner,foreman,period_start,workers')))||[];const K=tcJobKey(S.job);return tcJobSplit(cards,K[0],K[1],billCut(cost))}catch(e){return null}}
+  try{const cards=(await tcAllRead())||[];const K=tcJobKey(S.job);return tcJobSplit(cards,K[0],K[1],billCut(cost))}catch(e){return null}}
 async function loadBilling(){const id=jobId();if(!id||!isAdminRole())return;S.billEdit=null;try{const [d]=await Promise.all([q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle()),S.loaded.labor||S.laborLoading?null:loadLabor()]);if(jobId()!==id)return;const L=(d&&d.labor)||{};S.billing=L.billing||null;
     const T=await billTcRead(L);if(jobId()!==id)return;S.billTc=T}catch(e){S.billing=null}S.loaded.billing=true;if(S.tab==='billing')render()}
 const billMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -6598,7 +6608,7 @@ async function setProgress(ids,val,opt){
 /* bulk: copy the Plans pins and / or drawn markups onto the Progress layer, per sheet or the whole job; sheets not on Progress yet are added */
 async function progCopyPicker(){
   if(!canWrite())return;let mk=[],pn=[];
-  try{[mk,pn]=await Promise.all([q(sb.from('marks').select('*').eq('job_id',S.job.id).eq('layer','plans')),q(sb.from('pins').select('*').eq('job_id',S.job.id).eq('layer','plans'))]);mk=mk||[];pn=pn||[]}catch(e){toast(errMsg(e));return}
+  try{[mk,pn]=await Promise.all([qAll(()=>sb.from('marks').select('*').eq('job_id',S.job.id).eq('layer','plans').order('created_at').order('id')),qAll(()=>sb.from('pins').select('*').eq('job_id',S.job.id).eq('layer','plans').order('created_at').order('id'))]);mk=mk||[];pn=pn||[]}catch(e){toast(errMsg(e));return}
   const rows=curSheets().map(sh=>({sh,m:mk.filter(x=>x.sheet_id===sh.id),p:pn.filter(x=>x.sheet_id===sh.id)})).filter(r=>r.m.length||r.p.length);
   if(!rows.length){toast('No markups or pins on the Plans sheets to copy.');return}
   const m=modal('<h2>Copy markups from Plans</h2><p class="muted" style="margin-top:0">Copies onto the Progress layer. Takeoff markups never copy. Anything already copied is skipped. Sheets not on Progress yet are added.</p>'+
@@ -6775,7 +6785,7 @@ const matPoOpenKey=k=>(S.job&&S.job.id)+'|'+k;
 const matHere=()=>!!(S.job&&S.mat&&S.mat.job===S.job.id);
 const matNow=()=>matCalc(S.mat.M,S.mat.logs,today());
 async function loadMat(){const id=jobId();if(!id||!canLog())return;
-  try{const [L,ls]=await Promise.all([laborBudgetRead(id),q(sb.from('logs').select('id,date,name,user_id,materials,deliveries').eq('job_id',id).order('date'))]);
+  try{const [L,ls]=await Promise.all([laborBudgetRead(id),qAll(()=>sb.from('logs').select('id,date,name,user_id,materials,deliveries').eq('job_id',id).order('date').order('id'))]);
     if(jobId()!==id)return;const M=matClean((L||{}).materials);if(!isAdminRole())delete M.pos;S.mat={job:id,M,logs:ls||[]}}
   catch(e){if(jobId()!==id)return;if(!matHere())S.mat={job:id,M:matClean(null),logs:[],err:errMsg(e)}}
   if(S.tab==='mat')render();else matPaint();const dl=$('#matDL');if(dl)dl.innerHTML=matDLOpts()}
@@ -8918,7 +8928,7 @@ async function tkpBoot(jid,sid){
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&W.hl&&!/INPUT/.test((e.target&&e.target.tagName)||''))tkpwAct({t:'all'})});
   W.ch.postMessage({t:'hello'});
   /* no plan window answering: show the saved takeoff read-only until one does */
-  setTimeout(async()=>{if(W.linked||W.data)return;try{const [rows,row]=await Promise.all([q(sb.from('sheets').select('*').eq('job_id',jid).order('sort')),q(sb.from('takeoffs').select('data,rev').eq('job_id',jid).maybeSingle())]);
+  setTimeout(async()=>{if(W.linked||W.data)return;try{const [rows,row]=await Promise.all([qAll(()=>sb.from('sheets').select('*').eq('job_id',jid).order('sort').order('id')),q(sb.from('takeoffs').select('data,rev').eq('job_id',jid).maybeSingle())]);
     if(W.data)return;W.sheets=(rows||[]).filter(s=>s.is_current!==false);W.data=tkApply(row?row.data:{},[]);tkpwNote(true);tkpwRender()}catch(e){$('#tkpSide').innerHTML='<div class="empty">'+esc(errMsg(e))+'</div>'}},1500);
 }
 function tkpwNote(off){const n=$('#tkpwNote');if(!n)return;n.hidden=!off;n.textContent=off?'Not connected to the plan window. Open this job\'s takeoff there and the list follows it.':''}
@@ -9944,13 +9954,13 @@ async function openSheet(id,layer){
   const [u]=await urlsFor([sh.path]);if(V&&V.id===id){if(u)V.img.src=u;else V.img.onerror()}
   loadSheetData();
 }
-const marksQ=(id,layer)=>sb.from('marks').select('*').eq('sheet_id',id).eq('layer',layer||'plans').order('created_at');
-const pinsQ=(id,layer)=>sb.from('pins').select('*').eq('sheet_id',id).eq('layer',layer||'plans').order('created_at');
+const marksQ=(id,layer)=>sb.from('marks').select('*').eq('sheet_id',id).eq('layer',layer||'plans').order('created_at').order('id');
+const pinsQ=(id,layer)=>sb.from('pins').select('*').eq('sheet_id',id).eq('layer',layer||'plans').order('created_at').order('id');
 function stepSheet(d){if(!V||V.ni<0)return;const n=V.nl[V.ni+d];if(!n)return;const layer=V.layer;closeSheet(true);openSheet(n.id,layer)}
 window.addEventListener('keydown',e=>{if(!V||$('.mwrap')||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||''))return;if(e.key==='ArrowRight')stepSheet(1);else if(e.key==='ArrowLeft')stepSheet(-1)});
 async function loadSheetData(){
   if(!V)return;const id=V.id,ly=V.layer;
-  try{const [mk,pn]=await Promise.all([q(marksQ(id,ly)),q(pinsQ(id,ly))]);
+  try{const [mk,pn]=await Promise.all([qAll(()=>marksQ(id,ly)),qAll(()=>pinsQ(id,ly))]);
     if(!V||V.id!==id)return;V.marks=mk;V.pins=pn;drawMarks();buildPins();carryNote()}catch(e){toast(errMsg(e))}
 }
 function onResize(){if(V&&V.W)placePins()}
