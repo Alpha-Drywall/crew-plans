@@ -907,9 +907,11 @@ html.t-wd .tcm.wide .tcrows{display:grid;grid-template-columns:repeat(2,minmax(0
    padding:env(safe-area-inset-top) max(24px,calc((100% - var(--w-hdr))/2 + 24px)) 0;box-sizing:border-box}
  html.hd-wd{--w-hdr:1360px}
  html.hd-wd .hhead .hsec{justify-content:flex-start!important}html.hd-wd .hhead .hsec button{flex:none}
- /* the bar never squeezes or overlaps its tabs: icons + words from 1320 px, words only 1100-1319, and in Wide on a smaller window the other tabs go to icons */
- @media(max-width:1319px){html.hd-wd .hhead .hsec button:not(.hcont)>svg{display:none}html.hd-wd .hhead .hsec button:not(.hcont){padding:0 12px}}
- @media(max-width:1099px){html.hd-wd .hhead .hsec button:not(.hcont)>svg{display:block}html.hd-wd .hhead .hsec button:not(.on):not(.hcont)>span{display:none}html.hd-wd .hhead .hsec button:not(.hcont){padding:0 10px}html.hd-wd .hhead .top>h1 .ttl{font-size:0;gap:0}}
+ html.hd-wd .hhead .top>.tr{min-width:88px;justify-content:flex-end}
+ /* the bar never squeezes or overlaps its tabs: hdrFit() steps down only as far as the window (and its fonts) need: hf1 = words only, hf2 = icons only
+    (the lit tab keeps its color and underline; the name shows on hover). The logo and the switch never change. */
+ html.hd-wd .hhead.hf1 .hsec button:not(.hcont)>svg{display:none}html.hd-wd .hhead.hf1 .hsec button:not(.hcont){padding:0 12px}
+ html.hd-wd .hhead.hf2 .hsec button:not(.hcont)>svg{display:block}html.hd-wd .hhead.hf2 .hsec button:not(.hcont)>span{display:none}html.hd-wd .hhead.hf2 .hsec button:not(.hcont){padding:0 12px;min-width:0}
  html.t-wd .tcm.wide .tctop{justify-content:flex-start}html.t-wd .tcm.wide .tctopc{justify-content:flex-start}
  html.t-wd.t-tc:not(.pw-medium) main.tcm.wide{max-width:var(--w-list);padding-left:24px;padding-right:24px}
  html.hd-wd .hhead>.top{display:contents}
@@ -4499,11 +4501,21 @@ function homeBarHtml(){const cur=homeCur(),td=today(),wk=bidComingGroups((S.bids
    :'<nav class="hsec" aria-label="Estimating sections">'+[['list','Bid list'],['pipe','Summary'],['tk','Takeoff']].map(p=>'<button type="button" data-bpane="'+p[0]+'"'+(p[0]===pane?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+HS_ICO[p[0]==='list'?'bids':p[0]==='tk'?'tk':'dash']+'</svg><span>'+p[1]+'</span></button>').join('')+'</nav>')}
 function homeDivGo(d){if(d==='est')return homeGo('bids');const o=lsGet('crewplans.opsSec');homeGo(OPS_SECS.includes(o)&&homeSecOk(o)?o:'jobs')}
 /* wraps the screen's dark header and the section bar in one sticky block; on Time cards / Lookahead / Dashboard the back arrow hides (the bar is the way back) */
+/* computer top bar: drop to a smaller tab style only when the tabs don't fit (measured, so it works with any font / zoom). The ↻ / ☰ group keeps room for
+   both buttons on every section, and the style used is remembered for this window size, so Estimating and Operations and all their sections look the same. */
+const HF={k:'',l:0};
+function hdrFit(w){w=w||$('#app .hhead');if(!w)return;w.classList.remove('hf1','hf2');if(!document.documentElement.classList.contains('hd-wd'))return;
+  const sec=w.querySelector('.hsec');if(!sec)return;const k=innerWidth+'|'+(typeof pwGet==='function'?pwGet():'');if(HF.k!==k){HF.k=k;HF.l=0}
+  const lv=['hf1','hf2'];let l=0;while(l<lv.length&&sec.scrollWidth>sec.clientWidth+1)w.classList.add(lv[l++]);
+  l=Math.max(l,HF.l);HF.l=l;lv.forEach((c,i)=>w.classList.toggle(c,i<l));
+  $$('button',sec).forEach(b=>{const t=b.querySelector('span');if(t&&!b.classList.contains('hcont'))b.title=l>=2?t.textContent:''})}
+window.addEventListener('resize',()=>hdrFit());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>hdrFit());
 function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.querySelector(':scope>.top');if(!top)return;
   const w=document.createElement('div');w.className='jhead hhead';top.replaceWith(w);w.appendChild(top);w.insertAdjacentHTML('beforeend',homeBarHtml());
   const bk=top.querySelector('#tcBack,#dBack,#lkBack,#exBack');if(bk&&!(S.view==='tc'&&TC.backJob))bk.style.visibility='hidden';
   {const tr=document.createElement('div');tr.className='tr';const rf=top.querySelector('#dRef,#exRef');if(rf)tr.appendChild(rf);let a=top.querySelector('#acct');
    if(!a){a=document.createElement('button');a.id='acct';a.setAttribute('aria-label','Account');a.textContent='☰';a.onclick=acctMenu}tr.appendChild(a);top.appendChild(tr)}
+  hdrFit(w);
   $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{if(b.dataset.bpane==='tk'){S.tkPick=true;S.tkHasAt=0}else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}window.scrollTo(0,0);render()});$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
   tkContBind(w);
   const on=$('.hsec .on',w);if(on&&on.scrollIntoView&&w.querySelector('.hsec')&&w.querySelector('.hsec').scrollWidth>w.clientWidth)on.scrollIntoView({block:'nearest',inline:'center'})}
