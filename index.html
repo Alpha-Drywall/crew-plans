@@ -948,10 +948,13 @@ html.t-wd .tcm.wide .tcrows{display:grid;grid-template-columns:repeat(2,minmax(0
 .pgrow label{font-weight:700;display:flex;gap:6px;align-items:center;white-space:nowrap;flex:none}
 .pgrow select{border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:14px;background:#fff;min-height:var(--pr-ctl)}
 .pgrow .prico{min-width:var(--pr-ctl);padding:0;font-size:17px}
-@media (max-width:520px){.pgrow .vdens .vdl{display:none}.pgrow .vdens{min-width:38px;padding:3px 10px}}
+@media (max-width:899px){.pgrow .vdens .vdl{display:none}.pgrow .vdens{min-width:38px;padding:3px 10px}}
 /* phones: the title gets its own line, then switches (left) and actions (right) */
 @media (max-width:699px){.pgrow .prl{display:contents}.pgrow .prt{flex:1 1 100%}}
-@media (min-width:700px){.pgrow .prf{height:var(--pr-h);padding:0 var(--pr-in);flex-wrap:nowrap}.pgrow .prl,.pgrow .prr{flex-wrap:nowrap}.pgrow .prr{flex:none;max-width:none}}
+@media (min-width:700px){.pgrow .prf{height:var(--pr-h);padding:0 var(--pr-in);flex-wrap:nowrap}.pgrow .prl,.pgrow .prr{flex-wrap:nowrap}.pgrow .prr{flex:none;max-width:none}
+  .pgrow .prt{flex:none}.pgrow .prgrp{min-width:0;flex:0 1 auto}.pgrow .prsub{overflow:hidden;text-overflow:ellipsis;min-width:0}}
+/* half a screen / iPad: the lookahead's date range gives way first (the board shows the dates) */
+@media (max-width:1099px){html:not(.hd-wd) .pgrow .prsub{display:none}}
  html.hd-wd .pgrow{position:sticky;top:var(--z1h,60px);z-index:19;box-shadow:0 1px 0 #0000000a}
  html.hd-wd:has(#app>.pgrow) .dside{top:calc(var(--z1h,60px) + var(--pr-h) + 16px)}
  html.hd-wd:has(#app>.pgrow) .tcside{top:calc(var(--z1h,60px) + var(--pr-h) + 12px)}
