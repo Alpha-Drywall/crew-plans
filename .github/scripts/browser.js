@@ -83,6 +83,12 @@ async function openApp(B, opts) {
       const r = await B.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, s);
       fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
     },
+    /** viewport screenshot (what is on screen, no scrolling) */
+    async shotV(file) { const r = await B.send('Page.captureScreenshot', { format: 'png' }, s); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(r.data, 'base64')); },
+    /** a real mouse click (trusted pointer / mouse events) at viewport x, y */
+    async click(x, y, o) { const b = { x, y, button: 'left', clickCount: 1, ...(o || {}) }; await B.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }, s); await B.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...b }, s); await B.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...b }, s); },
+    /** a real key press (e.g. 'Enter', 'Escape') */
+    async key(key) { const code = { Enter: 13, Escape: 27 }[key] || 0; for (const type of ['rawKeyDown', 'keyUp']) await B.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }, s); },
     async close() { B.off(onMsg); try { await B.send('Target.closeTarget', { targetId }); } catch (e) { } }
   };
   return page;

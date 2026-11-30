@@ -1,0 +1,104 @@
+# Alpha Operations UI guide (screen headers)
+
+How the top of every office screen is built, so new screens look and sit the same as the ones we have. Computer view first (1100 px and up), then half a screen (about 960 px), iPad (820) and phone (390).
+
+`.github/scripts/pagerow-test.js` reads the **Sizes** table below and checks every value against the CSS variables in `index.html`, so this page and the app can't drift apart. Change a size in both places, or the check fails.
+
+## Header zones
+
+| Zone | What it is | Where |
+|---|---|---|
+| 1. Top bar | Dark bar: logo, ESTIMATING / OPERATIONS, the section tabs (and Continue takeoff), ☰ at the right. One per app, never per page. | `.hhead` (built by `homeMount()` / `homeBarHtml()`) |
+| 2. Page row | White row right under the top bar: page title and the page's own switches on the left, page actions on the right, Form \| App right-most. | `.pgrow` (built by `pageRow()`) |
+| 3. Tabs | Only on item pages (a job or a bid): Plans, Progress, Daily Report, Takeoff, Materials, Money. | `.jhead .tabs` (job page header, not changed by the page row) |
+
+Zones 1 and 2 use the same frame: `--w-hdr` wide, centered, `--pr-in` in from each side. The page title starts at the same x as the logo, on every screen, whatever the page column under it is doing (a 760 px receipt form, a full-width lookahead board or a 1240 px job list).
+
+## Sizes
+
+| Variable | Value | Used for |
+|---|---|---|
+| `--w-hdr` | 1360px | Frame width of the top bar and the page row (computers) |
+| `--pr-h` | 56px | Page row height from 700 px up (phones: grows to fit) |
+| `--pr-in` | 24px | Space from the frame edge to the title / last action (700 px and up) |
+| `--pr-in-phone` | 14px | Same on phones (under 700 px), matches the page padding |
+| `--pr-title` | 19px | Page title size (weight 800) |
+| `--pr-gap` | 12px | Gap between the title and the switches, and between switch groups |
+| `--pr-ctl` | 34px | Height of chips, buttons, menus and Form \| App inside the row |
+| `--pr-bg` | #fff | Page row background (a 1 px `--line` border under it) |
+| `--w-list` | 1100px | Page column for lists (jobs, bids, summary, dashboard); 1240px from 1400 px wide |
+| `--w-grid` | 1400px | Page column for grids and two-pane pages |
+| `--w-med` | 1080px | Every page column in Page width Medium |
+
+The top bar is 60 px tall on computers. On computers the page row is sticky right under it (`top: var(--z1h)`, the measured top bar height), so both stay put while the page scrolls. Panels that stick beside the content (Dashboard Needs attention, the time card side panel) stick under the page row.
+
+## Title
+
+- One title per screen, in the page row, plain words, no emoji: Jobs, Bids, Summary, Takeoff, Dashboard, My time card – Ken, Expenses, Crew lookahead.
+- `--pr-title`, weight 800, one line; a long title ends in … instead of pushing the actions off the row.
+- New words go through `vl('English','Español')` so the Spanish setting works.
+
+## Switches (left, after the title)
+
+Things that change **what this page shows**: My / All, Turn in / My receipts / All receipts, By person / By job, the week arrows (‹ This week ›), Year.
+
+- Pill chips (`.chips .chip`) for 2 or 3 choices; the chosen one is dark. A Year or Sort menu is a plain `<select>` with a short label.
+- Keep their ids and `data-` attributes: handlers, tips and tests find them by those.
+
+## Actions (right)
+
+Things that **do something**: + New job / + New bid (the one orange button), Compact, Select, ⤓ Tracker .xlsx, ↻ refresh, 📺 TV mode.
+
+- Order: view options (Compact, Select), then the main action (+ New), then exports / refresh / TV mode.
+- **Form | App is always the right-most item** when the page has one (`pageRow({formApp})` puts it last). Moving it is only a placement change: the choice is still saved per device (`acv.tcView`, `acv.drView`, `acv.billView`) and the form under it is the same.
+- Tools that work on the board itself (lookahead Select several, Copy last week, Same as time card, Show Saturdays) stay on a slim tools card at the top of the page, not in the page row.
+
+## Tab behaviour
+
+- Switching a section in the top bar, or a switch in the page row, never moves the top bar or the page row: same height, same title x, same Form | App x. Only the page under it changes.
+- The row is rendered with the title even while a page is still loading, so it does not pop in later.
+- Lookahead TV mode hides the top bar and the page row (TV mode itself is unchanged).
+
+## Breakpoints
+
+| Width | Top bar | Page row |
+|---|---|---|
+| under 700 px (phones) | stacked dark header (logo, divisions, section icons) | title on its own line, then switches left and actions right; wraps, scrolls with the page |
+| 700 to 1099 px (iPads, half a computer screen in Auto) | stacked dark header | one `--pr-h` row, scrolls with the page |
+| 1100 px and up, or Page width Wide on any window | one slim 60 px bar | one `--pr-h` row, sticky under the bar |
+
+Page width (☰ → Display, saved per device): Auto, Narrow, Medium and Wide change the page column under the rows. They never change the frame of the top bar or the page row.
+
+## Back button rule (from the takeoff viewer, PR #146)
+
+- List screens (everything in the top bar's section tabs) have **no back button**: the section tabs are the way around.
+- Item screens (a job, a bid, the takeoff viewer, a plan sheet) put **‹ Back left-most**, and it **says where it goes**: ‹ Job, ‹ Bid, ‹ Takeoff list, ‹ Sheets. Browser Back does the same thing. Home still goes home.
+- The back button for item pages goes in the page row's left slot in a later step; this step only does list screens.
+
+## Who gets the page row
+
+Office logins on the office home (`homeTabs()`): Jobs, Bids (Bid list), Summary, Takeoff list, Dashboard, Time cards, Expenses (all three tabs), Crew lookahead. Foremen and view-only crew keep their own screens; the page row is never built for them.
+
+Not yet (step 3): Daily Report and Billing (Form | App on those is inside the job page, under the job's own header and tabs), job pages, plan sheets and the takeoff viewer.
+
+## Do / don't
+
+- Do build a new list screen's header with `pageRow({id, title, switches, actions, formApp})` as the first thing in its `main`. `pageRowMount()` lifts it under the top bar.
+- Do keep ids and handlers when moving a control into the row; tips and tests rely on them.
+- Don't put a page title inside a card, or a second title in the page body.
+- Don't put Form | App anywhere but the right end of the row.
+- Don't add a back button to a list screen, or a section tab to the page row.
+- Don't change the takeoff viewer, plan sheet viewer or TV mode to fit the row: they have their own bars.
+
+## DO NOT CHANGE WITHOUT ASKING
+
+These work the way Ken wants. A change to any of them needs Ken's OK first. `.github/scripts/keep-test.js` has a smoke check for each one, and it must pass before a PR goes out.
+
+1. **Forms:** Form view | App view for the time card, Daily Report and the Billing / pay app form; Expenses Turn in, including Turn in for (a crew member) and the cost code. Same fields, same tap-a-line sheets, same save paths, same per-device choice and defaults.
+2. **Takeoff tool:** everything inside the takeoff viewer (drawing, tools, shortcuts, menus, item list, scale, save, undo, selection, pan / zoom, markup PDF, send to bid sheet, the Takeoff menu) and its ‹ Back button.
+3. **Plan sheet viewer:** sheets, markups, Copy to Progress, progress layers.
+4. **Crew lookahead and TV mode.**
+5. **Page width** Auto / Narrow / Medium / Wide, saved per device.
+6. **Field side:** what foremen (iPad / phone) and view-only crew can reach and do, with no office-only features or dollars shown to them.
+7. **Saving and sending:** offline save queue and its flush, the clearer failure message and Recent save problems list, time card PDF, Daily Report email / PDF, receipt photos, Teams delivery.
+8. **Help guide and Spanish:** every `vl()` label, the Help topics, `docs/HELP-GUIDE.md`.

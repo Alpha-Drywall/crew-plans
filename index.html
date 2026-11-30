@@ -927,6 +927,40 @@ html.t-wd .tcm.wide .tcrows{display:grid;grid-template-columns:repeat(2,minmax(0
  html.hd-wd .hhead .hsec button:not(.hcont){min-height:60px;padding:0 14px;font-size:14.5px}
  html.hd-wd .hhead .hsec button.hcont{margin:auto 4px}
  html.hd-wd .hhead .top>:last-child:not(h1){order:4;flex:none;margin-right:-8px}
+/* ===== Page row (zone 2): one white row under the top bar on every office list screen (Jobs, Bids, Summary, Takeoff list, Dashboard, Time cards,
+   Expenses, Lookahead). Built by pageRow(); docs/UI-GUIDE.md describes it and pagerow-test.js checks the guide against these variables.
+   Same frame as the top bar (--w-hdr, --pr-in in), so the title starts at the same x on every screen whatever the page column under it.
+   Left: title + the page's own switches. Right: page actions, then Form | App (always right-most). Fixed --pr-h tall from 700 px up; sticky under the
+   top bar on computers (hd-wd). Phones: the row wraps and scrolls with the page. Foremen and view-only crew never get it. ===== */
+:root{--pr-h:56px;--pr-in:24px;--pr-in-phone:14px;--pr-title:19px;--pr-gap:12px;--pr-ctl:34px;--pr-bg:#fff}
+.pgrow{background:var(--pr-bg);border-bottom:1px solid var(--line);position:relative;z-index:18;width:100%;box-sizing:border-box}
+.pgrow .prf{max-width:var(--w-hdr,1360px);width:100%;margin:0 auto;box-sizing:border-box;padding:8px var(--pr-in-phone);min-height:var(--pr-h);display:flex;align-items:center;flex-wrap:wrap;gap:8px var(--pr-gap)}
+.pgrow .prl{display:flex;align-items:center;flex-wrap:wrap;gap:8px var(--pr-gap);min-width:0;flex:1 1 auto}
+.pgrow .prr{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;justify-content:flex-end}
+.pgrow .prt{margin:0;font-size:var(--pr-title);font-weight:800;line-height:1.25;letter-spacing:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.pgrow .chips{margin:0;flex-wrap:nowrap;gap:6px;flex:none}
+.pgrow .chip{min-height:var(--pr-ctl);padding:4px 12px;font-size:14px;border-width:1.5px;white-space:nowrap}
+.pgrow .btn,.pgrow .btn.sm{min-height:var(--pr-ctl);padding:4px 12px;font-size:14px;border-radius:9px;white-space:nowrap;flex:none}
+.pgrow .drvw{flex:none}.pgrow .drvw button{min-height:calc(var(--pr-ctl) - 2px)}
+.pgrow .prfa{display:flex;flex:none}
+.pgrow .prgrp{display:flex;align-items:center;gap:6px;flex:none}
+.pgrow .prsub{color:var(--muted);font-size:13px;white-space:nowrap}
+.pgrow label{font-weight:700;display:flex;gap:6px;align-items:center;white-space:nowrap;flex:none}
+.pgrow select{border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:14px;background:#fff;min-height:var(--pr-ctl)}
+.pgrow .prico{min-width:var(--pr-ctl);padding:0;font-size:17px}
+@media (max-width:899px){.pgrow .vdens .vdl{display:none}.pgrow .vdens{min-width:38px;padding:3px 10px}}
+/* phones: the title gets its own line, then switches (left) and actions (right) */
+@media (max-width:699px){.pgrow .prl{display:contents}.pgrow .prt{flex:1 1 100%}}
+@media (min-width:700px){.pgrow .prf{height:var(--pr-h);padding:0 var(--pr-in);flex-wrap:nowrap}.pgrow .prl,.pgrow .prr{flex-wrap:nowrap}.pgrow .prr{flex:none;max-width:none}
+  .pgrow .prt{flex:none}.pgrow .prgrp{min-width:0;flex:0 1 auto}.pgrow .prsub{overflow:hidden;text-overflow:ellipsis;min-width:0}}
+/* half a screen / iPad: the lookahead's date range gives way first (the board shows the dates) */
+@media (max-width:1099px){html:not(.hd-wd) .pgrow .prsub{display:none}}
+ html.hd-wd .pgrow{position:sticky;top:var(--z1h,60px);z-index:19;box-shadow:0 1px 0 #0000000a}
+ html.hd-wd:has(#app>.pgrow) .dside{top:calc(var(--z1h,60px) + var(--pr-h) + 16px)}
+ html.hd-wd:has(#app>.pgrow) .tcside{top:calc(var(--z1h,60px) + var(--pr-h) + 12px)}
+ /* lookahead: the board's own tools (Select several, Copy last week, ...) stay on a slim card under the row; TV mode hides the row like the rest of the header */
+ html.t-wd .lkhd.lktb{display:flex;justify-content:flex-end;padding:8px 14px}html.t-wd .lkhd.lktb .lktools{margin-left:0}
+ html.lktv .pgrow{display:none!important}
 /* job tabs on computers: a centered row of even tabs, not six tabs stretched across the window */
  html.t-wd .jhead .tabs:not(.tabs2){justify-content:center}html.t-wd .jhead .tabs:not(.tabs2) button{flex:0 1 180px}
 /* Summary on computers: a compact won card (the total on the left, the estimator scoreboard beside it), the KPI tiles, then cards side by side:
@@ -943,7 +977,6 @@ html.t-wd .tcm.wide .tcrows{display:grid;grid-template-columns:repeat(2,minmax(0
  html.t-wd #pipe>#awCard>*{grid-column:1;min-width:0}
  html.t-wd #pipe>#awCard>#awBoard{grid-column:2;grid-row:1/-1;margin-top:0;border-top:0;padding-top:0;border-left:1px solid #ffffff1f;padding-left:22px}
  html.t-wd #pipe>#awCard .herob{min-height:0;padding:8px 14px}html.t-wd #pipe>#awCard .herob .kb{font-size:30px}
- html.t-wd main.hm>.hbar:first-child:has(>#trkDl:only-child):has(+.bscope){float:right;margin:0 0 0 12px;position:relative;z-index:1}
  html.t-wd main.hm{position:relative}
  html.t-wd #pipe>#awCard>#awBoard{align-self:start}
  html.t-wd #pipe>#awCard .awms{min-height:0}html.t-wd #pipe>#awCard .awr{min-height:40px;padding:5px 6px}
@@ -2697,7 +2730,9 @@ function dashFlagsHtml(r){const f=[];
   if(r.nudge)f.push(['w','Progress not marked']);
   return f.map(x=>'<span class="dflag'+(x[0]?' '+x[0]:'')+'">'+esc(x[1])+'</span>').join('')}
 function renderDash(){
-  let h='<div class="top"><button id="dBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1><button id="dRef" aria-label="Refresh"'+(S.dashLoading?' disabled':'')+'>↻</button></div><main class="dmain">';
+  const pr=homeTabs(),dm=lsGet('crewplans.jobView')||'mine',dchips='<div class="chips"><button class="chip'+(dm==='mine'?' on':'')+'" data-dview="mine">'+vl('My jobs','Mis trabajos')+'</button><button class="chip'+(dm==='all'?' on':'')+'" data-dview="all">'+vl('All jobs','Todos los trabajos')+'</button></div>',
+    dref='<button id="dRef"'+(pr?' class="btn sm prico" title="Refresh"':'')+' aria-label="Refresh"'+(S.dashLoading?' disabled':'')+'>↻</button>';
+  let h='<div class="top"><button id="dBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1>'+(pr?'':dref)+'</div><main class="dmain">'+(pr?pageRow({id:'dash',title:vl('Dashboard','Panel'),switches:dashOk()?dchips:'',actions:dref}):'');
   if(!dashOk())return h+'<div class="empty">Office only.</div></main>';
   if(!S.dash)return h+'<div class="empty">'+(S.dashErr?'Couldn’t load: '+esc(S.dashErr):'Loading every job…')+'</div></main>';
   const D=S.dash;const mode=lsGet('crewplans.jobView')||'mine';const sm=lsGet('crewplans.dashSort')||'att';
@@ -2717,7 +2752,7 @@ function renderDash(){
   const side='<aside class="dside"><div class="card"><div class="chd"><b>Needs attention</b><span class="muted small">'+att+'</span></div>'+(attL.length?'<div class="dattl">'+attL.slice(0,12).map(j=>'<button type="button" class="datt" data-dj="'+esc(j.id)+'" data-dt="'+R[j.id].tab+'"><span class="dnm">'+esc(j.name||'Untitled job')+'</span><span>'+dashFlagsHtml(R[j.id])+'</span></button>').join('')+'</div>'+(attL.length>12?'<div class="muted small">+'+(attL.length-12)+' more in the table</div>':''):'<div class="muted small">No flags on these jobs.</div>')+
     '<div class="dcnt small">'+[[ov,'over / near budget'],[ub,'under-billed'],[np,'progress not marked']].map(x=>'<span><b>'+x[0]+'</b> '+x[1]+'</span>').join('')+'</div></div></aside>';
   const bar=(v,o)=>v==null?'':'<i class="dbar'+(o?' o':'')+'"><b style="width:'+Math.max(0,Math.min(100,v)).toFixed(1)+'%"></b></i>';
-  h+='<div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-dview="mine">My jobs</button><button class="chip'+(mode==='all'?' on':'')+'" data-dview="all">All jobs</button></div>';
+  if(!pr)h+=dchips;
   h+='<div class="row" style="gap:6px;margin:0 2px 8px;flex-wrap:wrap"><span class="grow small"><b>'+jobs.length+' job'+(jobs.length===1?'':'s')+'</b>'+(att?' · <span style="color:#b42318;font-weight:700">'+att+' need'+(att===1?'s':'')+' attention</span>':'')+'</span><span class="muted small">Sort</span><select id="dSort" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;background:#fff">'+[['att','Needs attention']].concat(JOB_SORTS).map(o=>'<option value="'+o[0]+'"'+(o[0]===sm?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>';
   if(S.dashErr)h+='<div class="card small" style="background:#fff4f2">Couldn’t refresh: '+esc(S.dashErr)+'</div>';
   if(!jobs.length)return h+'<div class="empty"><b>No jobs'+(mode==='mine'?' with you as PM':'')+'</b>'+(mode==='mine'?'Tap All jobs to see everyone’s.':'')+'</div></main>';
@@ -2919,8 +2954,10 @@ function expRowHtml(r,who){const fl=expFlags(r),lk=!expEditable(r,S.me&&S.me.id)
 function expHeadHtml(who){return '<div class="exphd" aria-hidden="true"><span></span><span>'+vl('Vendor','Proveedor')+'</span><span>'+vl('Date','Fecha')+'</span><span>'+vl('Category','Categoría')+'</span><span>'+vl('Job','Trabajo')+'</span>'+(who?'<span>'+vl('Person','Persona')+'</span>':'<span></span>')+'<span>'+vl('Paid with','Pagado con')+'</span><span>'+vl('Amount','Cantidad')+'</span></div>'}
 function expTotHtml(t){return '<b>'+expMoney(t.total)+'</b> · '+vl('Alpha card','Tarjeta Alpha')+' '+expMoney(t.card)+' · '+vl('Reimburse','Reembolso')+' '+expMoney(t.own)}
 function renderExp(){const A=expAccess(S);
-  let h='<div class="top"><button id="exBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1><button id="exRef" aria-label="Refresh"'+(EXP.loading?' disabled':'')+'>↻</button></div><main id="expView" class="expmain'+(EXP.pane!=='new'?' mw-wide':'')+'">';
-  h+='<h2 class="exptl">🧾 '+vl('Expenses','Gastos')+'</h2><div class="chips" role="tablist">'+[['new',vl('Turn in','Entregar')],['mine',vl('My receipts','Mis recibos')]].concat(A.all?[['all',vl('All receipts','Todos los recibos')]]:[]).map(p=>'<button type="button" role="tab" class="chip'+(p[0]===EXP.pane?' on':'')+'" aria-selected="'+(p[0]===EXP.pane)+'" data-expp="'+p[0]+'">'+p[1]+'</button>').join('')+'</div><div id="expNote">'+expNoteHtml()+'</div>';
+  const pr=homeTabs(),xref='<button id="exRef"'+(pr?' class="btn sm prico" title="Refresh"':'')+' aria-label="Refresh"'+(EXP.loading?' disabled':'')+'>↻</button>',
+    xtabs='<div class="chips" role="tablist">'+[['new',vl('Turn in','Entregar')],['mine',vl('My receipts','Mis recibos')]].concat(A.all?[['all',vl('All receipts','Todos los recibos')]]:[]).map(p=>'<button type="button" role="tab" class="chip'+(p[0]===EXP.pane?' on':'')+'" aria-selected="'+(p[0]===EXP.pane)+'" data-expp="'+p[0]+'">'+p[1]+'</button>').join('')+'</div>';
+  let h='<div class="top"><button id="exBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1>'+(pr?'':xref)+'</div><main id="expView" class="expmain'+(EXP.pane!=='new'?' mw-wide':'')+'">';
+  h+=(pr?pageRow({id:'exp',title:vl('Expenses','Gastos'),switches:xtabs,actions:xref}):'<h2 class="exptl">🧾 '+vl('Expenses','Gastos')+'</h2>'+xtabs)+'<div id="expNote">'+expNoteHtml()+'</div>';
   if(EXP.pane==='new'){
     if(!A.submit)h+='<div class="card">'+esc(expRoMsg())+'</div>';
     else if(EXP.done){const d=EXP.done;h+='<div class="card expdone"><div class="expok">✓</div><b style="font-size:19px">'+vl('Turned in','Entregado')+'</b><div style="margin-top:4px">'+expMoney(d.amount)+' · '+esc(d.vendor)+' · '+esc(fmtDay(d.date))+'</div><div class="muted small" style="margin-top:4px">'+esc(d.paid_with==='own'?vl('Reimburse me','Reembolso'):vl('Alpha card','Tarjeta de Alpha'))+' · '+esc(expJobLabel(d))+'</div>'+(d.off?'<div class="small" style="margin-top:8px;color:#9a3412">'+vl('Saved on this phone. It uploads when you have signal.','Guardado en este teléfono. Se sube cuando tengas señal.')+'</div>':'')+'<div style="display:grid;gap:10px;margin-top:14px"><button class="btn primary" data-exagain>'+vl('Turn in another','Entregar otro')+'</button><button class="btn" data-expp="mine">'+vl('My receipts','Mis recibos')+'</button></div></div>'}
@@ -3533,8 +3570,9 @@ function tcLiveRefresh(){const c=TC.card;if(!c)return;const p=$('#tcPaper');
 function tcBody(){
   let h='';
   const c0=TC.card,mine0=!c0||c0.owner===S.me.id,wide=tcWide(),view=tcView();
-  const ttl='<h2 style="margin:0 0 8px">'+(mine0?'My time card'+(c0&&c0.foreman?' – '+esc(c0.foreman):''):esc((c0.foreman||'Foreman'))+'\'s time card')+'</h2>';
-  h+=TC.loading||!c0?ttl:'<div class="row tchd">'+ttl+'<span class="grow"></span>'+tcToggleHtml(view)+'</div>';
+  const ttlT=mine0?'My time card'+(c0&&c0.foreman?' – '+esc(c0.foreman):''):esc((c0.foreman||'Foreman'))+'\'s time card',ttl='<h2 style="margin:0 0 8px">'+ttlT+'</h2>';
+  if(homeTabs())h+=pageRow({id:'tc',title:ttlT,formApp:TC.loading||!c0?'':tcToggleHtml(view)});
+  else h+=TC.loading||!c0?ttl:'<div class="row tchd">'+ttl+'<span class="grow"></span>'+tcToggleHtml(view)+'</div>';
   const end=isoAddD(TC.start,13);
   const per='<div class="tcper"><button class="btn sm" id="tcPrev" aria-label="Previous pay period">‹</button><div class="grow"><b>'+esc(tcFmt(TC.start,{weekday:'short',month:'numeric',day:'numeric'}))+' – '+esc(tcFmt(end,{weekday:'short',month:'numeric',day:'numeric',year:'2-digit'}))+'</b><div class="muted small">Pay period</div></div><button class="btn sm" id="tcNext" aria-label="Next pay period">›</button></div>';
   if(TC.loading||!TC.card)return h+per+'<div class="empty">Loading…</div>';
@@ -4064,14 +4102,17 @@ function lookModel(){const td=tcToday(),jobs=S.jobs||[];const by=lookByPerson(LK
   return LK.M={td,days,by,groups,people,act,active,W,miss,shown,col,short,full}}
 function renderLook(){let h='<div class="top"><button id="lkBack" aria-label="Back">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1></div><main class="lkm'+(LK.multi?' multi':'')+(LK.tv?' tv':'')+'">';
   if(!lookCan())return h+'<div class="empty"><b>Office only</b>The crew lookahead is for the office login.</div></main>';
-  if(!LK.loaded)return h+'<div class="empty">Loading crew lookahead…</div></main>';
+  if(!LK.loaded)return h+(homeTabs()?pageRow({id:'look',title:vl('Crew lookahead','Plan de la cuadrilla')}):'')+'<div class="empty">Loading crew lookahead…</div></main>';
   const M=lookModel(),d0=M.days[0],d1=M.days[M.days.length-1];
   const rng=esc(tcFmt(d0,{month:'short',day:'numeric'})+' – '+tcFmt(d1,{month:'short',day:'numeric'})),modes='<div class="chips lkmode"><button class="chip'+(LK.mode==='people'?' on':'')+'" data-lkm="people">By person</button><button class="chip'+(LK.mode==='jobs'?' on':'')+'" data-lkm="jobs">By job</button></div>';
   if(LK.tv)h+='<div class="lktvbar"><div class="grow"><b>🗓 Crew lookahead</b> <span>'+rng+'</span></div>'+modes+'<span class="lktvat">'+(LK.loading?'Loading…':LK.at?'Updated '+esc(new Date(LK.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})):'')+'</span><button class="btn" id="lkTvX">✕ Exit TV</button></div>';
-  h+='<div class="card lkhd"><div class="row lkh1"><div class="grow lkttl"><b style="font-size:18px">🗓 Crew lookahead</b><div class="muted small">'+rng+(LK.loading?' · loading…':'')+'</div></div>'+
-    '<div class="row lknav" style="gap:6px"><button class="btn sm" id="lkPrev" aria-label="Earlier week">‹</button><button class="btn sm" id="lkNow">This week</button><button class="btn sm" id="lkNext" aria-label="Later week">›</button></div></div>'+modes+
-    '<div class="row lktools" style="flex-wrap:wrap;gap:6px">'+(LK.mode==='people'?'<button class="btn sm'+(LK.multi?' primary':'')+'" id="lkMulti">'+(LK.multi?'✓ Selecting':'Select several')+'</button>':'')+
-    '<button class="btn sm" id="lkCopy">Copy last week</button><button class="btn sm" id="lkSame">Same as time card</button><button class="btn sm" id="lkSat">'+(LK.sat?'Hide':'Show')+' Saturdays</button><button class="btn sm lktvb" id="lkTv" title="Big board for a TV or wall screen: full screen, large type, refreshes every 5 minutes">📺 TV mode</button></div></div>';
+  const lnav='<div class="row lknav" style="gap:6px"><button class="btn sm" id="lkPrev" aria-label="Earlier week">‹</button><button class="btn sm" id="lkNow">This week</button><button class="btn sm" id="lkNext" aria-label="Later week">›</button></div>',
+    ltv='<button class="btn sm lktvb" id="lkTv" title="Big board for a TV or wall screen: full screen, large type, refreshes every 5 minutes">📺 TV mode</button>',
+    ltools='<div class="row lktools" style="flex-wrap:wrap;gap:6px">'+(LK.mode==='people'?'<button class="btn sm'+(LK.multi?' primary':'')+'" id="lkMulti">'+(LK.multi?'✓ Selecting':'Select several')+'</button>':'')+
+    '<button class="btn sm" id="lkCopy">Copy last week</button><button class="btn sm" id="lkSame">Same as time card</button><button class="btn sm" id="lkSat">'+(LK.sat?'Hide':'Show')+' Saturdays</button>';
+  if(homeTabs())h+=pageRow({id:'look',title:vl('Crew lookahead','Plan de la cuadrilla'),switches:'<div class="prgrp">'+lnav+'<span class="prsub lkrng">'+rng+(LK.loading?' · '+vl('loading…','cargando…'):'')+'</span></div>'+modes.replace('chips lkmode','chips lkmode prmode'),actions:ltv})+
+    '<div class="card lkhd lktb">'+ltools+'</div></div>';
+  else h+='<div class="card lkhd"><div class="row lkh1"><div class="grow lkttl"><b style="font-size:18px">🗓 Crew lookahead</b><div class="muted small">'+rng+(LK.loading?' · loading…':'')+'</div></div>'+lnav+'</div>'+modes+ltools+ltv+'</div></div>';
   h+=lookWarnCard(M);
   h+=LK.mode==='jobs'?lookJobGrid(M):lookPeopleGrid(M);
   h+='<p class="muted small lknote" style="margin:8px 2px">'+(LK.mode==='jobs'?'Numbers = people planned. Tap a day to pick who’s on that job. Amber 0 = active job with nobody planned. ✕ (or swipe a job name left) takes a job off the board.':'Tap a cell to plan. '+(LK.multi?'Tap or drag cells to select, then Assign.':'Drag with a mouse, or tap Select several, to plan many at once.')+' Past days: ✓ time card matches · ≠ worked a different job · no hrs = nothing on the time card · grey # = worked but wasn’t planned.')+'</p>';
@@ -4550,12 +4591,21 @@ function hdrFit(w){w=w||$('#app .hhead');if(!w)return;w.classList.remove('hf1','
   l=Math.max(l,HF.l);HF.l=l;lv.forEach((c,i)=>w.classList.toggle(c,i<l));
   $$('button',sec).forEach(b=>{const t=b.querySelector('span');if(t&&!b.classList.contains('hcont'))b.title=l>=2?t.textContent:''})}
 window.addEventListener('resize',()=>hdrFit());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>hdrFit());
+/* ===== Page row (zone 2) on the office list screens: pageRow({id,title,switches,actions,formApp}) -> one row, the same on every screen.
+   Left: the page title, then the page's own switches (My / All, Turn in / My receipts / All receipts, By person / By job, week arrows, Year).
+   Right: the page's actions (+ New, Tracker, refresh, TV mode), then Form | App, which is always the right-most item.
+   A screen puts pageRow() first in its main; pageRowMount() (from homeMount) lifts it out of main to sit right under the top bar, so it uses the
+   top bar's frame and not the page column. Office home only (homeTabs): foremen and view-only crew never get one. Docs: docs/UI-GUIDE.md. ===== */
+function pageRow(o){o=o||{};return '<div class="pgrow" data-pgrow="'+esc(o.id||'')+'"><div class="prf"><div class="prl"><h2 class="prt">'+(o.title||'')+'</h2>'+(o.switches||'')+'</div><div class="prr">'+(o.actions||'')+(o.formApp?'<span class="prfa">'+o.formApp+'</span>':'')+'</div></div></div>'}
+function pageRowMount(){const app=$('#app');if(!app)return;const p=app.querySelector('main .pgrow');const hh=app.querySelector(':scope>.hhead');
+  if(hh){if(p)hh.after(p);document.documentElement.style.setProperty('--z1h',hh.offsetHeight+'px')}}
+window.addEventListener('resize',()=>{const hh=$('#app>.hhead');if(hh)document.documentElement.style.setProperty('--z1h',hh.offsetHeight+'px')});
 function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.querySelector(':scope>.top');if(!top)return;
   const w=document.createElement('div');w.className='jhead hhead';top.replaceWith(w);w.appendChild(top);w.insertAdjacentHTML('beforeend',homeBarHtml());
   const bk=top.querySelector('#tcBack,#dBack,#lkBack,#exBack');if(bk&&!(S.view==='tc'&&TC.backJob))bk.style.visibility='hidden';
   {const tr=document.createElement('div');tr.className='tr';const rf=top.querySelector('#dRef,#exRef');if(rf)tr.appendChild(rf);let a=top.querySelector('#acct');
    if(!a){a=document.createElement('button');a.id='acct';a.setAttribute('aria-label','Account');a.textContent='☰';a.onclick=acctMenu}tr.appendChild(a);top.appendChild(tr)}
-  hdrFit(w);
+  hdrFit(w);pageRowMount();
   $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{if(b.dataset.bpane==='tk'){S.tkPick=true;S.tkHasAt=0}else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}window.scrollTo(0,0);render()});$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
   tkContBind(w);
   const on=$('.hsec .on',w);if(on&&on.scrollIntoView&&w.querySelector('.hsec')&&w.querySelector('.hsec').scrollWidth>w.clientWidth)on.scrollIntoView({block:'nearest',inline:'center'})}
@@ -4572,7 +4622,7 @@ const jobCard=j=>{const n=(S.nudges||{})[j.id];return '<div class="card job" dat
 const jobQOn=()=>document.documentElement.classList.contains('t-wd')&&!!String(S.jobQ||'').trim();
 const jobQMatch=j=>{const q=String(S.jobQ||'').trim().toLowerCase();return !q||(String(j.name||'')+' '+String(j.addr||'')+' '+(pmName(j.pm)||'')).toLowerCase().includes(q)};
 function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine',qq=jobQOn(),all=qq?S.jobs.filter(jobQMatch):S.jobs,none='<div class="empty"><b>No jobs match “'+esc(String(S.jobQ||'').trim())+'”</b>Clear the search to see them all.</div>';
-  let h='<div class="hbar"><div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">My jobs</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">All jobs</button></div>'+densChip('home')+'<button class="btn primary sm" id="newJob">+ New job</button></div>';
+  let h=pageRow({id:'jobs',title:vl('Jobs','Trabajos'),switches:'<div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">'+vl('My jobs','Mis trabajos')+'</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">'+vl('All jobs','Todos los trabajos')+'</button></div>',actions:densChip('home')+'<button class="btn primary sm" id="newJob">'+vl('+ New job','+ Nuevo trabajo')+'</button>'});
   if(!S.jobsLoaded)return h+'<div class="empty">Loading jobs…</div>';
   if(!S.jobs.length)return h+'<div class="empty"><b>No jobs yet</b>Add a job, upload its plan PDF, then invite your foreman from the job\'s ⋯ menu.</div>';
   if(mode==='mine'){const mine0=S.jobs.filter(j=>j.pm&&j.pm===S.myOfficeId),mine=sortJobs(qq?mine0.filter(jobQMatch):mine0);return h+jobSortBar(mine0.length)+(mine.length?'<div class="cgrid">'+mine.map(jobCard).join('')+'</div>':qq&&mine0.length?none:'<div class="empty"><b>No jobs with you as PM</b>Tap All jobs to see everyone\'s.</div>')}
@@ -4748,12 +4798,13 @@ function bidCard(j,td,sel,est){const s=bidStat(j,td),g=bidGcs(j),notes=bidPlainN
   return '<div class="card bidc'+(on?' bsel':'')+'" data-bid="'+esc(j.id)+'" tabindex="0" role="'+(sel?'checkbox':'button')+'"'+(sel?' aria-checked="'+!!on+'"':'')+' aria-label="'+esc(j.name||'Bid')+(sel?'':' details')+'">'+(sel?'<input type="checkbox" class="bchk" tabindex="-1" aria-hidden="true"'+(on?' checked':'')+'>':'')+bidDateBlock(d,td,res)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div>'+(rv&&rv.on||cl&&cl.on?'<div class="brevl">'+(rv&&rv.on?bidRevBadge(rv)+' ':'')+(cl&&cl.on?claudeChip(cl):'')+'</div>':'')+'<div class="muted small bl2">'+l2+'</div>'+(l3?'<div class="small bl3">'+l3+'</div>':'')+'</div>'+xc+
     '<div class="bidr"><div class="amt">'+(j.bid_amount!=null&&j.bid_amount!==''?money(j.bid_amount):'<span class="muted">No $ yet</span>')+'</div>'+bidPill(s)+'</div>'+(sel?'':'<button class="bgo bmore" data-bm="'+esc(j.id)+'" title="More: didn’t bid, delete (can be restored)" aria-label="More for '+esc(j.name||'bid')+'">⋯</button><button class="bgo" data-go="'+esc(j.id)+'" title="Open plans & takeoff" aria-label="Open plans and takeoff for '+esc(j.name||'bid')+'">›</button>')+'</div>'}
 function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
-  /* one page row: on the Summary the Year menu sits on the left of the same row as the tracker export (right), on phones and computers alike */
+  /* the page row: Bid list and Takeoff get theirs from bidScopeBar (My / All bids + actions); the Summary's has the Year menu on the left and the tracker export on the right */
   const yr=pane==='pipe'&&S.jobsLoaded&&!S.tkPick;
-  let h='<div class="hbar'+(yr?' pyr':'')+'">'+(yr?pipeYearHtml():'')+'<button class="btn sm" id="trkDl" style="margin-left:auto" title="Download the bid tracker as an Excel file, one tab per month, Josh / Ken / Rob blocks">⤓ Tracker .xlsx</button></div>';
+  let h=S.jobsLoaded&&pane==='list'||S.tkPick?'':pageRow({id:S.jobsLoaded?'pipe':'bids',title:pane==='pipe'?vl('Summary','Resumen'):vl('Bids','Licitaciones'),switches:yr?pipeYearHtml():'',actions:trkBtnHtml()});
   if(!S.jobsLoaded)return h+'<div class="empty">Loading bids…</div>';
   if(S.tkPick)return h+tkPickHtml();
   return h+(pane==='pipe'?renderPipe():bidScopeBar()+bidNextHtml()+renderBidList()+bidDeletedHtml())}
+const trkBtnHtml=()=>'<button class="btn sm" id="trkDl" title="Download the bid tracker as an Excel file, one tab per month, Josh / Ken / Rob blocks">⤓ Tracker .xlsx</button>';
 /* Takeoff picker (Estimating third tab): bids only, same My bids / All bids chips as the bid list (remembered). Sections: To take off (no takeoff yet, not submitted/past due), Takeoff started, Submitted / past due (folded). Sort and fold are for this visit only. Picking one opens it on its Takeoff tab. */
 const tkDueTxt=(d,td)=>{if(!d)return 'No bid date';const n=dayDiff(td,d);return n===0?'Due today':n===1?'Due tomorrow':n>1?'Due in '+n+' days':'Bid was '+(-n===1?'due yesterday':(-n)+' days ago')};
 function tkPickSecs(q){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'all':'mine',has=S.tkHas||new Set(),sort=['name','gc'].includes(S.tkSort)?S.tkSort:'due',dd=j=>String(j.bid_date||'').slice(0,10),nm=j=>String(j.name||''),gc=j=>String((bidGcs(j)[0]||{}).name||'');
@@ -4809,8 +4860,10 @@ function tkPickBind(){const t=$('#tkPick');if(!t)return;
   if(!S.tkHasLoading&&!S.tkHasAt){S.tkHasLoading=true;const ids=(S.bids||[]).filter(j=>j.stage==='bid').map(j=>j.id);
     (ids.length?q(sb.from('takeoffs').select('job_id,updated_at,updated_by').in('job_id',ids)).catch(()=>q(sb.from('takeoffs').select('job_id').in('job_id',ids))):Promise.resolve([])).then(r=>{S.tkRows=r||[];S.tkHas=new Set((r||[]).map(x=>x.job_id))}).catch(()=>{S.tkHas=new Set()}).finally(()=>{S.tkHasLoading=false;S.tkHasAt=Date.now();const t2=$('#tkPick');if(t2){t2.innerHTML=tkPickRows();tkPickBind()}})}}
 const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=='mine'||j.pm===S.myOfficeId)).length;
+/* the Bid list / Takeoff list page row: My bids / All bids on the left; Compact, Select, + New bid (Bid list only) and the tracker export on the right */
 function bidScopeBar(min){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
-  return '<div class="hbar bscope"><div class="chips"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">My bids</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">All bids</button></div>'+(min?'</div>':densChip('home')+'<div class="row" style="gap:8px"><button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button></div></div>');}
+  return pageRow({id:min?'tk':'list',title:min?vl('Takeoff','Takeoff'):vl('Bids','Licitaciones'),switches:'<div class="chips bscope"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">'+vl('My bids','Mis licitaciones')+'</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">'+vl('All bids','Todas las licitaciones')+'</button></div>',
+    actions:(min?'':densChip('home')+'<button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button>')+trkBtnHtml()})}
 function renderBidList(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open';
   let h='';
   h+='<div class="bfil"><div class="hseg sm">'+[['open','Open'],['rev','In review'],['res','Results'],['all','All']].map(x=>{const n=x[0]==='rev'?bidRevCount(bv):0;return '<button data-bfilt="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+(n?' <i class="brevn">'+n+'</i>':'')+'</button>'}).join('')+'</div><input type="search" id="bidQ" placeholder="Search bids" aria-label="Search bids" value="'+esc(S.bidQ||'')+'" autocomplete="off"></div>';

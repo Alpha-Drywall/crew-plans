@@ -120,7 +120,7 @@ t('markup: every Summary note goes through nt() into the bottom block, English a
   assert(!/class="muted small (bmhint|ytdn)"|<div class="pyr">|<span class="muted small">Each bid/.test(body), 'no note left inline above or inside the cards');
 });
 t('markup: the Year menu is on the page row with ⤓ Tracker .xlsx (one row), not a row of its own', () => {
-  assert(/let h='<div class="hbar'\+\(yr\?' pyr':''\)\+'">'\+\(yr\?pipeYearHtml\(\):''\)\+'<button class="btn sm" id="trkDl"/.test(src));
+  assert(/pageRow\(\{id:S\.jobsLoaded\?'pipe':'bids',title:pane==='pipe'\?vl\('Summary','Resumen'\)[^;]*switches:yr\?pipeYearHtml\(\):'',actions:trkBtnHtml\(\)\}\)/.test(src), 'Year on the left of the Summary page row, ⤓ Tracker .xlsx on its right');
   assert(/function pipeYearHtml\(\)\{const y=pipeYear\(\);return '<label>Year <select id="pipeYear">'/.test(src) && src.includes('>All time</option></select></label>'));
   assert(!/#pipe>\.pyr|:has\(>#trkDl:only-child\):has\(\+#pipe\)\{position:absolute/.test(html), 'the old floating Tracker button / padded year row are gone');
 });
