@@ -47,8 +47,8 @@ jobs:
         run: node .github/scripts/auto-offline-test.js
       - name: Test the Home button (finishes drawing, flushes takeoff saves, leaves the job)
         run: node .github/scripts/home-test.js
-      - name: Test Send to Claude on bids (request and status in bid_notes, chip, cancel / ask again, fallback without bid_notes, New bid button)
-        run: node .github/scripts/claude-request-test.js
+      - name: Test the Claude request buttons are gone from bids (no Ask Claude, no Waiting on Claude, no Claude box or chip, New bid has only Create bid, old notes kept)
+        run: node .github/scripts/no-claude-bid-ui-test.js
       - name: Test the Awarded card, estimator scoreboard and shared credit
         run: node .github/scripts/awarded-test.js
       - name: Test Delete bid (reversible soft delete in bid_notes, Deleted bids + Restore, counts, Awarded, KPIs, duplicate-aware Won / win rate)

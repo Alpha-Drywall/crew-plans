@@ -1,4 +1,4 @@
-// Tests reading every row of the jobs table: the server returns at most 1000 rows per request, so loadJobs (and alphaBids.pending) page with qAll.
+// Tests reading every row of the jobs table: the server returns at most 1000 rows per request, so loadJobs pages with qAll.
 // Regression: after the 2020-2022 tracker imports the table passed 1000 rows; the newest 1000 (imported lost bids) loaded and the older numbered won jobs
 // (201-251 etc.) did not, so Summary showed 0 won in 2020 and 2022 and 3 in 2021.
 const fs = require('fs');
@@ -53,9 +53,8 @@ const ALL = old.concat(imp);
     const P = T.pipeCalc(await T.qAll(table(ALL, 1000).mk), 2020, '2026-11-30', S.office, () => []);
     assert.strictEqual(P.won, 20); assert.strictEqual(P.lost, 1430); assert.ok(P.hist); assert.strictEqual(Math.round(P.rate * 10000), Math.round(20 / 1450 * 10000));
   });
-  await t('loadJobs and alphaBids.pending read the jobs table with qAll (no plain select of every job)', async () => {
+  await t('loadJobs reads the jobs table with qAll (no plain select of every job)', async () => {
     assert.ok(/async function loadJobs\(\)\{\s*try\{const all=await qAll\(\(\)=>sb\.from\('jobs'\)\.select\('\*'\)\.order\('created_at',\{ascending:false\}\)\.order\('id'\)\)/.test(src));
-    assert.ok(/pending:async\(\)=>\(await qAll\(\(\)=>sb\.from\('jobs'\)/.test(src));
     assert.ok(!/await q\(sb\.from\('jobs'\)\.select\('\*'\)\.order/.test(src), 'no capped read of the whole jobs table left');
   });
   console.log(n + ' tests passed');

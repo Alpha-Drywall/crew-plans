@@ -154,7 +154,6 @@ const setup = rows => { DB = {}; rows.forEach(r => DB[r.id] = r); S.bids = rows.
     assert(src.includes("if(j.stage==='bid'){if(await bidDeleteMany([j]))closeJob();return}"), 'job menu deletes a bid softly');
     assert(src.includes('<summary>Deleted bids (') && src.includes('data-bdres') && /renderBidList\(\)\+bidDeletedHtml\(\)/.test(src));
     assert(/deleteBid:id=>bidDelSet\(id,false\),restoreBid:id=>bidDelSet\(id,true\),deleted:async\(\)=>bidDelList\(\)/.test(src));
-    assert(/filter\(j=>!bidDeleted\(j\)\)\.map\(j=>\(\{j,c:bidClaude/.test(src), 'alphaBids.pending skips deleted bids');
     assert(!/sb\.from\('jobs'\)\.delete\(\)\.in\('id',ids\)/.test(src), 'the bid delete no longer removes rows or files');
     const pick = lines.find(l => /^function tkPickSecs/.test(l)) ? src.slice(src.indexOf('function tkPickSecs'), src.indexOf('function tkPickSecs') + 2500) : ''; assert(/S\.bids/.test(pick) || /tkPickSecs/.test(src));
   });
