@@ -146,7 +146,7 @@ t('markup: no chart on a single year; All time chart is $ won by year with $ and
   assert(!/Won by year, all time|data-all="1"|class="wononly"|ptab|\$ bid by estimator/.test(src), 'no by-year / month tables');
   assert(!/class="lnb"|YTD \$ bid|ytdCard|ytdTab/.test(src), 'no $ bid line, no year-to-date table');
   assert(/if\(hist\)h\+='<div class="kpis">/.test(src), 'bid KPIs (Bids, Total bid, Win rate, Average bid) only with bid history');
-  assert(/if\(hist\)h\+='<div class="pgrid one"><div class="card" id="wrCard">/.test(src), 'Win rate by estimator only with bid history');
+  assert(/const wrL=hist\?T\.estList:W\?W\.list:null;/.test(src) && /if\(wrL\)h\+='<div class="pgrid one"><div class="card" id="wrCard">/.test(src), 'Win rate by estimator only with bid history (a year that has it, or All time summed over those years: alltime-test.js)');
   assert(/won of '\+E\.n\+' bid/.test(src), 'won of N bids reads apart');
   assert(!/moneyK\(E\.amt\)\+' bid · '/.test(src), '$ bid / $ won columns dropped from the estimator rows');
   assert(/class="ax cnt"/.test(src) && /showL\[i\]/.test(src), 'job count and $ label on each year bar');
