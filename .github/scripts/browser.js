@@ -12,12 +12,13 @@ function findChrome() {
   return null;
 }
 
-async function launch() {
+/** opts.scrollbars: true = real classic 15 px scrollbars (like Windows), 'overlay' = overlay scrollbars (like a Mac); default hidden. For tests that measure what a scrollbar moves. */
+async function launch(opts) {
   const exe = findChrome();
   if (!exe) return null;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-chrome-'));
   const p = cp.spawn(exe, ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', '--remote-debugging-pipe', '--user-data-dir=' + dir, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+    ...(opts && opts.scrollbars ? [opts.scrollbars === 'overlay' ? '--enable-features=OverlayScrollbar' : '--disable-features=OverlayScrollbar'] : ['--hide-scrollbars']), '--remote-debugging-pipe', '--user-data-dir=' + dir, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   let err = ''; p.stderr.on('data', d => { err += d; if (err.length > 4000) err = err.slice(-4000); });
   const out = p.stdio[3], inp = p.stdio[4];
   let id = 0, buf = '';

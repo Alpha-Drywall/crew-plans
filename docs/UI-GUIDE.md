@@ -56,6 +56,7 @@ Things that **do something**: + New job / + New bid (the one orange button), Com
 ## Tab behaviour
 
 - Switching a section in the top bar, or a switch in the page row, never moves the top bar or the page row: same height, same title x, same Form | App x. Only the page under it changes.
+- The logo, ESTIMATING / OPERATIONS and ☰ sit at exactly the same x and y on every section, short page or long: while the top bar shows, the page always keeps the scrollbar's room (`scrollbar-gutter: stable`), so a scrollbar coming and going never shifts the centered frame. The bids-due / in-review counts sit on the Estimating button's top-right corner, so the switch is the same width whatever the counts are. Only the section tabs after the switch may change. `pinbar-test.js` checks this with real 15 px scrollbars.
 - The row is rendered with the title even while a page is still loading, so it does not pop in later.
 - Lookahead TV mode hides the top bar and the page row (TV mode itself is unchanged).
 

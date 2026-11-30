@@ -274,7 +274,7 @@ html.t-wd .dside{display:block;position:sticky;top:76px}html.t-wd .dside .card{p
 .hdiv button.on{background:#fff;color:#14202c;border-color:var(--accent)}
 .hdiv button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hdiv i{font-style:normal;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:0 6px;font-size:11px;font-weight:800;line-height:17px;text-transform:none;letter-spacing:0}
-.hdiv i.cnt{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}.hdiv i.tdy{background:#d92d20;color:#fff}.hdiv i.rev{background:#7c3aed;color:#fff}
+.hdiv .hdb{display:contents}.hdiv i.cnt{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}.hdiv i.tdy{background:#d92d20;color:#fff}.hdiv i.rev{background:#7c3aed;color:#fff}
 html.hc .hdiv button{color:#e3e7ec}html.hc .hdiv button.on{color:#000}
 .hhead .hsec{border-top:0}
 .hsec{display:flex;justify-content:center;gap:2px;background:var(--head);padding:0 4px;overflow-x:auto;scrollbar-width:none;border-top:1px solid #ffffff14;box-shadow:0 2px 6px #0000001f}
@@ -908,6 +908,10 @@ html.t-wd .tcm.wide .tcrows{display:grid;grid-template-columns:repeat(2,minmax(0
  html.hd-wd .hhead{display:flex;align-items:center;gap:0 20px;background:var(--head);box-shadow:0 2px 6px #0000001f;min-height:60px;
    padding:env(safe-area-inset-top) max(24px,calc((100% - var(--w-hdr))/2 + 24px)) 0;box-sizing:border-box}
  html.hd-wd{--w-hdr:1360px}
+ /* the office top bar never moves: the page always keeps the scrollbar's room (Windows scrollbars are 15-17 px), so the centered frame and ☰ sit at the
+    same x whether this page is short or long. Only while the office top bar shows (not TV mode, the takeoff viewer, forms on a job or the field screens),
+    and only where scrollbars take room (html.sbw, set below from a measured scrollbar; Mac / iPad / phone overlay scrollbars take none). */
+html.sbw:not(.lktv):has(#app>.hhead){scrollbar-gutter:stable}
  html.hd-wd .hhead .hsec{justify-content:flex-start!important}html.hd-wd .hhead .hsec button{flex:none}
  html.hd-wd .hhead .top>.tr{min-width:88px;justify-content:flex-end}
  /* the bar never squeezes or overlaps its tabs: hdrFit() steps down only as far as the window (and its fonts) need: hf1 = words only, hf2 = icons only
@@ -922,7 +926,12 @@ html.t-wd .tcm.wide .tcrows{display:grid;grid-template-columns:repeat(2,minmax(0
  html.hd-wd .hhead .top>h1{order:1;flex:none;font-size:18px;overflow:visible}
  html.hd-wd .hhead .top>h1 .ttl{justify-content:flex-start;letter-spacing:.5px}html.hd-wd .hhead .top>h1 .brand{width:30px;height:30px}
  html.hd-wd .hhead .hdiv{order:2;flex:none;padding:0;background:none;gap:4px}
- html.hd-wd .hhead .hdiv button{flex:none;min-height:32px;padding:0 14px;font-size:12px}
+ html.hd-wd .hhead .hdiv button{flex:none;min-height:32px;padding:0 14px;font-size:12px;position:relative}
+ /* the bids-due / in-review counts sit on the Estimating button's top-right corner, so the switch is always the same width and OPERATIONS never moves
+    when a count comes, goes or gets another digit */
+ html.hd-wd .hhead .hdiv .hdb{display:flex;gap:3px;position:absolute;top:-8px;right:-7px;pointer-events:none;z-index:1}
+ html.hd-wd .hhead .hdiv .hdb i{line-height:15px;font-size:10.5px;padding:0 5px;box-shadow:0 0 0 2px var(--head)}
+ html.hd-wd .hhead .hdiv .hdb i.cnt{background:var(--head);color:#fff;box-shadow:inset 0 0 0 1.5px currentColor,0 0 0 2px var(--head)}
  html.hd-wd .hhead .hsec{order:3;flex:1 1 auto;align-self:stretch;justify-content:center;gap:4px;padding:0;border:0;box-shadow:none;min-width:0}
  html.hd-wd .hhead .hsec button:not(.hcont){min-height:60px;padding:0 14px;font-size:14.5px}
  html.hd-wd .hhead .hsec button.hcont{margin:auto 4px}
@@ -4677,7 +4686,7 @@ function homeSec(){let s=lsGet('crewplans.homeSec');if(!s){s=lsGet('crewplans.jo
 function homeCur(){if(S.view==='tc'||S.view==='look'||S.view==='dash'||S.view==='exp')return S.view;const s=homeSec();return s==='bids'?'bids':'jobs'}
 /* Bids tab count: YOUR bids due this calendar week (Mon-Sun), not an alert to clear; red only when one is due today */
 function homeBarHtml(){const cur=homeCur(),td=today(),wk=bidComingGroups((S.bids||[]).filter(j=>S.myOfficeId&&j.pm===S.myOfficeId),td).filter(g=>g[0]==='today'||g[0]==='week'),nb=wk.reduce((a,g)=>a+g[2].length,0),due=wk.some(g=>g[0]==='today'),nr=bidRevCount('all'),div=homeDivOf(cur),pane=S.tkPick?'tk':lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
-  const dv=(d,l,x)=>'<button type="button" data-div="'+d+'"'+(d===div?' class="on" aria-current="page"':'')+'>'+l+x+'</button>';
+  const dv=(d,l,x)=>'<button type="button" data-div="'+d+'"'+(d===div?' class="on" aria-current="page"':'')+'>'+l+(x?'<span class="hdb">'+x+'</span>':'')+'</button>';
   const est=(nb?'<i class="'+(due?'tdy':'cnt')+'" title="'+(due?'You have a bid due today. ':'')+nb+' of your bids due this week (Mon-Sun). Goes away as they pass." aria-label="'+nb+' of your bids due this week">'+nb+'</i>':'')+(nr?'<i class="rev" title="'+nr+' bid'+(nr===1?'':'s')+' in for review" aria-label="'+nr+' in for review">'+nr+'</i>':'');
   return '<nav class="hdiv" aria-label="Divisions">'+dv('est','Estimating',est)+dv('ops','Operations','')+'</nav>'+
   (div==='ops'?'<nav class="hsec" aria-label="Operations sections">'+HOME_SECS.filter(s=>homeDivOf(s[0])==='ops'&&homeSecOk(s[0])).map(s=>'<button type="button" data-sec="'+s[0]+'"'+(s[0]===cur?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+HS_ICO[s[0]]+'</svg><span>'+s[1]+'</span></button>').join('')+'</nav>'
@@ -4692,6 +4701,9 @@ function hdrFit(w){w=w||$('#app .hhead');if(!w)return;w.classList.remove('hf1','
   const lv=['hf1','hf2'];let l=0;while(l<lv.length&&sec.scrollWidth>sec.clientWidth+1)w.classList.add(lv[l++]);
   l=Math.max(l,HF.l);HF.l=l;lv.forEach((c,i)=>w.classList.toggle(c,i<l));
   $$('button',sec).forEach(b=>{const t=b.querySelector('span');if(t&&!b.classList.contains('hcont'))b.title=l>=2?t.textContent:''})}
+/* html.sbw: this browser's scrollbars take room (Windows: 15-17 px), so the office top bar keeps that room on every page (see the CSS) */
+(()=>{try{const d=document.createElement('div');d.style.cssText='position:absolute;top:-200px;left:0;width:100px;height:100px;overflow:scroll;visibility:hidden';
+  document.documentElement.appendChild(d);const sw=d.offsetWidth-d.clientWidth;d.remove();document.documentElement.classList.toggle('sbw',sw>0)}catch(e){}})();
 window.addEventListener('resize',()=>hdrFit());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>hdrFit());
 /* ===== Page row (zone 2) on the office list screens: pageRow({id,title,switches,actions,formApp}) -> one row, the same on every screen.
    Left: the page title, then the page's own switches (My / All, Turn in / My receipts / All receipts, By person / By job, week arrows, Year).
