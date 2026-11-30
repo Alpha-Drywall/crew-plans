@@ -89,6 +89,16 @@ Foremen and office only: view-only crew don't see this topic.
 5. Tap Save daily report. The PDF is filed to the job's Daily Reports folder; the report shows ✓ In job folder and ✓ Sent to GC when done.
 6. Filing needs the job name to start with the job number (like 331 - ...). If it says ⚠ Not filed, tell the office.
 
+### Check in a material delivery (PO checklist) {#podelivery}
+
+1. Open the job, tap Materials, then tap the PO that came (or 📋 Check in delivery). It opens a copy of the PO with no prices.
+2. Tap ✓ All here on each line that came in full. ✓ Everything left came does every open line at once.
+3. Only part came, or some is damaged? Tap the line, enter how many came, check Short / backordered or Damaged and add a note.
+4. Optional: 📷 take a photo of the delivery ticket. Check your name, then tap Save delivery.
+5. It counts right away and goes on your daily report for today under Materials delivered, so you don't enter it twice. Finish the rest of the report as usual.
+6. The next delivery on the same PO starts where the last one left off. The PO shows Partly delivered until every line is here, then Complete.
+7. No signal? Save it anyway; it goes out when you're back online, like the daily report.
+
 ### Turn in a receipt for a crew member {#turninfor}
 
 1. For someone with no login: open 🧾 Expenses and start a receipt as usual.
