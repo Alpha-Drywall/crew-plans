@@ -149,7 +149,8 @@ t('List pane order: My bids / All bids row, then the week strip, then filter + s
   assert.ok(sec.indexOf('bidScopeBar()') > -1 && sec.indexOf('bidScopeBar()') < sec.lastIndexOf('bidNextHtml()') && sec.lastIndexOf('bidNextHtml()') < sec.indexOf('renderBidList()'));
   assert.ok(/data-bview="mine"/.test(bar) && /data-bview="all"/.test(bar) && /id="bidSelBtn"/.test(bar) && /id="newBid"/.test(bar) && /densChip\('home'\)/.test(bar));
   assert.ok(!/data-bview/.test(lst) && /data-bfilt/.test(lst) && /id="bidQ"/.test(lst));
-  assert.ok(sec.indexOf('trkDl') > -1 && sec.indexOf('trkDl') < sec.indexOf('bidScopeBar()'));
+  // page row: the tracker export is the last action on the Bid list / Takeoff list row (bidScopeBar) and on the Summary row
+  assert.ok(/trkBtnHtml\(\)\}\)\}$/.test(bar.trim()) && /pageRow\(/.test(bar) && sec.indexOf('trkBtnHtml()') > -1 && sec.indexOf('trkBtnHtml()') < sec.indexOf('bidScopeBar()'));
   const nx = grab('bidNextHtml');
   assert.ok(/mine\?'Your next week':'Next week'/.test(nx) && /bidWkMine\(\)/.test(nx));
 });

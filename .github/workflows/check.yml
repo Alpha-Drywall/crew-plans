@@ -99,3 +99,7 @@ jobs:
         run: node .github/scripts/tkback-test.js
       - name: Test the Summary All time win rate by estimator (sum of the years with every bid on record, rate recomputed, years left out named) and the page layout (notes block at the bottom, Year menu on the Tracker row)
         run: node .github/scripts/alltime-test.js
+      - name: Test the page row under the top bar on every office list screen (one row, same place, height and title on every screen and Page width, Form | App right-most, no overlap or sideways scroll, switches move nothing, sticky on computers, not for foremen or view-only crew, docs/UI-GUIDE.md sizes match the CSS)
+        run: node .github/scripts/pagerow-test.js
+      - name: Test the DO NOT CHANGE WITHOUT ASKING list (forms Form | App and Turn in, takeoff drawing / scale / sheets / undo / Back, plan sheet viewer, lookahead and TV mode, Page width, field side, saving and sending, Help and Spanish, owner-only time card extra)
+        run: node .github/scripts/keep-test.js
