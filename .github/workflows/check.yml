@@ -61,6 +61,8 @@ jobs:
         run: node .github/scripts/summary-test.js
       - name: Test loading every job and bid past the server's 1000-row limit (paged reads, rows sharing a created_at, Summary wins from older jobs)
         run: node .github/scripts/jobs-paging-test.js
+      - name: Test reading every row past the server limits (takeoff picker with 1441 bids, Dashboard, progress reminders, time cards, All receipts, daily reports, marks and pins, sheets, job files; long id lists sent in slices)
+        run: node .github/scripts/paging-reads-test.js
       - name: Test Continue takeoff (last takeoff remembered, fallback, hidden when gone, English / Spanish, placement)
         run: node .github/scripts/continue-test.js
       - name: Test plan selection lighting the item list row (scroll into view, clears, never arms) and tapping empty plan to unselect
