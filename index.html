@@ -972,6 +972,15 @@ html.sbw:not(.lktv):has(#app>.hhead){scrollbar-gutter:stable}
  /* lookahead: the board's own tools (Select several, Copy last week, ...) stay on a slim card under the row; TV mode hides the row like the rest of the header */
  html.t-wd .lkhd.lktb{display:flex;justify-content:flex-end;padding:8px 14px}html.t-wd .lkhd.lktb .lktools{margin-left:0}
  html.lktv .pgrow{display:none!important}
+/* item pages (job / bid, office): the page row sits inside the job's sticky header, between the dark bar and the job tabs, so it does not stick on its own */
+.pgrow .prfa:empty{display:none}
+.jhead>.pgrow,html.hd-wd .jhead>.pgrow{position:relative;top:auto;z-index:auto;box-shadow:none}
+.pgrow .prback{flex:none;font-weight:700}
+.pgrow.prjob .prl{min-width:0}
+.pgrow.prjob .prt{flex:0 1 auto;min-width:0}
+.pgrow.prjob .prsub{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pgrow.prjob .bclsub{flex:none;margin:0}
+@media (max-width:699px){.pgrow.prjob .prt{flex:1 1 0}.pgrow.prjob .prsub{display:none}}
 /* job tabs on computers: a centered row of even tabs, not six tabs stretched across the window */
  html.t-wd .jhead .tabs:not(.tabs2){justify-content:center}html.t-wd .jhead .tabs:not(.tabs2) button{flex:0 1 180px}
 /* Summary on computers: a compact won card (the total on the left, the estimator scoreboard beside it), the KPI tiles, then cards side by side:
@@ -2877,7 +2886,8 @@ function render(){
   if(j.stage==='bid'&&S.tab!=='plans'&&S.tab!=='takeoff')S.tab=tkOk()?'takeoff':'plans';
   if(!app.querySelector('[data-jobshell]')||app.dataset.job!==j.id||app.dataset.tab!==S.tab||app.dataset.role!==S.role){
     app.dataset.job=j.id;app.dataset.tab=S.tab;app.dataset.role=S.role;
-    app.innerHTML='<div data-jobshell><div class="jhead"><div class="top"><button id="back" aria-label="Back">‹</button><div class="jl" id="jt2"></div><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div><div class="jn" id="jt"></div></h1><div class="tr"><button id="jhome" aria-label="Home: all jobs" title="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="dsk">Home</span></button>'+(isAdminRole()?'<button id="jmenu" aria-label="Job menu">⋯</button>':'')+'</div></div>'+
+    const pr=homeTabs(); /* office: the page row (‹ Back, the job / bid name, Form | App) under the dark bar; foremen and view-only crew keep ‹ and the name in the dark bar */
+    app.innerHTML='<div data-jobshell><div class="jhead'+(pr?' jhrow':'')+'"><div class="top">'+(pr?'':'<button id="back" aria-label="Back">‹</button><div class="jl" id="jt2"></div>')+'<h1><div class="ttl"><span class="brand"></span>Alpha Operations</div>'+(pr?'':'<div class="jn" id="jt"></div>')+'</h1><div class="tr"><button id="jhome" aria-label="Home: all jobs" title="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="dsk">Home</span></button>'+(isAdminRole()?'<button id="jmenu" aria-label="Job menu">⋯</button>':'')+'</div></div>'+(pr?pageRow({id:'job',cls:'prjob',back:'<button type="button" class="btn sm prback" id="back"></button>',title:'',faSlot:true}):'')+
       jobTabsHtml(j.stage==='bid'?(tkOk()?['takeoff','plans']:['plans']):['plans','progress'].concat(tkOk()?['takeoff']:[],canLog()?['log'].concat(billTabOk()?[]:['labor'],['mat']):[],billTabOk()?['money']:[]))+'</div>'+(billTabOk()&&(S.tab==='billing'||S.tab==='labor')?moneySeg():'')+'<main id="tabBody"'+(S.tab==='plans'||S.tab==='log'?' class="mw-grid tb-'+S.tab+'"':'')+'></main></div>';
     $('#back').onclick=()=>closeJob();$('#jhome').onclick=goHome;
     $$('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='takeoff'&&S.tab!=='takeoff')S.tkFromTab=S.tab;S.tab=b.dataset.tab==='money'?(S.moneyTab||'billing'):b.dataset.tab;window.scrollTo(0,0);render()});
@@ -2885,7 +2895,11 @@ function render(){
     if($('#jmenu'))$('#jmenu').onclick=jobMenu;
     if(S.tab==='log'){$('#tabBody').innerHTML='<div id="tmLog"></div><div id="logForm"></div><div id="logList"></div>';renderLogForm()}
   }
-  $('#jt').innerHTML=esc(j.name||'Job')+'<div class="sub">'+(j.stage==='bid'?'BID'+(j.bid_date?' '+esc(j.bid_date):'')+' · ':'')+(j.addr?esc(j.addr)+' · ':'')+(pmName(j.pm)?'PM '+esc(pmName(j.pm))+' · ':'')+(S.role==='viewer'?'View only':S.role==='editor'?'Editor':'Office')+'</div>'+(CLAUDE_UI&&j.stage==='bid'&&S.isAdmin&&claudeOf(j)?'<div class="sub bclsub">'+claudeChip(claudeOf(j))+'</div>':'');$('#jt2').innerHTML=$('#jt').innerHTML;
+  {const sub=(j.stage==='bid'?'BID'+(j.bid_date?' '+esc(j.bid_date):'')+' · ':'')+(j.addr?esc(j.addr)+' · ':'')+(pmName(j.pm)?'PM '+esc(pmName(j.pm))+' · ':'')+(S.role==='viewer'?'View only':S.role==='editor'?'Editor':'Office'),cl=CLAUDE_UI&&j.stage==='bid'&&S.isAdmin&&claudeOf(j)?'<div class="sub bclsub">'+claudeChip(claudeOf(j))+'</div>':'';
+   if($('#jt')){$('#jt').innerHTML=esc(j.name||'Job')+'<div class="sub">'+sub+'</div>'+cl;$('#jt2').innerHTML=$('#jt').innerHTML}
+   const rb=$('.pgrow[data-pgrow=job] #back');if(rb){const bk=jobBackOf(),t=$('.pgrow[data-pgrow=job] .prt');rb.textContent='‹ '+bk;rb.setAttribute('aria-label',vl('Back to ','Volver a ')+bk);rb.title=rb.getAttribute('aria-label');
+     t.textContent=j.name||vl('Job','Trabajo');t.title=j.name||'';let ps=$('.pgrow[data-pgrow=job] .prsub');if(!ps){t.insertAdjacentHTML('afterend','<span class="prsub"></span>');ps=$('.pgrow[data-pgrow=job] .prsub')}ps.innerHTML=sub;
+     const oc=$('.pgrow[data-pgrow=job] .bclsub');if(oc)oc.remove();if(cl)ps.insertAdjacentHTML('afterend',cl)}}
   $$('.tabs button').forEach(b=>{const on=b.dataset.tab===S.tab||(b.dataset.tab==='money'&&(S.tab==='billing'||S.tab==='labor'));b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
   $$('[data-money]').forEach(b=>b.classList.toggle('on',b.dataset.money===S.tab));
   if(S.tab==='plans'){$('#tabBody').innerHTML=renderPlans();bindPlans();fillImgs($('#tabBody'))}
@@ -2895,6 +2909,7 @@ function render(){
   else if(S.tab==='mat'){$('#tabBody').innerHTML=renderMat();bindMat();if(!matHere())loadMat()}
   else if(S.tab==='takeoff'){$('#tabBody').innerHTML=renderTakeoff();bindTakeoff()}
   else renderLogList();
+  jobRowFa();
   {const nb=nudgeBanner();const tb=$('#tabBody');if(nb&&tb&&!$('#nudgeCard',tb)){tb.insertAdjacentHTML('afterbegin',nb);const g=$('#nudgeGo');if(g)g.onclick=()=>{S.tab='progress';window.scrollTo(0,0);render()}}}
   matPaint();
   tmNagSync();
@@ -4840,6 +4855,7 @@ function renderJobs(){
 function bindJobs(){
   setTimeout(()=>{if(S.view!=='job'&&S.view!=='tc'&&S.view!=='look'&&S.view!=='dash'&&S.view!=='exp'){const k=homeTabs()&&homeSec()==='bids'&&$('[data-bpane]')?'bids':'home';if(a2hsWant())a2hsShow(()=>tipsFor(k));else tipsFor(k)}},900);
   tipsExtras();
+  if($('#listRef'))$('#listRef').onclick=listRefresh;
   if($('#newJob'))$('#newJob').onclick=async()=>{
     const v=await formBox('New job',[{k:'name',label:'Job name',req:true,ph:'e.g. Riverside Medical Office'},{k:'addr',label:'Address or GC (optional)',ph:'e.g. 120 Main St / Turner'},{k:'pm',label:'PM',type:'select',value:S.myOfficeId||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No PM']])}],'Create job');
     if(!v)return;const d=await run(sb.from('jobs').insert({name:v.name.slice(0,120),addr:v.addr.slice(0,160),pm:v.pm||null}).select().single());
@@ -4967,7 +4983,14 @@ window.addEventListener('resize',()=>hdrFit());if(document.fonts&&document.fonts
    Right: the page's actions (+ New, Tracker, refresh, TV mode), then Form | App, which is always the right-most item.
    A screen puts pageRow() first in its main; pageRowMount() (from homeMount) lifts it out of main to sit right under the top bar, so it uses the
    top bar's frame and not the page column. Office home only (homeTabs): foremen and view-only crew never get one. Docs: docs/UI-GUIDE.md. ===== */
-function pageRow(o){o=o||{};return '<div class="pgrow" data-pgrow="'+esc(o.id||'')+'"><div class="prf"><div class="prl"><h2 class="prt">'+(o.title||'')+'</h2>'+(o.switches||'')+'</div><div class="prr">'+(o.actions||'')+(o.formApp?'<span class="prfa">'+o.formApp+'</span>':'')+'</div></div></div>'}
+function pageRow(o){o=o||{};return '<div class="pgrow'+(o.cls?' '+o.cls:'')+'" data-pgrow="'+esc(o.id||'')+'"><div class="prf"><div class="prl">'+(o.back||'')+'<h2 class="prt">'+(o.title||'')+'</h2>'+(o.switches||'')+'</div><div class="prr">'+(o.actions||'')+(o.formApp||o.faSlot?'<span class="prfa">'+(o.formApp||'')+'</span>':'')+'</div></div></div>'}
+/* item pages (a job or a bid, office only): render() puts pageRow({back,faSlot}) between the dark bar and the job tabs; ‹ Back is left-most and says where it goes.
+   Daily Report and Billing build their Form | App switch in the form as before (same handlers, same acv.drView / acv.billView); jobRowFa() then moves that
+   same element, handlers and all, into the row's right-most slot. The takeoff viewer and plan sheet viewer keep their own bars. */
+function jobBackOf(){if(S.fromDash&&dashOk())return vl('Dashboard','Panel');if(homeSec()!=='bids')return vl('Jobs','Trabajos');
+  return S.tkPick?vl('Takeoff','Takeoff'):lsGet('crewplans.bidPane')==='pipe'?vl('Summary','Resumen'):vl('Bids','Licitaciones')}
+function jobRowFa(){const slot=$('.pgrow[data-pgrow=job] .prfa');if(!slot)return;const tb=$('#tabBody'),t=tb&&(S.tab==='log'||S.tab==='billing')?$('.drvw',tb):null;
+  if(t){const w=t.parentElement;slot.replaceChildren(t);if(w&&w.classList.contains('billvw')&&!w.children.length)w.hidden=true}else if(S.tab!=='log')slot.replaceChildren()}
 function pageRowMount(){const app=$('#app');if(!app)return;const p=app.querySelector('main .pgrow');const hh=app.querySelector(':scope>.hhead');
   if(hh){if(p)hh.after(p);document.documentElement.style.setProperty('--z1h',hh.offsetHeight+'px')}}
 window.addEventListener('resize',()=>{const hh=$('#app>.hhead');if(hh)document.documentElement.style.setProperty('--z1h',hh.offsetHeight+'px')});
@@ -4993,7 +5016,7 @@ const jobCard=j=>{const n=(S.nudges||{})[j.id];return '<div class="card job" dat
 const jobQOn=()=>document.documentElement.classList.contains('t-wd')&&!!String(S.jobQ||'').trim();
 const jobQMatch=j=>{const q=String(S.jobQ||'').trim().toLowerCase();return !q||(String(j.name||'')+' '+String(j.addr||'')+' '+(pmName(j.pm)||'')).toLowerCase().includes(q)};
 function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine',qq=jobQOn(),all=qq?S.jobs.filter(jobQMatch):S.jobs,none='<div class="empty"><b>No jobs match “'+esc(String(S.jobQ||'').trim())+'”</b>Clear the search to see them all.</div>';
-  let h=pageRow({id:'jobs',title:vl('Jobs','Trabajos'),switches:'<div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">'+vl('My jobs','Mis trabajos')+'</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">'+vl('All jobs','Todos los trabajos')+'</button></div>',actions:densChip('home')+'<button class="btn primary sm" id="newJob">'+vl('+ New job','+ Nuevo trabajo')+'</button>'});
+  let h=pageRow({id:'jobs',title:vl('Jobs','Trabajos'),switches:'<div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">'+vl('My jobs','Mis trabajos')+'</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">'+vl('All jobs','Todos los trabajos')+'</button></div>',actions:densChip('home')+'<button class="btn primary sm" id="newJob">'+vl('+ New job','+ Nuevo trabajo')+'</button>'+listRefHtml()});
   if(!S.jobsLoaded)return h+'<div class="empty">Loading jobs…</div>';
   if(!S.jobs.length)return h+'<div class="empty"><b>No jobs yet</b>Add a job, upload its plan PDF, then invite your foreman from the job\'s ⋯ menu.</div>';
   if(mode==='mine'){const mine0=S.jobs.filter(j=>j.pm&&j.pm===S.myOfficeId),mine=sortJobs(qq?mine0.filter(jobQMatch):mine0);return h+jobSortBar(mine0.length)+(mine.length?'<div class="cgrid">'+mine.map(jobCard).join('')+'</div>':qq&&mine0.length?none:'<div class="empty"><b>No jobs with you as PM</b>Tap All jobs to see everyone\'s.</div>')}
@@ -5260,7 +5283,7 @@ const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=
 /* the Bid list / Takeoff list page row: My bids / All bids on the left; Compact, Select, + New bid (Bid list only) and the tracker export on the right */
 function bidScopeBar(min){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
   return pageRow({id:min?'tk':'list',title:min?vl('Takeoff','Takeoff'):vl('Bids','Licitaciones'),switches:'<div class="chips bscope"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">'+vl('My bids','Mis licitaciones')+'</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">'+vl('All bids','Todas las licitaciones')+'</button></div>',
-    actions:(min?'':densChip('home')+'<button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button>')+trkBtnHtml()})}
+    actions:(min?'':densChip('home')+'<button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button>'+listRefHtml())+trkBtnHtml()})}
 function renderBidList(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open';
   let h='';
   h+='<div class="bfil"><div class="hseg sm">'+[['open','Open'],['rev','In review'],['res','Results'],['all','All']].map(x=>{const n=x[0]==='rev'?bidRevCount(bv):0;return '<button data-bfilt="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+(n?' <i class="brevn">'+n+'</i>':'')+'</button>'}).join('')+'</div><input type="search" id="bidQ" placeholder="Search bids" aria-label="Search bids" value="'+esc(S.bidQ||'')+'" autocomplete="off"></div>';
@@ -5378,6 +5401,10 @@ function bindBidsSec(){
   bindBidList();bindBidDeleted();bindBidFu();tkPickBind();if($('#pipe'))bindPipe()}
 /* save fields on a bid/job row. With msg: shows the message with an Undo that writes the old values back (after = how to redraw, default bidRefresh) */
 const BIDP={paint:null};
+/* ↻ on the Jobs and Bid list page rows (office): reloads the jobs and bids (with their notes, so the Follow up reminders too) without reloading the page. Same look as ↻ on Dashboard / Expenses. */
+const listRefHtml=()=>'<button id="listRef" class="btn sm prico" title="'+esc(vl('Refresh','Actualizar'))+'" aria-label="'+esc(vl('Refresh','Actualizar'))+'"'+(S.listLoading?' disabled':'')+'>↻</button>';
+async function listRefresh(){if(S.listLoading)return;S.listLoading=true;S.nudgeT=0;const b=$('#listRef');if(b)b.disabled=true;
+  try{await loadJobs()}finally{S.listLoading=false}if(S.view==='jobs'&&!S.job)render()}
 function bidRefresh(){try{BIDP.paint&&BIDP.paint()}catch(e){}try{render()}catch(e){}}
 async function bidSave(j,o,msg,after){const prev={};Object.keys(o).forEach(k=>{prev[k]=j[k]===undefined?null:j[k]});
   if(!await run(sb.from('jobs').update(o).eq('id',j.id)))return false;Object.assign(j,o);pipeRepaint();
@@ -7390,8 +7417,9 @@ function renderLogForm(keep){
   if(keep&&keep.snap){form.date.value=keep.snap.date;fill(keep.snap);touched=!!keep.touched}else fill();
   /* Form view / App view: keep what's typed (not saved yet) when switching */
   $$('[data-drv]',box).forEach(b=>b.onclick=()=>{if(b.dataset.drv===view)return;const r=drRead(form);const snap=Object.assign({},r,{extra_work:tks,signature:pad.get()});
-    drSetView(b.dataset.drv);renderLogForm({snap,touched});const nb=$('#logForm [data-drv="'+drView()+'"]');if(nb)nb.focus()});
+    drSetView(b.dataset.drv);renderLogForm({snap,touched});const nb=$('#logForm [data-drv="'+drView()+'"]')||$('.pgrow [data-drv="'+drView()+'"]');if(nb)nb.focus()});
   box._fillIfEmpty=()=>{if(!touched)fill()};
+  jobRowFa(); /* office page row: Form | App right-most in the row (placement only) */
   box._edit=d=>{form.date.value=d;fill();$('[data-st]',form).textContent='Editing your saved report for this day. Change it and tap Save.';box.scrollIntoView({behavior:'smooth',block:'start'})};
   form.onsubmit=async e=>{e.preventDefault();const d=form.date.value||today();const nm=form.who.value.trim().slice(0,60);if(!nm){toast('Enter the supervisor name.');form.who.focus();return}lsSet('crewplans.logName',nm);
     const sig=pad.get();if(!sig&&!await confirmBox('No signature. Save the report anyway?','Save anyway',false))return;

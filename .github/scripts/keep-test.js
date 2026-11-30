@@ -100,7 +100,7 @@ async function item1(B, app) {
   });
   assert.strictEqual(out.tc.afterReload, 'form', 'time card: Form view remembered after a reload');
   assert.strictEqual(out.tc.stored, out.tc.saved, 'time card: the line typed in Form view is saved to the timecards table as it shows on the card');
-  for (const [k, attr, lsk, tab, ready] of [['dr', 'drv', 'acv.drView', 'log', "!!document.querySelector('#logForm [data-drv]')"], ['bill', 'blv', 'acv.billView', 'billing', "!!document.querySelector('[data-blv]')"]]) {
+  for (const [k, attr, lsk, tab, ready] of [['dr', 'drv', 'acv.drView', 'log', "!!document.querySelector('#logForm form')&&!!document.querySelector('[data-drv]')"], ['bill', 'blv', 'acv.billView', 'billing', "!!document.querySelector('[data-blv]')"]]) {
     out[k] = await withApp(B, app, 1440, 'office', async pg => {
       const o = {}, open = async () => { await pg.eval("homeGo('jobs');openJob('" + J0 + "')"); await pg.wait("S.view==='job'"); await pg.eval("S.tab='" + tab + "';document.querySelector('#app').dataset.tab='';render()"); if (k === 'bill') { await pg.wait('S.loaded.billing', 8000); await pg.eval("if(!(S.billing&&S.billing.lines&&S.billing.lines.length)){S.billing={lines:[{n:'Mobilization',v:1000},{n:'Metal framing',v:20000},{n:'Hang board',v:15000}],history:[]}};render()"); } await pg.wait(ready); await pg.sleep(300); };
       await pg.eval("lsSet('" + lsk + "','app')"); await open();
