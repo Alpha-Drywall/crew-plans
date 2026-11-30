@@ -63,6 +63,8 @@ jobs:
         run: node .github/scripts/sheet-rename-test.js
       - name: Test naming plan sheets on upload (title block number and title from 27 real bid-set pages, rotated sheets, A2.01FXA, wrapped titles, no drawing tags or view titles, (2) for repeats, Page n CHECK TITLE, same-number pages kept as separate sheets unless sure)
         run: node .github/scripts/sheetname-test.js
+      - name: Test Add plans from job folder (office only, not foremen or view-only crew; newest first with already-added marks; picked PDFs downloaded in the browser and handed to the same addPlans as Upload plans; alphaPlans page function)
+        run: node .github/scripts/plans-folder-test.js
       - name: Test the Summary (one period menu, Won = the Awarded rows by award date, year-to-date tally, estimator list, reconcile after link / delete / restore)
         run: node .github/scripts/summary-test.js
       - name: Test loading every job and bid past the server's 1000-row limit (paged reads, rows sharing a created_at, Summary wins from older jobs)

@@ -1,0 +1,771 @@
+import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+// Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
+// Pure logic + a small Graph client. index.ts wires it to Supabase.
+
+export const LABOR_MAP: [string, RegExp][] = [
+  ['112', /^112\b/], ['122', /^122\b/], ['132', /^132\b/], ['142', /^142\b/], ['161', /^162\b/], ['172', /^172\b/],
+];
+// job-cost key -> app Labor tab key
+export const APP_KEY: Record<string, string> = { '112': '112', '122': '122', '132': '132', '142': '142c', '161': '161', '172': '172' };
+
+const num = (v: unknown) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
+
+/** "08.26.26", "10.16.2026", "11-23-2026" -> "2026-11-23" (or null) */
+export function tabDate(name: string): string | null {
+  const m = String(name).trim().match(/^(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2}|\d{4})$/);
+  if (!m) return null;
+  let y = +m[3]; if (y < 100) y += 2000;
+  const mo = +m[1], d = +m[2];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** Read one dated job-cost tab: Est. Cost / Act. Cost per labor code. */
+export function parseCostTab(values: unknown[][]): Record<string, { est: number; act: number }> | null {
+  let estC = -1, actC = -1;
+  for (let r = 0; r < Math.min(values.length, 8) && (estC < 0 || actC < 0); r++) {
+    (values[r] || []).forEach((v, c) => { const t = String(v ?? '').trim().toLowerCase(); if (t === 'est. cost') estC = c; if (t === 'act. cost') actC = c; });
+  }
+  if (estC < 0 || actC < 0) return null;
+  const out: Record<string, { est: number; act: number }> = {};
+  for (const row of values) {
+    const lab = (row || []).map((v) => String(v ?? '').trim()).find((t) => /^\d{3}\b/.test(t));
+    if (!lab) continue;
+    for (const [k, re] of LABOR_MAP) if (re.test(lab) && !out[k]) out[k] = { est: num(row[estC]), act: num(row[actC]) };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** Build the Labor tab data from all dated tabs of a job cost workbook. */
+export function buildLabor(sheets: { name: string; values: unknown[][] }[], rate: number, file: string, prev: Record<string, unknown> = {}) {
+  const dated = sheets.map((s) => ({ ...s, date: tabDate(s.name) })).filter((s) => s.date).sort((a, b) => (a.date! < b.date! ? -1 : 1));
+  const parsed = dated.map((s) => ({ name: s.name, date: s.date!, codes: parseCostTab(s.values) })).filter((s) => s.codes);
+  if (!parsed.length) return null;
+  const last = parsed[parsed.length - 1];
+  const r = rate > 0 ? rate : 30;
+  const hours: Record<string, number> = {};
+  for (const [k, x] of Object.entries(last.codes!)) if (x.est > 0) hours[APP_KEY[k]] = Math.round((x.est / r) * 100) / 100;
+  const history = parsed.map((p) => {
+    const used: Record<string, number> = {};
+    for (const [k, x] of Object.entries(p.codes!)) used[APP_KEY[k]] = Math.round((x.act / r) * 100) / 100;
+    return { date: p.date, used };
+  });
+  return {
+    ...prev,
+    hours,
+    rate: r,
+    hpd: num((prev as any).hpd) || 10,
+    cost: { as_of: last.date, file, tab: last.name, history },
+    cost_dollars: { tab: last.name, codes: last.codes },
+    source: { ...((prev as any).source || {}), cost_file: file, synced_at: new Date().toISOString() },
+  };
+}
+
+export function jobNumber(name: string): string { return (String(name).match(/^\s*(\d{3,})/) || [])[1] || ''; }
+
+/** "Daily Report – 11/18/2026 – 328 DALLING HANGAR – Humberto Garcia" (+ a file-safe version) */
+export function reportTitle(log: { date: string; name?: string }, job: { name: string }) {
+  const [y, m, d] = log.date.split('-');
+  const jobT = String(job.name).replace(/\s*[-–]\s*/, ' ').replace(/\s+/g, ' ').trim();
+  const who = (log.name || 'Foreman').trim();
+  const subject = `Daily Report – ${+m}/${+d}/${y} – ${jobT} – ${who}`;
+  const file = `Daily Report – ${+m}-${+d}-${y} – ${jobT} – ${who}`.replace(/["*:<>?\/\\|#%]/g, '').slice(0, 180) + '.pdf';
+  return { subject, file, jobT, who, dateUS: `${+m}/${+d}/${y}` };
+}
+
+export const emailsOf = (s: string) => String(s || '').split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+
+// ---------------- Microsoft Graph ----------------
+export type GraphCfg = { tenant: string; clientId: string; secret: string; siteHost: string; sitePath: string; fetch?: typeof fetch;
+  // signed-in (delegated) connection: the app acts as the office user who tapped Connect Microsoft
+  refresh?: { get(): Promise<string | null>; set(rt: string): Promise<void> } };
+export const MS_SCOPES = 'offline_access openid profile User.Read Files.ReadWrite.All Sites.ReadWrite.All Mail.Send Mail.Send.Shared Chat.ReadWrite';
+// refresh asks for whatever was granted at sign-in, so adding a scope above never breaks an older connection
+export const MS_REFRESH_SCOPE = 'https://graph.microsoft.com/.default offline_access';
+export class Graph {
+  cfg: GraphCfg; tok = ''; exp = 0; driveId = ''; f: typeof fetch;
+  constructor(cfg: GraphCfg) { this.cfg = cfg; this.f = cfg.fetch || fetch; }
+  async token() {
+    if (this.tok && Date.now() < this.exp - 60000) return this.tok;
+    if (this.cfg.refresh) {
+      const rt = await this.cfg.refresh.get();
+      if (!rt) throw new Error('Microsoft is not connected. Office: ☰ → Microsoft connection → Connect.');
+      const body = new URLSearchParams({ client_id: this.cfg.clientId, client_secret: this.cfg.secret, grant_type: 'refresh_token', refresh_token: rt, scope: MS_REFRESH_SCOPE });
+      const r = await this.f(`https://login.microsoftonline.com/${this.cfg.tenant}/oauth2/v2.0/token`, { method: 'POST', body });
+      const j = await r.json();
+      if (!r.ok) throw new Error('Microsoft sign-in expired. Office: ☰ → Microsoft connection → Connect again. (' + (j.error_description || j.error || r.status) + ')');
+      if (j.refresh_token && j.refresh_token !== rt) await this.cfg.refresh.set(j.refresh_token);
+      this.tok = j.access_token; this.exp = Date.now() + (j.expires_in || 3600) * 1000; return this.tok;
+    }
+    const body = new URLSearchParams({ client_id: this.cfg.clientId, client_secret: this.cfg.secret, grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' });
+    const r = await this.f(`https://login.microsoftonline.com/${this.cfg.tenant}/oauth2/v2.0/token`, { method: 'POST', body });
+    const j = await r.json(); if (!r.ok) throw new Error('Microsoft sign-in failed: ' + (j.error_description || j.error || r.status));
+    this.tok = j.access_token; this.exp = Date.now() + (j.expires_in || 3600) * 1000; return this.tok;
+  }
+  async req(method: string, path: string, body?: BodyInit | object, headers: Record<string, string> = {}) {
+    const url = path.startsWith('http') ? path : 'https://graph.microsoft.com/v1.0' + path;
+    const isRaw = body instanceof Uint8Array || body instanceof ArrayBuffer || body instanceof Blob;
+    const h: Record<string, string> = { Authorization: 'Bearer ' + (await this.token()), ...headers };
+    if (body && !isRaw && typeof body === 'object') h['Content-Type'] = 'application/json';
+    const r = await this.f(url, { method, headers: h, body: body == null ? undefined : isRaw ? (body as BodyInit) : JSON.stringify(body) });
+    if (r.status === 202 || r.status === 204) return null;
+    const t = await r.text(); let j: any = null; try { j = t ? JSON.parse(t) : null; } catch { j = t; }
+    if (!r.ok) throw new Error(`Graph ${method} ${path.split('?')[0]} -> ${r.status} ${(j && j.error && j.error.message) || ''}`.trim());
+    return j;
+  }
+  async drive() {
+    if (this.driveId) return this.driveId;
+    const site = await this.req('GET', `/sites/${this.cfg.siteHost}:/${this.cfg.sitePath}`);
+    const d = await this.req('GET', `/sites/${site.id}/drive?$select=id`);
+    return (this.driveId = d.id);
+  }
+  async children(itemPath: string) {
+    const dr = await this.drive();
+    const base = itemPath ? `/drives/${dr}/root:/${encPath(itemPath)}:/children` : `/drives/${dr}/root/children`;
+    let url: string | null = base + '?$select=id,name,folder,file,lastModifiedDateTime&$top=999';
+    const out: any[] = [];
+    while (url) { const j: any = await this.req('GET', url); out.push(...(j.value || [])); url = j['@odata.nextLink'] || null; }
+    return out;
+  }
+  async put(itemPath: string, bytes: Uint8Array, type = 'application/pdf') {
+    const dr = await this.drive();
+    return this.req('PUT', `/drives/${dr}/root:/${encPath(itemPath)}:/content`, bytes, { 'Content-Type': type });
+  }
+  async sheets(itemId: string) {
+    const dr = await this.drive();
+    const ws: any = await this.req('GET', `/drives/${dr}/items/${itemId}/workbook/worksheets?$select=name`);
+    return (ws.value || []).map((w: any) => w.name as string);
+  }
+  async used(itemId: string, sheet: string) {
+    const dr = await this.drive();
+    const j: any = await this.req('GET', `/drives/${dr}/items/${itemId}/workbook/worksheets('${encodeURIComponent(sheet.replace(/'/g, "''"))}')/usedRange(valuesOnly=true)?$select=values`);
+    return (j.values || []) as unknown[][];
+  }
+  async download(itemId: string) {
+    const dr = await this.drive();
+    const r = await this.f(`https://graph.microsoft.com/v1.0/drives/${dr}/items/${itemId}/content`, { headers: { Authorization: 'Bearer ' + (await this.token()) } });
+    if (!r.ok) throw new Error('Graph download -> ' + r.status);
+    return new Uint8Array(await r.arrayBuffer());
+  }
+  ws(itemId: string, sheet: string) { return `/drives/${this.driveId}/items/${itemId}/workbook/worksheets('${encodeURIComponent(sheet.replace(/'/g, "''"))}')`; }
+  async retry<T>(fn: () => Promise<T>, n = 5): Promise<T> {
+    for (let i = 0; ; i++) { try { return await fn(); } catch (e) { const m = String((e as Error).message || e); if (i >= n - 1 || !/-> (409|423|429|500|502|503|504)/.test(m)) throw e; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); } }
+  }
+  async formulas(itemId: string, sheet: string, address: string) {
+    await this.drive();
+    const j: any = await this.retry(() => this.req('GET', `${this.ws(itemId, sheet)}/range(address='${address}')?$select=formulas`));
+    return (j.formulas || []) as unknown[][];
+  }
+  async setFormulas(itemId: string, sheet: string, address: string, formulas: unknown[][]) {
+    await this.drive();
+    return this.retry(() => this.req('PATCH', `${this.ws(itemId, sheet)}/range(address='${address}')`, { formulas }));
+  }
+  async renameSheet(itemId: string, from: string, to: string) { await this.drive(); return this.req('PATCH', this.ws(itemId, from), { name: to }); }
+  async rowsHidden(itemId: string, sheet: string, rows: string, hidden: boolean) { await this.drive(); return this.req('PATCH', `${this.ws(itemId, sheet)}/range(address='${rows}')/format`, { rowHidden: hidden }); }
+  async sendMail(from: string, to: string[], subject: string, text: string, att?: { name: string; bytes: Uint8Array }) {
+    const message: any = { subject, body: { contentType: 'Text', content: text }, toRecipients: to.map((a) => ({ emailAddress: { address: a } })) };
+    if (att) message.attachments = [{ '@odata.type': '#microsoft.graph.fileAttachment', name: att.name, contentType: 'application/pdf', contentBytes: b64(att.bytes) }];
+    try { return await this.req('POST', `/users/${encodeURIComponent(from)}/sendMail`, { message, saveToSentItems: true }); }
+    catch (e) {
+      // signed-in connection without "send as" rights on the shared mailbox: send from the connected user, replies to the shared box
+      if (!this.cfg.refresh || !/-> (403|404)/.test(String((e as Error).message))) throw e;
+      message.replyTo = [{ emailAddress: { address: from } }];
+      return this.req('POST', '/me/sendMail', { message, saveToSentItems: true });
+    }
+  }
+}
+export const encPath = (p: string) => p.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+export function b64(bytes: Uint8Array) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); }
+
+/** Find "328-DALLING HANGAR ELKO" for job "328 - DALLING HANGAR". */
+export async function jobFolder(g: Graph, job: { name: string; sp_folder?: string | null }, rootCache: { list?: any[] }) {
+  if (job.sp_folder) return job.sp_folder;
+  const no = jobNumber(job.name); if (!no) throw new Error('Job name has no job number at the start');
+  rootCache.list = rootCache.list || (await g.children(''));
+  const hits = rootCache.list.filter((x) => x.folder && new RegExp('^0*' + no + '\\s*-').test(x.name));
+  if (!hits.length) throw new Error(`No folder starting with "${no}-" in Shared Documents`);
+  return hits[0].name as string;
+}
+
+export function pickJobCost(files: any[]) {
+  return files.filter((f) => f.file && /\.xlsx$/i.test(f.name) && /job\s*cost/i.test(f.name) && !/break\s*down|itemized|template/i.test(f.name))
+    .sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0] ||
+    files.filter((f) => f.file && /\.xlsx$/i.test(f.name) && /job\s*cost/i.test(f.name) && !/break\s*down|itemized/i.test(f.name))
+      .sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0] || null;
+}
+
+export type Db = {
+  jobs(ids?: string[]): Promise<any[]>;
+  setJob(id: string, patch: Record<string, unknown>): Promise<void>;
+  budget(jobId: string): Promise<any>;
+  setBudget(jobId: string, labor: Record<string, unknown>): Promise<void>;
+  pendingReports(): Promise<any[]>;
+  setLog(id: string, patch: Record<string, unknown>): Promise<void>;
+  pdf(path: string): Promise<Uint8Array>;
+};
+
+export async function syncLabor(g: Graph, db: Db, jobIds?: string[]) {
+  const jobs = await db.jobs(jobIds); const cache: { list?: any[] } = {}; const results: any[] = [];
+  for (const job of jobs) {
+    try {
+      const folder = await jobFolder(g, job, cache);
+      if (folder !== job.sp_folder) await db.setJob(job.id, { sp_folder: folder });
+      const f = pickJobCost(await g.children(folder));
+      if (!f) { results.push({ job_id: job.id, error: 'No job cost sheet in ' + folder }); continue; }
+      const names = (await g.sheets(f.id)).filter((n: string) => tabDate(n));
+      if (!names.length) { results.push({ job_id: job.id, error: f.name + ' has no dated tabs yet' }); continue; }
+      const sheets = [];
+      for (const n of names) sheets.push({ name: n, values: await g.used(f.id, n) });
+      const prev = (await db.budget(job.id)) || {};
+      const rate = prev.rate_manual ? num(prev.rate) : num(prev.rate) || 30;
+      const labor = buildLabor(sheets, rate, f.name, prev);
+      if (!labor) { results.push({ job_id: job.id, error: 'Could not read Est./Act. Cost in ' + f.name }); continue; }
+      await db.setBudget(job.id, labor);
+      results.push({ job_id: job.id, ok: true, file: f.name, tab: labor.cost.tab });
+    } catch (e) { results.push({ job_id: job.id, error: String((e as Error).message || e) }); }
+  }
+  return results;
+}
+
+export async function fileReports(g: Graph, db: Db, from: string) {
+  const logs = await db.pendingReports(); const cache: { list?: any[] } = {}; const jobs = new Map<string, any>(); const results: any[] = [];
+  for (const job of await db.jobs([...new Set(logs.map((l) => l.job_id))])) jobs.set(job.id, job);
+  for (const log of logs) {
+    const job = jobs.get(log.job_id); const tries = num(log.file_tries) + 1;
+    try {
+      if (!job) throw new Error('Job not found');
+      const folder = await jobFolder(g, job, cache);
+      if (folder !== job.sp_folder) { await db.setJob(job.id, { sp_folder: folder }); job.sp_folder = folder; }
+      const t = reportTitle(log, job); const bytes = await db.pdf(log.pdf_path); const patch: Record<string, unknown> = { file_error: null, file_tries: tries };
+      if (!log.filed_at) { await g.put(`${folder}/Daily Reports/${t.file}`, bytes); patch.filed_at = new Date().toISOString(); await db.setLog(log.id, { filed_at: patch.filed_at }); }
+      if (log.send_gc && !log.sent_at) {
+        const to = emailsOf(job.gc_email); if (!to.length) throw new Error('No GC email on the job');
+        await g.sendMail(from, to, t.subject, `Attached is the daily report for ${t.jobT}, ${t.dateUS}, submitted by ${t.who} (foreman), Alpha Drywall.\n\nAlpha Drywall, LLC\nOffice (801) 682-4447`, { name: t.file, bytes });
+        patch.sent_at = new Date().toISOString();
+      }
+      await db.setLog(log.id, patch); results.push({ id: log.id, ok: true, ...patch });
+    } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setLog(log.id, { file_error: msg, file_tries: tries }); results.push({ id: log.id, error: msg }); }
+  }
+  return results;
+}
+
+// ---------------- Time cards ----------------
+// Two-week pay period, Wednesday to Tuesday, Sundays skipped (12 work days), matching the Excel time cards.
+export const TC_DAY_OFFSETS = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 13];
+export const TC_BLOCK = 54; // rows between worker blocks
+export type TcLine = { kind?: 'job' | 'vac' | 'off'; job?: string; name?: string; code?: string; hrs?: number | string };
+export type TcWorker = { name: string; rate?: number | string; days?: Record<string, TcLine[]> };
+const isoAdd = (iso: string, d: number) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
+export const excelSerial = (iso: string) => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 864e5);
+export function tcEnd(start: string) { return isoAdd(start, 13); }
+/** Tab names a period's sheet may have: end date as M.D.YY (also MM.DD.YY and M.D.YYYY). */
+export const TC_MASTER_FOLDER = 'Timecards/Humberto';
+export function tcHours(w: TcWorker) { let t = 0; for (const k of Object.keys(w.days || {})) for (const l of (w.days as any)[k] || []) if (l && l.kind !== 'off') t += num(l.hrs); return t; }
+/** The foreman's own time card goes first; added with no hours if he isn't on the crew list. */
+export function tcForemanFirst(workers: TcWorker[], foreman: string) {
+  const key = (n: unknown) => String(n || '').trim().toLowerCase();
+  const fm = key(foreman); if (!fm) return workers;
+  const i = workers.findIndex((w) => key(w.name) === fm);
+  if (i === 0) return workers;
+  if (i > 0) return [workers[i], ...workers.slice(0, i), ...workers.slice(i + 1)];
+  return [{ name: String(foreman).trim(), rate: '', days: {} } as TcWorker, ...workers];
+}
+export function tcSheetNames(start: string) {
+  const [y, m, d] = tcEnd(start).split('-');
+  return [`${+m}.${+d}.${y.slice(2)}`, `${m}.${d}.${y.slice(2)}`, `${+m}.${+d}.${y}`];
+}
+export function tcFileName(foreman: string, folder: string, start: string) {
+  const e = tcEnd(start); const [y, m, d] = e.split('-');
+  const who = (String(foreman || '').trim().split(/\s+/)[0] || folder || 'Foreman').replace(/["*:<>?\/\\|#%]/g, '');
+  return `${who} ${y} Timecards ${+m}.${+d}.${y.slice(2)}.xlsx`;
+}
+const isF = (v: unknown) => typeof v === 'string' && v.startsWith('=');
+const hrsOf = (l: TcLine) => num(l.hrs);
+/** Hours per (job, code) for the summary rows, in first-seen order. */
+export function tcSummary(w: TcWorker) {
+  const m = new Map<string, { job: string; code: string; hrs: number }>();
+  for (let i = 0; i < 12; i++) for (const l of (w.days && w.days[i]) || []) {
+    if (l.kind === 'off' || !(hrsOf(l) > 0)) continue;
+    const job = l.kind === 'vac' ? 'Vacation time' : String(l.job || '').trim();
+    const code = String(l.code || '').trim();
+    const k = job + '|' + code; const e = m.get(k) || { job, code, hrs: 0 }; e.hrs += hrsOf(l); m.set(k, e);
+  }
+  return [...m.values()];
+}
+const cellVal = (v: string) => (/^\d+(\.\d+)?$/.test(v) ? Number(v) : v);
+/**
+ * Fill a copy of the foreman's workbook. `grid` is the sheet's formulas from A1 (columns A-F).
+ * Returns one patch per worker block: { address, formulas } with existing formulas kept.
+ */
+/** A card whose hours are typed in column K ("HRS ENTERED") and worked out into E by formulas (Ken's banked-hours card). */
+export function tcBankBlock(grid: unknown[][], base: number) {
+  const hdr = String(((grid[base] || [])[10]) ?? '').trim().toUpperCase();
+  const e = String(((grid[base + 2] || [])[4]) ?? '');
+  return hdr === 'HRS ENTERED' || (isF(e) && /\$?K\d/.test(e));
+}
+export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string) {
+  const starts: number[] = [];
+  for (let r = 0; r < grid.length; r++) if (/^\s*EMPLOYEE/i.test(String((grid[r] || [])[0] ?? ''))) starts.push(r + 1);
+  if (!starts.length) throw new Error('No EMPLOYEE blocks found on the time card sheet');
+  if (workers.length > starts.length) throw new Error(`The workbook has room for ${starts.length} workers; this card has ${workers.length}`);
+  const patches: { address: string; formulas: unknown[][] }[] = [];
+  const extra: { address: string; formulas: unknown[][] }[] = [];
+  starts.forEach((base, bi) => {
+    const w0 = workers[bi]; const rows = 50;
+    // the office card with banked hours sends its paid hours (worked out in the app)
+    const w = w0 && (w0 as any).paid ? ({ ...w0, days: (w0 as any).paid } as TcWorker) : w0;
+    const bank = tcBankBlock(grid, base - 1);
+    const g: unknown[][] = [];
+    for (let i = 0; i < rows; i++) { const src = grid[base - 1 + i] || []; g.push([0, 1, 2, 3, 4, 5].map((c) => (src[c] ?? ''))); }
+    const k: unknown[][] = [];
+    if (bank) for (let i = 0; i < 36; i++) { const v = ((grid[base + 1 + i] || [])[10]) ?? ''; k.push([v]); }
+    const set = (r: number, c: number, v: unknown) => { g[r - base][c] = v; };
+    const setIfPlain = (r: number, c: number, v: unknown) => { if (!isF(g[r - base][c])) g[r - base][c] = v; };
+    const setK = (r: number, v: unknown) => { const i = r - base - 2; if (bank && i >= 0 && i < 36 && !isF(k[i][0])) k[i][0] = v; };
+    // banked-hours card: filled like every other card (hours straight into E), its K entry column cleared
+    const setE = (r: number, v: unknown) => { if (bank) set(r, 4, v); else setIfPlain(r, 4, v); };
+    set(base, 2, w ? String(w.name || '') : '');
+    for (let d = 0; d < 12; d++) {
+      const dr = base + 2 + 3 * d;
+      if (w || bi === 0) setIfPlain(dr, 0, excelSerial(isoAdd(start, TC_DAY_OFFSETS[d])));
+      const lines = (w && w.days && w.days[d]) || [];
+      const order = [dr + 1, dr + 2, dr];
+      order.forEach((r, k) => {
+        const l = lines[k];
+        for (const c of [1, 2, 3]) setIfPlain(r, c, '');
+        setE(r, '');
+        setK(r, '');
+        if (!l) return;
+        if (l.kind === 'off') { setIfPlain(r, 3, 'Off'); return; }
+        if (l.kind === 'vac') { setIfPlain(r, 2, 'Vacation day'); if (l.code) setIfPlain(r, 3, cellVal(String(l.code))); }
+        else { setIfPlain(r, 1, cellVal(String(l.job || ''))); setIfPlain(r, 2, String(l.name || '')); setIfPlain(r, 3, cellVal(String(l.code || ''))); }
+        if (hrsOf(l) > 0) setE(r, hrsOf(l));
+      });
+    }
+    const sum = w ? tcSummary(w) : [];
+    if (sum.length > 8) throw new Error(`${w!.name}: more than 8 job/code combinations in one period`);
+    for (let kk = 0; kk < 8; kk++) {
+      const r = base + 39 + kk; const s = sum[kk];
+      // summary cells that are formulas (a card that totals itself) are left alone
+      setIfPlain(r, 0, s ? cellVal(s.job) : ''); setIfPlain(r, 1, s ? cellVal(s.code) : ''); setIfPlain(r, 2, s ? Math.round(s.hrs * 100) / 100 : '');
+      if (!(bank && !(w && num(w.rate) > 0))) setIfPlain(r, 3, s && w && num(w.rate) > 0 ? num(w.rate) : '');
+    }
+    patches.push({ address: `A${base}:F${base + rows - 1}`, formulas: g });
+    if (bank) extra.push({ address: `K${base + 2}:K${base + 37}`, formulas: k });
+    const br = w0 && (w0 as any).bankRes;
+    if (bank && br) extra.push({ address: `L${base + 38}:L${base + 41}`, formulas: [[num(br.toBank)], [num(br.start)], [num(br.end)], [num(br.fromBank)]] });
+  });
+  return [...patches, ...extra];
+}
+/** Post the office card's PDF in a 1:1 Teams chat (file goes to the signed-in user's OneDrive, shared with the other person). */
+export async function sendTimecardPdfs(g: Graph, db: { teamsPending(): Promise<any[]>; setTimecard(id: string, p: Record<string, unknown>): Promise<void>; pdf(path: string): Promise<Uint8Array> }) {
+  const out: any[] = [];
+  for (const c of await db.teamsPending()) {
+    const tries = num(c.teams_tries) + 1;
+    try {
+      const to = String(c.teams_to || '').trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new Error('Teams address looks wrong: ' + to);
+      const end = tcEnd(c.period_start); const [y, m, d] = end.split('-'); const [ys, ms, ds] = String(c.period_start).split('-');
+      const who = String(c.foreman || 'Time card').trim();
+      // named by the period's end date, like the PDFs already in the folder (12.8.26.pdf)
+      const name = `${+m}.${+d}.${y.slice(2)}.pdf`;
+      const bytes = await db.pdf(c.pdf_path);
+      if (c.folder) await g.put(`Timecards/${String(c.folder).trim()}/${name}`, bytes);
+      const item: any = await g.req('PUT', `/me/drive/root:/Microsoft Teams Chat Files/${encodeURIComponent(name)}:/content`, bytes, { 'Content-Type': 'application/pdf' });
+      await g.req('POST', `/me/drive/items/${item.id}/invite`, { recipients: [{ email: to }], roles: ['read'], requireSignIn: true, sendInvitation: false });
+      const me: any = await g.req('GET', '/me?$select=id');
+      const bind = (u: string) => ({ '@odata.type': '#microsoft.graph.aadUserConversationMember', roles: ['owner'], 'user@odata.bind': `https://graph.microsoft.com/v1.0/users('${u}')` });
+      const chat: any = await g.req('POST', '/chats', { chatType: 'oneOnOne', members: [bind(me.id), bind(to)] });
+      const att = (String(item.eTag || '').match(/\{([0-9a-f-]{36})\}/i) || [])[1] || crypto.randomUUID();
+      const w0 = (c.workers || [])[0] || {}; const br = w0.bankRes || {};
+      const text = `${who} time card ${+ms}/${+ds} – ${+m}/${+d}/${y}${br.paid != null ? `: ${br.paid} hrs` : ''}`;
+      await g.req('POST', `/chats/${chat.id}/messages`, { body: { contentType: 'html', content: `<p>${text.replace(/[<>&]/g, '')}</p><attachment id="${att}"></attachment>` }, attachments: [{ id: att, contentType: 'reference', contentUrl: item.webUrl, name }] });
+      const p = { teams_sent_at: new Date().toISOString(), teams_error: null, teams_tries: tries }; await db.setTimecard(c.id, p); out.push({ id: c.id, ok: true, to });
+    } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setTimecard(c.id, { teams_tries: tries, teams_error: /403|Forbidden|scope|consent|Authorization/i.test(msg) ? 'Teams needs one more Microsoft permission. Office: ☰ → Microsoft connection → Connect again. (' + msg + ')' : msg }); out.push({ id: c.id, error: msg }); }
+  }
+  return out;
+}
+export type TcDb = { pendingTimecards(): Promise<any[]>; setTimecard(id: string, patch: Record<string, unknown>): Promise<void> };
+export async function fileTimecards(g: Graph, db: TcDb, opt: { folder?: string; dryRun?: boolean } = {}) {
+  const cards = await db.pendingTimecards(); const results: any[] = [];
+  for (const card of cards) {
+    const tries = num(card.file_tries) + 1;
+    try {
+      const folder = 'Timecards/' + String(opt.folder || card.folder || '').trim().replace(/^\/+|\/+$/g, '');
+      if (!String(card.folder || '').trim()) throw new Error('No time card folder set for ' + (card.foreman || 'this foreman'));
+      const name = tcFileName(card.foreman, card.folder, card.period_start);
+      const workers = tcForemanFirst(card.workers || [], card.foreman);
+      const isX = (f: any) => f.file && /\.xlsx$/i.test(f.name) && !/^~\$/.test(f.name);
+      const all = await g.children(folder);
+      const files = all.filter(isX);
+      // this period's file already there: update it in place (Excel just refreshes; nothing else in it is touched)
+      let item: any = files.find((f) => f.name === name) || null;
+      // a yearly macro workbook (.xlsm, one tab per period) is filled in place, never copied
+      if (!item) {
+        const xm = all.filter((f: any) => f.file && /\.xlsm$/i.test(f.name) && !/^~\$|^copy of /i.test(f.name)).sort((a: any, b: any) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
+        const newestX = files.filter((f) => !/^copy of /i.test(f.name)).sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
+        if (xm && (!newestX || xm.lastModifiedDateTime > newestX.lastModifiedDateTime)) item = xm;
+      }
+      const fresh = !item; let tmplName = item ? item.name : name;
+      if (!item) {
+        let tmpl = files.filter((f) => !/^copy of /i.test(f.name)).sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0] || files[0];
+        if (!tmpl) tmpl = (await g.children('Timecards')).filter(isX).find((f) => /template|blank/i.test(f.name));
+        // new foreman with an empty folder: start from the newest card in the master folder (names and hours are all cleared below)
+        if (!tmpl) tmpl = (await g.children(TC_MASTER_FOLDER).catch(() => [])).filter(isX).filter((f: any) => !/^copy of /i.test(f.name)).sort((a: any, b: any) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
+        if (!tmpl) throw new Error('No Excel time card in ' + folder + ' to copy');
+        tmplName = tmpl.name;
+        item = await g.put(`${folder}/${name}`, await g.download(tmpl.id), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      }
+      const sheets = await g.retry(() => g.sheets(item.id));
+      let sheet = '', grid: unknown[][] = [];
+      // workbooks with one tab per pay period (named by the period's end date, e.g. 11.24.26): use this period's tab
+      const want = tcSheetNames(card.period_start);
+      const dated = sheets.filter((n: string) => /^\s*\d{1,2}\.\d{1,2}\.\d{2,4}\s*$/.test(n));
+      const hit = sheets.find((n: string) => want.includes(n.trim()));
+      if (hit) { sheet = hit; grid = await g.formulas(item.id, hit, 'A1:K2100'); }
+      else if (dated.length === 1 && fresh) { await g.retry(() => g.renameSheet(item.id, dated[0], want[0])); sheet = want[0]; grid = await g.formulas(item.id, sheet, 'A1:K2100'); }
+      else if (dated.length > 1) throw new Error(`${tmplName} has no tab for this pay period (${want[0]}). Add the tab in Excel, then submit again.`);
+      for (const s of sheet ? [] : sheets.filter((n: string) => !/^codes$/i.test(n))) {
+        const f = await g.formulas(item.id, s, 'A1:K2100');
+        if (f.some((row) => /^\s*EMPLOYEE/i.test(String((row || [])[0] ?? '')))) { sheet = s; grid = f; break; }
+      }
+      if (!sheet) throw new Error(tmplName + ' has no time card sheet (EMPLOYEE blocks)');
+      const patches = tcPatches(grid, workers, card.period_start);
+      // the foreman's own card is first; with no hours it shows one "see below" line and the rest of his card is hidden
+      const b0 = +patches[0].address.match(/^A(\d+)/)![1];
+      const blocks = patches.filter((p) => p.address.startsWith('A'));
+      const end0 = blocks[1] ? +blocks[1].address.match(/^A(\d+)/)![1] - 1 : b0 + 53;
+      // a banked-hours card he fills in himself (no hours on his app card) is left exactly as it is
+      const own0 = !(tcBankBlock(grid, b0 - 1) && (!workers.length || tcHours(workers[0]) === 0));
+      const skip = (p: { address: string }) => !own0 && (p.address === patches[0].address || p.address === `K${b0 + 2}:K${b0 + 37}`);
+      for (const p of patches) if (!skip(p)) await g.setFormulas(item.id, sheet, p.address, p.formulas);
+      if (own0) {
+      const note = `D${b0 + 2}`;
+      await g.retry(() => g.rowsHidden(item.id, sheet, `A${b0}:A${end0}`, false));
+      // put the note cell back to the card's normal look (copied from the cell below it)
+      const plain: any = await g.retry(() => g.req('GET', `${g.ws(item.id, sheet)}/range(address='D${b0 + 3}')/format/font`));
+      for (const c of [note, `C${b0 + 2}`]) await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${c}')/format/font`, { bold: !!plain.bold, color: plain.color || '#000000', size: plain.size || 11, italic: !!plain.italic }));
+      if (workers.length && tcHours(workers[0]) === 0) {
+        await g.setFormulas(item.id, sheet, `${note}:${note}`, [['SEE BELOW']]);
+        await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${note}')/format/font`, { bold: true, color: '#FF0000', size: plain.size || 11 }));
+        await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${note}')/format`, { horizontalAlignment: 'Center', wrapText: false }));
+        await g.retry(() => g.rowsHidden(item.id, sheet, `A${b0 + 3}:A${end0}`, true));
+        const chk: any = await g.req('GET', `${g.ws(item.id, sheet)}/range(address='A${b0 + 10}')/format`);
+        if (chk && chk.rowHidden === false) throw new Error('Excel did not hide the foreman rows (rows ' + (b0 + 3) + '-' + end0 + ')');
+      }
+      }
+      const patch = { filed_at: new Date().toISOString(), file_name: `${folder}/${item.name || name}`, file_error: null, file_tries: tries };
+      if (opt.dryRun) { results.push({ id: card.id, ok: true, test: true, file: `${folder}/${item.name || name}`, sheet, patches: patches.map((p) => p.address) }); continue; }
+      await db.setTimecard(card.id, patch); results.push({ id: card.id, ok: true, ...patch });
+    } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); if (!opt.dryRun) await db.setTimecard(card.id, { file_error: msg, file_tries: tries }); results.push({ id: card.id, error: msg }); }
+  }
+  return results;
+}
+// Supabase Edge Function: crew-sync
+// POST {action:'reports'|'labor'|'timecards'|'all', job_id?}
+//  - reports: file daily report PDFs to <job folder>/Daily Reports and email the GC from DAILY_FROM
+//  - labor:   read the newest job cost sheet in the job folder into the Labor tab
+// Called by pg_cron (service role) or by an office login from the app.
+
+const URL_ = Deno.env.get('SUPABASE_URL')!;
+const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+// ---- Takeoff -> bid sheet TAKEOFF tab (writes only columns A:D of free rows; never inserts rows) ----
+export type TkRow = { id: string; sec: string; code: string; desc: string; qty: number; unit: string };
+export type TkPrev = Record<string, { row: number; code: string; sec?: string }>;
+const TK_LABELS = ['INTERIOR', 'EXTERIOR', 'CEILINGS', 'HMDFS'];
+const tkStr = (v: unknown) => String(v ?? '').trim();
+/** Plan the writes from the TAKEOFF tab's used range (values + formulas, rows from sheet row `top`). Pure. */
+export function planTakeoff(values: unknown[][], formulas: unknown[][], top: number, rows: TkRow[], prev: TkPrev) {
+  const R = values.length, warnings: string[] = [];
+  const A = (i: number) => tkStr((values[i] || [])[0]);
+  const blank = (i: number) => [0, 1, 2, 3].every((c) => tkStr((values[i] || [])[c]) === '') && !/^=/.test(tkStr((formulas[i] || [])[2]));
+  const label = (i: number) => { const a = A(i).toUpperCase(); return TK_LABELS.includes(a) ? a : a.startsWith('ALTERNATES') ? 'ALTERNATES' : ''; };
+  const subtotal = (i: number) => !A(i) && /^=\s*(SUBTOTAL|SUM)\(/i.test(tkStr((formulas[i] || [])[2]));
+  if (tkStr((values[0] || [])[0]).toLowerCase() !== 'name' || tkStr((values[0] || [])[2]).toLowerCase() !== 'qty') throw new Error('TAKEOFF tab row 1 should start Name / Description / Qty / Units');
+  const secs: Record<string, number[]> = {};
+  for (let i = 0; i < R; i++) {
+    const L = label(i); if (!L || secs[L]) continue;
+    const rows2: number[] = [];
+    for (let j = i + 1; j < R && !label(j) && !subtotal(j); j++) rows2.push(j);
+    secs[L] = rows2;
+  }
+  if (!secs.INTERIOR) throw new Error('No INTERIOR section label in column A of the TAKEOFF tab');
+  const used = new Set<number>(), map: TkPrev = {}, writes: { row: number; values: (string | number)[] }[] = [], clears: number[] = [];
+  let written = 0, updated = 0;
+  const want = new Set(rows.map((r) => r.id));
+  // rows written before that are still ours (column A unchanged) get updated; the rest were changed by the estimator and are left alone
+  const ours: Record<string, number> = {};
+  for (const [id, p] of Object.entries(prev || {})) {
+    const i = p.row - top; if (i < 0 || i >= R) continue;
+    if (A(i) === tkStr(p.code)) { if (want.has(id)) ours[id] = i; else clears.push(i); used.add(i); }
+  }
+  for (const r of rows) {
+    let sec = r.unit === 'EA' ? 'HMDFS' : r.sec === 'CEILINGS' || r.unit === 'SF' ? 'CEILINGS' : r.sec;
+    if (r.sec === 'ALTERNATES') sec = 'ALTERNATES';
+    if (!secs[sec]) { if (sec === 'ALTERNATES') { warnings.push(`"${r.code}" is an alternate, but this bid sheet has no ALTERNATES section. Not written.`); continue; } if (sec !== 'INTERIOR') { warnings.push(`No ${sec} section on this TAKEOFF tab, so "${r.code}" went into INTERIOR.`); sec = 'INTERIOR'; } }
+    const vals = [r.code, r.desc, r.qty, r.unit];
+    let i = ours[r.id];
+    if (i != null && !secs[sec].includes(i)) { clears.push(i); i = undefined as unknown as number; }
+    if (i != null) { updated++; } else {
+      i = secs[sec].find((k) => !used.has(k) && blank(k)) as number;
+      if (i == null) { warnings.push(`${sec} section is full: "${r.code}" (${r.qty} ${r.unit}) was not written. Make room in ${sec} and send again.`); continue; }
+      written++;
+    }
+    if (sec === 'EXTERIOR' && secs.EXTERIOR.some((k) => k !== i && A(k) === r.code)) warnings.push(`"${r.code}" appears twice in EXTERIOR; the pricing looks it up by name, so make the codes different.`);
+    used.add(i); writes.push({ row: i + top, values: vals }); map[r.id] = { row: i + top, code: r.code, sec };
+  }
+  const clearRows = clears.filter((i) => !writes.some((w) => w.row === i + top)).map((i) => i + top);
+  return { writes, clears: clearRows, map, warnings, written, updated };
+}
+
+export async function sendTakeoff(g: Graph, folderIn: string, rows: TkRow[], prev: TkPrev) {
+  const dr = await g.drive();
+  const BASE = 'ESTIMATING-SUBMITTAL INFO/BID TRANSFER';
+  const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  let folder = folderIn.includes('/') ? folderIn.replace(/^\/+|\/+$/g, '') : `${BASE}/${folderIn.trim()}`;
+  let files: any[] | null = null;
+  try { files = await g.children(folder); } catch { files = null; }
+  if (!files) {
+    const list = (await g.children(BASE)).filter((x: any) => x.folder);
+    const want = norm(folderIn.split('/').pop() || folderIn);
+    const hit = list.find((x: any) => norm(x.name) === want) || list.find((x: any) => norm(x.name).startsWith(want) || want.startsWith(norm(x.name)));
+    if (!hit) throw new Error(`No folder named "${folderIn}" in BID TRANSFER. Type the folder name exactly, or the full path under Shared Documents.`);
+    folder = `${BASE}/${hit.name}`; files = await g.children(folder);
+  }
+  const f = files.filter((x: any) => x.file && /bid\s*sheet.*\.xls[xm]$/i.test(x.name) && !/template/i.test(x.name)).sort((a: any, b: any) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
+  if (!f) throw new Error(`No BID SHEET .xlsx in ${folder}`);
+  const meta: any = await g.req('GET', `/drives/${dr}/items/${f.id}?$select=webUrl,name`);
+  const book = `/drives/${dr}/items/${f.id}/workbook`;
+  const sess: any = await g.retry(() => g.req('POST', `${book}/createSession`, { persistChanges: true }));
+  const H = { 'workbook-session-id': sess.id };
+  try {
+    const wsl: any = await g.req('GET', `${book}/worksheets?$select=id,name`, undefined, H);
+    const tabs = (wsl.value || []).filter((w: any) => /^TAKE\s*OF+$/i.test(String(w.name).trim()));
+    if (tabs.length !== 1) throw new Error(tabs.length ? 'More than one TAKEOFF tab in ' + f.name : 'No TAKEOFF tab in ' + f.name);
+    const tab = tabs[0].name as string;
+    const wsp = `${book}/worksheets('${encodeURIComponent(tab.replace(/'/g, "''"))}')`;
+    const ur: any = await g.retry(() => g.req('GET', `${wsp}/usedRange?$select=address,values,formulas`, undefined, H));
+    const m = String(ur.address || '').match(/!?\$?([A-Z]+)\$?(\d+)/);
+    if (!m || m[1] !== 'A') throw new Error('TAKEOFF tab should start in column A');
+    const top = +m[2];
+    const plan = planTakeoff(ur.values || [], ur.formulas || [], top, rows, prev);
+    for (const w of plan.writes) await g.retry(() => g.req('PATCH', `${wsp}/range(address='A${w.row}:D${w.row}')`, { values: [w.values] }, H));
+    for (const r of plan.clears) await g.retry(() => g.req('PATCH', `${wsp}/range(address='A${r}:D${r}')`, { values: [['', '', '', '']] }, H));
+    // check wall heights parsed (column E) for LF rows written
+    try {
+      const lf = plan.writes.filter((w) => w.values[3] === 'LF');
+      if (lf.length) {
+        const lo = Math.min(...lf.map((w) => w.row)), hi = Math.max(...lf.map((w) => w.row));
+        const e: any = await g.req('GET', `${wsp}/range(address='E${lo}:E${hi}')?$select=values`, undefined, H);
+        for (const w of lf) { const v = Number(((e.values || [])[w.row - lo] || [])[0]); if (!(v > 0)) plan.warnings.push(`Row ${w.row} "${w.values[0]}": the sheet found no wall height in the code (column E is 0). Check the height tag, like FF14.`); }
+      }
+    } catch { /* checking is best effort */ }
+    return { file: f.name, url: meta.webUrl, tab, written: plan.written, updated: plan.updated, cleared: plan.clears.length, warnings: plan.warnings, map: plan.map, folder };
+  } finally {
+    try { await g.req('POST', `${book}/closeSession`, {}, H); } catch { /* ignore */ }
+  }
+}
+
+// ---- Plans from the job folder (read only): list the plan PDFs in a job's SharePoint folder and hand back a short-lived download link ----
+// The app downloads the file itself from that link, so plan sets (often 50-400 MB) never pass through this function. Nothing here writes to SharePoint.
+const PF_BASE = 'ESTIMATING-SUBMITTAL INFO/BID TRANSFER';
+const PF_MAX_DEPTH = 3, PF_MAX_FOLDERS = 80, PF_MAX_FILES = 500;
+export class PlanFolderError extends Error { status: number; code: string; constructor(code: string, msg: string, status = 400) { super(msg); this.code = code; this.status = status; } }
+const pfNorm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+/** Folder path under Shared Documents for a job: bid_folder (a BID TRANSFER folder name, or a full Shared Documents path), else the awarded job's sp_folder. */
+export function planFolderPath(job: { bid_folder?: string | null; sp_folder?: string | null }) {
+  const bf = String(job.bid_folder || '').trim().replace(/\\/g, '/');
+  if (bf) {
+    const p = bf.replace(/^\/+|\/+$/g, '').replace(/^Shared Documents\//i, '');
+    return { path: p.includes('/') ? p : `${PF_BASE}/${p}`, name: p.split('/').pop() || p, from: 'bid_folder' };
+  }
+  const sp = String(job.sp_folder || '').trim().replace(/^\/+|\/+$/g, '');
+  if (sp) return { path: sp, name: sp.split('/').pop() || sp, from: 'sp_folder' };
+  return null;
+}
+/** Graph item path ("/drives/x/root:/A/B") -> "A/B" */
+export const pfItemPath = (parentPath: string, name: string) => {
+  const p = decodeURIComponent(String(parentPath || '').replace(/^.*?root:/, '')).replace(/^\/+|\/+$/g, '');
+  return (p ? p + '/' : '') + name;
+};
+async function pfItem(g: Graph, path: string) {
+  const dr = await g.drive();
+  try { return await g.req('GET', `/drives/${dr}/root:/${encPath(path)}?$select=id,name,folder,parentReference,webUrl`); }
+  catch (e) { if (/-> 404/.test(String((e as Error).message))) return null; throw e; }
+}
+/** Find the job's folder item (exact path first, then a close name match in BID TRANSFER, like sending the takeoff does). */
+export async function resolvePlanFolder(g: Graph, job: { bid_folder?: string | null; sp_folder?: string | null; name?: string; stage?: string }) {
+  let want = planFolderPath(job);
+  if (!want && job.stage && job.stage !== 'bid' && job.name && jobNumber(job.name)) {
+    try { want = { path: await jobFolder(g, { name: job.name }, {}), name: '', from: 'job number' }; want.name = want.path; } catch { /* no numbered folder */ }
+  }
+  if (!want) throw new PlanFolderError('no_folder', 'No job folder is set for this job. Office: Edit the bid and fill in "Folder in BID TRANSFER".');
+  let it: any = await pfItem(g, want.path);
+  if ((!it || !it.folder) && want.from === 'bid_folder') {
+    const dr = await g.drive();
+    const base: any = await pfItem(g, PF_BASE);
+    if (base) {
+      const list: any[] = []; let url: string | null = `/drives/${dr}/items/${base.id}/children?$select=id,name,folder,parentReference&$top=999`;
+      while (url) { const j: any = await g.req('GET', url); list.push(...(j.value || [])); url = j['@odata.nextLink'] || null; }
+      const w = pfNorm(want.name);
+      it = list.filter((x) => x.folder).find((x) => pfNorm(x.name) === w) || list.filter((x) => x.folder).find((x) => pfNorm(x.name).startsWith(w) || (w && w.startsWith(pfNorm(x.name)) && pfNorm(x.name).length > 6)) || null;
+    }
+  }
+  if (!it || !it.folder) throw new PlanFolderError('folder_not_found', `Folder not found in SharePoint: "${want.path}". Check the folder name on the bid (Edit bid → Folder in BID TRANSFER).`, 404);
+  return { id: it.id as string, path: pfItemPath(it.parentReference && it.parentReference.path, it.name), webUrl: it.webUrl as string };
+}
+/** Every PDF under the folder, up to 3 folder levels down (Bid Documents / Plans / Addendum 1 ...), newest first. */
+export async function listPlanFiles(g: Graph, folder: { id: string; path: string }) {
+  const dr = await g.drive();
+  const files: any[] = []; const queue: { id: string; rel: string; depth: number }[] = [{ id: folder.id, rel: '', depth: 0 }];
+  let visited = 0, truncated = false;
+  while (queue.length) {
+    const f = queue.shift()!; if (++visited > PF_MAX_FOLDERS) { truncated = true; break; }
+    let url: string | null = `/drives/${dr}/items/${f.id}/children?$select=id,name,folder,file,size,lastModifiedDateTime&$top=999`;
+    while (url) {
+      const j: any = await g.req('GET', url);
+      for (const x of j.value || []) {
+        const rel = f.rel ? f.rel + '/' + x.name : x.name;
+        if (x.folder) { if (f.depth + 1 <= PF_MAX_DEPTH) queue.push({ id: x.id, rel, depth: f.depth + 1 }); else truncated = true; }
+        else if (x.file && /\.pdf$/i.test(x.name)) { if (files.length < PF_MAX_FILES) files.push({ id: x.id, name: x.name, path: rel, folder: f.rel, size: x.size || 0, lastModified: x.lastModifiedDateTime || null }); else truncated = true; }
+      }
+      url = j['@odata.nextLink'] || null;
+    }
+  }
+  files.sort((a, b) => ((a.lastModified || '') < (b.lastModified || '') ? 1 : (a.lastModified || '') > (b.lastModified || '') ? -1 : a.path.localeCompare(b.path)));
+  return { files, truncated };
+}
+/** A short-lived, pre-signed download link for one PDF, only if it sits inside the job's folder. */
+export async function planFileUrl(g: Graph, folder: { path: string }, itemId: string) {
+  const dr = await g.drive();
+  if (!/^[A-Za-z0-9!._-]{6,200}$/.test(itemId)) throw new PlanFolderError('bad_item', 'That file id is not valid.');
+  let it: any;
+  try { it = await g.req('GET', `/drives/${dr}/items/${encodeURIComponent(itemId)}`); }
+  catch (e) { if (/-> (400|404)/.test(String((e as Error).message))) throw new PlanFolderError('file_not_found', 'That file is no longer in the job folder.', 404); throw e; }
+  const full = pfItemPath(it.parentReference && it.parentReference.path, it.name);
+  const root = folder.path.replace(/\/+$/, '');
+  if (!it.file || !full.toLowerCase().startsWith(root.toLowerCase() + '/')) throw new PlanFolderError('outside_folder', 'That file is not in this job\'s folder.', 403);
+  if (!/\.pdf$/i.test(it.name)) throw new PlanFolderError('not_pdf', 'Only PDF plan files can be added.');
+  const url = it['@microsoft.graph.downloadUrl'];
+  if (!url) throw new PlanFolderError('no_link', 'SharePoint did not give a download link for that file. Try again.', 502);
+  return { url, name: it.name as string, size: it.size || 0, lastModified: it.lastModifiedDateTime || null, path: full.slice(root.length + 1) };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  try {
+    const auth = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    const body = await req.json().catch(() => ({}));
+    const action = body.action || 'all';
+    const cronSecret = Deno.env.get('CRON_SECRET');
+    let isCron = auth === SERVICE || (!!cronSecret && req.headers.get('x-cron-secret') === cronSecret);
+    let who = '';
+    if (!isCron) {
+      const u = createClient(URL_, ANON, { global: { headers: { Authorization: 'Bearer ' + auth } } });
+      if (action === 'reports' || action === 'timecards') {
+        // any signed-in crew/office user may nudge filing of pending reports (it only processes saved reports)
+        const { data: who, error } = await u.auth.getUser(auth);
+        if (error || !who || !who.user) return json({ error: 'Sign in required' }, 401);
+      } else {
+        const { data: admin, error } = await u.rpc('is_admin');
+        // a foreman (edit access on that job) may sync that job's labor
+        let ok = !error && !!admin;
+        if (!ok && action === 'labor' && body.job_id) { const { data: w } = await u.rpc('can_write', { j: body.job_id }); ok = !!w; }
+        if (!ok) return json({ error: 'Office login required' }, 403);
+        try { const { data: w } = await u.auth.getUser(auth); who = (w && w.user && w.user.email) || ''; } catch { /* ignore */ }
+      }
+    }
+    const tenant = Deno.env.get('MS_TENANT_ID') || 'daefacad-c951-4a88-b254-a40bada1b8bc', clientId = Deno.env.get('MS_CLIENT_ID') || '07224194-df2d-456b-aa0f-784b11b3885e', secret = Deno.env.get('MS_CLIENT_SECRET');
+    if (!secret) return json({ error: 'Microsoft connection is not set up yet (MS_CLIENT_SECRET missing)' }, 503);
+    const sb = createClient(URL_, SERVICE, { auth: { persistSession: false } });
+    const must0 = async (p: PromiseLike<{ data: any; error: any }>) => { const { data, error } = await p; if (error) throw new Error(error.message); return data; };
+    const conn = async () => (await must0(sb.from('ms_conn').select('*').eq('id', 1).maybeSingle())) || null;
+    const redirect = Deno.env.get('MS_REDIRECT') || 'https://alpha-drywall.github.io/crew-plans/';
+    // ---- Microsoft connection (office only) ----
+    if (action === 'ms_status') { const c = await conn(); return json({ connected: !!(c && c.refresh_token), account: c && c.account, connected_at: c && c.connected_at }); }
+    if (action === 'ms_connect_url') {
+      const state = 'ms_' + crypto.randomUUID();
+      await must0(sb.from('ms_conn').upsert({ id: 1, state, updated_at: new Date().toISOString() }, { onConflict: 'id' }));
+      const q = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: redirect, response_mode: 'query', scope: MS_SCOPES, state, prompt: 'select_account' });
+      return json({ url: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize?${q}` });
+    }
+    if (action === 'ms_connect') {
+      const c = await conn();
+      if (!c || !c.state || c.state !== body.state) return json({ error: 'That sign-in link expired. Tap Connect again.' }, 400);
+      const form = new URLSearchParams({ client_id: clientId, client_secret: secret, grant_type: 'authorization_code', code: String(body.code || ''), redirect_uri: redirect, scope: MS_SCOPES });
+      const r = await fetch(`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, { method: 'POST', body: form });
+      const j = await r.json();
+      if (!r.ok || !j.refresh_token) return json({ error: 'Microsoft sign-in failed: ' + (j.error_description || j.error || r.status) }, 400);
+      let account = '';
+      try { const me = await (await fetch('https://graph.microsoft.com/v1.0/me?$select=userPrincipalName,mail', { headers: { Authorization: 'Bearer ' + j.access_token } })).json(); account = me.mail || me.userPrincipalName || ''; } catch { /* ignore */ }
+      await must0(sb.from('ms_conn').upsert({ id: 1, refresh_token: j.refresh_token, account, state: null, connected_by: who, connected_at: new Date().toISOString(), updated_at: new Date().toISOString() }, { onConflict: 'id' }));
+      return json({ connected: true, account });
+    }
+    if (action === 'ms_disconnect') { await must0(sb.from('ms_conn').upsert({ id: 1, refresh_token: null, state: null, updated_at: new Date().toISOString() }, { onConflict: 'id' })); return json({ connected: false }); }
+    const c0 = await conn();
+    const delegated = !!(c0 && c0.refresh_token) || Deno.env.get('MS_MODE') !== 'app';
+    const g = new Graph({ tenant, clientId, secret, siteHost: Deno.env.get('SP_HOST') || 'netorgft5949674.sharepoint.com', sitePath: Deno.env.get('SP_SITE') || 'sites/alpha-drywallcom',
+      refresh: delegated ? { get: async () => ((await conn()) || {}).refresh_token || null, set: async (rt) => { await must0(sb.from('ms_conn').update({ refresh_token: rt, updated_at: new Date().toISOString() }).eq('id', 1)); } } : undefined });
+    const must = async (p: PromiseLike<{ data: any; error: any }>) => { const { data, error } = await p; if (error) throw new Error(error.message); return data; };
+    const db: Db = {
+      jobs: (ids) => { let q = sb.from('jobs').select('id,name,gc_name,gc_email,sp_folder').neq('stage', 'bid'); if (ids && ids.length) q = q.in('id', ids); return must(q); },
+      setJob: async (id, patch) => { await must(sb.from('jobs').update(patch).eq('id', id)); },
+      budget: async (id) => ((await must(sb.from('job_budget').select('labor').eq('job_id', id).maybeSingle())) || {}).labor || null,
+      setBudget: async (id, labor) => { await must(sb.from('job_budget').upsert({ job_id: id, labor }, { onConflict: 'job_id' })); },
+      pendingReports: () => must(sb.from('logs').select('id,job_id,date,name,pdf_path,send_gc,filed_at,sent_at,file_tries').not('pdf_path', 'is', null).lt('file_tries', 6).or('filed_at.is.null,and(send_gc.eq.true,sent_at.is.null)').order('updated_at').limit(25)),
+      setLog: async (id, patch) => { await must(sb.from('logs').update(patch).eq('id', id)); },
+      pdf: async (path) => { const { data, error } = await sb.storage.from('files').download(path); if (error) throw new Error('PDF download: ' + error.message); return new Uint8Array(await data.arrayBuffer()); },
+    };
+    if (action === 'takeoff') {
+      if (!body.job_id || !body.folder || !Array.isArray(body.rows)) return json({ error: 'job_id, folder and rows required' }, 400);
+      const rows = (body.rows as any[]).slice(0, 400).map((r) => ({ id: String(r.id), sec: String(r.sec || 'INTERIOR'), code: String(r.code || '').trim().slice(0, 250), desc: String(r.desc || '').trim().slice(0, 250), qty: Number(r.qty) || 0, unit: ['LF', 'SF', 'EA'].includes(r.unit) ? r.unit : 'LF' })).filter((r) => r.code && r.qty > 0);
+      return json(await sendTakeoff(g, String(body.folder), rows, body.prev && typeof body.prev === 'object' ? body.prev : {}));
+    }
+    // ---- Plans from the job folder (office only, read only) ----
+    if (action === 'plan_files' || action === 'plan_file_url') {
+      if (!body.job_id) return json({ error: 'job_id required' }, 400);
+      if (action === 'plan_file_url' && !body.item_id) return json({ error: 'item_id required' }, 400);
+      try {
+        if (delegated && (!c0 || !c0.refresh_token)) throw new PlanFolderError('not_connected', 'Microsoft is not connected. Office: ☰ → Microsoft connection → Connect.', 409);
+        const job = await must(sb.from('jobs').select('id,name,stage,bid_folder,sp_folder').eq('id', String(body.job_id)).maybeSingle());
+        if (!job) return json({ error: 'Job not found', code: 'no_job' }, 404);
+        const folder = await resolvePlanFolder(g, job);
+        if (action === 'plan_files') { const r = await listPlanFiles(g, folder); return json({ folder: folder.path, web_url: folder.webUrl, files: r.files, truncated: r.truncated }); }
+        return json({ folder: folder.path, ...(await planFileUrl(g, folder, String(body.item_id))) });
+      } catch (e) {
+        if (e instanceof PlanFolderError) return json({ error: e.message, code: e.code }, e.status);
+        const m = String((e as Error).message || e);
+        if (/Microsoft (is not connected|sign-in expired)/.test(m)) return json({ error: m, code: 'not_connected' }, 409);
+        throw e;
+      }
+    }
+    const out: Record<string, unknown> = {};
+    // office test: file one card into a test folder without marking it filed
+    if (action === 'tc_test') {
+      if (!body.card_id || !body.folder) return json({ error: 'card_id and folder required' }, 400);
+      out.timecards = await fileTimecards(g, {
+        pendingTimecards: async () => must(sb.from('timecards').select('id,foreman,folder,period_start,workers,submitted_at,filed_at,file_tries').eq('id', body.card_id)),
+        setTimecard: async () => {},
+      }, { folder: String(body.folder), dryRun: true });
+      return json(out);
+    }
+    if (action === 'timecards' || action === 'all') out.timecards = await fileTimecards(g, {
+      pendingTimecards: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,submitted_at,filed_at,file_tries').eq('status', 'submitted').lt('file_tries', 6).order('submitted_at').limit(20))) as any[]).filter((c) => !c.filed_at || c.filed_at < c.submitted_at),
+      setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
+    });
+    if (action === 'timecards' || action === 'all') out.teams = await sendTimecardPdfs(g, {
+      teamsPending: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,teams_to,pdf_path,submitted_at,teams_sent_at,teams_error,teams_tries').eq('status', 'submitted').not('teams_to', 'is', null).not('pdf_path', 'is', null).lt('teams_tries', 4).limit(10))) as any[]).filter((c) => !c.teams_sent_at || c.teams_sent_at < c.submitted_at),
+      setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
+      pdf: db.pdf,
+    });
+    if (action === 'reports' || action === 'all') out.reports = await fileReports(g, db, Deno.env.get('DAILY_FROM') || 'dailyreports@alpha-drywall.com');
+    if (action === 'labor' || action === 'all') {
+      if (!isCron && !body.job_id) return json({ error: 'job_id required' }, 400);
+      out.results = await syncLabor(g, db, body.job_id ? [body.job_id] : undefined);
+    }
+    return json(out);
+  } catch (e) { return json({ error: String((e as Error).message || e) }, 500); }
+});

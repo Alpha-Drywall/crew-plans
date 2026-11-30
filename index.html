@@ -6193,7 +6193,8 @@ function shareLink(inv,email){
 /* plans tab */
 function renderPlans(){
   let h='';const admin=isAdminRole();
-  const addB=admin?'<label class="btn sm primary" title="Add a plan set or photos. Revised sheets are found automatically; old versions are kept.">+ Add plans<input type="file" id="planFile" accept="application/pdf,image/*,.heic,.heif" multiple hidden></label>':'';
+  const addB0=admin?'<label class="btn sm primary" title="Add a plan set or photos. Revised sheets are found automatically; old versions are kept.">+ Add plans<input type="file" id="planFile" accept="application/pdf,image/*,.heic,.heif" multiple hidden></label>':'';
+  const addB=addB0+(pfOk()?'<button class="btn sm" id="planFolder" title="'+esc(vl('Pick plan PDFs from this job\'s SharePoint folder. They go through the same steps as Upload plans.','Escoge PDF de planos de la carpeta de SharePoint de este trabajo. Pasan por los mismos pasos que Subir planos.'))+'" aria-label="'+esc(vl('Add plans from job folder','Agregar planos de la carpeta'))+'">📁<span class="dsk"> '+vl('Add plans from job folder','Agregar planos de la carpeta')+'</span></button>':'');
   const nameB=admin&&S.sheets.length?'<button class="btn sm" id="autoName" title="Reads every sheet title block and suggests names, revisions, duplicates and RFI / PR / ASI links. Nothing changes until you tap Save.">Scan &amp; fix<span class="dsk">sheets</span></button>':'';
   if(!S.loaded.sheets)return h+(addB?'<div class="pbar">'+addB+'</div>':'')+'<div class="empty">Loading sheets…</div>';
   const cs=curSheets();
@@ -6222,6 +6223,7 @@ function bindPlans(){
   const rf=$('#revFilt');if(rf)rf.onchange=()=>{const x=sheetFilter();x.rev=rf.value;setSheetFilter(x);render()};
   const ho=$('#hideOld');if(ho)ho.onchange=()=>{const x=sheetFilter();x.old=!ho.checked;setSheetFilter(x);render()};
   const f=$('#planFile');if(f)f.onchange=()=>{const files=[...f.files];f.value='';if(files.length)addPlans(files)};
+  const pfb=$('#planFolder');if(pfb)pfb.onclick=plansFromFolder;
   const tb=$('#tabBody');if(f&&tb&&!tb._drop){tb._drop=1;tb.addEventListener('dragover',e=>{if(S.tab!=='plans'||!$('#planFile'))return;e.preventDefault();tb.classList.add('dropon')});tb.addEventListener('dragleave',e=>{if(!tb.contains(e.relatedTarget))tb.classList.remove('dropon')});
     tb.addEventListener('drop',e=>{if(S.tab!=='plans'||!$('#planFile'))return;e.preventDefault();tb.classList.remove('dropon');const files=[...(e.dataTransfer&&e.dataTransfer.files||[])].filter(x=>/pdf/.test(x.type)||isImgFile(x));if(files.length)addPlans(files);else toast('Drop PDF plan sets or images here.')})}
   $$('.sheet').forEach(el=>{el.onclick=e=>{if(e.target.closest('[data-edit]'))return;openSheet(el.dataset.id)};if(el.tabIndex===0)el.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===el){e.preventDefault();openSheet(el.dataset.id)}};const b=$('[data-edit]',el);if(b)b.onclick=()=>editSheet(el.dataset.id)});
@@ -6388,8 +6390,10 @@ async function editSheet(id){
         if(del.length===1&&prev)await run(sb.from('sheets').update({is_current:true}).eq('id',prev.id));if(S.job&&S.job.id===jid)loadSheets()}})};
 }
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
-async function addPlans(files){
-  const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
+/* opt.auto (the alphaPlans page function, no one at the screen): every page of each PDF is added without the page picker, and new / revised sheets are sorted
+   the way Check the new sheets would suggest and saved without asking. Returns {added, made} either way. */
+async function addPlans(files,opt){
+  opt=opt||{};const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
   const pending=curSheets().length>0;const allMade=[];const taken=new Set(pending?[]:S.sheets.map(s=>String(s.name||'').toLowerCase()));const toCheck=[];
   const pb=progressBox('Starting…');let added=0,skippedThumbs=0;
   try{
@@ -6402,7 +6406,7 @@ async function addPlans(files){
         const made=[];
         const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
         let pages=[];for(let i=1;i<=pdf.numPages;i++)pages.push(i);
-        if(pdf.numPages>1){pb.style.display='none';pages=await pickPages(pdf,file.name);pb.style.display='';if(!pages){try{pdf.destroy()}catch(e){}continue}}
+        if(pdf.numPages>1&&!opt.auto){pb.style.display='none';pages=await pickPages(pdf,file.name);pb.style.display='';if(!pages){try{pdf.destroy()}catch(e){}continue}}
         for(let pi=0;pi<pages.length;pi++){const i=pages[pi];
           pb.set('Processing page '+i+' ('+(pi+1)+' of '+pages.length+', '+file.name+')…');
           const page=await pdf.getPage(i);const vp1=page.getViewport({scale:1});
@@ -6433,9 +6437,103 @@ async function addPlans(files){
   }catch(e){toast(errMsg(e))}
   pb.close();if(skippedThumbs)toast('Skipped '+skippedThumbs+' thumbnail file'+(skippedThumbs>1?'s':'')+' (names ending in _t), they are not sheets.');
   if(toCheck.length)toast(toCheck.length+' page'+(toCheck.length>1?'s':'')+" had no readable sheet number, so "+(toCheck.length>1?'they are':'it is')+' named '+toCheck.slice(0,3).join(', ')+(toCheck.length>3?'…':'')+'. Tap ✎ to name '+(toCheck.length>1?'them':'it')+'.');
-  if(pending&&allMade.length){await checkNewSheets(allMade);return}
+  if(pending&&allMade.length){if(opt.auto){const pc=progressBox('Comparing with the sheets you already have…');try{await classifyNew(allMade)}finally{pc.close()}await commitNew(allMade,allMade.map(x=>x.pick))}else await checkNewSheets(allMade);return {added,made:allMade}}
   if(added){toast('Added '+added+' sheet'+(added>1?'s':'')+'.');loadSheets()}
+  return {added,made:allMade};
 }
+/* Add plans from job folder (office only): lists the plan PDFs in the bid's / job's SharePoint folder (crew-sync plan_files, read only), downloads the
+   picked ones in the browser from SharePoint's short-lived link (crew-sync plan_file_url; the files never pass through the server) and hands them to
+   addPlans, the same code the Upload plans picker uses (page picker, title-block names, revisions, storage). window.alphaPlans does the same without the screen. */
+function pfOk(){return !!(S.isAdmin&&!S.asUser&&!isPractice()&&(!S.job||isAdminRole()))}
+async function pfCall(body){
+  const {data,error}=await sb.functions.invoke('crew-sync',{body});
+  if(error){let msg=error.message||'',code='';try{const j=await error.context.json();msg=j.error||msg;code=j.code||''}catch(e){}const e=new Error(msg);e.code=code;throw e}
+  if(data&&data.error){const e=new Error(data.error);e.code=data.code||'';throw e}
+  return data;
+}
+function pfErr(e){const c=e&&e.code;
+  if(c==='not_connected')return vl('Microsoft is not connected, so the app can\'t see the job folder. Office: ☰ → Microsoft connection → Connect.','Microsoft no está conectado, así que la app no puede ver la carpeta. Oficina: ☰ → Microsoft connection → Connect.');
+  if(c==='no_folder')return vl('No job folder is set for this job. Edit the bid and fill in "Folder in BID TRANSFER".','Este trabajo no tiene carpeta. Edita la licitación y llena "Folder in BID TRANSFER".');
+  if(c==='folder_not_found')return vl('The job folder was not found in SharePoint. ','No se encontró la carpeta del trabajo en SharePoint. ')+String(e.message||'');
+  if(c==='fetch')return String(e.message||'');
+  return errMsg(e);
+}
+const pfSize=b=>{b=num(b);return b>=1048576?(b/1048576).toFixed(b>=104857600?0:1).replace(/\.0$/,'')+' MB':Math.max(1,Math.round(b/1024))+' KB'};
+const pfDate=iso=>{if(!iso)return '';const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+/* files added from the folder before on this device (by SharePoint item id) */
+function pfAddedGet(jid){try{return JSON.parse(lsGet('acv.pfAdded.'+jid)||'{}')||{}}catch(e){return {}}}
+function pfAddedSet(jid,list){const m=pfAddedGet(jid);list.forEach(f=>{m[f.id]={name:f.name,at:Date.now()}});lsSet('acv.pfAdded.'+jid,JSON.stringify(m))}
+/* already in the app: added from the folder before on this device, or a one-sheet file named "<sheet #> - <TITLE>" whose sheet number is already a current sheet */
+function pfMark(jid,files,sheets){
+  const done=pfAddedGet(jid);const nums=new Set((sheets||[]).filter(s=>s.is_current!==false&&!isCheckTitle(s.name)).map(s=>sheetNum(String(s.name||'').split(/ [–-] /)[0])).filter(Boolean));
+  return (files||[]).map(f=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\s+-\s+/i.exec(String(f.name||'').replace(/\.pdf$/i,''));
+    return {...f,added:!!done[f.id]||!!(m&&nums.has(sheetNum(m[1].toUpperCase())))}});
+}
+/* one file: a fresh link from crew-sync, then the browser downloads it straight from SharePoint into a File */
+async function pfDownload(jid,f,onP){
+  const d=await pfCall({action:'plan_file_url',job_id:jid,item_id:f.id});
+  let r;try{r=await fetch(d.url)}catch(e){const er=new Error(vl('The browser could not download '+f.name+' from SharePoint (blocked or no connection). Download it from the folder and use Upload plans instead.','El navegador no pudo bajar '+f.name+' de SharePoint (bloqueado o sin señal). Bájalo de la carpeta y usa Subir planos.'));er.code='fetch';throw er}
+  if(!r.ok){const er=new Error(vl('SharePoint would not send '+f.name+' ('+r.status+'). Try again.','SharePoint no mandó '+f.name+' ('+r.status+'). Intenta otra vez.'));er.code='fetch';throw er}
+  const total=num(r.headers.get('content-length'))||num(d.size)||num(f.size);let blob;
+  if(r.body&&r.body.getReader){const rd=r.body.getReader();const parts=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(onP)onP(got,total)}blob=new Blob(parts,{type:'application/pdf'})}
+  else{blob=await r.blob();if(onP)onP(blob.size,blob.size)}
+  return new File([blob],d.name||f.name,{type:'application/pdf',lastModified:Date.parse(d.lastModified||f.lastModified||'')||Date.now()});
+}
+/* download several with a progress bar; returns the Files (stops at the first failure and says why) */
+async function pfFetchAll(jid,list){
+  const m=modal('<h2>'+vl('Downloading plans…','Bajando planos…')+'</h2><p class="muted" data-t></p><progress data-p max="1" value="0" style="width:100%;height:14px"></progress><p class="small muted">'+vl('Keep this screen open until it finishes.','Deja esta pantalla abierta hasta que termine.')+'</p>');
+  const t=$('[data-t]',m),p=$('[data-p]',m);const all=list.reduce((a,f)=>a+num(f.size),0)||1;let before=0;const out=[];
+  try{
+    for(let i=0;i<list.length;i++){const f=list[i];t.textContent=(list.length>1?(i+1)+' / '+list.length+' · ':'')+f.name;
+      out.push(await pfDownload(jid,f,(got,tot)=>{p.value=Math.min(1,(before+got)/all);t.textContent=(list.length>1?(i+1)+' / '+list.length+' · ':'')+f.name+' · '+pfSize(got)+(tot?' '+vl('of','de')+' '+pfSize(tot):'')}));
+      before+=num(f.size)||out[out.length-1].size;p.value=Math.min(1,before/all);
+    }
+  }finally{m.close()}
+  return out;
+}
+async function plansFromFolder(){
+  if(!pfOk()||!S.job)return;const jid=S.job.id;
+  const m=modal('<h2>'+vl('Add plans from job folder','Agregar planos de la carpeta')+'</h2><div data-b><p class="muted">'+vl('Looking in the job folder…','Buscando en la carpeta del trabajo…')+'</p></div><div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" data-ok disabled>'+vl('Add selected','Agregar seleccionados')+'</button></div>');
+  const b=$('[data-b]',m),ok=$('[data-ok]',m);$('[data-x]',m).onclick=()=>m.close();
+  let d;try{d=await pfCall({action:'plan_files',job_id:jid})}catch(e){b.innerHTML='<p>'+esc(pfErr(e))+'</p>';return}
+  const files=pfMark(jid,d.files||[],S.sheets);
+  if(!files.length){b.innerHTML='<p>'+esc(vl('No PDF files in ','No hay archivos PDF en ')+(d.folder||''))+'</p>';return}
+  b.innerHTML='<p class="muted small" style="margin-top:0">'+esc(d.folder||'')+'</p><p class="muted small">'+vl('Newest first. Pick the plan set(s) to add; they go through the same steps as Upload plans.','Lo más nuevo primero. Escoge los planos; pasan por los mismos pasos que Subir planos.')+(d.truncated?' '+vl('Some deep folders were not listed.','Algunas carpetas profundas no se listaron.'):'')+'</p>'+
+    '<div class="pflist" style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">'+files.map((f,i)=>'<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line)"><input type="checkbox" data-i="'+i+'" style="margin-top:3px"><span style="min-width:0;flex:1"><b style="word-break:break-word">'+esc(f.name)+'</b>'+(f.added?' <span class="pfadded" style="color:var(--muted);font-size:12px;white-space:nowrap">✓ '+vl('already added','ya agregado')+'</span>':'')+'<br><span class="muted small" style="word-break:break-word">'+esc(f.folder?f.folder+' · ':'')+pfSize(f.size)+' · '+esc(pfDate(f.lastModified))+'</span></span></label>').join('')+'</div>';
+  const sel=()=>$$('input[data-i]',m).filter(x=>x.checked).map(x=>files[+x.dataset.i]);
+  $$('input[data-i]',m).forEach(x=>x.onchange=()=>{const n=sel().length;ok.disabled=!n;ok.textContent=n>1?vl('Add '+n+' files','Agregar '+n+' archivos'):vl('Add selected','Agregar seleccionados')});
+  ok.onclick=async()=>{const pick=sel();if(!pick.length)return;m.close();
+    let got;try{got=await pfFetchAll(jid,pick)}catch(e){toast(pfErr(e));return}
+    if(jobId()!==jid||!got.length)return;
+    await addPlans(got);pfAddedSet(jid,pick);
+  };
+}
+/* for Claude (no file picker needed): await alphaPlans.files(jobId) lists the folder's PDFs; await alphaPlans.add(jobId, [item ids, file names or paths])
+   opens the job if needed, downloads them and runs the Upload plans steps with every page and the suggested revision matches, and resolves when the sheets are stored */
+window.alphaPlans={
+  files:async(jid)=>{jid=jid||jobId();if(!S.isAdmin||S.asUser||isPractice())throw new Error('Office login required');
+    const d=await pfCall({action:'plan_files',job_id:jid}).catch(e=>{throw new Error(pfErr(e))});
+    const sh=jobId()===jid&&S.loaded.sheets?S.sheets:await q(sheetsQ(jid)).catch(()=>[]);
+    return pfMark(jid,d.files||[],sh).map(f=>({id:f.id,name:f.name,path:f.path,folder:f.folder,size:f.size,lastModified:f.lastModified,added:f.added}));
+  },
+  add:async(jid,which)=>{jid=jid||jobId();if(!S.isAdmin||S.asUser||isPractice())throw new Error('Office login required');
+    const want=(Array.isArray(which)?which:[which]).filter(Boolean).map(x=>String(x).trim().toLowerCase());if(!want.length)throw new Error('Give the file ids or names to add');
+    const d=await pfCall({action:'plan_files',job_id:jid}).catch(e=>{throw new Error(pfErr(e))});
+    const pick=(d.files||[]).filter(f=>want.includes(String(f.id).toLowerCase())||want.includes(String(f.name).toLowerCase())||want.includes(String(f.path).toLowerCase()));
+    const missing=want.filter(w=>!pick.some(f=>[f.id,f.name,f.path].some(v=>String(v).toLowerCase()===w)));
+    if(!pick.length)throw new Error('No PDF in '+(d.folder||'the job folder')+' matches '+want.join(', '));
+    if(jobId()!==jid||S.view!=='job'){S.tab='plans';await openJob(jid)}
+    if(jobId()!==jid)throw new Error('Could not open that job');
+    for(let i=0;i<300&&!S.loaded.sheets;i++)await new Promise(r=>setTimeout(r,100));
+    if(!isAdminRole())throw new Error('Office login required');
+    const got=await pfFetchAll(jid,pick).catch(e=>{throw new Error(pfErr(e))});
+    if(jobId()!==jid)throw new Error('The job was closed before the plans were added');
+    const r=await addPlans(got,{auto:true})||{added:0,made:[]};pfAddedSet(jid,pick);
+    await loadSheets();
+    const kept=(r.made||[]).map(x=>(S.sheets||[]).find(s=>s.id===x.id)).filter(Boolean);
+    return {folder:d.folder,files:pick.map(f=>f.path),missing,pages:r.added,sheets:kept.length,names:kept.map(s=>s.name),current:kept.filter(s=>s.is_current!==false).length};
+  },
+};
 async function discardPending(list){for(const x of list){try{await q(sb.from('sheets').delete().eq('id',x.id))}catch(e){}try{await sb.storage.from(BUCKET).remove([S.job.id+'/sheets/'+x.id+'.jpg',S.job.id+'/sheets/'+x.id+'_t.jpg'])}catch(e){}}}
 /* % of thumbnail pixels that differ: up to this, two pages are the same drawing (revisions measured ~1-1.5, different sheets 3.4+) */
 const SAME_DRAWING_DIFF=3;
