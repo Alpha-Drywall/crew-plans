@@ -1,5 +1,5 @@
-// Tests for renaming a sheet: one rename shows everywhere at once (Plans, Progress, takeoff title / tabs / menu, pop-out), is written to every
-// revision of the sheet, is put back on a failed write or Undo, and the Takeoff viewer re-points at fresh rows when the sheet list reloads.
+// Tests for renaming a sheet: one rename shows everywhere at once (Plans, Progress, takeoff title / tabs / menu, pop-out), is written to the
+// picked sheet only (not the other rows of its revision group, which can be different drawings sharing a number), is put back on a failed write or Undo, and the Takeoff viewer re-points at fresh rows when the sheet list reloads.
 // Also: thumbnail files (*_t.jpg) are never added as sheets, and consultant / Division lines are never used as a sheet title.
 const fs = require('fs');
 const vm = require('vm');
@@ -49,13 +49,14 @@ const reset = () => { log.updates = []; log.repaints = 0; log.toasts = []; log.u
   await t('cleanSheetName: trims, collapses spaces, 80 characters', () => {
     assert.strictEqual(T.cleanSheetName('  A-101   –  PLAN '), 'A-101 – PLAN'); assert.strictEqual(T.cleanSheetName('x'.repeat(200)).length, 80); assert.strictEqual(T.cleanSheetName(null), '');
   });
-  await t('rename: S.sheets changes at once, is written to every revision row, then repaints Plans / Progress', async () => {
+  await t('rename: S.sheets changes at once, is written to the picked sheet only, then repaints Plans / Progress', async () => {
     reset(); const p = T.renameSheet('a2', 'A-101 – LEVEL 1 PLAN');
     assert.strictEqual(S.sheets.find(s => s.id === 'a2').name, 'A-101 – LEVEL 1 PLAN', 'optimistic');
     assert.ok(log.repaints >= 1, 'repainted before the write finished');
     assert.strictEqual(await p, true);
-    assert.deepStrictEqual(J(log.updates[0].filter), ['in', ['a2', 'a1']]); assert.deepStrictEqual(J(log.updates[0].patch), { name: 'A-101 – LEVEL 1 PLAN' });
-    assert.strictEqual(S.sheets.find(s => s.id === 'a1').name, 'A-101 – LEVEL 1 PLAN', 'old revision follows');
+    assert.deepStrictEqual(J(log.updates[0].filter), ['in', ['a2']]); assert.deepStrictEqual(J(log.updates[0].patch), { name: 'A-101 – LEVEL 1 PLAN' });
+    assert.strictEqual(log.updates.length, 1);
+    assert.strictEqual(S.sheets.find(s => s.id === 'a1').name, 'A-101 – FIRST FLOOR PLAN', 'the other row of the group keeps its name');
     assert.strictEqual(S.sheets.find(s => s.id === 'b1').name, 'A-102 – SECOND FLOOR PLAN', 'other sheets untouched');
     assert.ok(log.undo, 'an Undo toast');
   });
@@ -71,12 +72,12 @@ const reset = () => { log.updates = []; log.repaints = 0; log.toasts = []; log.u
   await t('rename: blank or unchanged names write nothing', async () => {
     reset(); assert.strictEqual(await T.renameSheet('a2', '   '), false); assert.strictEqual(await T.renameSheet('a2', 'A-101 – FIRST FLOOR PLAN'), true); assert.strictEqual(log.updates.length, 0);
   });
-  await t('rename: Undo restores each row\'s previous name', async () => {
+  await t('rename: Undo restores the previous name', async () => {
     reset(); S.sheets.find(s => s.id === 'a1').name = 'A-101 – OLD TITLE';
     await T.renameSheet('a2', 'A-101 – LEVEL 1'); const u = log.undo; assert.ok(u); log.updates = [];
     await u.fn();
     assert.strictEqual(S.sheets.find(s => s.id === 'a2').name, 'A-101 – FIRST FLOOR PLAN'); assert.strictEqual(S.sheets.find(s => s.id === 'a1').name, 'A-101 – OLD TITLE');
-    assert.deepStrictEqual(J(log.updates.map(x => x.filter)).sort(), [['eq', 'a1'], ['eq', 'a2']]);
+    assert.deepStrictEqual(J(log.updates.map(x => x.filter)), [['eq', 'a2']]);
   });
   await t('takeoff viewer: a sheet list reload re-points TKV.sh / list and repaints title, tabs, menu and pop-out', () => {
     reset(); const old = S.sheets[0]; T.setTK({ job: 'j1' }); T.setTKV({ id: 'a2', sh: old, list: [old, S.sheets[2]], ni: 0 });
@@ -110,7 +111,8 @@ const reset = () => { log.updates = []; log.repaints = 0; log.toasts = []; log.u
     assert.ok(/Rename sheet/.test(grab('tkTabMenu')) && /undoMenuBtn/.test(grab('tkTabMenu')), 'Undo at the top of the menu');
     assert.ok(/id="tkRen"/.test(grab('tkMenu')) && /#tkRen/.test(grab('tkMenu')));
     const cn = grab('commitNew'); assert.ok((cn.match(/update\(\{name:old\.name,group_id:g/g) || []).length === 2, 'revision rows take the sheet name');
-    const ed = grab('editSheet'); assert.ok(/groupRows\(S\.sheets,id\)/.test(ed), 'Edit sheet renames all revisions');
+    const ed = grab('editSheet'); assert.ok(!/groupRows/.test(ed) && /update\(\{name:n,sort:o/.test(ed), 'Edit sheet renames only that sheet');
+    assert.ok(!/groupRows/.test(grab('autoNameSheets') || '') && !/groupRows/.test(grab('organizeSheets')), 'Check names / Scan & fix rename only the sheet they read');
   });
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1) });
