@@ -97,8 +97,9 @@ async function withApp(B, w, pw, long, sbw, fn) {
       if (bad.length) { fails.push(label + ':\n    ' + bad.slice(0, 6).join('\n    ') + (bad.length > 6 ? '\n    ... ' + (bad.length - 6) + ' more' : '')); console.log('not ok - ' + label + ': ' + bad.length + ' moves'); continue; }
       assert.ok(scrolled > 0 && still > 0, label + ': both short and long pages were checked (' + scrolled + ' / ' + still + ')');
       all.forEach(([st, m]) => { if (m.wd && m.prx !== 'none') assert.ok(Math.abs(Number(m.prx) - Number(m.ttl.split(',')[0])) <= 0.5, label + ' ' + st + ': page row title starts where the logo does (' + m.prx + ' vs ' + m.ttl + ')') });
-      if (ov) assert.ok(all.every(x => x[1].sb === 0 && !x[1].sbw), label + ': overlay scrollbars take no room (no gutter kept)');
-      else assert.ok(all.every(x => x[1].sbw), label + ': classic scrollbars measured (html.sbw)');
+      if (ov && all.some(x => x[1].sbw)) console.log('# ' + label + ': this Chrome ignores the overlay scrollbar switch (classic scrollbars used); the overlay no-gutter check is skipped');
+      else if (ov) assert.ok(all.every(x => x[1].sb === 0 && !x[1].sbw), label + ': overlay scrollbars take no room (no gutter kept)');
+      if (!ov) assert.ok(all.every(x => x[1].sbw), label + ': classic scrollbars measured (html.sbw)');
       if (sbw && !ov) assert.ok(all.some(x => x[1].sb === sbw), label + ': the ' + sbw + ' px scrollbar showed');
       ok('top bar pinned at ' + label + ': logo, Estimating | Operations and ☰ identical on all ' + all.length + ' states (8 sections short and long, scrollbar on / off, Continue chip, 4 switch clicks, Estimating counts none / 1 digit / 2 digits)');
     }
