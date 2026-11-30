@@ -108,12 +108,15 @@ const TS = '2026-11-28T15:00:00Z', TD = '2026-11-28';
     assert.strictEqual(await T.claudeAdd(j, T.claudeNote('cancelled', 'Ken', TD, TS, '')), true);
     assert.strictEqual(j.bid_notes.length, 2); assert.strictEqual(J(saved).bid_notes[1].state, 'cancelled');
   });
-  await t('source: New bid form has Create & send to Claude + Notes for Claude, retries without bid_notes, helper on window', () => {
-    assert(html.includes("{label:'Create & send to Claude'") && html.includes('Notes for Claude (optional; only used with Create & send to Claude)'));
-    assert(html.includes('v._extra?claudeNote(') && html.includes('delete row.bid_notes'), 'extra button adds the request; falls back without bid_notes');
-    assert(/window\.alphaBids=\{/.test(html) && html.includes('claudeStatus:async(jid,status,note)'), 'alphaBids.claudeStatus');
-    assert(html.includes('The office canceled this request'), 'Claude cannot move a canceled request');
-    assert(html.includes("'#newBid',\"+ New bid: Create bid just adds it") && html.includes('#bidList .bclaude'), 'EN+ES tips');
+  await t('source: the Claude box is turned off on bids (no Send / Ask again / Cancel, no chip, no New bid option); data and alphaBids kept', () => {
+    assert(html.includes('const CLAUDE_UI=false;'), 'switch is off');
+    assert(html.includes('if(revOk&&CLAUDE_UI)h+=claudePanelHtml('), 'bid panel box hidden');
+    assert(html.includes('CLAUDE_UI&&cl&&cl.on?claudeChip(cl)'), 'bid list chip hidden');
+    assert(html.includes("(CLAUDE_UI&&j.stage==='bid'&&S.isAdmin&&claudeOf(j)?"), 'job header chip hidden');
+    const nb = html.slice(html.indexOf("formBox('New bid'"), html.indexOf('if(!v)return;const row={name:v.name', html.indexOf("formBox('New bid'")));
+    assert(!nb.includes('Create & send to Claude') && !nb.includes('claude_notes'), 'New bid has no Claude option');
+    assert(!html.includes("'#bidList .bclaude'"), 'no Claude chip tip');
+    assert(/window\.alphaBids=\{/.test(html) && html.includes('claudeStatus:async(jid,status,note)'), 'alphaBids kept');
   });
   console.log(n + ' Send to Claude tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
