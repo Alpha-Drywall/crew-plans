@@ -143,12 +143,17 @@ t('joists (LF / 20\'), layout rows use the layout\'s own pieces, hat channel (LF
 });
 
 /* ---------- board, ply ---------- */
-t('board: SF = LF x n (or SF x n), + 5% waste, / stock SF, one line per board type; ply SF / 32', () => {
-  const G = build([row('P1 362S162-43 HT10 GYP20', 100), row('P2 362S162-43 HT10 GYP10 MR10', 50), row('XS1 DG32 HT16', 77), row('CLG1 GYP1', 400, 'SF')]);
+t('board: SF = LF x n (or SF x n), + 5% waste, / stock SF, one line per board type; ply SF / 32 (gyp: when the office picks one stock; else How board is hung)', () => {
+  const G = build([row('P1 362S162-43 HT10 GYP20', 100), row('P2 362S162-43 HT10 GYP10 MR10', 50), row('XS1 DG32 HT16', 77), row('CLG1 GYP1', 400, 'SF')], { boardStock: '4x12' });
   const g = one(G, l => l.part === 'GYP'); assert.strictEqual(g.qty, Math.ceil((2000 + 500 + 400) * 1.05 / 48)); assert.strictEqual(g.desc, '5/8" DRYWALL 4x12'); assert.strictEqual(g.len, 12);
   assert.strictEqual(one(G, l => l.part === 'MR').qty, 11); assert.strictEqual(one(G, l => l.part === 'DG').item, '5/8" DENSGLASS SHEATHING');
   assert.strictEqual(one(build([row('P1 GYP20 HT10', 100)], { boardStock: '4x8' }), l => l.kind === 'BOARD').qty, 66, '2,100 / 32');
-  assert.strictEqual(one(build([row('P1 GYP20 HT10', 100)], { boardWaste: 0 }), l => l.kind === 'BOARD').qty, 42);
+  assert.strictEqual(one(build([row('P1 GYP20 HT10', 100)], { boardWaste: 0, boardStock: '4x12' }), l => l.kind === 'BOARD').qty, 42);
+  assert.strictEqual(one(build([row('P1 GYP20 HT10', 100)], { boardWaste: 0, hang: false }), l => l.kind === 'BOARD').qty, 42, 'hang: false = the flat SF / stock math');
+  const H = build([row('P1 362S162-43 HT10 GYP20', 100), row('P2 362S162-43 HT10 GYP10 MR10', 50), row('XS1 DG32 HT16', 77), row('CLG1 GYP1', 400, 'SF')]);
+  assert.strictEqual(one(H, l => l.part === 'GYP' && l.len === 10).qty, Math.ceil((100 * 2 / 4 + 50 * 1 / 4) * 1.05), 'default: 10\' walls stand-up on 10\' sheets (sheets = LF x sides / 4)');
+  assert.strictEqual(one(H, l => l.part === 'GYP' && l.len === 12).qty, Math.ceil(400 * 1.05 / 48), 'ceiling SF rows keep the SF / stock math');
+  assert.strictEqual(one(H, l => l.part === 'MR').qty, 11, 'other boards unchanged'); assert.strictEqual(one(H, l => l.part === 'DG').qty, one(G, l => l.part === 'DG').qty);
   const ply = one(build([row('DECK 3/4PLY1 FR1', 650, 'SF')]), l => l.part === 'PLY'); assert.strictEqual(ply.qty, 22, '682.5 / 32'); assert.strictEqual(ply.len, 8); assert.strictEqual(ply.item, '3/4PLY');
   assert.strictEqual(one(build([row('P1 G20 HT10', 100)]), l => l.kind === 'BOARD').part, 'GYP', 'bare G<n> = gypsum');
 });
@@ -194,7 +199,7 @@ t('vendor item names default to the MASTER QUOTES names; the per-job codeMap ren
   const R = fx('matorder-dalling-rows.json');
   const G = build(R);
   assert.strictEqual(one(G, l => l.part === 'DG').item, '5/8" DENSGLASS SHEATHING');
-  assert.strictEqual(one(G, l => l.part === 'GYP').item, '5/8" DRYWALL');
+  const gl = G.filter(l => l.part === 'GYP'); assert(gl.length >= 1); gl.forEach(l => assert.strictEqual(l.item, '5/8" DRYWALL', l.id + ' (one line per direction and sheet length)'));
   assert.strictEqual(one(G, l => l.kind === 'HAT').item, '7/8 Hat-20G');
   assert.strictEqual(one(G, l => l.kind === 'FLAT STRAP').item, 'FS200-33');
   assert.strictEqual(one(G, l => l.kind === 'JOIST').item, '800S200-54');
@@ -228,7 +233,7 @@ t('CHECK flags: unknown codes and EA rows pass through as typed, assumed gauge, 
   G.filter(l => l.kind === 'STUD').forEach(l => assert.ok(l.flags.includes('CHECK: gauge not in the code, assumed 33 mil'), l.id));
   assert.ok(G.some(l => l.flags.some(f => /SHT MTL in W10 is not ordered/.test(f))), 'sheet metal in the slash code is called out');
   assert.ok(one(G, l => l.part === 'PLY').flags.some(f => /FRT plywood/.test(f)));
-  assert.ok(!one(G, l => l.part === 'GYP').flags.some(f => /gauge|FRT/.test(f)), 'stud / ply flags stay on their own lines');
+  const fg = G.filter(l => l.part === 'GYP'); assert.ok(fg.length >= 1); fg.forEach(l => assert.ok(!l.flags.some(f => /gauge|FRT/.test(f)), 'stud / ply flags stay on their own lines: ' + l.id));
   const u = build([row('ZZ1 MYSTERY THING', 25), row('ZZ2 STUFF', 100, 'SF')]);
   assert.strictEqual(u.length, 2); u.forEach(l => { assert.ok(l.flags.includes('CHECK: code not recognized, passed through as typed')); assert.strictEqual(l.kind, 'ITEM'); });
   assert.strictEqual(build([row('P1 362S162-43 HT10', 0), row('P2 362S162-43 HT10', -5), null, row('P3 x', NaN)]).length, 0, 'zero / bad rows make nothing');
@@ -331,7 +336,7 @@ const MAP = [
   [/^362T125-43 TRACK/, () => pcs('362T125-43', 'TRACK', 20)], [/^362T125-33 TRACK/, () => pcs('362T125-33', 'TRACK', 20)], [/^600T125-43 TRACK/, () => pcs('600T125-43', 'TRACK', 20)],
   [/^250T125-18 TRACK/, () => pcs('250VT125-18', 'TRACK', 20)], [/RIM TRACK/, () => 0], [/HAT CHANNEL/, () => pcs('7/8 Hat-20G', 'HAT', 12)], [/ANGLE/, () => 0],
   [/FS200-33/, () => sum(l => l.kind === 'FLAT STRAP', l => l.qty)], [/^SIMPSON/, () => 0], [/#7x7\/16/, () => item(/#7x7\/16/)], [/#10x3\/4/, () => item(/#10x3\/4/)], [/^162VT125-15/, () => 0],
-  [/^5\/8" TYPE X GYP 4x12 12'$/, () => one(build(DR.filter(r => /^(P1|P2|P3|L1)$/.test(r.id))), l => l.part === 'GYP').qty],
+  [/^5\/8" TYPE X GYP 4x12 12'$/, () => build(DR.filter(r => /^(P1|P2|P3|L1)$/.test(r.id))).filter(l => l.part === 'GYP').reduce((x, l) => x + l.qty, 0)],  // all gyp sheets of those walls (one line per direction / sheet length)
   [/FRT T&G PLY/, () => pcs('PLY', 'BOARD')], [/WING TEK/, () => item(/WING TEK/)], [/PAPER TAPE/, () => item(/PAPER TAPE/)], [/CORNER BEAD/, () => item(/CORNER BEAD/)],
   [/^R-13/, () => sum(l => l.part === 'R13', l => l.qty)],
   [/^R-19/, (a) => sum(l => l.part === 'R19' && (/wall/i.test(a.loc) ? / \(WALLS\)/ : / \(CEILINGS\)/).test(l.desc), l => l.qty)]];
@@ -384,6 +389,133 @@ t('First Watch Remodel (326 PO#2-#4 family totals): studs and 10\' track within 
   assert.strictEqual(tape, P.tapeRolls); assert.strictEqual(pan, P.framingScrewBoxes); assert.strictEqual(post, P.midwallPostsEa);
   assert.ok(within(plus3, P.plus3Ctn, 0.10), 'Plus 3 ' + plus3); assert.ok(within(ap, P.apBkt, 0.10), 'AP ' + ap);
   assert.ok(G.filter(l => l.part === 'SB' || l.kind === 'SEALANT').every(l => l.off), 'sound batts and sealant were alternates and stay off'); assert.ok(!on.some(l => l.scope === 'act'));
+});
+
+/* ---------- IFA Elko test (app item codes typed as long words, gyp on wood walls by others) ---------- */
+const ER = fx('matorder-elko-rows.json');
+const WOODROWS = ['I1a', 'I1b', 'I2', 'I3', 'I4', 'S8', 'S9', 'P1'];
+t('IFA Elko long-word codes: board and studs are never dropped; heights and board factors read from the words, flagged CHECK', () => {
+  const G = build(ER, { hang: false });   // the flat SF / stock math: checks every row's SF factor read from the words
+  const gyp = one(G, l => l.part === 'GYP' && !l.off), osb = one(G, l => l.part === 'OSB' && !l.off);
+  const gypSf = 737 * 24 + (80 + 6) * 48 + (77 + 105 + 83 + 41) * 20 + 67 * 32 + 10 * 14 + 13 * 10 + 7 * 16 + 28 * 13 + 7 * 13 + 8 * 28 + 11 * 24 + 6 * 6 + 15 * 20 + 15 * 6 + 426;
+  assert.strictEqual(gyp.qty, Math.ceil(gypSf * 1.05 / 48), '5/8 gyp: 1S TO 24\' = 24, 2S 24\' = 48, GYP ONLY 10\' 2S = 20, GYP CEILING SF x 1 ... (' + gypSf + ' SF)');
+  assert.strictEqual(osb.qty, Math.ceil((737 * 28 + 10 * 18 + 13 * 14 + 7 * 20 + 28 * 17 + 7 * 17) * 1.05 / 48), 'OSB at the wall height, 1 side');
+  assert.ok(gyp.flags.includes('CHECK: GYP read from the words in the code (sides x height): confirm') && isCheck(osb), 'board from words is a CHECK line');
+  const D = build(ER), dg = D.filter(l => l.part === 'GYP' && !l.off);
+  assert(dg.reduce((x, l) => x + l.qty * 4 * l.len, 0) >= gypSf, 'hung by Ken\'s rules: at least the takeoff SF of gyp, nothing dropped');
+  assert.deepStrictEqual(dg.map(l => [l.len, l.calc.hang && l.calc.hang.dir]).sort(), [[10, 'standup'], [12, 'laydown'], [12, 'standup']].sort(), 'walls over 12\' and the pony wall laid down, the 10\' wood walls stand-up on 10\' sheets, the 12\' soffit stand-up on 12\' sheets');
+  assert(one(D, l => l.part === 'GYP' && l.len === 12 && l.calc.hang.dir === 'standup').src.includes('C1'), 'the ceiling (SF, by the stock math) is the same 4x12 sheet line');
+  const ld = one(D, l => l.part === 'GYP' && l.calc.hang && l.calc.hang.dir === 'laydown');
+  assert.strictEqual(ld.desc, '5/8" DRYWALL (LAID DOWN) 4x12'); assert(ld.src.includes('E1') && ld.src.includes('P1'), 'E1 (24\' high) and the 3\' pony wall are laid down');
+  assert(ld.flags.some(f => /^CHECK: board direction from the default rule/.test(f)), 'direction by default is a CHECK');
+  for (const id of ['E1', 'E2', 'E3', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7']) assert.ok(G.some(l => l.kind === 'STUD' && l.src.includes(id)), 'studs for ' + id);
+  assert.deepStrictEqual(G.filter(l => l.kind === 'STUD').map(l => l.len), [28, 24, 20, 18, 14, 12], 'stud lengths from the feet in the code (soffits have no row height)');
+  assert.ok(one(G, l => l.kind === 'STUD' && l.len === 18).flags.some(f => /CHECK: wall height read from the words/.test(f)), 'height from words with no row height: CHECK');
+  assert.ok(!one(G, l => l.kind === 'STUD' && l.len === 28).flags.some(f => /wall height read/.test(f)), 'words agree with the row height: no flag');
+  assert.ok(G.filter(l => !l.off).every(l => l.kind !== 'ITEM'), 'no row passed through unread');
+  assert.deepStrictEqual(M.moSplit(G).map(x => x.cat), ['studs', 'track', 'board'], 'board goes on the PO');
+  assert.ok(M.moSplit(G).find(x => x.cat === 'board').lines.some(l => l.part === 'GYP'));
+  assert.ok(one(G, l => l.kind === 'STUD' && l.len === 28).loc === 'E1', 'long-word codes use the row id as the PO location tag');
+  // the module before this fix ordered no board at all from these rows, and put the wood-wall gyp rows off the PO as the wood alternate
+  const p = M.moParse("600S162-43 28' EXT WALL - 7/16 OSB EXT / 5/8 GYP 1S TO 24'", { unit: 'LF', h: 28 });
+  assert.strictEqual(p.stud, '362S162-43'.replace('362', '600')); assert.strictEqual(p.h, 28);
+  assert.deepStrictEqual(plain(p.boards).map(b => [b.k, b.n]), [['GYP', 24], ['OSB', 28]]);
+  assert.deepStrictEqual(plain(M.moParse("SOFFIT 600S162-43 18' OSB EXT / 5/8 GYP 1S 14' FR6.5", { unit: 'LF' }).boards).map(b => [b.k, b.n]), [['GYP', 14], ['OSB', 18]]);
+  assert.deepStrictEqual(plain(M.moParse("SOFFIT 600S162-43 14' 5/8 GYP 2S FR6.5", { unit: 'LF' }).boards).map(b => [b.k, b.n]), [['GYP', 28]]);
+});
+t('gyp on walls framed by others (GYP ONLY, 2X4 WOOD BY OTHERS, wood framing by others): BOARD ONLY, never the wood alternate, never framing', () => {
+  const G = build(ER);
+  for (const id of WOODROWS) {
+    const L = G.filter(l => l.src.includes(id));
+    assert.ok(L.length >= 1, id + ' makes a line');
+    L.forEach(l => { assert.strictEqual(l.kind, 'BOARD', id + ' gives board only: ' + l.id); assert.strictEqual(l.part, 'GYP'); assert.ok(!l.off && !l.alt && l.scope !== 'wood', id + ' is base scope, on the PO'); });
+  }
+  assert.ok(!G.some(l => l.scope === 'wood'), 'no wood alternate anywhere');
+  assert.ok(G.filter(l => WOODROWS.some(id => l.src.includes(id))).every(l => l.flags.includes('board only: the framing is by others (no studs, no wood)')));
+  const p = M.moParse("GYP ONLY 10' 5/8 2S (2X4 WOOD BY OTHERS) MAIN FLR", { unit: 'LF' });
+  assert.ok(p.boardOnly); assert.ok(!p.wood, '2X4 / WOOD text does not make it the wood alternate'); assert.ok(!p.stud && !p.track);
+  assert.deepStrictEqual(plain(p.boards).map(b => [b.k, b.n]), [['GYP', 20]]);
+  const x = build([row("W5 362S162-43 HT10 GYP ONLY 2S (STUDS BY OTHERS)", 50), { id: 'W6', sec: 'INTERIOR', code: 'W6 GYP20 HT10', desc: 'wood framing by others', qty: 40, unit: 'LF' }]);
+  assert.deepStrictEqual(x.filter(l => l.grp === 'FRAMING').length, 0, 'never framing on a by-others row');
+  assert.ok(!x.some(l => l.scope === 'wood'));
+  assert.strictEqual(one(build([row("W5 362S162-43 HT10 GYP ONLY 2S (STUDS BY OTHERS)", 50), { id: 'W6', sec: 'INTERIOR', code: 'W6 GYP20 HT10', desc: 'wood framing by others', qty: 40, unit: 'LF' }], { boardStock: '4x12' }), l => l.part === 'GYP').qty, Math.ceil((50 * 20 + 40 * 20) * 1.05 / 48), 'office-picked stock: SF / 48');
+  assert.strictEqual(one(x, l => l.part === 'GYP').qty, Math.ceil((50 * 2 + 40 * 2) / 4 * 1.05), 'default: 10\' walls stand-up on 10\' sheets');
+  // the real wood alternate is untouched
+  assert.ok(build([{ id: 'A2', sec: 'ALTERNATES', code: 'WB1 WOOD BLOCKING', qty: 60, unit: 'LF' }, row('WD1 2X6 NAILER', 30)]).every(l => l.scope === 'wood' && l.off));
+});
+t('GYP is gypsum in every spelling the fixtures use (GYP21, bare G20, /GX20\', 5/8 GYP 2S, GYP ONLY, GYPSUM, GWB, GYP CEILING)', () => {
+  const k = (code, qty, unit, ex) => build([row(code, qty || 10, unit, ex)]).filter(l => l.kind === 'BOARD').map(l => l.part);
+  for (const c of ['P1 362S162-43 HT10 GYP20', 'P1 G20 HT10', "W1 TYP A-3.5X10'/GX20'/FRM 5.5", "P2 362S162-43 10' 5/8 GYP 2S", "GYP ONLY 10' 5/8 2S (2X WOOD BY OTHERS)",
+    "W3 GYPSUM BOARD 1S 12'", 'W4 5/8" GWB 2S 10\'', 'W5 DRYWALL 2 SIDES 9\'']) assert.deepStrictEqual(k(c), ['GYP'], c);
+  assert.deepStrictEqual(k('GYP CEILING 5/8 ON MEZZ STRUCTURE', 426, 'SF'), ['GYP']);
+  assert.strictEqual(one(build([row('GYP CEILING 5/8 ON MEZZ STRUCTURE', 480, 'SF')]), l => l.kind === 'BOARD').qty, Math.ceil(480 * 1.05 / 48), 'SF row: 1 layer');
+  assert.deepStrictEqual(k("W6 362S162-43 10' 5/8 MR GYP 1S"), ['MR'], 'MR GYP is MR board, not gyp too');
+  assert.deepStrictEqual(k('P1 362S162-43 HT11 GYP21 R13 FR8').length, 1, 'Tag Legend GYP21 read once (words never add a second gyp)');
+});
+t('anything the rules cannot read is passed through with a CHECK, never dropped; corner bead with no count is a qty-0 CHECK line kept off the PO', () => {
+  const u = one(build([row('6" MTL STUD WALL 12\'', 40)]), l => l.kind === 'ITEM');
+  assert.ok(u.flags.includes('CHECK: code not recognized, passed through as typed'));
+  assert.ok(u.flags.some(f => /CHECK: studs named in the code but no stud part/.test(f)), 'says the studs were not read');
+  assert.ok(build([row('X1 EXT SHEATHING', 40)]).some(l => l.flags.some(f => /CHECK: board named in the code but no board type/.test(f))));
+  const fw = build(fx('matorder-firstwatch-rows.json'), { trackLen: 10 });
+  const cb = one(fw, l => l.kind === 'CORNER BEAD');
+  assert.strictEqual(cb.qty, 0); assert.ok(cb.flags.includes('CHECK: corner bead: no count in takeoff')); assert.deepStrictEqual(cb.src, ['rule']); assert.ok(!cb.off);
+  assert.ok(!M.moSplit(fw).some(x => x.lines.some(l => l.kind === 'CORNER BEAD')), 'a qty-0 line never goes on a PO tab');
+  const el = one(build(ER), l => l.kind === 'CORNER BEAD'); assert.strictEqual(el.qty, 0);
+  const dl = one(build(fx('matorder-dalling-rows.json')), l => l.kind === 'CORNER BEAD'); assert.ok(dl.qty > 0, 'Dalling col wraps still give a count');
+  assert.ok(!build([row('P1 362S162-43 HT10', 40)]).some(l => l.kind === 'CORNER BEAD'), 'no finished board, no corner bead line');
+  assert.strictEqual(JSON.stringify(build(ER)), JSON.stringify(build(ER.slice().reverse())), 'Elko deterministic');
+});
+
+/* ---------- How board is hung (Ken's rules for gyp walls) ---------- */
+t('hanging: stand-up when one 9\' / 10\' / 12\' sheet reaches; a 12\' wall stands up on 12\' sheets; 13\' and 14\' walls are laid down in 4\' courses of 12\' sheets', () => {
+  const h = (w, o) => plain(M.moHang(w, o));
+  const s12 = h({ lf: 40, h: 12 }); assert.strictEqual(s12.dir, 'standup'); assert.deepStrictEqual(s12.parts, [{ dir: 'standup', len: 12, raw: 10, qty: 10 }], '40 LF / 4\' wide = 10 sheets 4x12');
+  assert.strictEqual(h({ lf: 40, h: 9 }).parts[0].len, 9); assert.strictEqual(h({ lf: 40, h: 9.5 }).parts[0].len, 10); assert.strictEqual(h({ lf: 40, h: 11 }).parts[0].len, 12);
+  const l13 = h({ lf: 24, h: 13 }); assert.strictEqual(l13.dir, 'laydown'); assert.strictEqual(l13.courses, 3.5, '3 full courses + a 1\' strip (half a course)');
+  assert.deepStrictEqual(l13.parts, [{ dir: 'laydown', len: 12, raw: 7, qty: 7 }], '3.5 courses x 24 LF / 12\' sheets');
+  const l14 = h({ lf: 24, h: 14 }); assert.strictEqual(l14.dir, 'laydown'); assert.strictEqual(l14.courses, 3.5, '14\' = 3 courses + a 2\' strip (half)');
+  assert.strictEqual(h({ lf: 24, h: 15 }).courses, 4, '15\' = 3 courses + a 3\' strip (full course: the offcut makes no other piece)');
+  assert.strictEqual(h({ lf: 24, h: 16, sides: 2 }).courses, 8, 'both sides');
+  assert.strictEqual(h({ lf: 24, h: 8 }).dir, 'laydown', '8\' and under: partial height, laid down');
+  [s12, l13, l14].forEach(x => { assert.strictEqual(x.stated, false); assert(x.flags.some(f => /^CHECK: board direction from the default rule/.test(f))); });
+  const ov = h({ lf: 24, h: 13, dir: 'standup' }); assert.strictEqual(ov.dir, 'standup'); assert.strictEqual(ov.parts[0].len, 14); assert(!ov.flags.some(f => /default rule/.test(f)), 'stated: no direction CHECK');
+  assert.strictEqual(h({ lf: 40, h: 10, dir: 'laydown' }).courses, 2.5, 'override wins: a 10\' wall laid down = 2 courses + a 2\' strip');
+});
+t('hanging: openings 4\' or less are picture-framed; wider ones get laid-down sill and head strips; strip pairing (3\' + 1\' = one course, 2.5\' = a full course, two 2\' strips = one sheet)', () => {
+  const h = w => plain(M.moHang(w));
+  const narrow = h({ lf: 20, h: 10, openings: [{ w: 3, sill: 3, head: 2 }] });
+  assert.deepStrictEqual(narrow.parts, [{ dir: 'standup', len: 10, raw: 5, qty: 5 }], 'window 3\' wide: board stands straight through (routed out), nothing taken off');
+  const wide = h({ lf: 20, h: 10, openings: [{ w: 6, sill: 3, head: 2 }] });
+  assert.deepStrictEqual(wide.parts, [{ dir: 'standup', len: 10, raw: 3.5, qty: 4 }, { dir: 'laydown', len: 12, raw: 0.75, qty: 1 }],
+    'window 6\' wide: stand-ups stop at it (14 LF / 4), 3\' sill = full course + 2\' head = half course, 1.5 x 6\' / 12\' sheets');
+  assert.strictEqual(M.moCourses([3, 1]), 1, 'pony 3\' + header 1\' of one opening: one 4\' course');
+  assert.deepStrictEqual(h({ lf: 4, pieces: [3, 1] }).parts, [{ dir: 'laydown', len: 12, raw: 1 / 3, qty: 1 }], '= one sheet');
+  assert.strictEqual(M.moCourses([2.5]), 1, 'a 2.5\' strip takes a full course');
+  assert.deepStrictEqual(h({ lf: 12, pieces: [2.5] }).parts[0].qty, 1);
+  assert.strictEqual(M.moCourses([2, 2]), 1, 'two 2\' strips out of one sheet'); assert.strictEqual(h({ lf: 12, pieces: [2, 2] }).parts[0].qty, 1);
+  assert.strictEqual(M.moCourses([2]), 0.5); assert.strictEqual(M.moCourses([3, 2]), 1.5, '3\' + 2\' = 5\' > 4\': a full course and a half');
+  assert.strictEqual(h({ lf: 12, h: 3 }).dir, 'laydown', 'a 3\' pony wall is laid down');
+});
+t('hanging in moBuild: one gyp line per direction and sheet length, the override (settings.hangOverride, kept per job) wins, words in the code state it, the office\'s one stock turns it off', () => {
+  const R = [row('W12 362S162-43 HT12 GYP12', 40), row('W13 362S162-43 HT13 GYP13', 24), row('W14 362S162-43 HT14 GYP14', 24)];
+  const G = build(R, { boardWaste: 0 });
+  const su = one(G, l => l.part === 'GYP' && l.calc.hang && l.calc.hang.dir === 'standup'), ld = one(G, l => l.part === 'GYP' && l.calc.hang && l.calc.hang.dir === 'laydown');
+  assert.strictEqual(su.qty, 10); assert.strictEqual(su.len, 12); assert.strictEqual(su.desc, '5/8" DRYWALL 4x12'); assert.strictEqual(su.id, 'BOARD|GYP|12|1||', 'stand-up lines keep their id');
+  assert.strictEqual(ld.qty, 14, '13\' and 14\' walls: 3.5 courses x 24 LF / 12 each'); assert.strictEqual(ld.desc, '5/8" DRYWALL (LAID DOWN) 4x12');
+  assert.deepStrictEqual(ld.calc.hang, { dir: 'laydown', keys: ['HANG:W13', 'HANG:W14'] }, 'the keys the screens set to override each wall');
+  assert(isCheck(su) && su.flags.some(f => /default rule/.test(f)));
+  const O = build(R, { boardWaste: 0, hangOverride: { 'HANG:W13': 'standup' } });
+  assert.deepStrictEqual(O.filter(l => l.part === 'GYP').map(l => [l.len, l.calc.hang.dir, l.qty]).sort(), [[12, 'laydown', 7], [12, 'standup', 10], [14, 'standup', 6]].sort(), 'override wins (13\' wall stood up on 14\' sheets)');
+  const W = build([row('W13 362S162-43 HT13 GYP13 STAND UP', 24)], { boardWaste: 0 }); const w = one(W, l => l.part === 'GYP');
+  assert.strictEqual(w.calc.hang.dir, 'standup'); assert(!w.flags.some(f => /default rule/.test(f)), 'stated in the code: no direction CHECK');
+  assert.strictEqual(one(build([row("E9 600S162-43 20' EXT WALL - 5/8 GYP 1S LAID DOWN", 30)]), l => l.part === 'GYP').calc.hang.dir, 'laydown');
+  const F = build(R, { boardStock: '4x12', boardWaste: 0 }); const f = one(F, l => l.part === 'GYP');
+  assert.strictEqual(f.qty, Math.ceil((40 * 12 + 24 * 13 + 24 * 14) / 48)); assert(!f.calc.hang, 'one stock picked by the office: flat SF / stock math');
+  const V = M.moHangRows(R.concat([row('P9 362S162-43 HT10', 10), row('CLG1 GYP1', 100, 'SF')]), { hangOverride: { 'HANG:W13': 'standup' } });
+  assert.deepStrictEqual(V.map(x => [x.key, x.dir, x.stated, x.override]), [['HANG:W12', 'standup', false, null], ['HANG:W13', 'standup', true, 'standup'], ['HANG:W14', 'laydown', false, null]], 'per-wall view for the screens (gyp walls only)');
+  assert.strictEqual(M.moHangKey({ id: 'it4@12', code: 'X' }), 'HANG:it4@12');
+  assert.strictEqual(JSON.stringify(build(R)), JSON.stringify(build(R.slice().reverse())), 'deterministic');
 });
 
 /* ---------- SQL (docs only, never run here) ---------- */

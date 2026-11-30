@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
-const { extract, OUT } = require('./build-mcp-lib.js');
+const { extract, OUT, moModule, MO_SRC, MO_OUT } = require('./build-mcp-lib.js');
 
 const root = path.join(__dirname, '..', '..');
 const fnDir = path.join(root, 'supabase', 'functions', 'mcp');
@@ -17,7 +17,7 @@ if (fs.readFileSync(OUT, 'utf8') !== fresh) console.log('WARNING: supabase/funct
 
 // the function's files as ES modules in a temp folder (Node 20 needs "type":"module" to import .js as ESM); app_lib.js freshly built
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-'));
-for (const f of ['handler.js', 'tools.js', 'writes.js']) fs.copyFileSync(path.join(fnDir, f), path.join(tmp, f));
+for (const f of ['handler.js', 'tools.js', 'writes.js', 'matorder_lib.js']) fs.copyFileSync(path.join(fnDir, f), path.join(tmp, f));  // matorder_lib.js: the committed copy, as deployed
 fs.writeFileSync(path.join(tmp, 'app_lib.js'), fresh);
 fs.writeFileSync(path.join(tmp, 'package.json'), '{"type":"module"}');
 
@@ -42,6 +42,12 @@ const DB = {
   pins: [{ id: 'p1', job_id: J330, sheet_id: 's9', layer: 'plans', x: 0.8, y: 0.2, kind: 'question', text: 'Head of wall detail at corridor? Deflection track not shown.', photos: ['a.jpg'], status: 'open', user_id: 'u-fm', created_at: '2026-11-26T15:00:00Z' }],
   logs: [{ id: 'l1', job_id: J330, date: '2026-11-25', name: 'Fred Foreman', work: 'Framed level 2 corridor', weather: 'Clear', hours: 16, hours_by_code: { 112: 16 }, signature: 'data:image/png;base64,AAAA' },
     { id: 'l2', job_id: J330, date: '2026-10-01', name: 'Fred Foreman', work: 'Old report' }],
+  material_orders: [{ id: 'mo1', job_id: J331, po_no: '331-001', status: 'sent', vendor: 'LKL', vendor_contact: 'Jared', date_ordered: '2026-11-20', date_wanted: '2026-12-01', ship_via: 'Jobsite', note: 'Top off truck with metal',
+    lines: [{ id: 'STUD|362S162-43|12|1||', qty: 68, unit: 'PCS', desc: '362S162-43 STUD', len: 12, cut: 1, cost_code: 111, price: 1.675, price_per: 'LF', loc: 'P1', flags: [] },
+      { id: 'SCREWS|x', qty: 1, unit: 'BX', desc: '#7x7/16" PAN FRAMING DRILL PT (10M)', len: null, cut: 1, cost_code: 111, price: null, price_per: null, loc: '', flags: ['CHECK: framing screws: 4 per stud'] }],
+    source: { by: 'Josh (Claude)', takeoff_job: B1, takeoff_name: 'TownePlace Suites Idaho Falls', mo_version: 1 }, sent_at: '2026-11-20T18:00:00Z', updated_at: '2026-11-20T18:00:00Z' }],
+  office_settings: [{ key: 'vendors', value: [{ name: 'LKL', addr1: '134 North 1600 West', city: 'Orem, UT 84057', phone: '801-555-0100', contact: 'Jared', email: 'orders@lkl.example' }] }],
+  job_budget: [{ job_id: J331, labor: { materials: { lines: [{ id: 'm1', po: '331-002', sup: 'FBM', item: 'R-13', qty: 10 }] } } }],
   timecards: [{ id: 'tc1', owner: 'u-fm', foreman: 'Fred Foreman', period_start: '2026-11-25', status: 'submitted', workers: [
     { name: 'Fred Foreman', rate: 40, days: { 0: [{ job: '330 - U OF U OR5', code: '112', hrs: 8 }], 1: [{ job: '331 - NORDIC VALLEY', code: '122', hrs: 6 }, { job: '330', code: '112', hrs: 2 }] } },
     { name: 'Sam Hanger', rate: 30, days: { 0: [{ job: '330', code: '122', hrs: 10 }], 4: [{ kind: 'vac', hrs: 8 }] } }] }],
@@ -169,12 +175,12 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     const nt = await req({ jsonrpc: '2.0', method: 'notifications/initialized' }, 'tok-office'); assert.strictEqual(nt.status, 202);
     const pg = await rpc('ping', {}); assert.deepStrictEqual(pg.body.result, {});
   });
-  await t('tools/list: nine read tools and seven Phase 2 tools, write tools marked as writes, schemas complete', async () => {
+  await t('tools/list: ten read tools and eight Phase 2 tools, write tools marked as writes, schemas complete', async () => {
     const r = await rpc('tools/list', {});
     const tools = r.body.result.tools;
-    assert.deepStrictEqual(tools.map(x => x.name), ['list_jobs', 'get_job', 'list_bids', 'get_bid', 'get_takeoff_rows', 'list_sheets', 'get_daily_reports', 'time_card_summary', 'awarded_jobs_scoreboard',
-      'create_bid', 'add_sheets', 'set_takeoff', 'draft_rfi_from_pin', 'add_daily_report', 'add_change_order_note', 'add_expense']);
-    const writers = ['create_bid', 'add_sheets', 'set_takeoff', 'add_daily_report', 'add_change_order_note', 'add_expense'];
+    assert.deepStrictEqual(tools.map(x => x.name), ['list_jobs', 'get_job', 'list_bids', 'get_bid', 'get_takeoff_rows', 'list_sheets', 'get_daily_reports', 'time_card_summary', 'awarded_jobs_scoreboard', 'get_material_orders',
+      'create_bid', 'add_sheets', 'set_takeoff', 'draft_rfi_from_pin', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order']);
+    const writers = ['create_bid', 'add_sheets', 'set_takeoff', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order'];
     for (const x of tools) {
       assert(x.description.length > 60, x.name + ' description'); assert.strictEqual(x.inputSchema.type, 'object'); assert.strictEqual(x.inputSchema.additionalProperties, false);
       const w = writers.includes(x.name);
@@ -274,6 +280,33 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     const g = await handle(new Request(BASE, { headers: { authorization: 'Bearer tok-office' } })); assert.strictEqual(g.status, 405);
     const nf = await handle(new Request(BASE + '/other', { method: 'POST', body: '{}' })); assert.strictEqual(nf.status, 404);
   });
+  await t('the bundled matorder_lib.js is lib/matorder.js exactly (rebuild with node .github/scripts/build-mcp-lib.js), as an ES module that sets no global', async () => {
+    assert.strictEqual(fs.readFileSync(MO_OUT, 'utf8'), moModule(fs.readFileSync(MO_SRC, 'utf8')), 'supabase/functions/mcp/matorder_lib.js is out of date with lib/matorder.js: run node .github/scripts/build-mcp-lib.js');
+    const before = 'MatOrder' in globalThis;
+    const { MatOrder } = await import(path.join(tmp, 'matorder_lib.js'));
+    assert.strictEqual(MatOrder.MO_VERSION, require(MO_SRC).MO_VERSION); assert.strictEqual(typeof MatOrder.moBuild, 'function');
+    assert.strictEqual('MatOrder' in globalThis, before, 'no global set');
+    const rowsMo = [{ id: 'P1', sec: 'INTERIOR', code: 'P1 362S162-43 HT11 GYP21', qty: 80, unit: 'LF' }];
+    assert.strictEqual(JSON.stringify(MatOrder.moBuild(rowsMo)), JSON.stringify(require(MO_SRC).moBuild(rowsMo)), 'same order as the app module');
+    const tl = fs.readFileSync(path.join(fnDir, 'tools.js'), 'utf8'); assert(/from '\.\/matorder_lib\.js'/.test(tl), 'tools.js imports the bundled copy (inside the function folder, so a deploy includes it)');
+  });
+  await t('get_material_orders: office read of the orders (PO #, status, vendor, dates, who started it), lines with prices on request, filters; not set up yet = a plain note', async () => {
+    const { out } = await call('get_material_orders', { job: '331' });
+    assert.strictEqual(out.count, 1); assert.strictEqual(out.job.number, '331');
+    assert.deepStrictEqual(out.orders[0], { id: 'mo1', po: '331-001', job: '331 - NORDIC VALLEY WWTP', status: 'sent', vendor: 'LKL', vendor_contact: 'Jared', date_ordered: '2026-11-20', date_wanted: '2026-12-01', ship_via: 'Jobsite',
+      note: 'Top off truck with metal', started_by: 'Josh (Claude)', built_from: { takeoff_of: 'TownePlace Suites Idaho Falls', rules_version: 1 }, line_count: 2, check_lines: 1, sent_at: '2026-11-20T18:00:00Z', updated: '2026-11-20' });
+    const p = (await call('get_material_orders', { po: '331-001' })).out;
+    assert.deepStrictEqual(p.orders[0].lines[0], { qty: 68, unit: 'PCS', desc: '362S162-43 STUD', len: 12, cost_code: 111, price: 1.675, price_per: 'LF', location: 'P1' });
+    assert.deepStrictEqual(p.orders[0].lines[1].flags, ['CHECK: framing screws: 4 per stud']);
+    assert.strictEqual((await call('get_material_orders', {})).out.count, 1, 'all jobs');
+    assert.strictEqual((await call('get_material_orders', { job: '330' })).out.count, 0);
+    assert.strictEqual((await call('get_material_orders', { status: 'draft' })).out.count, 0);
+    assert.strictEqual((await call('get_material_orders', { job: '331', lines: true })).out.orders[0].lines.length, 2);
+    assert((await call('get_material_orders', { status: 'shipped' })).res.isError);
+    const keep = DB.material_orders; delete DB.material_orders;
+    try { const r = (await call('get_material_orders', { job: '331' })).out; assert.strictEqual(r.set_up, false); assert.match(r.note, /not set up in the database yet/); } finally { DB.material_orders = keep; }
+    for (const tok of ['tok-foreman', 'tok-crew']) assert.strictEqual((await rpc('tools/call', { name: 'get_material_orders', arguments: { job: '331' } }, tok)).status, 403, 'office only');
+  });
   await t('read tools never wrote; no code deletes, upserts or calls a writing RPC; no service role key', async () => {
     assert.deepStrictEqual(writes, [], 'the read tool tests wrote nothing');
     for (const f of ['handler.js', 'tools.js', 'writes.js', 'index.ts']) {
@@ -371,6 +404,62 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     for (const bad of [{ amount: 0, vendor: 'x', category: 'Gas' }, { amount: 60000, vendor: 'x', category: 'Gas' }, { amount: 5, vendor: 'x', category: 'fuel' }, { amount: 5, vendor: 'x', category: 'Gas', paid_with: 'cash' }]) { const r = await call('add_expense', bad); assert(r.res.isError, JSON.stringify(bad)); }
     const n0 = W0(); const r = await call('add_expense', Object.assign({}, args, { confirm: true })); assert(r.res.isError); assert.match(r.out, /not set up in the database yet/); assert.strictEqual(W0(), n0);
     DB.expenses = []; try { const n1 = W0(); await go('add_expense', args); const row = Object.assign({}, writes[n1].rows[0]); delete row.id; assert.deepStrictEqual(row, p.row); assert(!('user_id' in row), 'user_id is set by the database'); } finally { delete DB.expenses; }
+  });
+  await t('draft_material_order: preview builds Ken\'s PO tabs from the takeoff with the app\'s module; nothing written; next free PO # skips orders and Materials-tab POs', async () => {
+    const args = { job: '331', takeoff_from: B1, vendor: 'LKL', date_wanted: '2026-12-10', site_contact: 'Fred', site_phone: '801-555-0199', note: 'Call before delivery' };
+    const p = await pv('draft_material_order', args);
+    assert.deepStrictEqual(p.tabs.map(x => x.po), ['331-003', '331-004', '331-005'], '331-001 (saved order) and 331-002 (loaded from a PO PDF) are taken');
+    assert.match(p.would, /^Save 3 DRAFT material orders on 331 - NORDIC VALLEY WWTP \(331-003, 331-004, 331-005\) for LKL, built from the takeoff of TownePlace Suites Idaho Falls, started by Ken \(Claude\)\. Nothing is sent\./);
+    const { MatOrder } = await import(path.join(tmp, 'matorder_lib.js'));
+    const tkRowsNow = (await call('get_takeoff_rows', { job_or_bid: B1 })).out.rows;
+    const lines = MatOrder.moBuild(tkRowsNow.map((r, i) => ({ id: String(i), sec: r.section, code: r.code, desc: r.desc, qty: r.qty, unit: r.unit, h: r.height_ft })));
+    assert.deepStrictEqual(p.tabs.flatMap(x => x.lines.map(l => l.desc + '|' + l.qty)), MatOrder.moSplit(lines).flatMap(x => x.lines.map(l => l.desc + '|' + l.qty)), 'same lines as the module gives');
+    assert(p.tabs[0].lines.some(l => /^362S162-20 STUD$/.test(l.desc) && l.len === 10));
+    assert.match(p.vendor_email, /^orders@lkl\.example \(text only: the connector never emails/);
+    assert.deepStrictEqual(p.po_template_cells.vendor_cells, { B5: 'LKL', B6: '134 North 1600 West', B7: 'Orem, UT 84057', B8: '801-555-0100', C11: 'Jared', A13: '2026-11-29', C13: '2026-12-10', B50: 'Call before delivery' });
+    assert.strictEqual(p.po_template_cells.start_here.D5, '331');
+    assert(Array.isArray(p.not_in_any_takeoff) && p.not_in_any_takeoff.length > 3, 'what a takeoff never gives is listed');
+    for (const bad of [{ settings: { sp: 99 } }, { settings: { colour: 'red' } }, { settings: { scope: { insul: 'yes' } } }, { settings: { boardStock: '5x12' } }, { date_wanted: '12/10/2026' }, { only: ['studs', 'nails'] }, { settings: { hangOverride: { 'HANG:i1': 'sideways' } } }, { settings: { hang: 'no' } }]) {
+      const r = await call('draft_material_order', Object.assign({}, args, bad)); assert(r.res.isError, JSON.stringify(bad));
+    }
+    const none = await call('draft_material_order', { job: '331' }); assert(none.res.isError); assert.match(none.out, /No takeoff rows/);
+    const hp = await pv('draft_material_order', Object.assign({}, args, { settings: { hangOverride: { 'HANG:i1': 'laydown' } } }));
+    assert(hp.tabs.some(x => x.lines.some(l => /\(LAID DOWN\)/.test(l.desc))), 'the per-wall board direction override is taken (settings.hangOverride)');
+  });
+  await t('draft_material_order: confirm=true inserts DRAFT rows only (one per PO tab, labelled "<Name> (Claude)"), the previewed lines; a used PO # is refused; no table yet = nothing saved', async () => {
+    const args = { job: '331', takeoff_from: B1, vendor: 'LKL', date_wanted: '2026-12-10', settings: { trackLen: 10, scope: { insul: true } }, only: ['studs', 'track'] };
+    const p = await pv('draft_material_order', args);
+    const n0 = W0(); const d = await go('draft_material_order', args);
+    assert.strictEqual(W0(), n0 + 1); const w = writes[n0];
+    assert.strictEqual(w.table, 'material_orders'); assert.strictEqual(w.op, 'insert');
+    assert.deepStrictEqual(w.rows.map(r => r.po_no), p.tabs.map(x => x.po)); assert.deepStrictEqual(w.rows.map(r => r.po_no), ['331-003', '331-004']);
+    for (const [i, r] of w.rows.entries()) {
+      assert.strictEqual(r.status, 'draft'); assert.strictEqual(r.job_id, J331); assert.strictEqual(r.vendor, 'LKL'); assert.strictEqual(r.vendor_contact, 'Jared');
+      assert.strictEqual(r.date_ordered, '2026-11-29'); assert.strictEqual(r.date_wanted, '2026-12-10'); assert.strictEqual(r.ship_via, 'Jobsite'); assert.strictEqual(r.ordered_by, 'Ken');
+      assert.strictEqual(r.source.by, 'Ken (Claude)'); assert.strictEqual(r.source.takeoff_job, B1); assert.strictEqual(r.source.mo_version, 1);
+      assert.deepStrictEqual(r.settings, { trackLen: 10, scope: { insul: true } });
+      assert(r.lines.length >= 1 && r.lines.length <= 35);
+      assert.deepStrictEqual(r.lines.map(l => l.desc + '|' + l.qty + '|' + l.len), p.tabs[i].lines.map(l => l.desc + '|' + l.qty + '|' + (l.len == null ? null : l.len)), 'saved = previewed');
+      assert(!('sent_at' in r) && !('email_draft_id' in r), 'never marked sent, no email draft');
+    }
+    assert(w.rows[1].lines.some(l => l.kind === 'TRACK' && l.len === 10), 'settings used (10\' track)');
+    assert.deepStrictEqual(d.orders.map(o => [o.po, o.status]), [['331-003', 'draft'], ['331-004', 'draft']]);
+    assert.strictEqual((await call('get_material_orders', { job: '331', status: 'draft' })).out.count, 2, 'the drafts read back');
+    const n1 = W0(); const clash = await call('draft_material_order', Object.assign({}, args, { start_po: 1, confirm: true }));
+    assert(clash.res.isError); assert.match(clash.out, /^PO # 331-001, 331-002 already used on 331/); assert.strictEqual(W0(), n1);
+    const keep = DB.material_orders; delete DB.material_orders;
+    try {
+      const pv2 = await pv('draft_material_order', args); assert.match(pv2.warning, /not set up in the database yet/);
+      const n2 = W0(); const r = await call('draft_material_order', Object.assign({}, args, { confirm: true })); assert(r.res.isError); assert.match(r.out, /not set up in the database yet/); assert.strictEqual(W0(), n2);
+    } finally { DB.material_orders = keep; }
+    for (const tok of ['tok-foreman', 'tok-crew']) assert.strictEqual((await rpc('tools/call', { name: 'draft_material_order', arguments: Object.assign({}, args, { confirm: true }) }, tok)).status, 403);
+  });
+  await t('draft_material_order: with no takeoff of its own, a job uses the bid linked to it (as the app does)', async () => {
+    const b = DB.jobs.find(j => j.id === B1), keep = b.bid_notes; b.bid_notes = (keep || []).concat([{ kind: 'link', job: J330, by: 'Ken', at: '2026-11-29' }]);
+    try { const p = await pv('draft_material_order', { job: '330' }); assert.strictEqual(p.takeoff_of.id, B1); assert.deepStrictEqual(p.tabs.map(x => x.po), ['330-001', '330-002', '330-003']); }
+    finally { b.bid_notes = keep; }
+    const src = fs.readFileSync(path.join(fnDir, 'writes.js'), 'utf8');
+    assert(!/fetch\(|sendMail|send_mail|smtp|outlook|graph\.microsoft/i.test(src), 'no email or outside calls in the write tools');
   });
   await t('no delete, upsert or storage remove was ever attempted', () => {
     assert.deepStrictEqual(writes.filter(w => w.forbidden), []);

@@ -1,12 +1,18 @@
-// Builds supabase/functions/mcp/app_lib.js: the app's own pure math (takeoff rows, bid status, awarded scoreboard, time card hours)
-// copied out of index.html, so the Claude connector (the "mcp" edge function) gives the same numbers as the app.
-//   node .github/scripts/build-mcp-lib.js          write the file (run this before every deploy of the mcp function)
-//   node .github/scripts/build-mcp-lib.js --check  only report whether the committed file matches index.html (exit 0 either way; prints a warning)
+// Builds the two generated files of the Claude connector (the "mcp" edge function):
+//   supabase/functions/mcp/app_lib.js       the app's own pure math (takeoff rows, bid status, awarded scoreboard, time card hours) copied out of
+//                                           index.html, so the connector gives the same numbers as the app
+//   supabase/functions/mcp/matorder_lib.js  lib/matorder.js (material orders from the takeoff) as an ES module, byte for byte inside a small wrapper.
+//                                           A function deploy only bundles files under supabase/functions/<name>/, so the module is copied in here.
+//   node .github/scripts/build-mcp-lib.js          write both files (run this before every deploy of the mcp function)
+//   node .github/scripts/build-mcp-lib.js --check  only report whether the committed files match (exit 0 either way; prints a warning)
+// .github/scripts/mcp-test.js FAILS when the committed matorder_lib.js differs from lib/matorder.js, so the two cannot drift.
 // Takes each needed top-level function / const from the app's main <script>, plus everything they call, the same way the other tests here pull code out.
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..', '..');
 const OUT = path.join(root, 'supabase', 'functions', 'mcp', 'app_lib.js');
+const MO_SRC = path.join(root, 'lib', 'matorder.js');
+const MO_OUT = path.join(root, 'supabase', 'functions', 'mcp', 'matorder_lib.js');
 
 // what the connector uses (exported). Names declared on another name's line are mapped here (TC_OFF lives on the TC_ANCHOR line).
 const EXPORTS = ['tkApply', 'tkRows', 'tkTotals', 'TK_SECS', 'tkScaleTag',
@@ -54,12 +60,30 @@ function extract(html) {
     '// The app\'s own pure functions, so the connector\'s numbers match the app exactly.\n' +
     '/* eslint-disable */\n' + body + '\n\nexport { ' + EXPORTS.join(', ') + ' };\n';
 }
-module.exports = { extract, OUT, EXPORTS };
+// lib/matorder.js is a UMD file: with a `module` object in scope it fills module.exports and touches no global. The wrapper hands it one.
+function moModule(src) {
+  if (!/module\.exports = M/.test(src) || !/function moBuild\(/.test(src)) throw new Error('lib/matorder.js does not look like the material order module');
+  return '// GENERATED from lib/matorder.js by .github/scripts/build-mcp-lib.js. Do not edit by hand: change lib/matorder.js, then run\n' +
+    '//   node .github/scripts/build-mcp-lib.js\n' +
+    '// The same material order rules as the app (window.MatOrder) and the tests, as an ES module for the edge function.\n' +
+    '/* eslint-disable */\n' +
+    'const __mo = { exports: {} };\n' +
+    '(function (module) {\n' + src + (src.endsWith('\n') ? '' : '\n') + '})(__mo);\n' +
+    'export const MatOrder = __mo.exports;\n';
+}
+module.exports = { extract, OUT, EXPORTS, moModule, MO_SRC, MO_OUT };
 if (require.main === module) {
   const out = extract(fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
+  const mo = moModule(fs.readFileSync(MO_SRC, 'utf8'));
   if (process.argv.includes('--check')) {
     const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
     if (cur === out) console.log('OK: supabase/functions/mcp/app_lib.js matches index.html.');
     else console.log('WARNING: supabase/functions/mcp/app_lib.js is out of date with index.html. Run node .github/scripts/build-mcp-lib.js before the next deploy of the mcp function.');
-  } else { fs.writeFileSync(OUT, out); console.log('Wrote ' + path.relative(root, OUT) + ' (' + out.length + ' bytes).'); }
+    const curMo = fs.existsSync(MO_OUT) ? fs.readFileSync(MO_OUT, 'utf8') : '';
+    if (curMo === mo) console.log('OK: supabase/functions/mcp/matorder_lib.js matches lib/matorder.js.');
+    else console.log('WARNING: supabase/functions/mcp/matorder_lib.js is out of date with lib/matorder.js. Run node .github/scripts/build-mcp-lib.js (mcp-test.js fails until you do).');
+  } else {
+    fs.writeFileSync(OUT, out); console.log('Wrote ' + path.relative(root, OUT) + ' (' + out.length + ' bytes).');
+    fs.writeFileSync(MO_OUT, mo); console.log('Wrote ' + path.relative(root, MO_OUT) + ' (' + mo.length + ' bytes).');
+  }
 }

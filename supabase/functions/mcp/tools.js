@@ -2,6 +2,7 @@
 // and only writes with confirm=true; none of them deletes anything.
 // ctx = { db (supabase-js client carrying the caller's own token, so RLS applies), user, office ({id,name}), today (YYYY-MM-DD) }
 import * as A from './app_lib.js';
+import { MatOrder } from './matorder_lib.js';
 import { registerWrites } from './writes.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -242,7 +243,39 @@ tool('awarded_jobs_scoreboard', 'Awarded jobs and estimator scoreboard',
       not_counted_duplicates: AW.excluded.filter(x => inP(x.row)).length || undefined });
   });
 
-registerWrites(tool, { A, rows, allRows, findJob, officeList, pmName, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, hit, gcs, JOB_ARG, ANY_ARG });
+/* ---------------- material orders (table public.material_orders, docs/material-orders.sql; office only, prices included) ---------------- */
+const MO_STATUS = ['draft', 'sent', 'confirmed', 'partial', 'delivered', 'cancelled'];
+const moMissing = e => /material_orders/.test(String(e && e.message || e)) && /exist|schema cache|not find/i.test(String(e && e.message || e));
+const MO_NOT_SET_UP = 'Material orders are not set up in the database yet (docs/material-orders.sql has not been run). Nothing to read.';
+function moLineOut(l) { return clean({ qty: l.qty, unit: l.unit, desc: l.desc, len: l.len, cut: l.cut > 1 ? l.cut : undefined, cost_code: l.cost_code, price: l.price, price_per: l.price_per, location: l.loc, flags: l.flags, co: l.co }); }
+tool('get_material_orders', 'Get material orders',
+  'Material orders (purchase orders built from the takeoff) for a job, or for all jobs: PO number (e.g. 331-001), status (draft, sent, confirmed, partial, delivered, cancelled), vendor, vendor contact, dates ordered and wanted, ship to / ship via, ' +
+  'site contact, note, who started it, and with lines=true (or a po) every line: qty, unit, description, stick length, cost code, quote price, location and CHECK flags. Office only; prices come from the vendor quote and are never multiplied out here.',
+  { job: { type: 'string', description: 'The job: its id, its job number (e.g. "331") or part of its name (optional: all jobs when left out).' },
+    po: { type: 'string', description: 'One PO number, e.g. "331-001" (optional; shows its lines).', maxLength: 30 },
+    status: { type: 'string', enum: MO_STATUS, description: 'Only orders with this status (optional).' },
+    lines: { type: 'boolean', description: 'Include every line of each order (default false: line counts only).' },
+    limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Most orders to return (default 50).' } }, [],
+  async (a, ctx) => {
+    const j = a.job ? await findJob(ctx, a.job, 'job') : null;
+    let L;
+    try {
+      L = await allRows(() => { let q = ctx.db.from('material_orders').select('*'); if (j) q = q.eq('job_id', j.id); if (a.status) q = q.eq('status', a.status); if (a.po) q = q.eq('po_no', String(a.po).trim()); return q.order('po_no'); }, 2000);
+    } catch (e) { if (moMissing(e)) return { set_up: false, note: MO_NOT_SET_UP }; throw e; }
+    const all = await allJobs(ctx), byId = new Map(all.map(x => [x.id, x]));
+    L.sort((x, y) => String(x.po_no).localeCompare(String(y.po_no), 'en', { numeric: true }));
+    const n = lim(a.limit, 50, 200), full = !!a.lines || !!a.po;
+    return clean({ job: j ? jobRef(j) : undefined, count: L.length, shown: Math.min(n, L.length),
+      orders: L.slice(0, n).map(o => { const ln = Array.isArray(o.lines) ? o.lines : [], jj = byId.get(o.job_id);
+        return clean({ id: o.id, po: o.po_no, job: jj ? jj.name : o.job_id, status: o.status, vendor: o.vendor, vendor_contact: o.vendor_contact, date_ordered: o.date_ordered, date_wanted: o.date_wanted,
+          time_needed: o.time_needed, ship_to: o.ship_to, ship_via: o.ship_via, site_contact: o.site_contact, site_phone: o.site_phone, requested_by: o.requested_by, ordered_by: o.ordered_by, note: str(o.note, 1000),
+          co: o.co_no, started_by: o.source && o.source.by, built_from: o.source && o.source.takeoff_job ? clean({ takeoff_of: o.source.takeoff_name || o.source.takeoff_job, takeoff_saved: o.source.takeoff_updated, rules_version: o.source.mo_version }) : undefined,
+          line_count: ln.length, check_lines: ln.filter(l => (l.flags || []).some(f => /^CHECK:/.test(f))).length || undefined,
+          lines: full ? ln.map(moLineOut) : undefined, sent_at: o.sent_at, updated: o.updated_at ? String(o.updated_at).slice(0, 10) : undefined }); }),
+      empty: L.length ? undefined : 'No material orders' + (j ? ' on ' + j.name : '') + (a.status ? ' with status ' + a.status : '') + ' yet.' });
+  });
+
+registerWrites(tool, { A, MatOrder, moMissing, moLineOut, rows, allRows, findJob, officeList, pmName, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, hit, gcs, JOB_ARG, ANY_ARG });
 export const TOOLS = T.map(({ run, ...t }) => t);
 /** run one tool. Unknown arguments are refused so a typo doesn't silently widen a query. */
 export async function callTool(name, args, ctx) {
