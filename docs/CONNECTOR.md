@@ -93,6 +93,7 @@ Disconnect any time in Claude's Connectors settings. Removing someone from â˜° â
 ## Testing
 
 - **In CI / locally (no Supabase needed):** `node .github/scripts/mcp-test.js` runs the handler against a mocked Supabase with RLS-like rules: discovery metadata, 401 without / with a bad token, 403 for crew and foremen, office user succeeding, `tools/list`, every tool's output, argument checks, no writes, and the consent page.
+- **Paging (in CI too):** `node .github/scripts/mcp-paging-test.js` runs the tools against a fake that, like Supabase, sends at most 1000 rows per request and returns rows that tie on the sort in a new order each time. Every multi-page read in the connector goes through `allRows` in `tools.js`, which always adds `.order('id')` after the caller's order (a unique tie-break: about 1,400 imported jobs share a `created_at`) and drops any id it already read; plan sheets are read that way ordered by `sort, id`, and `add_sheets` lists storage 1000 files at a time by offset until a short page.
 - **The real function on this computer** (Deno, no deploy):
   ```sh
   cd supabase/functions/mcp
