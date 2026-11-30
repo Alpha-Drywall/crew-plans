@@ -1553,6 +1553,10 @@ function undoCtxRun(){const u=undoCtx();if(u)u.run();else toast('Nothing to undo
 function undoMenuBtn(attr,cls){const u=undoCtx();return '<button '+(attr||'data-undo')+(cls?' class="'+cls+'"':'')+(u?'':' disabled')+' title="'+(u?'Undo: '+esc(u.label):'Nothing to undo')+'"><span>↶ Undo'+(u?': '+esc(u.label):'')+'</span></button>'}
 function errMsg(e){const m=String((e&&e.message)||e||'');if(/row-level security|permission denied|42501|Unauthorized|403/i.test(m+(e&&e.code||'')+(e&&e.statusCode||'')))return "You don't have permission to change that.";if(/Failed to fetch|NetworkError|network|Load failed/i.test(m))return 'No connection. Check your signal and try again.';return m||'Something went wrong.'}
 async function q(p){const r=await p;if(r.error)throw r.error;return r.data}
+/* every row of a read: the server sends at most 1000 rows per request (Supabase "max rows"), so a plain select silently stops at 1000. qAll reads pages of 1000 with .range() until a short page.
+   mk() builds a fresh query each time; order it by a key plus id so rows that share a created_at (bulk imports) are never skipped or repeated between pages. Rows are kept once by id. */
+const Q_PAGE=1000;
+async function qAll(mk,size){size=size||Q_PAGE;const out=[],seen=new Set();for(let i=0;i<500;i++){const d=(await q(mk().range(i*size,i*size+size-1)))||[];let add=0;d.forEach(r=>{const k=r&&r.id!=null?r.id:null;if(k!=null){if(seen.has(k))return;seen.add(k)}out.push(r);add++});if(d.length<size||!add)break}return out}
 async function run(p,okMsg){try{const d=await q(p);if(okMsg)toast(okMsg);return d==null?true:d}catch(e){toast(errMsg(e));return null}}
 
 /* ===== offline: local cache + outbox ===== */
@@ -2655,7 +2659,7 @@ async function loadNudges(){try{const since=new Date(Date.now()-60*864e5);const 
 function nudgeBanner(){const n=S.job&&(S.nudges||{})[S.job.id];if(!n)return '';
   return '<div class="card" id="nudgeCard" style="background:#fff4e5;border-color:#f5c27a;margin-bottom:12px"><b>\u26a0 Progress needs updating</b><div class="small" style="margin-top:4px">'+n.days+' days of crew hours logged since progress was '+(n.last?'last marked ('+esc(new Date(n.last).toLocaleDateString(undefined,{month:'short',day:'numeric'}))+')':'never marked')+'. The office checks billing against what the crew marked, so keep them current.</div>'+(S.tab!=='progress'?'<button class="btn sm primary" id="nudgeGo" style="margin-top:8px">Mark progress</button>':'')+'</div>'}
 async function loadJobs(){
-  try{const all=await q(sb.from('jobs').select('*').order('created_at',{ascending:false}));S.deletedBids=all.filter(bidDeleted);S.bids=all.filter(j=>j.stage==='bid'&&!bidDeleted(j));S.jobs=all.filter(j=>j.stage!=='bid');S.jobsLoaded=true}
+  try{const all=await qAll(()=>sb.from('jobs').select('*').order('created_at',{ascending:false}).order('id'));S.deletedBids=all.filter(bidDeleted);S.bids=all.filter(j=>j.stage==='bid'&&!bidDeleted(j));S.jobs=all.filter(j=>j.stage!=='bid');S.jobsLoaded=true}
   catch(e){toast(errMsg(e));S.jobsLoaded=true}
   if(S.me&&!S.realAdmin){try{S.myRoles=(await q(sb.from('members').select('job_id,role').eq('user_id',S.me.id)))||[]}catch(e){}}
   if(isPractice())S.myRoles=S.jobs.map(j=>({job_id:j.id,role:S.asUser.role==='viewer'?'viewer':'editor'}));
@@ -9882,7 +9886,7 @@ window.alphaTakeoff={
    Refuses to move a request the office canceled (unless re-requested). Never emails or sends anything to a GC. */
 window.alphaBids={
   states:CLAUDE_ST.map(x=>x.slice()),
-  pending:async()=>(await q(sb.from('jobs').select('id,name,gc_name,bid_date,bid_folder,pm,stage,bid_notes').eq('stage','bid'))).filter(j=>!bidDeleted(j)).map(j=>({j,c:bidClaude(j.bid_notes)})).filter(x=>x.c&&x.c.state==='waiting').map(x=>({id:x.j.id,name:x.j.name,gc_name:x.j.gc_name,bid_date:x.j.bid_date,bid_folder:x.j.bid_folder,pm:x.j.pm,notes:x.c.ask,requested_by:x.c.askBy,requested_at:x.c.askTs,times:x.c.n})),
+  pending:async()=>(await qAll(()=>sb.from('jobs').select('id,name,gc_name,bid_date,bid_folder,pm,stage,bid_notes').eq('stage','bid').order('created_at',{ascending:false}).order('id'))).filter(j=>!bidDeleted(j)).map(j=>({j,c:bidClaude(j.bid_notes)})).filter(x=>x.c&&x.c.state==='waiting').map(x=>({id:x.j.id,name:x.j.name,gc_name:x.j.gc_name,bid_date:x.j.bid_date,bid_folder:x.j.bid_folder,pm:x.j.pm,notes:x.c.ask,requested_by:x.c.askBy,requested_at:x.c.askTs,times:x.c.n})),
   setCredit:creditSet,
   linkBid:linkBidSet,unlinkBid:unlinkBidSet,duplicates:async()=>dupReport(),
   deleteBid:id=>bidDelSet(id,false),restoreBid:id=>bidDelSet(id,true),deleted:async()=>bidDelList(),

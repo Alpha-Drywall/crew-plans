@@ -59,6 +59,8 @@ jobs:
         run: node .github/scripts/sheetname-test.js
       - name: Test the Summary (one period menu, Won = the Awarded rows by award date, year-to-date tally, estimator list, reconcile after link / delete / restore)
         run: node .github/scripts/summary-test.js
+      - name: Test loading every job and bid past the server's 1000-row limit (paged reads, rows sharing a created_at, Summary wins from older jobs)
+        run: node .github/scripts/jobs-paging-test.js
       - name: Test Continue takeoff (last takeoff remembered, fallback, hidden when gone, English / Spanish, placement)
         run: node .github/scripts/continue-test.js
       - name: Test plan selection lighting the item list row (scroll into view, clears, never arms) and tapping empty plan to unselect
