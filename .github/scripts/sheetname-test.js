@@ -3,7 +3,7 @@
 // view titles / project / issue text never used. Fixture: real pdf.js 3.11 text items (positions, sizes, rotation) from 27 pages of a real bid set (job 320; names and addresses replaced)
 // (.github/scripts/fixtures/sheetname-pages.json), so the 400 MB plan files are not needed.
 // Also: duplicate names get " (2)", unreadable pages are "Page n – CHECK TITLE", project words repeated in OCR titles are dropped, and pages that share
-// a sheet number are only made old versions when the revision logic is sure.
+// a sheet number are only made old versions when the revision logic is sure (so a revision group never mixes different drawings).
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
@@ -138,10 +138,9 @@ const it = (str, x, y, size, w) => [str, size, 0, 0, size, x * SW, SH - y * SH, 
     made = await T.classifyNew([Object.assign(mk('c1', null, {}, a), { name: 'Page 3 – CHECK TITLE', check: true }), Object.assign(mk('c2', null, {}, a), { name: 'Page 3 – CHECK TITLE (2)', check: true })]);
     assert.deepStrictEqual(made.map(x => x.pick), ['__new', '__new']);
   });
-  await t('Scan & fix: same-number sheets are offered as old versions only when the pictures match, and ticked only when sure; renames touch only the picked sheet', () => {
+  await t('Scan & fix: same-number sheets are offered as old versions only when the pictures match, and ticked only when sure', () => {
     const org = grab('organizeSheets');
     assert.ok(/fpOfSheet\(srt\[0\]\)/.test(org) && /d>SAME_DRAWING_DIFF\)continue/.test(org) && /on:sure/.test(org) && !/old:srt\.slice\(1\),on:true/.test(org));
-    assert.ok(!/groupRows/.test(org) && !/groupRows/.test(grab('renameSheet')) && !/groupRows/.test(grab('editSheet')) && !/groupRows/.test(grab('autoNameSheets')));
   });
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1) });

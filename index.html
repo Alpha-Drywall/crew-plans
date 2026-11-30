@@ -1964,7 +1964,7 @@ function harmonizeNums(items){
 const gid=s=>s.group_id||s.id;
 const curSheets=()=>S.sheets.filter(s=>s.is_current!==false);
 const versionsOf=s=>S.sheets.filter(x=>gid(x)===gid(s)).sort((a,b)=>num(b.rev,1)-num(a.rev,1));
-/* all revisions of one sheet (same group_id) */
+/* all revisions of one sheet (same group_id) share one name: a rename is written to every row of the group, not only the row on screen */
 const groupRows=(list,id)=>{const s=(list||[]).find(x=>x.id===id);return s?list.filter(x=>gid(x)===gid(s)):[]};
 const cleanSheetName=v=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);
 const sheetNum=n=>String(n||'').split(' – ')[0].trim().toUpperCase().replace(/\s+/g,'');
@@ -5867,7 +5867,7 @@ async function autoNameSheets(){
   $('[data-x]',m).onclick=()=>m.close();
   $('[data-ok]',m).onclick=async()=>{
     const b=$('[data-ok]',m);b.disabled=true;let n=0;
-    const was=[];for(const inp of $$('[data-i]',m)){const f=found[+inp.dataset.i];const v=inp.value.trim().slice(0,80);if(v&&v!==f.s.name){if(await run(sb.from('sheets').update({name:v}).eq('id',f.s.id))){n++;was.push([f.s.id,f.s.name])}}}
+    const was=[];for(const inp of $$('[data-i]',m)){const f=found[+inp.dataset.i];const v=inp.value.trim().slice(0,80);if(v&&v!==f.s.name){const gr=groupRows(S.sheets,f.s.id);if(await run(sb.from('sheets').update({name:v}).in('id',gr.map(x=>x.id)))){n++;gr.forEach(x=>was.push([x.id,x.name]))}}}
     m.close();toast('Renamed '+n+' sheet'+(n===1?'':'s')+'.',n?{fn:async()=>{for(const [id,nm] of was)await run(sb.from('sheets').update({name:nm}).eq('id',id));loadSheets();toast('Names put back.')}}:undefined);loadSheets();
   };
 }
@@ -5930,7 +5930,7 @@ async function organizeSheets(){
   $('[data-ok]',m).onclick=async()=>{
     const b=$('[data-ok]',m);b.disabled=true;b.textContent='Saving…';const on=(k,i)=>{const c=$('[data-k="'+k+'"][data-i="'+i+'"]',m);return c&&c.checked};const val=(k,i,f)=>{const e=$('[data-v="'+k+'"][data-i="'+i+'"]'+(f?'[data-f="'+f+'"]':''),m);return e?e.value.trim():''};
     let n=0;const was=[];const up=async(id,o)=>{const cur=S.sheets.find(x=>x.id===id)||{},pv={};Object.keys(o).forEach(k=>{pv[k]=cur[k]===undefined?null:cur[k]});if(await run(sb.from('sheets').update(o).eq('id',id))){n++;was.push([id,pv])}};
-    for(let i=0;i<P.names.length;i++)if(on('names',i)){const v=val('names',i).slice(0,80);if(v)await up(P.names[i].s.id,{name:v})}
+    for(let i=0;i<P.names.length;i++)if(on('names',i)){const v=val('names',i).slice(0,80);if(v){await up(P.names[i].s.id,{name:v});for(const o of groupRows(S.sheets,P.names[i].s.id))if(o.id!==P.names[i].s.id&&o.name!==v)await up(o.id,{name:v})}}
     for(let i=0;i<P.revs.length;i++)if(on('revs',i)){const v=val('revs',i).slice(0,40);await up(P.revs[i].s.id,{rev_label:v||null})}
     for(let i=0;i<P.dups.length;i++)if(on('dups',i)){const d=P.dups[i],g=gid(d.keep);let maxR=num(d.keep.rev,1);
       for(const o of d.old){await up(o.id,{group_id:g,is_current:false});maxR=Math.max(maxR,num(o.rev,1)+1)}
@@ -5940,10 +5940,9 @@ async function organizeSheets(){
     m.close();toast('Saved '+n+' change'+(n===1?'':'s')+'.',n?{fn:async()=>{for(const [id,pv] of was.slice().reverse())await run(sb.from('sheets').update(pv).eq('id',id));loadSheets();toast('Changes undone.')}}:undefined);loadSheets();
   };
 }
-/* Rename a sheet everywhere at once: S.sheets is updated first (takeoff tabs, title, picker, Plans and Progress repaint at once), then the name is written to the sheet's row, then the list is re-read so what shows is what the database has. A failed write puts the old name back. Undo restores it.
-   Only the sheet that was picked is renamed: a revision group can hold different drawings that share a sheet number (three detail sheets all marked S3.1), so the other rows of the group keep their own names. */
+/* Rename a sheet everywhere at once: S.sheets is updated first (takeoff tabs, title, picker, Plans and Progress repaint at once), then the name is written to every revision row of the sheet, then the list is re-read so what shows is what the database has. A failed write puts the old names back. Undo restores each row's previous name. */
 async function renameSheet(id,name){
-  const v=cleanSheetName(name);const rows=S.sheets.filter(x=>x.id===id).slice(0,1);const s=rows[0];
+  const v=cleanSheetName(name);const rows=groupRows(S.sheets,id);const s=rows.find(x=>x.id===id);
   if(!v||!s)return false;if(rows.every(x=>x.name===v))return true;
   const was=rows.map(x=>[x.id,x.name]);const ids=rows.map(x=>x.id);
   const setLocal=pairs=>{pairs.forEach(([i,n])=>{S.sheets.forEach(x=>{if(x.id===i)x.name=n})});sheetsRepaint()};
@@ -5964,9 +5963,10 @@ async function editSheet(id){
   $('[data-x]',m).onclick=()=>m.close();
   $('form',m).onsubmit=async e=>{e.preventDefault();const n=$('[name=n]',m).value.trim().slice(0,80);const o=num($('[name=o]',m).value,num(s.sort));const pg=$('[name=pg]',m).checked;const rv=$('[name=rv]',m).value.trim().slice(0,40)||null;const cr=$('[name=cr]',m).value.trim().slice(0,40)||null;const cs=$('[name=cs]',m).value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,40);m.close();const was={name:s.name,sort:s.sort,on_progress:!!s.on_progress,rev_label:s.rev_label===undefined?null:s.rev_label,change_ref:s.change_ref===undefined?null:s.change_ref,changes:s.changes||[]};
     if(n&&await run(sb.from('sheets').update({name:n,sort:o,on_progress:pg,rev_label:rv,change_ref:cr,changes:cs}).eq('id',id))){
-      /* only this sheet is renamed, not the other rows of its revision group (see renameSheet) */
+      const gr=groupRows(S.sheets,id).filter(x=>x.id!==id&&x.name!==n),gwas=gr.map(x=>[x.id,x.name]);/* the other revisions of this sheet take the new name too */
+      if(gr.length&&await run(sb.from('sheets').update({name:n}).in('id',gr.map(x=>x.id))))S.sheets.forEach(x=>{if(gr.some(g=>g.id===x.id))x.name=n});
       S.sheets.forEach(x=>{if(x.id===id)x.name=n});sheetsRepaint();loadSheets();
-      toast('Sheet saved.',{fn:async()=>{await run(sb.from('sheets').update(was).eq('id',id));loadSheets()}})}};
+      toast('Sheet saved.',{fn:async()=>{let bad=!(await run(sb.from('sheets').update(was).eq('id',id)));for(const [i,nm] of gwas){if(!await run(sb.from('sheets').update({name:nm}).eq('id',i)))bad=true}loadSheets()}})}};
   /* Delete sheet: hidden at once, but the row, its markups and the image files are only really deleted when the Undo window ends (a sheet's markups go with it and can't be put back) */
   $('[data-del]',m).onclick=async()=>{m.close();const vs=versionsOf(s);const prev=vs.filter(v=>v.id!==s.id)[0];
     const msg=vs.length>1&&s.is_current!==false?'Deleted '+revText(s)+' of '+s.name+' and its markups. '+revText(prev)+' is the current version again.':'Deleted sheet '+s.name+(vs.length>1?' (all '+vs.length+' versions)':'')+' and its markups.';
