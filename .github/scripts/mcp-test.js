@@ -63,11 +63,11 @@ function rls(table, user) { // what each login may read (a stand-in for the real
   return (DB[table] || []).filter(r => mine.has(r.job_id));
 }
 function builder(table, user) {
-  const f = []; let ord = null, lo = 0, hi = Infinity, lim = Infinity, single = false, op = 'select', pay = null;
+  const f = [], ord = []; let lo = 0, hi = Infinity, lim = Infinity, single = false, op = 'select', pay = null;
   const isOffice = DB.admins.some(a => a.user_id === user.id);
   const b = {
     select: () => b, eq: (c, v) => (f.push(r => r[c] === v), b), gte: (c, v) => (f.push(r => r[c] != null && r[c] >= v), b), lte: (c, v) => (f.push(r => r[c] != null && r[c] <= v), b),
-    order: (c, o) => (ord = [c, o && o.ascending === false ? -1 : 1], b), limit: n => (lim = n, b), range: (a, z) => (lo = a, hi = z, b), maybeSingle: () => (single = true, b), single: () => (single = true, b),
+    order: (c, o) => (ord.push([c, o && o.ascending === false ? -1 : 1]), b), /* like PostgREST: each order() adds a sort key */ limit: n => (lim = n, b), range: (a, z) => (lo = a, hi = z, b), maybeSingle: () => (single = true, b), single: () => (single = true, b),
     insert: p => (op = 'insert', pay = p, b), update: p => (op = 'update', pay = p, b),
     then(res, rej) {
       const out = r => Promise.resolve(r).then(res, rej);
@@ -85,7 +85,7 @@ function builder(table, user) {
         return out({ data: L.map(r => JSON.parse(JSON.stringify(r))), error: null });
       }
       let d = rls(table, user).filter(r => f.every(x => x(r))).map(r => JSON.parse(JSON.stringify(r)));
-      if (ord) d.sort((x, y) => (String(x[ord[0]]) < String(y[ord[0]]) ? -1 : String(x[ord[0]]) > String(y[ord[0]]) ? 1 : 0) * ord[1]);
+      if (ord.length) d.sort((x, y) => { for (const [c, dir] of ord) { const v = (String(x[c]) < String(y[c]) ? -1 : String(x[c]) > String(y[c]) ? 1 : 0) * dir; if (v) return v; } return 0; });
       d = d.slice(lo, hi + 1).slice(0, lim);
       return out({ data: single ? d[0] || null : d, error: null });
     } };

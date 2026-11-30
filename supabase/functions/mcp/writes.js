@@ -4,6 +4,7 @@
 //  * office users only (checked in handler.js on every request) and the caller's own token, so RLS decides like in the app.
 //  * nothing is ever deleted, overwritten wholesale, emailed or sent to a GC. Takeoff ops that remove things are refused.
 const BUCKET = 'files';
+const LIST_PAGE = 1000; // storage list() page size
 const UPLOAD_MAX = 25 * 1024 * 1024;
 const CONFIRM = { type: 'boolean', description: 'false (default): only show what would change. true: make the change. Show the user the preview and get their OK first.' };
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -12,7 +13,7 @@ const isoNow = () => new Date().toISOString();
 const uuid = () => crypto.randomUUID();
 
 export function registerWrites(tool, H) {
-  const { A, MatOrder, moMissing, moLineOut, rows, findJob, officeList, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, JOB_ARG, ANY_ARG } = H;
+  const { A, MatOrder, moMissing, moLineOut, rows, allRows, jobSheets, findJob, officeList, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, JOB_ARG, ANY_ARG } = H;
   const W = { write: true }, WD = { write: true, destructive: true };
   const by = ctx => (ctx.office && ctx.office.name ? ctx.office.name : 'Office') + ' (Claude)';
   const preview = (plan, extra) => Object.assign({ preview: true, confirmed: false, nothing_changed: true, would: plan.summary }, plan.show || {}, extra || {}, { next: 'Show this to the user. If they OK it, call again with the same arguments and confirm=true.' });
@@ -89,11 +90,17 @@ export function registerWrites(tool, H) {
       }
       // register: every image and thumbnail must be there, JPEG, not too big
       const have = new Map();
-      for (const f of (await one(ctx.db.storage.from(BUCKET).list(j.id + '/sheets', { limit: 10000 }))) || []) have.set(f.name, f);
+      // storage lists at most one page per call: page by offset (sorted by name) until a short page
+      const bk = ctx.db.storage.from(BUCKET);
+      for (let off = 0; off < 200000; off += LIST_PAGE) {
+        const pg = (await one(bk.list(j.id + '/sheets', { limit: LIST_PAGE, offset: off, sortBy: { column: 'name', order: 'asc' } }))) || [];
+        for (const f of pg) have.set(f.name, f);
+        if (pg.length < LIST_PAGE) break;
+      }
       const missing = [];
       for (const s of L) for (const f of [s.id + '.jpg', s.id + '_t.jpg']) { const o = have.get(f), m = o && o.metadata;
         if (!o) missing.push(s.name + ' (' + f + ')'); else if (m && ((m.mimetype && m.mimetype !== 'image/jpeg') || +m.size > UPLOAD_MAX)) missing.push(s.name + ' (' + f + ' is not a JPEG under 25 MB)'); }
-      const existing = await rows(ctx.db.from('sheets').select('id,sort').eq('job_id', j.id));
+      const existing = await jobSheets(ctx, j.id, 'id,sort'); // every sheet, past the 1000-row page, so sort and the duplicate check see them all
       const taken = L.filter(s => existing.some(x => x.id === s.id)).map(s => s.name);
       if (taken.length) throw new Error('Already added: ' + taken.join(', ') + '. Nothing changed.');
       let sort = existing.reduce((m, x) => Math.max(m, +x.sort || 0), 0);
@@ -192,7 +199,7 @@ export function registerWrites(tool, H) {
     { job_or_bid: ANY_ARG, pin: textArg('The pin\'s id, or words from its text.'), to: textArg('Who the RFI is to (default: the job\'s GC).') }, ['job_or_bid', 'pin'],
     async (a, ctx) => {
       const j = await findJob(ctx, a.job_or_bid, 'any');
-      const P = await rows(ctx.db.from('pins').select('*').eq('job_id', j.id));
+      const P = await allRows(() => ctx.db.from('pins').select('*').eq('job_id', j.id).order('created_at'));
       const k = String(a.pin).trim().toLowerCase();
       let m = P.filter(p => p.id === a.pin); if (!m.length) m = P.filter(p => String(p.text || '').toLowerCase().includes(k));
       if (!m.length) throw new Error('No pin on ' + j.name + ' matches "' + a.pin + '". Pins: ' + JSON.stringify(P.slice(0, 15).map(p => ({ id: p.id, kind: p.kind, text: str(p.text, 80) }))));
@@ -348,7 +355,7 @@ export function registerWrites(tool, H) {
       const lines = MatOrder.moBuild(tk.rows, settings);
       // PO numbers already used on this job: orders saved before, and POs loaded from PDF / paste on the Materials tab
       let existing = [], setUp = true;
-      try { existing = await rows(ctx.db.from('material_orders').select('po_no,status').eq('job_id', j.id)); } catch (e) { if (moMissing(e)) setUp = false; else throw e; }
+      try { existing = await allRows(() => ctx.db.from('material_orders').select('id,po_no,status').eq('job_id', j.id).order('po_no'), 5000); } catch (e) { if (moMissing(e)) setUp = false; else throw e; }
       let mats = [];
       try { const b = (await rows(ctx.db.from('job_budget').select('labor').eq('job_id', j.id).limit(1)))[0]; const m = b && b.labor && b.labor.materials; mats = (m && Array.isArray(m.lines) ? m.lines.map(l => l && l.po) : []).concat(m && Array.isArray(m.pos) ? m.pos.map(x => x && (x.po || x.name)) : []); } catch (e) { mats = []; }
       const used = moUsedNos(existing.map(x => x.po_no).concat(mats), no);

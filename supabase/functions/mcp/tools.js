@@ -11,10 +11,17 @@ const PAGE = 1000;
 const STATUS_LABEL = Object.fromEntries(A.BID_ST.concat([['noword', 'Lost (no word 90+ days)']]));
 
 async function rows(q) { const r = await q; if (r.error) throw new Error(r.error.message || String(r.error)); return r.data || []; }
-/** every row of a query, 1000 at a time (make() builds a fresh query each time) */
+/** every row of a query, 1000 at a time (make() builds a fresh query each time, with its own order).
+ * The server sends at most 1000 rows per request and pages by offset, so the order must be unique or a page boundary inside a group of equal
+ * values (e.g. ~1400 imported jobs sharing a created_at) can repeat or skip rows: always add .order('id') after the caller's order as a
+ * tie-break, and drop any row whose id was already read (a row added or moved between pages). The select must include id. */
 async function allRows(make, max = 20000) {
-  const out = [];
-  for (let i = 0; i < max; i += PAGE) { const d = await rows(make().range(i, i + PAGE - 1)); out.push(...d); if (d.length < PAGE) break; }
+  const out = [], seen = new Set();
+  for (let i = 0; i < max; i += PAGE) {
+    const d = await rows(make().order('id', { ascending: true }).range(i, i + PAGE - 1));
+    for (const r of d) { const k = r && r.id; if (k != null) { if (seen.has(k)) continue; seen.add(k); } out.push(r); }
+    if (d.length < PAGE) break;
+  }
   return out;
 }
 const str = (v, n = 2000) => { const s = v == null ? '' : String(v); return s.length > n ? s.slice(0, n) + '…' : s; };
@@ -86,7 +93,7 @@ tool('get_job', 'Get a job',
   async (a, ctx) => {
     const j = await findJob(ctx, a.job, 'any'), office = await officeList(ctx);
     const [sheets, members, tk, last] = await Promise.all([
-      rows(ctx.db.from('sheets').select('id,is_current').eq('job_id', j.id)).catch(() => null),
+      jobSheets(ctx, j.id, 'id,is_current').catch(() => null),
       rows(ctx.db.from('members').select('name,role').eq('job_id', j.id)).catch(() => null),
       rows(ctx.db.from('takeoffs').select('job_id,updated_at').eq('job_id', j.id).limit(1)).catch(() => null),
       rows(ctx.db.from('logs').select('date').eq('job_id', j.id).order('date', { ascending: false }).limit(1)).catch(() => null)]);
@@ -130,7 +137,9 @@ tool('get_bid', 'Get a bid',
       revision_of: rev ? { id: rev.id, name: rev.name } : undefined, counted_under: lj ? { id: lj.id, name: lj.name } : undefined, created: String(j.created_at || '').slice(0, 10) });
   });
 
-async function currentSheets(ctx, jid) { return (await rows(ctx.db.from('sheets').select('id,name,w,h,pw,ph,is_current,sort').eq('job_id', jid).order('sort'))).filter(s => s.is_current !== false); }
+/** every sheet of a job (a big plan set passes the server's 1000-row page), in the app's order: sort, then id */
+const jobSheets = (ctx, jid, cols) => allRows(() => ctx.db.from('sheets').select(cols).eq('job_id', jid).order('sort'));
+async function currentSheets(ctx, jid) { return (await jobSheets(ctx, jid, 'id,name,w,h,pw,ph,is_current,sort')).filter(s => s.is_current !== false); }
 async function takeoffData(ctx, jid) { const r = await rows(ctx.db.from('takeoffs').select('data,updated_at').eq('job_id', jid).limit(1)); return { data: A.tkApply(r[0] ? r[0].data : {}, []), updated: r[0] && r[0].updated_at }; }
 
 tool('get_takeoff_rows', 'Get takeoff rows',
@@ -153,7 +162,7 @@ tool('list_sheets', 'List plan sheets',
   { job_or_bid: ANY_ARG, include_old: { type: 'boolean', description: 'Also list superseded (old) revisions (default false).' } }, ['job_or_bid'],
   async (a, ctx) => {
     const j = await findJob(ctx, a.job_or_bid, 'any');
-    const S = await rows(ctx.db.from('sheets').select('*').eq('job_id', j.id).order('sort'));
+    const S = await jobSheets(ctx, j.id, '*');
     let scales = {};
     try { scales = (await takeoffData(ctx, j.id)).data.scales || {}; } catch (e) { scales = {}; }
     const L = S.filter(s => a.include_old || s.is_current !== false);
@@ -275,7 +284,7 @@ tool('get_material_orders', 'Get material orders',
       empty: L.length ? undefined : 'No material orders' + (j ? ' on ' + j.name : '') + (a.status ? ' with status ' + a.status : '') + ' yet.' });
   });
 
-registerWrites(tool, { A, MatOrder, moMissing, moLineOut, rows, allRows, findJob, officeList, pmName, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, hit, gcs, JOB_ARG, ANY_ARG });
+registerWrites(tool, { A, MatOrder, moMissing, moLineOut, rows, allRows, jobSheets, findJob, officeList, pmName, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, hit, gcs, JOB_ARG, ANY_ARG });
 export const TOOLS = T.map(({ run, ...t }) => t);
 /** run one tool. Unknown arguments are refused so a typo doesn't silently widen a query. */
 export async function callTool(name, args, ctx) {
