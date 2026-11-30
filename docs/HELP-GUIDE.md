@@ -142,7 +142,7 @@ Foremen and office only: view-only crew don't see this topic.
 ### Bids and takeoff pointers {#bids}
 
 1. Bids (Estimating): Bid list, Summary and Takeoff tabs. My bids / All bids switches whose bids you see.
-2. + New bid: Create bid just adds it; Create & send to Claude also asks Claude to set it up. Claude stops at Ready for your review and never emails a GC.
+2. + New bid adds a bid to the list: name, GC, bid date, BID TRANSFER folder and estimator.
 3. In a bid, the ☰ Takeoff menu has + Takeoff item, Upload plans, Send to bid sheet and Markup PDF.
 4. ‹ at the top left of the takeoff goes back to where you opened it: ‹ Job (the job tab you came from), ‹ Bid, ‹ Bids or ‹ Takeoff list. Home still goes home.
 5. Pick an item, press Take off to start recording (red dot) and again to pause. Check the scale on each sheet.
