@@ -111,12 +111,16 @@ const TS = '2026-11-28T15:00:00Z', TD = '2026-11-28';
   await t('source: the Claude box is turned off on bids (no Send / Ask again / Cancel, no chip, no New bid option); data and alphaBids kept', () => {
     assert(html.includes('const CLAUDE_UI=false;'), 'switch is off');
     assert(html.includes('if(revOk&&CLAUDE_UI)h+=claudePanelHtml('), 'bid panel box hidden');
-    assert(html.includes('CLAUDE_UI&&cl&&cl.on?claudeChip(cl)'), 'bid list chip hidden');
-    assert(html.includes("(CLAUDE_UI&&j.stage==='bid'&&S.isAdmin&&claudeOf(j)?"), 'job header chip hidden');
     const nb = html.slice(html.indexOf("formBox('New bid'"), html.indexOf('if(!v)return;const row={name:v.name', html.indexOf("formBox('New bid'")));
     assert(!nb.includes('Create & send to Claude') && !nb.includes('claude_notes'), 'New bid has no Claude option');
     assert(!html.includes("'#bidList .bclaude'"), 'no Claude chip tip');
     assert(/window\.alphaBids=\{/.test(html) && html.includes('claudeStatus:async(jid,status,note)'), 'alphaBids kept');
+  });
+  await t('Claude: Takeoff done tag stays: bid list card and bid panel (with Clear), not the job header; Claude can set it without a request', () => {
+    assert(html.includes("const claudeDone=c=>!!(c&&c.state==='takeoff');"));
+    assert(html.includes('(CLAUDE_UI?cl&&cl.on:claudeDone(cl))?claudeChip(cl)'), 'list card');
+    assert(html.includes('else if(S.isAdmin&&claudeDone(cl))') && html.includes('data-cldone') && html.includes("$('[data-cldone]',b)"), 'panel + Clear');
+    assert(html.includes("if(!cur&&k!=='takeoff')throw"), 'no request needed for takeoff');
   });
   console.log(n + ' Send to Claude tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
