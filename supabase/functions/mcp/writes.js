@@ -290,6 +290,10 @@ export function registerWrites(tool, H) {
       if (MO_NUM[k]) { if (!(typeof x === 'number' && x >= MO_NUM[k][0] && x <= MO_NUM[k][1])) throw new Error('settings.' + k + ' must be a number from ' + MO_NUM[k][0] + ' to ' + MO_NUM[k][1] + '.'); o[k] = x; }
       else if (k === 'boardStock') { if (!/^4x(8|9|10|12|14)$/.test(String(x))) throw new Error('settings.boardStock must be 4x8, 4x9, 4x10, 4x12 or 4x14.'); o[k] = String(x); }
       else if (k === 'mil' || k === 'flange') { if (!/^\d{2,3}$/.test(String(x))) throw new Error('settings.' + k + ' must be like ' + (k === 'mil' ? '33' : '162') + '.'); o[k] = String(x); }
+      else if (k === 'boardConsolidate') { if (typeof x !== 'boolean') throw new Error('settings.boardConsolidate is true (default: a small minority board length is ordered at the main length) or false.'); o[k] = x; }
+      else if (k === 'boardFoldPct' || k === 'boardFoldMin') { if (!(typeof x === 'number' && x >= 0 && x <= 500)) throw new Error('settings.' + k + ' must be a number from 0 to 500.'); o[k] = x; }
+      else if (k === 'foldOverride') { if (!x || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).length > 200) throw new Error('settings.foldOverride must be {"FOLD:<board>@<len>": false}.'); o[k] = {};
+        for (const q of Object.keys(x)) { if (!/^FOLD:.{1,80}$/.test(q) || typeof x[q] !== 'boolean') throw new Error('settings.foldOverride takes "FOLD:<board>@<len>": false (keep that length apart).'); o[k][q] = x[q]; } }
       else if (k === 'hang') { if (typeof x !== 'boolean') throw new Error('settings.hang is true (Ken\'s hanging rules for gyp walls, default) or false.'); o[k] = x; }
       else if (k === 'laydownLen') { if (![8, 10, 12, 14].includes(x)) throw new Error('settings.laydownLen is 8, 10, 12 or 14.'); o[k] = x; }
       else if (k === 'hangOverride') { if (!x || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).length > 500) throw new Error('settings.hangOverride must be {"HANG:<row id>": "standup" | "laydown"}.'); o[k] = {};
@@ -303,7 +307,7 @@ export function registerWrites(tool, H) {
           else if (k === 'lenOverride') { if (!(typeof y === 'number' && y > 0 && y <= 60)) throw new Error('settings.lenOverride values are stick lengths in feet.'); o[k][q] = y; }
           else { const pr = y && typeof y === 'object' ? y.price : y; if (!(typeof pr === 'number' && pr >= 0 && pr < 100000)) throw new Error('settings.prices values are quote prices (number or {price, per}).');
             o[k][q] = y && typeof y === 'object' ? clean({ price: pr, per: ['LF', 'SF', 'EA', 'PC'].includes(y.per) ? y.per : undefined }) : pr; } } }
-      else throw new Error('Unknown setting "' + k + '". Settings: ' + Object.keys(MO_NUM).concat(['boardStock', 'mil', 'flange', 'scope', 'codeMap', 'lenOverride', 'prices', 'hang', 'laydownLen', 'hangOverride']).join(', '));
+      else throw new Error('Unknown setting "' + k + '". Settings: ' + Object.keys(MO_NUM).concat(['boardStock', 'mil', 'flange', 'scope', 'codeMap', 'lenOverride', 'prices', 'hang', 'laydownLen', 'hangOverride', 'boardConsolidate', 'boardFoldPct', 'boardFoldMin', 'foldOverride']).join(', '));
     }
     return o;
   }
@@ -329,7 +333,8 @@ export function registerWrites(tool, H) {
       note: textArg('Note for the PO (B50), e.g. delivery instructions (optional).', 1000),
       settings: { type: 'object', description: 'Order rules (optional), the same as the app\'s order builder: sp, chSp, studWaste, trackWaste, boardWaste, boardStock (4x8 / 4x10 / 4x12...), trackLen, deflLen, hatLen, joistLen, mil, flange, ' +
         'scope {insul, batts, act, wood, alt: true when in the contract}, codeMap {part: vendor item name}, lenOverride {line lenKey: stick ft}, prices {vendor item: price}, ' +
-        'hangOverride {"HANG:<takeoff row id>": "standup" | "laydown"} to set how a gyp wall is hung (else Ken\'s rule: stand-up when a 9\'/10\'/12\' sheet reaches, laid down over 12\' and 8\' and under), hang false = flat SF / stock math.' },
+        'hangOverride {"HANG:<takeoff row id>": "standup" | "laydown"} to set how a gyp wall is hung (else Ken\'s rule: stand-up when a 9\'/10\'/12\' sheet reaches, laid down over 12\' and 8\' and under), hang false = flat SF / stock math, ' +
+        'foldOverride {"FOLD:<board>@<len>": false} keeps a small board length on its own line (by default it is ordered at the main length, boardConsolidate).' },
       only: { type: 'array', items: { type: 'string', enum: ['studs', 'track', 'board', 'insul'] }, description: 'Only these PO tabs (optional; default all).' },
       start_po: { type: 'integer', minimum: 1, maximum: 999, description: 'First PO # to use (optional; default the job\'s next free number).' }, confirm: CONFIRM }, ['job'],
     async (a, ctx) => {

@@ -26,7 +26,9 @@ const __mo = { exports: {} };
         codeMap:{<part or board key>: '<vendor item name>'},                  per-job vendor names (default = MASTER QUOTES names)
         lenOverride:{<line.lenKeys[i]>: <stick length ft>},                     per-line stick length typed by the office, kept per job
         prices:{<item>: <number> | {price, per:'LF'|'SF'|'EA'|'PC'}} | null,  optional quote prices, carried through only
-        hang:true, laydownLen:12, hangOverride:{'HANG:<row id>': 'standup'|'laydown'}}  How board is hung (gyp walls), see moHang below
+        hang:true, laydownLen:12, hangOverride:{'HANG:<row id>': 'standup'|'laydown'},  How board is hung (gyp walls), see moHang below
+        boardConsolidate:true, boardFoldPct:10, boardFoldMin:20, foldOverride:{'FOLD:<part>@<len>[|LAID DOWN]': false}}
+                                                                        a small minority board length ordered at the dominant length (calc.folded)
      line: {id, grp, kind, part, item, desc, len, cut, qty, unit, cost_code, price, price_per, loc, alt, scope, off, src, calc:{basis, rule, waste},
             flags, co, lenKeys}
        id        stable key, unique in the result ('STUD|362S162-43|12|1|')
@@ -68,7 +70,8 @@ const __mo = { exports: {} };
     hatLen: 12, joistLen: 20, crcLen: 16, rcLen: 12, beadLen: 10, tapeLfPerSf: 0.37, mudSfPerCtn: 250, apSfPerBkt: 1100, openLf: 5.8,
     studsPerOpening: 4, colPerim: 10,
     scope: { insul: false, batts: false, act: false, wood: false, alt: false }, codeMap: {}, lenOverride: {}, prices: null,
-    hang: true, laydownLen: 12, hangOverride: {}
+    hang: true, laydownLen: 12, hangOverride: {},
+    boardConsolidate: true, boardFoldPct: 10, boardFoldMin: 20, foldOverride: {}
   };
   const MO_GRP = ['FRAMING', 'BOARD / SHEATHING', 'INSULATION', 'FINISHING', 'FASTENERS'];
   const MO_KIND = ['STUD', 'CH STUD', 'JOIST', 'TRACK', 'DEFLECTION TRACK', 'J-TRACK', 'HAT', 'CRC', 'RC', 'FLAT STRAP', 'LAYOUT', 'ITEM',
@@ -209,19 +212,23 @@ const __mo = { exports: {} };
   /* ---------- How board is hung (Ken's rules, gypsum on walls) ----------
      moHang(wall, opts) -> {dir, auto, stated, parts:[{dir, len, raw, qty}], courses, flags, basis}
        wall = {lf, h (board height ft), sides (default 1; may be a fraction from a Tag Legend factor), openings:[{w, sill, head}] (optional),
+               runs:[each wall's own length ft] (optional, from the marks),
                pieces:[strip heights] (optional: a partial-height wall cut from laid-down courses, e.g. [3, 1] = 3' pony + 1' header),
                dir:'standup'|'laydown' (stated or overridden; else the rule decides)}
        1. STAND-UP (hung vertically, 4' wide) when one 9', 10' or 12' sheet reaches: 8' < h <= 12'. Sheet = the shortest of 9', 10', 12' that is >= h.
        2. LAID DOWN (horizontal 4' courses of 12' sheets along the wall) when h > 12' (a stand-up would leave butt joints) or h <= 8'
-          (pony walls, partial-height walls, soffit faces; an 8' wall is two full courses, the same board as 4x8 stand-ups).
+          (8' walls are laid down with 12' sheets to keep butt joints down; also pony walls, partial-height walls, soffit faces).
           Courses per side = whole 4' courses + the leftover strip (rule 4).
+          Small rooms: a wall (4' to 8' high) under 8' long can stand up (about 2 sheets, on the shortest sheet that reaches: 8' walls on 8' sheets);
+          8' to 12' long takes one 12' sheet a course (no joint). That needs each wall's own length (wall.runs, from the marks); a takeoff row's
+          qty is the TOTAL LF of a wall type, so without runs nothing is guessed: the line says 'CHECK: small rooms under 8 ft long may be stood up'.
        3. Openings on a stand-up wall: 4' wide or less = picture-framed (board runs through, routed out: nothing taken off). Wider than 4' =
           stand-ups stop at it; the sill strip below and the head strip above are laid down (rule 4) along the opening width.
           Doors: the takeoff already credits doors (wall height minus 4'), so nothing more is taken off here.
        4. Laid-down strips: only 4' courses. A strip over 2' takes a full course (its offcut makes no other piece); a strip of 2' or less is half a
           course (two per sheet); two strips of one opening that add up to 4' or less come out of ONE course (3' pony + 1' header = 1 sheet).
      raw = sheets before rounding (moBuild sums rows, adds board waste and rounds once per line); qty = this wall alone, rounded up. */
-  const MO_STAND = [9, 10, 12, 14];
+  const MO_STAND = [8, 9, 10, 12, 14];
   function moCourses(pieces) {
     const P = (pieces || []).map(Number).filter(x => x > EPS);
     const one = x => { const f = Math.floor(x / 4 + EPS), r = x - 4 * f; return f + (r > 2 + EPS ? 1 : r > EPS ? 0.5 : 0); };
@@ -248,8 +255,20 @@ const __mo = { exports: {} };
       let lr = 0; for (const x of wide) { const c = moCourses([+x.sill || 0, +x.head || 0]) * sides; lr += c * +x.w / L; basis.push(r2(+x.w) + '\' opening: sill ' + r2(+x.sill || 0) + '\' + head ' + r2(+x.head || 0) + '\' = ' + r2(c) + ' laid-down course(s) x ' + r2(+x.w) + '\''); }
       lay(lr, 'laid down under / over wide openings in ' + L + '\' sheets');
     } else {
-      courses = (pieces ? moCourses(pieces) : moCourses([h || 4])) * sides;
-      lay(courses * lf / L, r2(courses) + ' course(s) of 4\' x ' + r2(lf) + ' LF / ' + L + '\' sheets' + (pieces ? ' (strips ' + pieces.map(r2).join('\' + ') + '\')' : ' (' + r2(h || 4) + '\' high)'));
+      const c1 = pieces ? moCourses(pieces) : moCourses([h || 4]); courses = c1 * sides;
+      const runs = Array.isArray(w.runs) ? w.runs.map(Number).filter(x => x > EPS) : null, wallH = !pieces && h > 4 + EPS && h <= 8 + EPS;
+      if (wallH && !stated && runs && runs.length) {
+        /* 8' and under walls with each wall's own length known (marks): a room wall under 8' long stands up (about 2 sheets);
+           8' to 12' long = one 12' sheet per course (no joint); longer = laid down as usual */
+        const small = runs.filter(x => x < 8 - EPS), mid = runs.filter(x => x >= 8 - EPS && x <= 12 + EPS), long = runs.filter(x => x > 12 + EPS);
+        const sl = small.reduce((a, x) => a + x, 0), sraw = sl * sides / 4, len = MO_STAND.find(x => x >= h - EPS) || 8;
+        if (sraw > EPS) { parts.push({ dir: 'standup', len, raw: sraw, qty: ceil(sraw) }); basis.push(small.length + ' wall(s) under 8\' long (' + r2(sl) + ' LF) stood up on ' + len + '\' sheets'); }
+        const ll = long.reduce((a, x) => a + x, 0);
+        lay(courses * mid.length + courses * ll / L, r2(courses) + ' course(s) of 4\': ' + mid.length + ' wall(s) 8\'-12\' long at one ' + L + '\' sheet a course' + (long.length ? ' + ' + r2(ll) + ' LF of longer walls / ' + L + '\' sheets' : '') + ' (' + r2(h) + '\' high)');
+      } else {
+        lay(courses * lf / L, r2(courses) + ' course(s) of 4\' x ' + r2(lf) + ' LF / ' + L + '\' sheets' + (pieces ? ' (strips ' + pieces.map(r2).join('\' + ') + '\')' : ' (' + r2(h || 4) + '\' high)'));
+        if (wallH && !stated) flags.push('CHECK: small rooms under 8 ft long may be stood up: set those walls to stand-up (the row total does not give each wall\'s length)');
+      }
     }
     if (!stated) flags.push('CHECK: board direction from the default rule (stand-up when one 9\', 10\' or 12\' sheet reaches, laid down over 12\' and on walls 8\' and under): set it per wall if it hangs the other way');
     return { dir, auto, stated, parts, courses, flags, basis };
@@ -259,7 +278,7 @@ const __mo = { exports: {} };
   function opt(opts) {
     const o = Object.assign({}, MO_DEF, plainObj(opts));
     o.scope = Object.assign({}, MO_DEF.scope, plainObj(o.scope));
-    o.codeMap = plainObj(o.codeMap); o.lenOverride = plainObj(o.lenOverride); o.hangOverride = plainObj(o.hangOverride);
+    o.codeMap = plainObj(o.codeMap); o.lenOverride = plainObj(o.lenOverride); o.hangOverride = plainObj(o.hangOverride); o.foldOverride = plainObj(o.foldOverride);
     /* Ken's hanging rules for gyp walls, unless the office picked one stock for all board (boardStock given, or a BOARD:GYP length): then the flat SF / stock math */
     o.hangOn = o.hang !== false && plainObj(opts).boardStock == null && !(+o.lenOverride['BOARD:GYP'] > 0);
     const st = /^4x(8|9|10|12|14)$/.exec(String(o.boardStock)); o.boardLen = st ? +st[1] : 12; o.boardStock = '4x' + o.boardLen;
@@ -279,7 +298,7 @@ const __mo = { exports: {} };
       if (!row || !(+row.qty > 0) || String(row.unit || 'LF').toUpperCase() !== 'LF' || row.pcs != null || /:/.test(String(row.id))) continue;
       const p = moParse(String(row.code || '').trim(), row, o), bd = p.boards.find(b => b.k === 'GYP'); if (!bd) continue;
       const H = p.h || 10, key = moHangKey(row), ov = o.hangOverride[key], dir = ov === 'standup' || ov === 'laydown' ? ov : (row.hang === 'standup' || row.hang === 'laydown') ? row.hang : p.hang || null;
-      const R = (bd.parts || [{ sides: bd.n / H, h: H }]).map(pt => moHang({ lf: +row.qty, h: pt.h, sides: pt.sides, openings: row.openings, pieces: row.pieces, dir }, o));
+      const R = (bd.parts || [{ sides: bd.n / H, h: H }]).map(pt => moHang({ lf: +row.qty, h: pt.h, sides: pt.sides, openings: row.openings, pieces: row.pieces, runs: row.runs, dir }, o));
       out.push({ key, row: row.id, tag: tagOf(row), dir: R.every(x => x.dir === R[0].dir) ? R[0].dir : 'mixed', auto: R[0].auto, stated: !!dir, override: ov || null,
         parts: R.flatMap(x => x.parts), flags: [...new Set(R.flatMap(x => x.flags))] });
     }
@@ -408,7 +427,7 @@ const __mo = { exports: {} };
         if (bd.k === 'GYP' && o.hangOn) { /* How board is hung: stand-up / laid down per wall (moHang), one line per direction and sheet length */
           const key = moHangKey(row), ov = o.hangOverride[key], dir = ov === 'standup' || ov === 'laydown' ? ov : (row.hang === 'standup' || row.hang === 'laydown') ? row.hang : p.hang || null;
           for (const pt of (bd.parts || [{ sides: bd.n / H, h: H }])) {
-            const res = moHang({ lf: q, h: pt.h, sides: pt.sides, openings: row.openings, pieces: row.pieces, dir }, o);
+            const res = moHang({ lf: q, h: pt.h, sides: pt.sides, openings: row.openings, pieces: row.pieces, runs: row.runs, dir }, o);
             for (const rp of res.parts) {
               const b = put(row, ctx, 'HANG|GYP|' + rp.dir + '|' + rp.len, { kind: 'BOARD', part: 'GYP', grp: 'BOARD / SHEATHING', cost: 121, unit: 'SHT', hangLen: rp.len, hangDir: rp.dir, where: rp.dir === 'laydown' ? 'LAID DOWN' : '' },
                 rp.raw, q + ' LF, ' + r2(pt.h) + '\' high: ' + res.basis.join('; ') + (ov ? ' (direction set by hand)' : ''), bf(bd).concat(res.flags));
@@ -494,6 +513,32 @@ const __mo = { exports: {} };
       else add({ kind: 'CORNER BEAD', part: MO_ITEM.BEAD, grp: 'FINISHING', cost: 131, unit: 'PCS', src: new Set(['rule']), tags: new Set(), basis: ['no corner count in the takeoff'],
         flags: new Set(['CHECK: corner bead: no count in takeoff']), alt: false, scope: null }, o.beadLen, 1, 0, { rule: 'no count in the takeoff: type the qty' });
     }
+    /* Ken: one board length per board type when it is clearly the main order. A shorter length is ordered at the dominant length (the line with
+       the most sheets of that board) when the dominant line has boardFoldMin (20) sheets or more AND the shorter one is boardFoldPct (10) % of
+       the dominant count or less (2 x 8' with 40 x 12' folds; 6 + 6 never; small orders never). Same number of sheets (each short piece comes out
+       of one longer sheet). Never across board types, never into a shorter length; the target line notes what was folded and the extra SF.
+       foldOverride[<key>] = false keeps a length on its own line. */
+    if (o.boardConsolidate !== false) {
+      const by = {};
+      for (const l of lines.values()) if (l.kind === 'BOARD' && l.len && l.qty > 0) (by[l.part + '|' + (l.scope || '')] = by[l.part + '|' + (l.scope || '')] || []).push(l);
+      for (const L of Object.values(by)) {
+        if (L.length < 2) continue;
+        const w = (MO_BOARD[L[0].part] || {}).w || 4;
+        const tgt = L.slice().sort((a, b) => b.qty - a.qty || b.len - a.len || natCmp(a.id, b.id))[0];
+        for (const l of L.slice().sort((a, b) => a.len - b.len || natCmp(a.id, b.id))) {
+          if (l === tgt || l.len >= tgt.len - EPS) continue;
+          const key = 'FOLD:' + l.part + '@' + l.len + (l._where ? '|' + l._where : ''), extra = l.qty * w * (tgt.len - l.len);
+          if (o.foldOverride[key] === false) continue;
+          if (!(tgt.qty >= o.boardFoldMin - EPS && l.qty <= tgt.qty * o.boardFoldPct / 100 + EPS)) continue;
+          tgt.qty += l.qty; l._src.forEach(x => tgt._src.add(x)); l._tags.forEach(x => tgt._tags.add(x)); tgt._basis.push(...l._basis);
+          l._flags.forEach(f => tgt._flags.add(f)); l.lenKeys.forEach(k => { if (!tgt.lenKeys.includes(k)) tgt.lenKeys.push(k); });
+          if (l._hang && tgt._hang) l._hang.keys.forEach(k => tgt._hang.keys.add(k));
+          tgt._flags.add(l.len + '\' x ' + l.qty + ' folded into ' + tgt.len + '\' (+' + r2(extra) + ' SF); to order them apart set foldOverride["' + key + '"] = false');
+          (tgt._folded = tgt._folded || []).push({ key, len: l.len, qty: l.qty, extra_sf: r2(extra), dir: l._hang ? l._hang.dir : null });
+          lines.delete(l.id);
+        }
+      }
+    }
     /* names, descriptions, prices, the contract switches */
     const prices = o.prices && typeof o.prices === 'object' ? o.prices : null, pkeys = prices ? Object.keys(prices) : [];
     const out = [];
@@ -519,7 +564,8 @@ const __mo = { exports: {} };
         else l.flags.push('CHECK: not on quote');
       }
       if (l._hang) l.calc.hang = { dir: l._hang.dir, keys: [...l._hang.keys].sort(natCmp) };
-      delete l._src; delete l._tags; delete l._where; delete l._basis; delete l._flags; delete l._hang;
+      if (l._folded) l.calc.folded = l._folded;
+      delete l._src; delete l._tags; delete l._where; delete l._basis; delete l._flags; delete l._hang; delete l._folded;
       out.push(l);
     }
     out.sort((a, b) => MO_GRP.indexOf(a.grp) - MO_GRP.indexOf(b.grp) || (a.off - b.off) || MO_KIND.indexOf(a.kind) - MO_KIND.indexOf(b.kind) ||

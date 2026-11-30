@@ -518,6 +518,49 @@ t('hanging in moBuild: one gyp line per direction and sheet length, the override
   assert.strictEqual(JSON.stringify(build(R)), JSON.stringify(build(R.slice().reverse())), 'deterministic');
 });
 
+t('hanging: 8\' walls are laid down with 12\' sheets; with each wall\'s length known, small rooms (walls under 8\' long) stand up and 8\'-12\' walls take one sheet a course; without lengths, a CHECK', () => {
+  const h = w => plain(M.moHang(w));
+  const d8 = h({ lf: 24, h: 8 }); assert.strictEqual(d8.dir, 'laydown'); assert.deepStrictEqual(d8.parts, [{ dir: 'laydown', len: 12, raw: 4, qty: 4 }], '2 courses x 24 LF / 12\' sheets');
+  assert(d8.flags.includes('CHECK: small rooms under 8 ft long may be stood up: set those walls to stand-up (the row total does not give each wall\'s length)'), 'row total only: nothing guessed, flagged');
+  const r = h({ lf: 36, h: 8, runs: [6, 10, 20] });
+  assert.deepStrictEqual(r.parts.map(x => [x.dir, x.len, Math.round(x.raw * 1000) / 1000]), [['standup', 8, 1.5], ['laydown', 12, 5.333]], '6\' wall stood up (1.5 sheets of 8\'), 10\' wall 2 courses x 1 sheet, 20\' wall 2 x 20 / 12');
+  assert(!r.flags.some(f => /small rooms/.test(f)), 'lengths known: no small-room CHECK');
+  assert.deepStrictEqual(h({ lf: 36, h: 8, runs: [6, 10, 20], dir: 'standup' }).parts, [{ dir: 'standup', len: 8, raw: 9, qty: 9 }], 'the per-wall override still wins');
+  assert.strictEqual(h({ lf: 12, h: 3, runs: [6] }).parts[0].dir, 'laydown', 'a 3\' pony wall is never stood up');
+  assert.strictEqual(h({ lf: 40, h: 10, runs: [6] }).parts[0].dir, 'standup', 'walls over 8\' are unchanged');
+  const G = build([row('W8 362S162-43 HT8 GYP8', 30, 'LF', { runs: [6, 24] })], { boardWaste: 0 });
+  assert.deepStrictEqual(G.filter(l => l.part === 'GYP').map(l => [l.len, l.calc.hang.dir, l.qty]).sort(), [[12, 'laydown', 4], [8, 'standup', 2]].sort(), 'row runs (from the marks) are used by moBuild');
+});
+t('board lengths consolidated: a small minority length is ordered at the dominant length (noted, extra SF shown, override un-folds); never across board types; studs untouched', () => {
+  const base = [row('W1 362S162-43 HT12 GYP12', 160), row('W2 362S162-43 HT8 GYP8', 8)];
+  const o = { boardWaste: 0, hangOverride: { 'HANG:W2': 'standup' } };
+  const G = build(base, o), g = G.filter(l => l.part === 'GYP');
+  assert.strictEqual(g.length, 1); assert.strictEqual(g[0].len, 12); assert.strictEqual(g[0].qty, 42, '40 x 12\' + 2 x 8\' -> 42 x 12\'');
+  assert.deepStrictEqual(g[0].calc.folded, [{ key: 'FOLD:GYP@8', len: 8, qty: 2, extra_sf: 32, dir: 'standup' }]);
+  assert(g[0].flags.includes('8\' x 2 folded into 12\' (+32 SF); to order them apart set foldOverride["FOLD:GYP@8"] = false'), 'noted, not silent');
+  assert(!g[0].flags.some(f => /^CHECK:.*folded/.test(f)), 'the fold note is not a CHECK');
+  assert.deepStrictEqual(g[0].src, ['W1', 'W2']); assert.deepStrictEqual(g[0].calc.hang.keys, ['HANG:W1', 'HANG:W2']);
+  const U = build(base, Object.assign({ foldOverride: { 'FOLD:GYP@8': false } }, o)).filter(l => l.part === 'GYP');
+  assert.deepStrictEqual(U.map(l => [l.len, l.qty]).sort(), [[12, 40], [8, 2]].sort(), 'override un-folds');
+  assert.strictEqual(build(base, Object.assign({ boardConsolidate: false }, o)).filter(l => l.part === 'GYP').length, 2, 'boardConsolidate: false');
+  // Ken's cases: n12 sheets of 12' (n12 x 4 LF of 12' wall) with n8 sheets of 8' (n8 x 4 LF of 8' wall, stood up)
+  const fold = (n12, n8) => build([row('W1 362S162-43 HT12 GYP12', n12 * 4), row('W2 362S162-43 HT8 GYP8', n8 * 4)], { boardWaste: 0, hangOverride: { 'HANG:W2': 'standup' } })
+    .filter(l => l.part === 'GYP').map(l => [l.len, l.qty]).sort((a, b) => b[0] - a[0]);
+  assert.deepStrictEqual(fold(6, 6), [[12, 6], [8, 6]], '6 x 12\' + 6 x 8\' stays separate');
+  assert.deepStrictEqual(fold(112, 6), [[12, 118]], '6 x 8\' with 112 x 12\' folds');
+  assert.deepStrictEqual(fold(40, 2), [[12, 42]], '2 x 8\' with 40 x 12\' folds');
+  assert.deepStrictEqual(fold(20, 15), [[12, 20], [8, 15]], '15 x 8\' with 20 x 12\' stays');
+  assert.deepStrictEqual(fold(80, 8), [[12, 88]], '8 x 8\' with 80 x 12\' folds (exactly 10%)');
+  assert.deepStrictEqual(fold(80, 9), [[12, 80], [8, 9]], 'just over 10% stays');
+  assert.deepStrictEqual(fold(19, 1), [[12, 19], [8, 1]], 'small orders (main length under 20 sheets) never fold');
+  assert.deepStrictEqual(build([row('W1 362S162-43 HT12 GYP12', 160), row('W2 362S162-43 HT8 GYP8', 32)], { boardWaste: 0, hangOverride: { 'HANG:W2': 'standup' }, boardFoldPct: 25 }).filter(l => l.part === 'GYP').map(l => l.qty), [48], 'boardFoldPct setting');
+  const T = build([row('W1 362S162-43 HT12 GYP12', 160), row('W3 362S162-43 HT8 MR8', 8)], { boardWaste: 0, lenOverride: { 'BOARD:MR': 8 } });
+  assert.deepStrictEqual(T.filter(l => l.kind === 'BOARD').map(l => [l.part, l.len, l.qty]).sort(), [['GYP', 12, 40], ['MR', 8, 2]].sort(), 'different board types never merge');
+  assert(!T.some(l => l.calc.folded));
+  const S = build([row('S1 362S162-43 HT12', 400), row('S2 362S162-43 HT8', 8)]);
+  assert.strictEqual(S.filter(l => l.kind === 'STUD').length, 2, 'studs keep their own lengths (the stick rule)');
+});
+
 /* ---------- SQL (docs only, never run here) ---------- */
 t('docs/material-orders.sql: office-only RLS, no delete policy, connector drafts only, 35 lines max; not run by any check', () => {
   const sql = fs.readFileSync(path.join(root, 'docs', 'material-orders.sql'), 'utf8'), code = sql.replace(/--.*$/gm, '');
