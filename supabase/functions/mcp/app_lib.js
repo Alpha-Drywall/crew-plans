@@ -127,7 +127,10 @@ function tkShapeQty(sh,sheet,scale,it){
   if(sh.k==='poly')return (sh.deduct?-1:1)*tkAreaPx(sh.p||[],sheet.w,sheet.h,sh.arc)*fpp*fpp;
   return tkLenPx(sh.p||[],sheet.w,sheet.h,sh.arc)*fpp;
 }
-function tkEvenUp(h){h=+h||0;if(h<=0)return 0;const c=Math.ceil(h-1e-9);return c%2?c+1:c}
+function tkEvenUp(h,it){h=+h||0;if(h<=0)return 0;const c=Math.ceil(h-1e-9);
+  const code=String(it==null?'':typeof it==='object'?it.code||'':it).toUpperCase(),desc=String(it&&typeof it==='object'?it.desc||'':'').toUpperCase();
+  const open=/^\s*(?:SOFFITS?|SOFF|PONY|OPNG|OPENINGS?|BULKHEADS?|DW\d*)(?![A-Z])/.test(code)||/(?:^|\s)(?:SF|BH|PW|DW)\d{1,2}(?:\.\d+)?(?=\s|$)/.test(code)||/^\s*(?:SOFFITS?|PONY|OPENINGS?|BULKHEADS?)(?![A-Z])/.test(desc);
+  return open||c%2===0?c:c+1}
 function tkParseScales(text){
   let t=String(text||'').replace(/[’‘′`´]/g,"'").replace(/[”“″]|''/g,'"').replace(/⁄/g,'/');
   const uf={'½':' 1/2','¼':' 1/4','¾':' 3/4','⅛':' 1/8','⅜':' 3/8','⅝':' 5/8','⅞':' 7/8'};t=t.replace(/[½¼¾⅛⅜⅝⅞]/g,x=>uf[x]);
@@ -175,13 +178,13 @@ function tkTotals(data,sheets){
   const byId={};(sheets||[]).forEach(s=>byId[s.id]=s);const out={};
   const its={};(data.items||[]).forEach(it=>{its[it.id]=it;out[it.id]={qty:0,sheets:{},unscaled:0,shapes:0,wallSf:0}});
   (data.shapes||[]).forEach(sh=>{const t=out[sh.item];if(!t)return;const sheet=byId[sh.sheet];if(!sheet)return;const it=its[sh.item];
-    const q=tkShapeQty(sh,sheet,(data.scales||{})[sh.sheet],it);t.shapes++;t.sheets[sh.sheet]=1;if(q==null)t.unscaled++;else{t.qty+=q;if(it.unit==='LF'&&sh.k!=='frame')t.wallSf+=q*tkEvenUp(+sh.h>0?sh.h:it.h)}});
+    const q=tkShapeQty(sh,sheet,(data.scales||{})[sh.sheet],it);t.shapes++;t.sheets[sh.sheet]=1;if(q==null)t.unscaled++;else{t.qty+=q;if(it.unit==='LF'&&sh.k!=='frame')t.wallSf+=q*tkEvenUp(+sh.h>0?sh.h:it.h,it)}});
   (data.items||[]).forEach(it=>{const t=out[it.id];t.sheets=Object.keys(t.sheets).length;if(it.unit!=='LF')t.wallSf=0});
   return out;
 }
 function tkHeightSplits(data,sheets){
   const byId={};(sheets||[]).forEach(s=>byId[s.id]=s);const its={};(data.items||[]).forEach(it=>its[it.id]=it);const out={};
-  (data.shapes||[]).forEach(sh=>{const it=its[sh.item],sheet=byId[sh.sheet];if(!it||!sheet||it.unit!=='LF'||sh.k!=='line'||!(+sh.h>0))return;const h=tkEvenUp(sh.h);if(h===tkEvenUp(it.h))return;
+  (data.shapes||[]).forEach(sh=>{const it=its[sh.item],sheet=byId[sh.sheet];if(!it||!sheet||it.unit!=='LF'||sh.k!=='line'||!(+sh.h>0))return;const h=tkEvenUp(sh.h,it);if(h===tkEvenUp(it.h,it))return;
     const l=out[it.id]||(out[it.id]=[]);let g=l.find(x=>x.h===h);if(!g){g={h,qty:0,unscaled:0,marks:0};l.push(g)}
     const q=tkShapeQty(sh,sheet,(data.scales||{})[sh.sheet]);g.marks++;if(q==null)g.unscaled++;else g.qty+=q});
   Object.keys(out).forEach(k=>out[k].sort((a,b)=>a.h-b.h));
@@ -192,8 +195,8 @@ function tkRows(data,sheets){
   const sp=tkHeightSplits(data,sheets);const out=[];
   items.forEach(it=>{const t=tot[it.id];if(!t)return;if(it.fr){const f=tkFrItem(data,sheets,it);out.push(...tkFrRows(it,f.sum,f.un,f.cnt));return}const sec=TK_SECS.includes(it.sec)?it.sec:'INTERIOR',code=String(it.code||'').trim(),desc=String(it.desc||'').trim(),l=sp[it.id]||[];
     const qty=t.qty-l.reduce((a,g)=>a+g.qty,0),un=t.unscaled-l.reduce((a,g)=>a+g.unscaled,0);
-    if(qty>1e-9)out.push({id:it.id,sec,code,desc,qty:Math.ceil(qty-1e-9),unit:it.unit||'LF',h:it.unit==='EA'?null:(+it.h>0?tkEvenUp(it.h):null),unscaled:un});
-    l.forEach(g=>{if(g.qty>1e-9)out.push({id:it.id+'@'+g.h,sec,code,desc:(desc?desc+' ':'')+'@'+g.h+"'",qty:Math.ceil(g.qty-1e-9),unit:'LF',h:g.h,unscaled:g.unscaled,note:g.marks+' mark'+(g.marks===1?'':'s')+' at '+g.h+"' (item "+(+it.h>0?tkEvenUp(it.h)+"'":'no height')+')'})})});
+    if(qty>1e-9)out.push({id:it.id,sec,code,desc,qty:Math.ceil(qty-1e-9),unit:it.unit||'LF',h:it.unit==='EA'?null:(+it.h>0?tkEvenUp(it.h,it):null),unscaled:un});
+    l.forEach(g=>{if(g.qty>1e-9)out.push({id:it.id+'@'+g.h,sec,code,desc:(desc?desc+' ':'')+'@'+g.h+"'",qty:Math.ceil(g.qty-1e-9),unit:'LF',h:g.h,unscaled:g.unscaled,note:g.marks+' mark'+(g.marks===1?'':'s')+' at '+g.h+"' (item "+(+it.h>0?tkEvenUp(it.h,it)+"'":'no height')+')'})})});
   return out;
 }
 const TK_FR_DEF={mem:'600S162-43',sp:16,trk:'600T150-43',beam:'',trkAll:false,brc:'150U50-54 CRC',brMax:4,endJ:false,king:true,waste:0};
