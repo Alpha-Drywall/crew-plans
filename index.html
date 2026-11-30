@@ -1894,8 +1894,83 @@ function netPill(){
 window.addEventListener('online',()=>{OFF.online=true;netPill();setTimeout(flushOutbox,800)});
 window.addEventListener('offline',()=>{OFF.online=false;netPill()});
 setInterval(()=>{if(myOps().length)flushOutbox()},20000);
+/* ===== auto-save jobs for offline (iPads and other tablets) =====
+   Foremen mostly carry Wi-Fi-only iPads, so on a tablet every job the person is on is saved for offline by itself whenever there is signal:
+   new jobs (an invite just landed), plans that changed, and fresh marks, pins, photos and daily reports. Same data as ⬇ Save offline, no tap.
+   On by default on tablets for field logins (foremen and crew links); office logins and phones can turn it on in ☰ (office: their own PM jobs).
+   Remove on a job's Plans tab keeps that one job off this device until it is saved again by hand. */
+function isTablet(){const ua=(typeof navigator!=='undefined'&&navigator.userAgent)||'';return /iPad/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)||(/Android/i.test(ua)&&!/Mobile/i.test(ua))}
+function autoOffOn(){const v=lsGet('acv.autoOff');if(v==='on')return true;if(v==='off')return false;return isTablet()&&!S.realAdmin}
+function autoOffJobs(){if(!autoOffOn())return [];let list;
+  if(S.realAdmin)list=(S.jobs||[]).filter(j=>S.myOfficeId&&j.pm===S.myOfficeId);
+  else{const ids=new Set((S.myRoles||[]).map(m=>m.job_id));list=(S.jobs||[]).filter(j=>ids.has(j.id))}
+  return list.filter(j=>j&&j.stage!=='bid'&&!lsGet('acv.autoSkip.'+j.id))}
+const autoOffFor=id=>autoOffJobs().some(j=>j.id===id);
+const AUTO_OFF={busy:false,last:0,t:null,MS:15*60*1000};
+function autoOfflineSoon(force){clearTimeout(AUTO_OFF.t);AUTO_OFF.t=setTimeout(()=>autoOffline(force),force?1500:4000)}
+/* the open job's plans changed (new sheets or a revision): bring the saved copy up to date */
+function autoOffStale(id){const sv=offSaved(id);if(sv&&sv.sig&&sv.sig!==offSig(curSheets())&&autoOffFor(id))autoOfflineSoon(true)}
+async function autoOffline(force){
+  if(AUTO_OFF.busy||!S.me||S.asUser||isPractice()||S.viewAs==='viewer'||navigator.onLine===false||!OFF.online)return;
+  const jobs=autoOffJobs();if(!jobs.length)return;
+  const fresh=jobs.filter(j=>!offSaved(j.id));
+  if(!force&&!fresh.length&&Date.now()-AUTO_OFF.last<AUTO_OFF.MS)return;
+  AUTO_OFF.busy=true;AUTO_OFF.last=Date.now();let added=0,full=false,fails=0;
+  try{
+    try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
+    /* jobs never saved first, so a new invite is ready soonest */
+    for(const j of fresh.concat(jobs.filter(x=>!fresh.includes(x)))){
+      if(navigator.onLine===false||!OFF.online)break;
+      const r=await offSaveJob(j.id);
+      if(r==='full'){full=true;break}if(r==='new')added++;if(r==='fail')fails++;
+    }
+  }finally{AUTO_OFF.busy=false}
+  if(full)toast(vl('This device is out of space, so some jobs could not be saved for offline. Free up space, or remove old jobs on their Plans tab.','Este dispositivo no tiene espacio, así que algunos trabajos no se guardaron sin señal. Libera espacio o quita trabajos viejos en su pestaña Planos.'));
+  else if(added)toast(vl(added+' job'+(added>1?'s':'')+' saved for offline on this device.',added+(added>1?' trabajos guardados':' trabajo guardado')+' para usar sin señal en este dispositivo.'));
+  if(fails)AUTO_OFF.last=Date.now()-AUTO_OFF.MS+2*60*1000; /* something didn't download: try again in about 2 minutes */
+  if((added||full)&&S.view==='job'&&S.tab==='plans')render();
+}
+/* save one job for offline without opening it: the same reads the job screens make (so they are cached by URL), then every current sheet,
+   its marks and pins, and the sheet and pin photo files. Returns 'new' (first save), 'ok' (refreshed), 'fail' or 'full' (device out of space). */
+async function offSaveJob(id){
+  const was=offSaved(id);
+  try{
+    if(!S.isAdmin&&!S.realAdmin&&!isPractice()){const m=await q(sb.from('members').select('role').eq('job_id',id).eq('user_id',S.me.id).maybeSingle());if(!m)return 'fail'}
+    const reads=[q(sheetsQ(id),'id'),q(areasQ(id)),q(logsQ(id)),q(membersQ(id))];
+    if(S.isAdmin)reads.push(q(budgetQ(id)).catch(()=>null));
+    const [sheets]=await Promise.all(reads);
+    const list=(sheets||[]).filter(s=>s.is_current!==false);const main=[],extra=[];
+    for(const s of list){const ls=s.on_progress?['plans','progress']:['plans'];
+      const lr=await Promise.all(ls.flatMap(l=>[qAll(()=>marksQ(s.id,l)),qAll(()=>pinsQ(s.id,l))]));
+      lr.filter((_,k)=>k%2).flat().forEach(p=>(p&&Array.isArray(p.photos)?p.photos:[]).forEach(x=>extra.push(x)));
+      if(s.path)main.push(s.path);if(s.thumb_path)extra.push(s.thumb_path)}
+    const r=await offImgs(main.concat(extra));
+    if(r.full)return 'full';
+    if(main.some(p=>r.bad.has(p)))return 'fail';
+    lsSet('acv.saved.'+id,JSON.stringify({at:new Date().toISOString(),sig:offSig(list),auto:true}));
+    return was?'ok':'new';
+  }catch(e){return 'fail'}
+}
+/* download the files not on this device yet straight into the offline store (no screen previews made, so many jobs don't fill memory) */
+async function offImgs(paths){
+  const bad=new Set();let full=false;const need=[];
+  for(const p of [...new Set(paths.filter(Boolean))]){const k=await idbDo('img','readonly',st=>st.getKey(p)).catch(()=>undefined);if(k===undefined)need.push(p)}
+  for(let i=0;i<need.length&&!full;i+=100){const part=need.slice(i,i+100);let signed=[];
+    try{const {data}=await signUrls(part,60*60);signed=(data||[]).filter(d=>d&&d.signedUrl&&d.path)}catch(e){}
+    const got=new Set(signed.map(d=>d.path));part.forEach(p=>{if(!got.has(p))bad.add(p)});
+    let k=0;const worker=async()=>{while(k<signed.length&&!full){const d=signed[k++];
+      try{const r=await netFetch(d.signedUrl,{},90000);if(!r.ok)throw new Error('http '+r.status);const b=await r.blob();
+        try{await idbDo('img','readwrite',st=>st.put(b,d.path))}catch(e){if(e&&/Quota/i.test(e.name||''))full=true;bad.add(d.path)}}
+      catch(e){bad.add(d.path)}}};
+    await Promise.all([worker(),worker(),worker()])}
+  return {bad,full};
+}
+window.addEventListener('online',()=>autoOfflineSoon(true));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoOfflineSoon()});
+setInterval(()=>autoOffline(),5*60*1000);
 async function okToSignOut(){const n=myOps().length;if(!n)return true;return await confirmBox(n+' change'+(n>1?'s':'')+" made on this device haven't uploaded yet. If you sign out now they'll be lost. Sign out anyway?",'Sign out')}
-async function clearDeviceCache(){try{await idbDo('resp','readwrite',st=>st.clear());await idbDo('img','readwrite',st=>st.clear())}catch(e){}S.urls={}}
+async function clearDeviceCache(){try{await idbDo('resp','readwrite',st=>st.clear());await idbDo('img','readwrite',st=>st.clear())}catch(e){}S.urls={};
+  try{Object.keys(localStorage).filter(k=>/^acv\.(saved|autoSkip)\./.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}}
 
 /* ===== office tools: view as a person (read-only) and practice mode =====
    Every Supabase call (database, storage, edge functions, auth) goes through offlineFetch, so roKind() there is the one gate.
@@ -1990,11 +2065,13 @@ async function showPhoto(path,list){const L=(Array.isArray(list)&&list.length?li
   document.addEventListener('keydown',key,true);show(i);document.body.appendChild(v);v.focus()}
 
 /* ===== files ===== */
+/* signed download links for stored files (sheet images, photos); urlsFor and the offline saver share it */
+const signUrls=(paths,secs)=>sb.storage.from(BUCKET).createSignedUrls(paths,secs||60*60*12);
 async function urlsFor(paths,force){
   const miss=[...new Set(paths.filter(p=>p&&(!S.urls[p]||(force&&!S.urls[p].startsWith('blob:')))))];
   await Promise.all(miss.map(async p=>{const b=await idbGet('img',p);if(b)S.urls[p]=URL.createObjectURL(b)}));
   const need=miss.filter(p=>!S.urls[p]||!S.urls[p].startsWith('blob:'));
-  if(need.length&&navigator.onLine!==false){let signed=[];try{const {data}=await sb.storage.from(BUCKET).createSignedUrls(need,60*60*12);signed=(data||[]).filter(d=>d&&d.signedUrl&&d.path)}catch(e){}
+  if(need.length&&navigator.onLine!==false){let signed=[];try{const {data}=await signUrls(need);signed=(data||[]).filter(d=>d&&d.signedUrl&&d.path)}catch(e){}
     let i=0;const worker=async()=>{while(i<signed.length){const d=signed[i++];try{const r=await netFetch(d.signedUrl,{},90000);if(!r.ok)throw new Error('http '+r.status);const b=await r.blob();await idbPut('img',b,d.path);S.urls[d.path]=URL.createObjectURL(b)}catch(e){if(!S.urls[d.path])S.urls[d.path]=d.signedUrl}}};
     await Promise.all([worker(),worker(),worker(),worker()])}
   return paths.map(p=>S.urls[p]||'');
@@ -2678,6 +2755,7 @@ async function loadJobs(){
     if(!S.isAdmin&&!S.realAdmin&&!isPractice()){try{const m=await q(sb.from('members').select('role').eq('job_id',j.id).eq('user_id',S.me.id).maybeSingle());const nr=m?m.role:null;if(nr!==S.role){S.role=nr;if(V)closeSheet();render();return}}catch(e){}}}
   if(S.view!=='job'||S.job)render();
   if(!S.nudgeT||Date.now()-S.nudgeT>60000){S.nudgeT=Date.now();loadNudges()}
+  autoOfflineSoon();
 }
 const timers={};
 function debounce(k,fn,ms=350){clearTimeout(timers[k]);timers[k]=setTimeout(fn,ms)}
@@ -2702,10 +2780,17 @@ async function openJob(id){
   ch.subscribe();S.chan=ch;
   window.scrollTo(0,0);render();reloadJob();
 }
+/* the background offline saver (autoOffline) reads each job exactly like the job loaders below, because the offline cache is keyed by URL. auto-offline-test.js keeps these in step with the loaders. */
+const sheetsQ=id=>sb.from('sheets').select('*').eq('job_id',id).order('sort');
+const areasQ=id=>sb.from('areas').select('*').eq('job_id',id).order('created_at');
+const logsQ=id=>sb.from('logs').select('*').eq('job_id',id).order('date',{ascending:false}).limit(300);
+const membersQ=id=>sb.from('members').select('*').eq('job_id',id).order('joined_at');
+const budgetQ=id=>sb.from('job_budget').select('amounts').eq('job_id',id).maybeSingle();
+const myRoleQ=id=>sb.from('members').select('role').eq('job_id',id).eq('user_id',S.me.id).maybeSingle();
 function reloadJob(){loadSheets();loadAreas();loadLogs();loadMembers();if(S.tab==='labor')loadLabor()}
 function jobId(){return S.job&&S.job.id}
 let sheetsSeq=0;
-async function loadSheets(){const id=jobId();if(!id)return;const my=++sheetsSeq;try{const d=await q(sb.from('sheets').select('*').eq('job_id',id).order('sort'),'id');if(jobId()!==id||my!==sheetsSeq)return;S.sheets=d;S.loaded.sheets=true;sheetsRepaint();fnSheetOpen()}catch(e){toast(errMsg(e))}}
+async function loadSheets(){const id=jobId();if(!id)return;const my=++sheetsSeq;try{const d=await q(sb.from('sheets').select('*').eq('job_id',id).order('sort'),'id');if(jobId()!==id||my!==sheetsSeq)return;S.sheets=d;S.loaded.sheets=true;sheetsRepaint();fnSheetOpen();if(typeof autoOffStale==='function')autoOffStale(id)}catch(e){toast(errMsg(e))}}
 /* S.sheets changed (reloaded, or a rename applied): repaint every place that shows sheet names. The takeoff viewer keeps its own pointers to sheet rows (TKV.sh, TKV.list) and the pop-out keeps a copy, so they are re-pointed here too */
 function sheetsRepaint(){
   if(typeof tkSheetsSync==='function')tkSheetsSync();
@@ -4788,12 +4873,15 @@ function acctMenu(){
       H(vl('Account','Cuenta'))+(S.isAdmin||isForeman()?'<button class="btn" data-pw>Change password</button><button class="btn" data-out>Sign out</button>':'<button class="btn primary" data-fm>Make a foreman login</button><button class="btn" data-off>Office or foreman sign in on this device</button>')+
       (S.isAdmin?H(vl('Admin tools','Herramientas de administración'))+'<button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><div class="mnote">One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.</div><button class="btn" data-users>Office users</button>':'')+
       (S.realAdmin?H(vl('View as','Ver como'))+(S.isAdmin?'<button class="btn" data-vam>'+vl('View as…','Ver como…')+'</button>':'<button class="btn primary" data-vas="office">'+vl('Switch back to office view','Volver a la vista de oficina')+'</button>'):'')+
-      H(vl('Display & app','Pantalla y app'))+appInstTop()+'<button class="btn" data-disp>Display: text size &amp; high contrast</button>'+appBtns()+
+      H(vl('Display & app','Pantalla y app'))+appInstTop()+'<button class="btn" data-disp>Display: text size &amp; high contrast</button>'+appBtns()+'<button class="btn" data-autooff>'+(autoOffOn()?vl('Auto-save my jobs for offline: On','Guardar mis trabajos sin señal: Sí'):vl('Auto-save my jobs for offline: Off','Guardar mis trabajos sin señal: No'))+'</button><div class="mnote">'+vl('On by default on iPads and tablets. Keeps '+(S.realAdmin?'your PM jobs':'every job you are on')+' ready with no signal, and updates them whenever there is Wi-Fi.','Activado en iPads y tabletas. Deja '+(S.realAdmin?'tus trabajos como PM':'todos tus trabajos')+' listos sin señal y los actualiza cuando hay Wi-Fi.')+'</div>'+
       H(vl('Help','Ayuda'))+'<button class="btn" data-help>📖 '+vl('Help guide: how do I…?','Guía de ayuda: ¿cómo…?')+'</button><button class="btn" data-tips>'+(es?'Consejos e idioma':'Tips & language')+'</button><button class="btn" data-intro>▶ Play intro</button>'+failLogHtml()+'<button class="btn" data-x>Close</button></div>');
     $('[data-x]',m).onclick=()=>m.close();
     const o=$('[data-out]',m);if(o)o.onclick=async()=>{if(!await okToSignOut())return;await sb.auth.signOut();await clearDeviceCache();lsSet('crewplans.lastJob',null);location.href=location.pathname+'?office'};
     $('[data-intro]',m).onclick=()=>{primeAudio();m.close();playSplash(true)};
     $('[data-disp]',m).onclick=()=>{m.close();displayBox()};
+    $('[data-autooff]',m).onclick=()=>{const on=!autoOffOn();lsSet('acv.autoOff',on?'on':'off');m.close();
+      if(on){toast(vl('Your jobs will save for offline by themselves whenever there is signal.','Tus trabajos se guardarán solos para usar sin señal cuando haya señal.'));autoOfflineSoon(true)}
+      else toast(vl('Auto-save is off. Jobs already saved stay on this device; use ⬇ Save offline on a job to save it by hand.','Guardado automático apagado. Los trabajos ya guardados se quedan en este dispositivo; usa ⬇ Save offline en un trabajo para guardarlo a mano.'))};
     const ex=$('[data-exp]',m);if(ex)ex.onclick=()=>{m.close();openExp()};
     appBind(m);
     $('[data-tips]',m).onclick=()=>{m.close();tipsMenu()};
@@ -5970,9 +6058,11 @@ function renderPlans(){
   const cs=curSheets();
   if(!cs.length)return h+(addB?'<div class="pbar">'+addB+'</div>':'')+'<div class="empty"><b>No sheets yet</b>'+(admin?'Tap + Add plans and pick the plan set PDF.':'The office hasn\'t uploaded plans for this job yet.')+'</div>';
   const sv=offSaved(S.job.id);const stale=sv&&sv.sig&&sv.sig!==offSig(cs);
-  const offH=!sv?'<button class="btn sm" id="saveOff" title="Save before going where there\'s no signal">⬇ Save offline</button>'
+  const auto=autoOffFor(S.job.id);
+  const offH=!sv&&auto&&AUTO_OFF.busy?'<span class="offok" title="This device saves your jobs for offline by itself">'+vl('Saving for offline…','Guardando para usar sin señal…')+'</span>'
+    :!sv?'<button class="btn sm" id="saveOff" title="Save before going where there\'s no signal">⬇ Save offline</button>'
     :stale?'<button class="btn sm primary" id="saveOff" title="Plans changed since you saved them">⬇ Update offline</button><button class="btn sm" id="rmOff">Remove</button>'
-    :'<span class="offok"><b>✓</b> Offline<span style="font-weight:400">· '+esc(new Date(sv.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}))+'</span></span><button class="btn sm" id="rmOff">Remove</button>';
+    :'<span class="offok"'+(auto?' title="This device keeps this job saved for offline by itself"':'')+'><b>✓</b> Offline<span style="font-weight:400">· '+(auto?vl('auto · ','auto · '):'')+esc(new Date(sv.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}))+'</span></span><button class="btn sm" id="rmOff">Remove</button>';
   const f=sheetFilter(),ro=revOptions(),nRev=cs.filter(isRevised).length,nOld=S.sheets.length-cs.length,nChg=cs.filter(s=>changeLabels(s).length).length,nDoc=cs.filter(s=>Array.isArray(s.changes)&&s.changes.length).length;
   const spec=['__revised','__changed','__docs','__all'];
   {if(f.rev&&!spec.includes(f.rev)&&!ro.some(r=>r.k===f.rev))f.rev='';
@@ -6008,9 +6098,9 @@ async function removeJobOffline(){
   await idbDelWhere('img',k=>String(k).startsWith(job.id+'/'));
   await idbDelWhere('resp',k=>{const m=String(k).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi)||[];return m.some(x=>ids.has(x))&&!/\/rest\/v1\/jobs\?/.test(k)});
   Object.keys(S.urls).forEach(p=>{if(p.startsWith(job.id+'/')){if(S.urls[p].startsWith('blob:'))try{URL.revokeObjectURL(S.urls[p])}catch(e){}delete S.urls[p]}});
-  lsSet('acv.saved.'+job.id,null);
+  const wasAuto=autoOffFor(job.id);lsSet('acv.saved.'+job.id,null);if(wasAuto)lsSet('acv.autoSkip.'+job.id,'1');
   let freed='';try{const after=(await navigator.storage.estimate()).usage;if(before>after)freed=' Freed about '+Math.max(1,Math.round((before-after)/1048576))+' MB.'}catch(e){}
-  toast('Removed from this device.'+freed);render();
+  toast('Removed from this device.'+freed+(wasAuto?' It won\'t save by itself again; tap ⬇ Save offline to bring it back.':''));render();
 }
 async function saveJobOffline(){
   if(navigator.onLine===false){toast('Connect to Wi-Fi or signal first, then save the job.');return}
@@ -6025,7 +6115,7 @@ async function saveJobOffline(){
     if(photos.length){pb.set('Saving '+photos.length+' pin photo'+(photos.length>1?'s':'')+'…');await urlsFor(photos,true)}
     pb.close();
     if(bad){toast("Some sheets didn't save. Check your signal and tap Save for offline again.");return}
-    lsSet('acv.saved.'+job.id,JSON.stringify({at:new Date().toISOString(),sig:offSig(list)}));
+    lsSet('acv.saved.'+job.id,JSON.stringify({at:new Date().toISOString(),sig:offSig(list)}));lsSet('acv.autoSkip.'+job.id,null);
     let mb='';try{const e=await navigator.storage.estimate();mb=' About '+Math.round(e.usage/1048576)+' MB used on this device.'}catch(e){}
     toast('Saved for offline: '+list.length+' sheet'+(list.length===1?'':'s')+'.'+mb);if(S.tab==='plans')render();
   }catch(e){pb.close();toast(errMsg(e))}
