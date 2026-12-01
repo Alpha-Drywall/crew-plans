@@ -417,7 +417,10 @@ export function registerWrites(tool, H) {
       // vendor: office_settings 'vendors' (the PO template's Vendors tab) when it is there, else what was typed
       let vend = null;
       if (a.vendor) { try { const v = (await rows(ctx.db.from('office_settings').select('value').eq('key', 'vendors').limit(1)))[0]; const L = v && Array.isArray(v.value) ? v.value : [];
-        const k = String(a.vendor).trim().toLowerCase(); vend = L.find(x => x && String(x.name || '').trim().toLowerCase() === k) || L.find(x => x && String(x.name || '').toLowerCase().startsWith(k)) || null; } catch (e) { vend = null; } }
+        // same rule as the app: main suppliers unless the job is in a regional vendor's state; never a guess between two branches
+        const pk = MatOrder.moVendor(a.vendor, L, j); vend = pk.v;
+        if (!vend && pk.options.length) throw new Error('Which ' + a.vendor + '? More than one on the vendors list could fit this job (' + pk.options.map(x => x.name).join(', ') + '). Ask which one, then pass its full name as vendor. Nothing built.');
+      } catch (e) { if (/Nothing built/.test(String(e && e.message))) throw e; vend = null; } }
       const who = String(ctx.office.name || '').slice(0, 60), label = by(ctx);
       const hdr = { job_no: no, job_name: A.tcJobShort(j.name) || j.name, addr1: j.addr || '', addr2: '', pm: '', pm_title: '', requested_by: a.requested_by || who, ordered_by: a.ordered_by || who,
         site_contact: a.site_contact || '', site_phone: a.site_phone || '', vendor: { name: vend ? vend.name : (a.vendor || ''), addr1: vend ? vend.addr1 || '' : '', city: vend ? vend.city || '' : '', phone: vend ? vend.phone || '' : '' },
