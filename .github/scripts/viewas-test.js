@@ -169,7 +169,7 @@ const PERSON = { id: '22222222-2222-4222-8222-222222222222', name: 'Mike Lopez',
     ['data-vp', 'data-prac="foreman"', 'data-prac="viewer"', 'data-vas="field"', 'data-vas="viewer"'].forEach(k => assert.ok(pick.includes(k), 'picker has ' + k));
     ['Account', 'Admin tools', 'View as', 'Display & app', 'Help'].forEach(h => assert.ok(menu.includes("'" + h + "'"), 'group ' + h));
     assert.ok(menu.includes('One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.'));
-    assert.ok(menu.indexOf('data-msc') < menu.indexOf('data-users') && menu.indexOf('Admin tools') < menu.indexOf('data-msc') && menu.indexOf('data-msc') > menu.indexOf('S.isAdmin?'), 'admin-only block order');
+    assert.ok(menu.indexOf('data-users') < menu.indexOf('data-msc') && menu.indexOf('data-vend') < menu.indexOf('data-msc') && menu.indexOf('Admin tools') < menu.indexOf('data-msc') && menu.indexOf('data-msc') > menu.indexOf('S.isAdmin?'), 'admin-only block order: Office users, Vendors, then Microsoft connection and its note last');
     assert.ok(full.includes("Tips & language") && !full.includes('Tips / Español'));
   });
   await t('pill text says what you are viewing as', async () => {
