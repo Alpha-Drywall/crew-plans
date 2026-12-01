@@ -93,7 +93,7 @@ Foremen and office only: view-only crew don't see this topic.
 
 1. Open the job, tap Materials, then tap the PO that came (or 📋 Check in delivery). It opens a copy of the PO with no prices.
 2. The box on the right of each line says how it stands: ✓ Good, Missing n, or Not checked. Tap a Not checked box when that line came in full. Everything left came does every open line at once.
-3. Only part came, or some is damaged? Tap the line, enter how many came, check Short / backordered or Damaged and add a note.
+3. Only part came, or some is damaged? Tap the line, enter how many came, check Short / backordered or Damaged and add a note. Office: ✎ Edit line there changes the line itself (qty, item, expected date) or clears a short.
 4. Optional: 📷 Take photo of the delivery ticket, or 🖼 From photos to pick one you already took. Tap a photo to zoom in. Check your name, then tap Save delivery.
 5. It counts right away and goes on your daily report for today under Materials delivered, so you don't enter it twice. Finish the rest of the report as usual.
 6. The next delivery on the same PO starts where the last one left off. The PO shows Partly delivered until every line is here, then Complete.
