@@ -2950,6 +2950,7 @@ function debounce(k,fn,ms=350){clearTimeout(timers[k]);timers[k]=setTimeout(fn,m
 /* ===== job loading ===== */
 async function openJob(id){
   const j=S.jobs.find(x=>x.id===id)||(S.bids||[]).find(x=>x.id===id);if(!j){S.openFrom=null;return}
+  if(!(S.view==='job'&&S.job&&S.job.id===id))jobRetMark(id);
   if(!(S.view==='job'&&S.job&&S.job.id===id)){S.tkRet={id,k:tkRetFrom(S.openFrom,S.view,lsGet('crewplans.homeSec'))};S.tkFromTab=null}S.openFrom=null;if(j.stage==='bid'&&!(S.view==='job'&&S.job&&S.job.id===id&&S.tab==='plans'))S.tab='takeoff'; /* a bid opens on Takeoff from anywhere (list, search, link); only re-opening the bid you are already on its Plans tab keeps Plans */
   S.job=j;PHASES=normScope(j.scope);S.view='job';S.tab=S.tab||'plans';if(j.stage!=='bid'&&S.tab==='takeoff')S.tab='plans';S.sheets=[];S.areas=[];S.logs=[];S.members=[];S.invites=[];S.loaded={};
   if(S.isAdmin)S.role='admin';
@@ -2958,6 +2959,7 @@ async function openJob(id){
   else{try{const m=await q(sb.from('members').select('role').eq('job_id',id).eq('user_id',S.me.id).maybeSingle());S.role=m?m.role:null}catch(e){S.role=null}}
   if(!S.role){toast("You don't have access to that job.");S.job=null;S.view='jobs';render();return}
   lsSet('crewplans.lastJob',id);fnJobOpened(id);
+  jobHistPush(id);
   if(S.chan){sb.removeChannel(S.chan);S.chan=null}
   const ch=sb.channel('job-'+id);
   const map={sheets:loadSheets,areas:loadAreas,logs:()=>{loadLogs();if(S.tab==='labor')loadLabor()},members:loadMembers};
@@ -2993,6 +2995,7 @@ function closeJob(home){
   if(S.chan){sb.removeChannel(S.chan);S.chan=null}
   if(home===true){S.fromDash=false;if(homeTabs()&&!homeLand(lsGet('crewplans.homeSec')))lsSet('crewplans.homeSec','jobs');if(S.tkRet&&S.tkRet.k==='pick'&&lsGet('crewplans.homeSec')==='bids')S.tkPick=true}
   S.job=null;S.role=null;S.view=S.fromDash&&dashOk()?'dash':'jobs';S.fromDash=false;lsSet('crewplans.lastJob',null);window.scrollTo(0,0);render();
+  if(typeof jobRetBack==='function')jobRetBack(home);
 }
 /* Home button (job header, plans viewer, Takeoff viewer and its menu): one tap to the office homepage, Jobs or Bids (whichever was last used there). Takeoff drawing in progress is finished and every unsaved takeoff op is sent first (waits a few seconds; if the network is down it keeps retrying in the background); the viewer closes like the usual exits do (the pop-out panel is told, live sync is closed with the job). */
 const homeLand=s=>s==='bids'||s==='jobs';
@@ -3065,7 +3068,7 @@ function render(){
     const pr=homeTabs(); /* office: the page row (‹ Back, the job / bid name, Form | App) under the dark bar; foremen and view-only crew keep ‹ and the name in the dark bar */
     app.innerHTML='<div data-jobshell><div class="jhead'+(pr?' jhrow':'')+'"><div class="top">'+(pr?'':'<button id="back" aria-label="Back">‹</button><div class="jl" id="jt2"></div>')+'<h1><div class="ttl"><span class="brand"></span>Alpha Operations</div>'+(pr?'':'<div class="jn" id="jt"></div>')+'</h1><div class="tr"><button id="jhome" aria-label="Home: all jobs" title="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="dsk">Home</span></button>'+(isAdminRole()?'<button id="jmenu" aria-label="Job menu">⋯</button>':'')+'</div></div>'+(pr?pageRow({id:'job',cls:'prjob',back:'<button type="button" class="btn sm prback" id="back"></button>',title:'',faSlot:true}):'')+
       jobTabsHtml(j.stage==='bid'?(tkOk()?['takeoff','plans']:['plans']):['plans','progress'].concat(tkOk()?['takeoff']:[],canLog()?['log'].concat(billTabOk()?[]:['labor'],['mat']):[],billTabOk()?['money']:[]))+'</div>'+(billTabOk()&&(S.tab==='billing'||S.tab==='labor')?moneySeg():'')+'<main id="tabBody"'+(S.tab==='plans'||S.tab==='log'?' class="mw-grid tb-'+S.tab+'"':'')+'></main></div>';
-    $('#back').onclick=()=>closeJob();$('#jhome').onclick=goHome;
+    $('#back').onclick=pr?jobBack:()=>closeJob();$('#jhome').onclick=goHome;
     $$('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='takeoff'&&S.tab!=='takeoff')S.tkFromTab=S.tab;S.tab=b.dataset.tab==='money'?(S.moneyTab||'billing'):b.dataset.tab;window.scrollTo(0,0);render()});
     $$('[data-money]').forEach(b=>b.onclick=()=>{S.tab=S.moneyTab=b.dataset.money;window.scrollTo(0,0);render()});
     if($('#jmenu'))$('#jmenu').onclick=jobMenu;
@@ -4288,7 +4291,7 @@ function tcBody(){
   let h='';
   const c0=TC.card,mine0=!c0||c0.owner===S.me.id,wide=tcWide(),view=tcView();
   const ttlT=mine0?'My time card'+(c0&&c0.foreman?' – '+esc(c0.foreman):''):esc((c0.foreman||'Foreman'))+'\'s time card',ttl='<h2 style="margin:0 0 8px">'+ttlT+'</h2>';
-  if(homeTabs())h+=pageRow({id:'tc',title:ttlT,formApp:TC.loading||!c0?'':tcToggleHtml(view)});
+  if(homeTabs())h+=pageRow({id:'tc',back:tcRowBack(c0),title:ttlT,formApp:TC.loading||!c0?'':tcToggleHtml(view)});
   else h+=TC.loading||!c0?ttl:'<div class="row tchd">'+ttl+'<span class="grow"></span>'+tcToggleHtml(view)+'</div>';
   const end=isoAddD(TC.start,13);
   const per='<div class="tcper"><button class="btn sm" id="tcPrev" aria-label="Previous pay period">‹</button><div class="grow"><b>'+esc(tcFmt(TC.start,{weekday:'short',month:'numeric',day:'numeric'}))+' – '+esc(tcFmt(end,{weekday:'short',month:'numeric',day:'numeric',year:'2-digit'}))+'</b><div class="muted small">Pay period</div></div><button class="btn sm" id="tcNext" aria-label="Next pay period">›</button></div>';
@@ -4317,6 +4320,11 @@ function tcBody(){
   if(!wide)return h+L;
   return h+T+'<div class="tcgrid"><div class="tcmainc">'+L+'</div><aside class="tcside">'+tcSideHtml(c,mine,money)+'</aside></div>';
 }
+/* office page row ‹ Back on Time cards: from a job's Daily report → ‹ Daily report (back to that job's tab); a foreman's card opened from Crew time cards →
+   ‹ My time card (your card again, scrolled back to the Crew time cards list). Same look and place as ‹ Jobs on a job page. */
+function tcRowBack(c){const l=TC.backJob&&(S.jobs||[]).some(j=>j.id===TC.backJob)?vl('Daily report','Reporte diario'):c&&S.me&&c.owner!==S.me.id?vl('My time card','Mi tarjeta de tiempo'):'';
+  return l?'<button type="button" class="btn sm prback" id="tcRowBack" aria-label="'+esc(vl('Back to ','Volver a ')+l)+'" title="'+esc(vl('Back to ','Volver a ')+l)+'">‹ '+esc(l)+'</button>':''}
+function tcMineBack(){tcFlush();const y=TC.retY||0;TC.retY=0;loadTc().then(()=>{if(S.view==='tc'&&y)window.scrollTo(0,y)})}
 function tcCardStatus(x){if(!x)return ['Not started',''];if(x.status!=='submitted')return ['Draft',''];if(x.filed_at&&x.filed_at>=x.submitted_at)return ['Saved to Excel',' ok'];return [x.file_error?'Not saved yet':'Submitted',' wait']}
 function tcCrewList(c){
   const rows=[];const seen=new Set([S.me.id]);
@@ -4668,8 +4676,9 @@ function bindTc(){
   const shift=n=>{tcFlush();TC.start=isoAddD(TC.start,14*n);TC.open=-1;loadTc()};
   $('#tcPrev').onclick=()=>shift(-1);$('#tcNext').onclick=()=>shift(1);
   if(!TC.card)return;const c=TC.card;
-  $$('[data-tc]').forEach(el=>el.onclick=async()=>{tcFlush();const r=await run(sb.from('timecards').select('*').eq('id',el.dataset.tc).single());if(r&&r.id){TC.card=r;TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
-  if($('#tcMine'))$('#tcMine').onclick=()=>{tcFlush();loadTc()};
+  $$('[data-tc]').forEach(el=>el.onclick=async()=>{tcFlush();if(c.owner===S.me.id)TC.retY=window.scrollY||0;const r=await run(sb.from('timecards').select('*').eq('id',el.dataset.tc).single());if(r&&r.id){TC.card=r;TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
+  if($('#tcMine'))$('#tcMine').onclick=tcMineBack;
+  if($('#tcRowBack'))$('#tcRowBack').onclick=()=>TC.backJob?closeTimecards():tcMineBack();
   $('#tcForeman').oninput=e=>{const was=tcFirst(c.foreman);c.foreman=e.target.value;if(!S.isAdmin&&(!c.folder||c.folder===was))c.folder=tcFirst(c.foreman);tcChanged()};
   if($('#tcFolderBtn'))$('#tcFolderBtn').onclick=async e=>{e.preventDefault();const f=await formBox('Timecards folder',[{k:'f',label:'Folder name inside Timecards',value:c.folder||'',req:true,ph:'e.g. Humberto'}],'Save','The Excel time card is saved in Shared Documents/Timecards/<this folder>. It carries over to future pay periods.');if(!f)return;c.folder=f.f.replace(/^\/+|\/+$/g,'').slice(0,80);tcChanged(true)};
   if($('#tcRosterBtn'))$('#tcRosterBtn').onclick=tcRosterPanel;
@@ -5359,7 +5368,29 @@ function pageRow(o){o=o||{};return '<div class="pgrow'+(o.cls?' '+o.cls:'')+'" d
    Daily Report and Billing build their Form | App switch in the form as before (same handlers, same acv.drView / acv.billView); jobRowFa() then moves that
    same element, handlers and all, into the row's right-most slot. The takeoff viewer and plan sheet viewer keep their own bars. */
 function jobBackOf(){if(S.fromDash&&dashOk())return vl('Dashboard','Panel');if(homeSec()!=='bids')return vl('Jobs','Trabajos');
+  if(jobRetBid())return vl('Bid','Licitación');
   return S.tkPick?vl('Takeoff','Takeoff'):lsGet('crewplans.bidPane')==='pipe'?vl('Summary','Resumen'):vl('Bids','Licitaciones')}
+/* ---- ‹ Back on item pages (office): back to exactly where the job / bid was opened from ----
+   S.ret = {id, sec, y, x} is taken when a job is opened from a home list (Jobs App / Board, Bid list, Summary, Takeoff list): the section, the page scroll
+   and the Board's sideways scroll. The App | Board choice, the filters (Active / Needs attention / Done, My / All, bid filters) are already kept
+   (per device or in memory), so ‹ Jobs / ‹ Bids lands on the same view and the same filter; jobRetBack then puts the scroll back where it was.
+   A bid opened from its panel on the Bid list says ‹ Bid and opens that panel again (like the Takeoff viewer's ‹ Bid).
+   The phone / browser Back button does the same: opening a job from the office home adds one history entry (no #hash, so #sheet / #takeoff / #receipt
+   keep working on top of it); going back over it runs the same ‹ Back, and leaving the job any other way steps back over it. */
+function jobRetMark(id){if(S.view==='job'&&S.job)return;S.ret=null;if(!homeTabs()||S.view!=='jobs')return;const b=$('.jboard .jbmain .lscroll');
+  S.ret={id,sec:homeSec(),y:window.scrollY||0,x:b?b.scrollLeft:0}}
+function jobRetBid(){const r=S.tkRet,j=S.job;return !!(r&&j&&r.id===j.id&&r.k==='bid'&&j.stage==='bid')}
+function jobBack(){const j=S.job,bid=jobRetBid()&&homeSec()==='bids';closeJob();if(bid&&j){const b=(S.bids||[]).find(x=>x.id===j.id)||j;if(b.stage==='bid')bidPanel(b)}}
+function jobRetBack(home){const r=S.ret;S.ret=null;jobHistDrop();if(home===true||!r||S.view!=='jobs'||!homeTabs()||homeSec()!==r.sec)return;
+  const go=()=>{if(S.view!=='jobs'||S.job)return;if(r.y)window.scrollTo(0,r.y);const b=$('.jboard .jbmain .lscroll');if(b&&r.x)b.scrollLeft=r.x};
+  go();if((window.scrollY||0)<r.y-2){requestAnimationFrame(go);setTimeout(()=>{if((window.scrollY||0)<2)go()},300)}}
+let jobHist=false;
+function jobHistPush(id){if(!homeTabs())return;try{const st=history.state;if(st&&st.acvJob)history.replaceState({acvJob:id},'');else history.pushState({acvJob:id},'');jobHist=true}catch(e){}}
+function jobHistDrop(){const on=jobHist;jobHist=false;try{if(on&&history.state&&history.state.acvJob)history.back()}catch(e){}}
+window.addEventListener('popstate',e=>{if(!jobHist)return;const st=e.state;
+  if(S.view!=='job'||!S.job){if(!(st&&st.acvJob))jobHist=false;return}
+  if(V||(typeof TKV!=='undefined'&&TKV)||(typeof PO!=='undefined'&&PO.el)||$('.mwrap')||/^#(sheet|takeoff|receipt)$/.test(location.hash))return; /* an overlay closes itself (its own hashchange) */
+  if(!(st&&st.acvJob))jobHist=false;jobBack()});
 function jobRowFa(){const slot=$('.pgrow[data-pgrow=job] .prfa');if(!slot)return;const tb=$('#tabBody'),t=tb&&(S.tab==='log'||S.tab==='billing')?$('.drvw',tb):null;
   if(t){const w=t.parentElement;slot.replaceChildren(t);if(w&&w.classList.contains('billvw')&&!w.children.length)w.hidden=true}else if(S.tab!=='log')slot.replaceChildren()}
 function pageRowMount(){const app=$('#app');if(!app)return;const p=app.querySelector('main .pgrow');const hh=app.querySelector(':scope>.hhead');
@@ -5368,6 +5399,7 @@ window.addEventListener('resize',()=>{const hh=$('#app>.hhead');if(hh)document.d
 function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.querySelector(':scope>.top');if(!top)return;
   const w=document.createElement('div');w.className='jhead hhead';top.replaceWith(w);w.appendChild(top);w.insertAdjacentHTML('beforeend',homeBarHtml());
   const bk=top.querySelector('#tcBack,#dBack,#lkBack,#exBack');if(bk&&!(S.view==='tc'&&TC.backJob))bk.style.visibility='hidden';
+  if(bk&&app.querySelector('.pgrow .prback'))bk.style.visibility='hidden'; /* the page row has ‹ Back (left, under the bar), so not two */
   {const tr=document.createElement('div');tr.className='tr';const rf=top.querySelector('#dRef,#exRef');if(rf)tr.appendChild(rf);let a=top.querySelector('#acct');
    if(!a){a=document.createElement('button');a.id='acct';a.setAttribute('aria-label','Account');a.textContent='☰';a.onclick=acctMenu}tr.appendChild(a);top.appendChild(tr)}
   hdrFit(w);pageRowMount();
@@ -5432,7 +5464,10 @@ const bidPlainNotes=notes=>(Array.isArray(notes)?notes:[]).filter(n=>n&&n.kind!=
 /* The Claude box on bids (Send to Claude / Ask Claude again / Cancel request / Waiting on Claude and the step line) is turned off (Ken, Nov 30 2026): Claude doesn't pick requests up by itself, and the office tracks bid progress. Data and alphaBids stay so old notes still read. */
 const CLAUDE_UI=false;
 /* What stays (Ken, Nov 30): a read-only "Claude: Takeoff done" tag (bid list card + bid details panel) Claude puts on a bid after it draws the takeoff in the app (alphaBids.claudeStatus(id,'takeoff',note)); the office can Clear it. */
-const claudeDone=c=>!!(c&&c.state==='takeoff');
+/* Claude's progress line (Ken, Dec 1 2026): read-only Plans split → Takeoff done → Bid sheet ready, set by Claude as it works; never "Ready for your review" (that one is the office's) */
+const CLAUDE_PROG=['split','takeoff','sheet'];
+const claudeDone=c=>!!(c&&CLAUDE_PROG.includes(c.state));
+const claudeProgHtml=c=>'<ol class="bclsteps" aria-label="Claude progress">'+CLAUDE_PROG.map(k=>{const i=CLAUDE_PROG.indexOf(k),at=CLAUDE_PROG.indexOf(c.state);return '<li class="'+(i===at?'on':i<at?'done':'')+'"'+(i===at?' aria-current="step"':'')+'>'+esc(claudeLabel(k))+'</li>'}).join('')+'</ol>';
 const CLAUDE_ST=[['waiting','Waiting on Claude'],['split','Plans split'],['takeoff','Takeoff done'],['sheet','Bid sheet ready'],['review','Ready for your review'],['cancelled','Cancelled']];
 const claudeKey=v=>{const t=String(v==null?'':v).trim().toLowerCase().replace(/[\s_-]+/g,' ');if(/^cancel/.test(t))return 'cancelled';if(/^(needs|ready).*review$|^review$/.test(t))return 'review';const m=CLAUDE_ST.find(x=>x[0]===t||x[1].toLowerCase()===t);return m?m[0]:''};
 const claudeLabel=k=>(CLAUDE_ST.find(x=>x[0]===k)||[])[1]||'';
@@ -5798,7 +5833,7 @@ function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Arr
   const rwhen=r=>r.ts?fmtWhen(r.ts):r.at?shortDay(r.at):'';
   h+=bidLinkHtml(j,rwhen);
   if(revOk&&CLAUDE_UI)h+=claudePanelHtml(cl,rwhen);
-  else if(S.isAdmin&&claudeDone(cl))h+='<div class="bclbar" role="status"><div class="grow">'+claudeChip(cl)+(cl.note?'<div class="small" style="margin-top:4px">'+esc(cl.note)+'</div>':'')+'<div class="muted small">'+esc(cl.by||'Claude')+(cl.ts?' · '+esc(fmtWhen(cl.ts)):cl.at?' · '+esc(shortDay(cl.at)):'')+' · see Open plans &amp; takeoff</div></div><div class="row"><button class="btn sm" data-cldone title="Take the Claude tag off this bid">Clear</button></div></div>';
+  else if(S.isAdmin&&claudeDone(cl))h+='<div class="bclbar" role="status"><div class="grow">'+claudeChip(cl)+claudeProgHtml(cl)+(cl.note?'<div class="small" style="margin-top:4px">'+esc(cl.note)+'</div>':'')+'<div class="muted small">'+esc(cl.by||'Claude')+(cl.ts?' · '+esc(fmtWhen(cl.ts)):cl.at?' · '+esc(shortDay(cl.at)):'')+' · Claude stops at Bid sheet ready; Ready for review is yours</div></div><div class="row"><button class="btn sm" data-cldone title="Take the Claude tag off this bid">Clear</button></div></div>';
   if(revOk&&rv&&rv.on)h+='<div class="brevbar" role="status"><div class="grow"><span class="brev">In for review</span><div class="muted small">'+esc([rv.by?'Sent by '+rv.by:'',rwhen(rv)].filter(Boolean).join(' · '))+'</div></div><button class="btn sm primary" data-revdone>✓ Mark reviewed</button><button class="btn sm" data-revcan>Cancel review</button></div>';
   else if(revOk&&rv&&rv.state==='done')h+='<div class="muted small brevdone">✓ Reviewed'+esc((rv.by?' by '+rv.by:'')+(rwhen(rv)?' · '+rwhen(rv):''))+'</div>';
   h+='<div class="bpnum"><label class="field"><span>Bid amount</span><div class="bmoney"><b>$</b><input data-f="amt" inputmode="decimal" placeholder="0" value="'+(j.bid_amount!=null&&j.bid_amount!==''?esc(Math.round(num(j.bid_amount)).toLocaleString()):'')+'"></div></label>'+
@@ -11228,7 +11263,8 @@ window.alphaBids={
   awarded:(year)=>awardedRows(pipeAll(),today(),S.office||[],awLocalGet).filter(r=>!year||r.year===+year).map(r=>({id:r.id,name:r.name,gc:r.gc,amount:r.amt,awarded:r.date||null,lines:r.lines.map(l=>({estimator:l.name,amount:l.amount}))})),
   claudeStatus:async(jid,status,note)=>{const k=claudeKey(status);if(!k)throw new Error('Unknown status "'+status+'". Use one of: '+CLAUDE_ST.map(x=>x[0]).join(', '));
     const r=await q(sb.from('jobs').select('id,bid_notes').eq('id',jid).single());const cur=bidClaude(r.bid_notes);
-    if(!cur&&k!=='takeoff')throw new Error('No Claude request on this bid.');if(cur&&cur.state==='cancelled'&&k!=='cancelled'&&k!=='takeoff')throw new Error('The office canceled this request. Leave it alone unless they send it again.');
+    if(k==='review')throw new Error('Ready for your review is set by the office, not Claude. Stop at sheet (Bid sheet ready).');const prog=CLAUDE_PROG.includes(k);
+    if(!cur&&!prog)throw new Error('No Claude request on this bid.');if(cur&&cur.state==='cancelled'&&k!=='cancelled'&&!prog)throw new Error('The office canceled this request. Leave it alone unless they send it again.');
     const arr=(Array.isArray(r.bid_notes)?r.bid_notes:[]).concat([claudeNote(k,'Claude',today(),new Date().toISOString(),note)]);
     await q(sb.from('jobs').update({bid_notes:arr}).eq('id',jid));const row=(S.bids||[]).find(x=>x.id===jid);if(row)row.bid_notes=arr;
     try{if(S.view==='job'&&S.job&&S.job.id===jid){S.job.bid_notes=arr;const t1=CLAUDE_UI&&$('#jt');if(t1){const o1=$('.bclsub',t1);if(o1)o1.remove();t1.insertAdjacentHTML('beforeend','<div class="sub bclsub">'+claudeChip(claudeOf(S.job))+'</div>');$('#jt2').innerHTML=t1.innerHTML}}else if(S.view==='jobs')render()}catch(e){}
