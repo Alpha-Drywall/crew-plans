@@ -1226,6 +1226,11 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkes-sc{flex:1;min-height:0;min-width:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
 .tkest{min-width:0;max-width:100%}
 .tkes .gi{position:sticky;left:0;width:calc(var(--esw,100%) - 20px);box-sizing:border-box}.tkes tfoot .gi{width:calc(var(--esw,100%) - 60px)}
+/* wide screens: the estimate table is only as wide as its columns (not stretched across the page); drag a header's right edge to size a column */
+@media (min-width:761px){table.tkes{width:auto}table.tkes .gi,table.tkes tfoot .gi{width:auto;max-width:calc(var(--esw,100vw) - 20px);white-space:nowrap}
+table.tkes.fixw{table-layout:fixed}.tkes.fixw td{overflow:hidden;text-overflow:ellipsis}.tkes.fixw .c-name,.tkes.fixw .c-desc{min-width:0}
+.tkes th{position:sticky}.tkes th .cr{position:absolute;top:0;right:-4px;width:9px;height:100%;cursor:col-resize;z-index:4;touch-action:none}.tkes th .cr::after{content:'';position:absolute;left:4px;top:20%;height:60%;border-left:2px solid #b8c0c8;opacity:0}.tkes th:hover .cr::after,.tkes th .cr.drag::after{opacity:1}}
+@media (max-width:760px){.tkes th .cr{display:none}}
 .tkes{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .tkes th{position:sticky;top:0;z-index:2;background:#e9ecef;text-align:left;font-size:12px;font-weight:700;padding:8px 8px;border-bottom:1px solid var(--line);border-right:1px solid #fff;white-space:nowrap;cursor:pointer;user-select:none}
 .tkes th.r,.tkes td.r{text-align:right;font-variant-numeric:tabular-nums}.tkes th .so{margin-left:4px;font-size:10px}
@@ -9838,10 +9843,30 @@ function tkEstView(){
 }
 /* wide screens: Name, Description, Section, Height, Qty, Units, Sheets...; phone: Qty and Units go last so they can be pinned at the right edge (CSS) and the extras scroll under them */
 function tkEstColOrder(on,narrow){const sh=k=>on.includes(k);return narrow?['name'].concat(['desc','sec','h','sheets','shapes','wsf'].filter(sh),['qty','unit']):['name'].concat(['desc','sec','h'].filter(sh),['qty','unit'],['sheets','shapes','wsf'].filter(sh))}
+/* Column widths (wide screens only, per device): acv.tkEstW = {name:220, desc:180, ...}. None saved = the table sizes itself to its columns.
+   Once any column is dragged, every shown column gets a fixed width (the others keep the width they had), so the table never jumps. */
+const TKE_WMIN=48,TKE_WMAX=900;
+function tkEstWRead(){try{const o=JSON.parse(localStorage.getItem('acv.tkEstW')||'null');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
+function tkEstWidths(cols,narrow){if(narrow)return null;const o=tkEstWRead();if(!cols.some(k=>o[k]>0))return null;const W={};
+  cols.forEach(k=>{const v=+o[k];W[k]=Math.round(Math.min(TKE_WMAX,Math.max(TKE_WMIN,v>0?v:k==='name'?200:k==='desc'?180:90)))});return W}
+function tkEstWSave(o){try{if(o&&Object.keys(o).length)localStorage.setItem('acv.tkEstW',JSON.stringify(o));else localStorage.removeItem('acv.tkEstW')}catch(e){}}
+function tkEstResizeBind(sc){
+  sc.addEventListener('pointerdown',e=>{const hd=e.target.closest('[data-cr]');if(!hd||e.button>0)return;e.stopPropagation();
+    const th=hd.parentElement,k=hd.dataset.cr,x0=e.clientX,o=tkEstWRead();
+    $$('#tkEsT thead th[data-sort]',sc).forEach(t=>{const kk=t.dataset.sort;if(!(o[kk]>0))o[kk]=Math.round(t.getBoundingClientRect().width)});
+    const w0=o[k];let T=null,hs=[],col=null,moved=false;
+    const start=()=>{moved=true;tkEstWSave(o);TKE.html='';tkEstRender();T=$('#tkEsT',sc);hs=T?[...$$('thead th[data-sort]',T)]:[];const ix=hs.findIndex(t=>t.dataset.sort===k);col=T&&$$('colgroup col',T)[ix+1];const h2=hs[ix]&&$('[data-cr]',hs[ix]);if(h2)h2.classList.add('drag')};
+    const mv=ev=>{if(!moved){if(Math.abs(ev.clientX-x0)<3)return;start()}o[k]=Math.round(Math.min(TKE_WMAX,Math.max(TKE_WMIN,w0+ev.clientX-x0)));if(col){col.style.width=o[k]+'px';T.style.width=(40+hs.reduce((a,t)=>a+(o[t.dataset.sort]||0),0))+'px'}};
+    const up=()=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);if(moved){tkEstWSave(o);TKE.html='';tkEstRender()}};
+    document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up)},true);
+  sc.addEventListener('dblclick',e=>{const hd=e.target.closest('[data-cr]');if(!hd)return;e.preventDefault();e.stopPropagation();const o=tkEstWRead();delete o[hd.dataset.cr];
+    tkEstWSave(o);TKE.html='';tkEstRender()},true);
+  sc.addEventListener('click',e=>{if(e.target.closest('[data-cr]')){e.preventDefault();e.stopPropagation()}},true)}
 function tkEstTblHtml(V){
   const cols=tkEstColOrder(V.cols,tkvwNarrow()),nc=cols.length+1,R=['qty','h','sheets','shapes','wsf'];
   const ns=(n,m)=>n?' <span class="tkns" title="'+esc(m)+'">!</span>':'';
-  let h='<table class="tkes" id="tkEsT"><thead><tr><th class="sw"><span class="sr">Color</span></th>'+cols.map(k=>'<th class="c-'+k+(R.includes(k)?' r':'')+'" data-sort="'+k+'" tabindex="0" aria-sort="'+(TKE.sort===k?(TKE.dir>0?'ascending':'descending'):'none')+'" title="'+esc(tkeT('Click to sort','Clic para ordenar'))+'">'+esc(tkEstLbl(k))+(TKE.sort===k?'<span class="so">'+(TKE.dir>0?'▲':'▼')+'</span>':'')+'</th>').join('')+'</tr></thead>';
+  const W=tkEstWidths(cols,tkvwNarrow()),fw=W?40+cols.reduce((a,k)=>a+W[k],0):0;
+  let h='<table class="tkes'+(W?' fixw':'')+'" id="tkEsT"'+(W?' style="width:'+fw+'px"':'')+'>'+(W?'<colgroup><col style="width:40px">'+cols.map(k=>'<col style="width:'+W[k]+'px">').join('')+'</colgroup>':'')+'<thead><tr><th class="sw"><span class="sr">Color</span></th>'+cols.map(k=>'<th class="c-'+k+(R.includes(k)?' r':'')+'" data-sort="'+k+'" tabindex="0" aria-sort="'+(TKE.sort===k?(TKE.dir>0?'ascending':'descending'):'none')+'" title="'+esc(tkeT('Click to sort','Clic para ordenar'))+'">'+esc(tkEstLbl(k))+(TKE.sort===k?'<span class="so">'+(TKE.dir>0?'▲':'▼')+'</span>':'')+'<span class="cr" data-cr="'+k+'" title="'+esc(tkeT('Drag to resize · double-click to reset','Arrastra para cambiar el ancho · doble clic para restablecer'))+'" aria-hidden="true"></span></th>').join('')+'</tr></thead>';
   if(!V.rows.length)h+='<tbody><tr><td colspan="'+nc+'" class="emp">'+esc(V.all?tkeT('No items match the filter.','Ninguna partida coincide con el filtro.'):tkeT('No takeoff items yet. Use New Area, New Linear or New Count.','Aún no hay partidas. Usa Nueva área, Nuevo lineal o Nuevo conteo.'))+'</td></tr></tbody>';
   V.groups.forEach(g=>{const k='es:'+g.sec,c=tkIsColl(k);
     h+='<tbody><tr class="gh'+(c?' shut':'')+'" data-sec="'+esc(k)+'" tabindex="0" role="button" aria-expanded="'+!c+'"><td colspan="'+nc+'"><div class="gi"><span class="tkchev">'+(c?'▸':'▾')+'</span><b>'+esc(g.sec)+'</b><span class="muted"> · '+g.rows.length+' '+esc(tkeT(g.rows.length===1?'item':'items',g.rows.length===1?'partida':'partidas'))+' · '+esc(tkEstSumText(g.rows)||'—')+'</span></div></td></tr>';
@@ -9875,6 +9900,7 @@ function tkEstPanels(){
   const el=$('#tkEst');if(!el)return;const d=TK.data,sheets=tkSheets().filter(s=>d.shapes.some(x=>x.sheet===s.id));
   $('#tkEsFP',el).innerHTML='<div class="fr"><span class="fl">'+esc(tkeT('Sections','Secciones'))+'</span>'+TK_SECS.map(s=>'<button type="button" class="chip'+(TKE.secs.includes(s)?' on':'')+'" data-fs="'+s+'" aria-pressed="'+TKE.secs.includes(s)+'">'+s+'</button>').join('')+'</div><div class="fr"><label class="fl" for="tkEsSh">'+esc(tkeT('Sheet','Hoja'))+'</label><select id="tkEsSh" aria-label="'+esc(tkeT('Filter by sheet','Filtrar por hoja'))+'"><option value="">'+esc(tkeT('All sheets','Todas las hojas'))+'</option>'+sheets.map(s=>'<option value="'+esc(s.id)+'"'+(TKE.sheet===s.id?' selected':'')+'>'+esc(s.name||'Sheet')+'</option>').join('')+'</select><button type="button" class="btn sm" data-fclr>'+esc(tkeT('Clear filters','Quitar filtros'))+'</button></div>';
   const C=tkEstCols();$('#tkEsCP',el).innerHTML='<div class="fr"><span class="fl">'+esc(tkeT('Show columns','Mostrar columnas'))+'</span><label class="cc"><input type="checkbox" checked disabled> '+esc(tkEstLbl('name'))+'</label>'+TK_EST_COLS.map(c=>'<label class="cc"><input type="checkbox" data-cc="'+c[0]+'"'+(C.includes(c[0])?' checked':'')+'> '+esc(tkEstLbl(c[0]))+'</label>').join('')+'<label class="cc"><input type="checkbox" checked disabled> '+esc(tkEstLbl('qty'))+' / '+esc(tkEstLbl('unit'))+'</label></div>';
+  if(!tkvwNarrow())$('#tkEsCP',el).insertAdjacentHTML('beforeend','<div class="fr"><span class="fl">'+esc(tkeT('Widths','Anchos'))+'</span><span class="small muted">'+esc(tkeT('Drag a column’s right edge in the header to size it.','Arrastra el borde derecho de una columna en el encabezado para cambiar su ancho.'))+'</span>'+(Object.keys(tkEstWRead()).length?'<button type="button" class="chip" data-wreset>'+esc(tkeT('Reset widths','Restablecer anchos'))+'</button>':'')+'</div>');
 }
 function tkEstShell(el){
   if(el._es)return;el._es=1;TKE.html='';const B=(k,t,tt)=>'<button type="button" class="tkes-b" data-eb="'+k+'" title="'+esc(tt||t)+'"><span>'+esc(t)+'</span></button>';
@@ -9889,6 +9915,7 @@ function tkEstShell(el){
     else if(k==='xls')tkEstExport();else if(k==='bid')tkSendBid();else if(k==='pdf')tkMarkupPdf()};
   $('#tkEsFP',el).onclick=e=>{const c=e.target.closest('[data-fs]');if(c){const s=c.dataset.fs,i=TKE.secs.indexOf(s);if(i>=0)TKE.secs.splice(i,1);else TKE.secs.push(s);tkEstPanels();R();return}if(e.target.closest('[data-fclr]')){TKE.secs=[];TKE.sheet='';TKE.q='';$('#tkEsQ',el).value='';tkEstPanels();R()}};
   $('#tkEsFP',el).onchange=e=>{if(e.target.id==='tkEsSh'){TKE.sheet=e.target.value;R()}};
+  $('#tkEsCP',el).onclick=e=>{if(e.target.closest('[data-wreset]')){tkEstWSave({});TKE.html='';tkEstPanels();R()}};
   $('#tkEsCP',el).onchange=e=>{if(!e.target.dataset.cc)return;const l=$$('[data-cc]',$('#tkEsCP',el)).filter(i=>i.checked).map(i=>i.dataset.cc);lsSet('acv.tkEstCols',JSON.stringify(l));R()};
   sc.onclick=e=>{const t=e.target;let n;
     if((n=t.closest('[data-go]'))){tkEstGo(n.dataset.gi,n.dataset.go);return}
@@ -9896,6 +9923,7 @@ function tkEstShell(el){
     if((n=t.closest('[data-sec]'))){tkToggleColl(n.dataset.sec);R();return}
     if((n=t.closest('[data-sort]'))){tkEstSortBy(n.dataset.sort);return}
     if((n=t.closest('tr.it')))tkEstSelect(n.dataset.id)};
+  tkEstResizeBind(sc);
   sc.ondblclick=e=>{const n=e.target.closest('tr.it');if(!n||e.target.closest('button'))return;e.preventDefault();tkEstSelect(n.dataset.id);tkpDo({t:'editf',id:n.dataset.id})};
   sc.onkeydown=e=>{const n=e.target.closest('[data-sec],[data-sort]');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.click();return}tkEstKey(e)};
   el.onkeydown=e=>{if(e.target===el||!sc.contains(e.target))tkEstKey(e)};
