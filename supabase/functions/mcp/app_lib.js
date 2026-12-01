@@ -86,6 +86,13 @@ function awardedView(rows,year,est){const inP=r=>!year||r.year===year,rs=rows.fi
   const ek=awKey(est);T.list=ek?rs.filter(r=>r.lines.some(l=>awKey(l.name)===ek)):rs;return T}
 const gcKey=n=>trkKey(String(n||'').replace(/\b(construction|constructors|contractors?|general|builders|company|co|inc|llc|corp|corporation|group)\b\.?/gi,' '))||trkKey(n);
 const trkKey=n=>String(n||'').toLowerCase().replace(/^\s*\d{2,4}\s*[-–—]\s*/,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'');
+const rfiNo=n=>'RFI '+String(Math.max(0,Math.round(num(n)))).padStart(3,'0');
+const rfiClean=L=>(Array.isArray(L)?L:[]).filter(r=>r&&typeof r==='object'&&!Array.isArray(r)&&r.id&&num(r.n)>0);
+const rfiNext=list=>rfiClean(list).reduce((m,r)=>Math.max(m,Math.round(num(r.n))),0)+1;
+const rfiIsOpen=r=>!!r&&r.status!=='answered'&&r.status!=='closed';
+function rfiMerge(list,rec,now){const L=rfiClean(list).map(r=>Object.assign({},r)),i=L.findIndex(r=>r.id===rec.id);
+  if(i>=0){const o=L[i],r=Object.assign({},o,rec,{n:o.n,id:o.id,at:o.at||rec.at||now,by:o.by||rec.by,by_id:o.by_id||rec.by_id,upd_at:now});L[i]=r;return {list:L,rec:r}}
+  const r=Object.assign({status:'draft'},rec,{n:rfiNext(L),at:rec.at||now,upd_at:now});L.push(r);return {list:L,rec:r}}
 const MAT_UNITS={sheet:'sheet',sheets:'sheet',sht:'sheet',shts:'sheet',sh:'sheet',ea:'ea',each:'ea',pc:'ea',pcs:'ea',piece:'ea',pieces:'ea',stick:'ea',sticks:'ea',length:'ea',lengths:'ea',lgth:'ea',lgths:'ea',box:'box',boxes:'box',bx:'box',bxs:'box',bundle:'bundle',bundles:'bundle',bdl:'bundle',bdls:'bundle',bucket:'bucket',buckets:'bucket',bkt:'bucket',bkts:'bucket',pail:'bucket',pails:'bucket',roll:'roll',rolls:'roll',rl:'roll',rls:'roll',bag:'bag',bags:'bag',carton:'carton',cartons:'carton',ctn:'carton',ctns:'carton',case:'carton',cases:'carton',cs:'carton',lf:'lf',sf:'sf',tube:'tube',tubes:'tube',gal:'gal',gals:'gal',pallet:'pallet',pallets:'pallet',plt:'pallet'};
 const MAT_SYN={stud:'stud',studs:'stud',trk:'track',trak:'track',scr:'screw',brd:'board',bd:'board',sheetrock:'board',gyp:'board',gypsum:'board',drywall:'board',gwb:'board',wallboard:'board',mud:'compound',jc:'compound',insul:'insulation',batts:'batt',sheet:'',sheets:'',sht:'',shts:'',pcs:'',pc:'',ea:'',lbs:'lb'};
 const MAT_STOP=['of','the','and','w','with','for','x','a','per','to','in','inch','inches','ga'];
@@ -440,4 +447,4 @@ function tkFrItem(data,sheets,it){
   return {sum,cnt,un,marks};
 }
 
-export { tkApply, tkRows, tkTotals, TK_SECS, tkScaleTag, BID_ST, bidStat, bidDeleted, bidClaude, bidGcs, bidPlainNotes, bidLink, creditLines, awardAmt, awardedAll, awardedView, bidDay, tcHrs, tcPeriodOf, isoAddD, TC_OFF, tcLineNo, tcJobNo, tcJobShort, tcIsJob, tcLabCode, tcKey, tcOfficeCode, matClean, matCalc, matPO, matPoKey, matQ, poGroups, poLeft, poLineDone, poOpenLines, poTickets, poSideRow };
+export { tkApply, tkRows, tkTotals, TK_SECS, tkScaleTag, BID_ST, bidStat, bidDeleted, bidClaude, bidGcs, bidPlainNotes, bidLink, creditLines, awardAmt, awardedAll, awardedView, bidDay, tcHrs, tcPeriodOf, isoAddD, TC_OFF, tcLineNo, tcJobNo, tcJobShort, tcIsJob, tcLabCode, tcKey, tcOfficeCode, rfiNo, rfiClean, rfiNext, rfiMerge, rfiIsOpen, matClean, matCalc, matPO, matPoKey, matQ, poGroups, poLeft, poLineDone, poOpenLines, poTickets, poSideRow };

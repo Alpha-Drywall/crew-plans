@@ -99,6 +99,15 @@ Foremen and office only: view-only crew don't see this topic.
 6. The next delivery on the same PO starts where the last one left off. The PO shows Partly delivered until every line is here, then Complete.
 7. No signal? Save it anyway; it goes out when you're back online, like the daily report.
 
+### Draft an RFI (question to the GC) {#rfi}
+
+1. On a sheet: tap 📍 Pin, tap the spot, then ❓ Draft RFI. For a question that isn't on a sheet: on the job's Plans tab, tap + Draft RFI.
+2. Say the question in plain words; the microphone on the keyboard works. A suggested answer and photos are optional. The sheet and a picture of the spot come from the pin.
+3. Pick when you need the answer by, then Save draft, or Save and email. Each job numbers its RFIs: RFI 001, 002 and so on.
+4. Email RFI opens your own email to the GC with the RFI written out. Foremen copy the PM; the office copies the foremen. Press Ctrl+V / Paste in the email to add the RFI form with the sheet picture.
+5. Sent it? Tap Log it on the message so the RFI shows as Sent. No mail app on the phone? Use Copy email text and paste it anywhere.
+6. RFIs on the Plans tab (Open list) shows every RFI and whether it is open. When the GC answers: tap the RFI, Mark answered, paste the answer and pick the revised sheet.
+
 ### Delivery ticket photo and emailing the vendor about a shortage {#poticket}
 
 1. No time to check a delivery? Open the PO, tap 📷 Ticket photo (tap it again for another page), then Save ticket only. The office or Claude checks the lines later.

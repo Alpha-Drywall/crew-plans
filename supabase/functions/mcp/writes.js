@@ -13,7 +13,7 @@ const isoNow = () => new Date().toISOString();
 const uuid = () => crypto.randomUUID();
 
 export function registerWrites(tool, H) {
-  const { A, MatOrder, moMissing, moLineOut, rows, allRows, jobSheets, findJob, officeList, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, JOB_ARG, ANY_ARG } = H;
+  const { A, rfiOut, MatOrder, moMissing, moLineOut, rows, allRows, jobSheets, findJob, officeList, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, JOB_ARG, ANY_ARG } = H;
   const W = { write: true }, WD = { write: true, destructive: true };
   const by = ctx => (ctx.office && ctx.office.name ? ctx.office.name : 'Office') + ' (Claude)';
   const preview = (plan, extra) => Object.assign({ preview: true, confirmed: false, nothing_changed: true, would: plan.summary }, plan.show || {}, extra || {}, { next: 'Show this to the user. If they OK it, call again with the same arguments and confirm=true.' });
@@ -214,6 +214,56 @@ export function registerWrites(tool, H) {
         '', 'Please respond with direction or a clarification. Any added work will be priced as a change order.'].join('\n');
       return { pin: clean({ id: p.id, kind: p.kind, status: p.status }), sheet: sh ? sh.name : undefined, rfi_text: text, note: 'Text only. Nothing was saved or sent.' };
     });
+
+  /* ---------- draft_rfi: a numbered DRAFT RFI in the app's RFI log (job_budget.labor.rfis); never emailed ---------- */
+  // Same record and numbering as the app's Draft RFI (A.rfiMerge / A.rfiNext from index.html). Only labor.rfis changes: the row is re-read and
+  // written only if its updated_at has not moved since (else read again, up to 3 times), so nothing the app saved in between is lost.
+  tool('draft_rfi', 'Draft an RFI',
+    'Start a new RFI (question to the GC) on a numbered job, like Draft RFI in the app: it gets the job\'s next number (RFI 001, 002…) and status draft, with the question in plain words, a short title, ' +
+    'an optional suggested answer, sheet (number or name), location and needed-by date. confirm=false (default) previews it with its number; confirm=true saves the draft. ' +
+    'It is never emailed: the office or foreman opens it in the app (Plans → RFIs) to email it to the GC and log it. Use list_rfis to see the log.',
+    { job: JOB_ARG, title: textArg('Short title, e.g. "Head of wall at corridor 210".', 80), question: textArg('The question for the GC in plain words.', 4000),
+      answer_suggested: textArg('Suggested answer (optional).', 2000), sheet: textArg('Sheet number or name, e.g. "A5.01" (optional).', 80), location: textArg('Room, grid lines or level (optional).', 160),
+      needed_by: textArg('Answer needed by, YYYY-MM-DD (optional).'), confirm: CONFIRM }, ['job', 'title', 'question'],
+    async (a, ctx) => {
+      const j = await findJob(ctx, a.job, 'job');
+      const title = String(a.title).trim().slice(0, 80), question = String(a.question).trim().slice(0, 4000);
+      if (!title || !question) throw new Error('Give a title and the question.');
+      const nb = day(a.needed_by, 'needed_by');
+      let sh = null;
+      if (a.sheet) {
+        const k = String(a.sheet).trim().toLowerCase(), cur = (await jobSheets(ctx, j.id, 'id,name,is_current')).filter(s => s.is_current !== false);
+        const num = s => String(s.name || '').split(/\s+[–-]\s+/)[0].trim().toLowerCase();
+        const m = cur.filter(s => num(s) === k).concat(cur.filter(s => num(s) !== k && String(s.name || '').toLowerCase().includes(k)));
+        if (!m.length) throw new Error('No current sheet on ' + j.name + ' matches "' + a.sheet + '". Sheets: ' + cur.slice(0, 40).map(s => s.name).join(', '));
+        if (num(m[0]) !== k && m.length > 1) throw new Error(m.length + ' sheets match "' + a.sheet + '": ' + m.slice(0, 15).map(s => s.name).join(', ') + '. Use the sheet number.');
+        sh = m[0];
+      }
+      const rec = clean({ id: uuid(), title, question, answer_suggested: a.answer_suggested ? String(a.answer_suggested).trim().slice(0, 2000) : undefined, loc: a.location ? String(a.location).trim().slice(0, 160) : undefined,
+        sheet_id: sh ? sh.id : null, sheet_name: sh ? sh.name : undefined, needed_by: nb, photos: [], by: by(ctx), by_id: ctx.user.id, status: 'draft' });
+      const read = async () => (await rows(ctx.db.from('job_budget').select('labor,updated_at').eq('job_id', j.id).limit(1)))[0] || null;
+      let row = await read();
+      const preview1 = A.rfiMerge(row && row.labor && row.labor.rfis, rec, isoNow()).rec;
+      const plan = { summary: 'Save ' + A.rfiNo(preview1.n) + ' "' + title + '" on ' + j.name + ' as a draft' + (sh ? ' (sheet ' + sh.name + ')' : '') + (nb ? ', answer needed by ' + nb : '') + '. Not emailed.',
+        show: { rfi: rfiOut(preview1, sh ? [sh] : []) } };
+      if (!a.confirm) return preview(plan, { note: 'The number is the next free one now; if someone adds an RFI first, this one takes the next.' });
+      for (let i = 0; i < 4; i++) {
+        if (i) row = await read();
+        const now = isoNow(), L = (row && row.labor) || {}, m = A.rfiMerge(L.rfis, rec, now), labor = Object.assign({}, L, { rfis: m.list });
+        if (!row) {
+          const r = await ctx.db.from('job_budget').insert({ job_id: j.id, labor, updated_at: now }).select('job_id');
+          if (r.error) { if (r.error.code === '23505') continue; throw new Error(r.error.message); }
+        } else {
+          let u = ctx.db.from('job_budget').update({ labor, updated_at: now }).eq('job_id', j.id);
+          u = row.updated_at ? u.eq('updated_at', row.updated_at) : u.is('updated_at', null);
+          const r = await u.select('job_id');
+          if (r.error) throw new Error(r.error.message);
+          if (!r.data || !r.data.length) continue;
+        }
+        return done(plan, { rfi: rfiOut(m.rec, sh ? [sh] : []), next: 'Open the job in the app (Plans → RFIs) to email ' + A.rfiNo(m.rec.n) + ' to the GC and log it.' });
+      }
+      throw new Error('Someone else is saving this job right now. Try again in a moment. Nothing changed.');
+    }, W);
 
   /* ---------- add_daily_report ---------- */
   tool('add_daily_report', 'Add a daily report',

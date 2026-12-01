@@ -35,16 +35,16 @@ Files:
 | - | - |
 | `supabase/functions/mcp/index.ts` | Deno entry: reads env, starts the server |
 | `supabase/functions/mcp/handler.js` | MCP over streamable HTTP (JSON responses, no event stream), OAuth discovery, token + office check |
-| `supabase/functions/mcp/tools.js` | the 10 read tools and the argument checks |
+| `supabase/functions/mcp/tools.js` | the 11 read tools and the argument checks |
 | `supabase/functions/mcp/writes.js` | the Phase 2 tools (preview by default, `confirm=true` to write) |
 | `supabase/functions/mcp/app_lib.js` | **generated** copy of the app's own math from `index.html` (takeoff rows, bid status, awarded scoreboard, time card hours) so numbers match the app. Rebuild with `node .github/scripts/build-mcp-lib.js` |
 | `supabase/functions/mcp/matorder_lib.js` | **generated** copy of `lib/matorder.js` (material orders from the takeoff) as an ES module. Rebuilt by the same `node .github/scripts/build-mcp-lib.js`; `mcp-test.js` fails if it differs from `lib/matorder.js` |
 | `oauth-consent.html` | sign-in / consent page Supabase Auth sends people to (served by GitHub Pages) |
 | `.github/scripts/mcp-test.js` | tests (run in CI) |
 
-Read tools: `list_jobs`, `get_job`, `list_bids`, `get_bid`, `get_takeoff_rows`, `list_sheets`, `get_daily_reports`, `time_card_summary`, `awarded_jobs_scoreboard`, `get_material_orders` (purchase orders built from the takeoff, with quote prices; see `docs/MATERIAL-ORDERS.md`). Jobs and bids can be named by id, job number ("330") or part of the name. Time card summaries give hours only, never pay rates.
+Read tools: `list_jobs`, `get_job`, `list_bids`, `get_bid`, `get_takeoff_rows`, `list_sheets`, `get_daily_reports`, `time_card_summary`, `awarded_jobs_scoreboard`, `get_material_orders` (purchase orders built from the takeoff, with quote prices; see `docs/MATERIAL-ORDERS.md`), `list_rfis` (the job's RFI log from the app's Draft RFI: numbers, status, question, sheet, who it was emailed to, the GC's answer). Jobs and bids can be named by id, job number ("330") or part of the name. Time card summaries give hours only, never pay rates.
 
-Phase 2 tools (see "Phase 2" below): `create_bid`, `add_sheets`, `set_takeoff`, `draft_rfi_from_pin` (text only, saves nothing), `add_daily_report`, `add_change_order_note`, `add_expense`, `draft_material_order`.
+Phase 2 tools (see "Phase 2" below): `create_bid`, `add_sheets`, `set_takeoff`, `draft_rfi_from_pin` (text only, saves nothing), `draft_rfi`, `add_daily_report`, `add_change_order_note`, `add_expense`, `draft_material_order`.
 
 Delivery tickets and receipts (see "Delivery tickets and receipts" below): `get_po_tickets` and `get_receipts_to_fill` (read), `check_in_po_ticket` and `fill_receipt` (preview unless `confirm=true`).
 
@@ -136,6 +136,7 @@ The server tells Claude to show the preview and get the user's OK first. The too
 | `add_sheets` | Two steps. `step:"upload"` with `confirm=true` returns a signed upload URL per page image and per thumbnail: `files/<job>/sheets/<id>.jpg` and `_t.jpg`, valid about 2 hours. Claude renders each PDF page to a JPEG itself and PUTs it. `step:"register"` checks every image arrived as a JPEG under 25 MB, then inserts the `sheets` rows (`rev 1`, current, at the end of the list, `group_id = id`). | Make sheet rows before the images exist, replace or supersede a sheet, or put a PDF through the function. |
 | `set_takeoff` | `item` / `shape` / `scale` ops in the same format as `alphaTakeoff.apply`, tidied by the app's own `tkApply`. Marks are saved with `by: 'Claude'`. Ops are checked: sections, units, colors, points 0 to 1, current sheets only, items must exist. The preview shows the bid sheet rows that change. The save is the app's `tkFlush`: re-read, apply, write only if `rev` hasn't moved, and retry. | `del_item`, `del_shape`, removing a scale, `sent` (Send to bid sheet stays Ken's button). |
 | `draft_rfi_from_pin` | Returns RFI text built from a pin: project, GC, sheet, where on the sheet, question, who raised it and when. | Save or send anything. |
+| `draft_rfi` | Adds a **draft** RFI to a numbered job's RFI log (the same log as Draft RFI in the app, `job_budget.labor.rfis`): the next number (RFI 001, 002…), title, question, optional suggested answer, sheet (number or name, current sheets only), location and needed-by date, `by` = "Ken (Claude)". The preview shows the number it would get. The save re-reads the row, changes only `labor.rfis` and writes only if `updated_at` hasn't moved (else reads again, up to 3 times); a job with no budget row gets one holding only the RFI. | Email it, mark it sent or answered, change or remove another RFI, or touch the rest of `job_budget` (budget, billing, lookahead, materials). The office or foreman emails it from the app (Plans → RFIs → Email RFI). |
 | `add_daily_report` | Inserts a `logs` row for the caller on a day they have no report: supervisor, weather, work, problems, subs, damage, workforce, equipment, materials. `send_gc: false`. | Replace a report, email the GC, sign it, or make the PDF. Open it in the app and Save to make the PDF. |
 | `add_change_order_note` | Appends one note to the job's notes, e.g. `Change order #3 (submitted) $1,250.50: …` by "Ken (Claude)". This works the same way as Add note in the app. | Change the contract amount, the pay app or billing. |
 | `draft_material_order` | Builds a material order for a numbered job from its takeoff (else the bid linked to the job, or `takeoff_from`) with `lib/matorder.js`, split into Ken's PO tabs numbered from the job's next free PO #. The preview shows every tab, line, CHECK flag, what stays off the PO and why, and what no takeoff gives. `confirm=true` inserts one `material_orders` row per tab with `status: 'draft'` and `source.by` = "Ken (Claude)". Refuses a PO # already used. | Send, email, mark sent, edit or delete an order. A vendor email (from `office_settings` `vendors`) is only returned as text. Needs `docs/material-orders.sql` run first; until then it previews and refuses to save. |
@@ -162,7 +163,7 @@ What a fresh Claude chat does with "check off the 328 ticket": `get_po_tickets` 
 
 ### Phase 2: what Ken / Supabase must allow
 
-- **RLS for office users** must already allow these, the same as in the app: insert into `jobs`, `sheets`, `logs` (with `user_id` = the caller), `expenses`; update `takeoffs` and `jobs.bid_notes`; insert into storage bucket `files` under `<job id>/sheets/` (signed upload URLs need storage insert permission for the caller).
+- **RLS for office users** must already allow these, the same as in the app: insert into `jobs`, `sheets`, `logs` (with `user_id` = the caller), `expenses`; update `takeoffs`, `jobs.bid_notes` and `job_budget` (insert it when a job has no row yet), the same as the app's office saves; insert into storage bucket `files` under `<job id>/sheets/` (signed upload URLs need storage insert permission for the caller).
 - **Database guard: `docs/connector-guard.sql` (run it before Josh adds the connector).** It adds rules that apply only to Claude connector tokens, which carry an OAuth `client_id` claim:
   - They can never DELETE, in any public table or in file storage.
   - They can only make the Phase 2 writes:
@@ -172,12 +173,12 @@ What a fresh Claude chat does with "check off the 328 ticket": `get_po_tickets` 
     - `logs`: insert your own report only, with `send_gc` off.
     - `expenses`: insert; an update may only fill a blank amount, a blank store / vendor, a category left as Other with no amount, and put `Filled by Claude – check` in front of the note (trigger `connector_guard_expenses_update`). No app-style "Delete" (`deleted_at`), never the job or cost code.
     - `logs` update: only your own report, never `send_gc`, and only adding rows at the end of `materials` (trigger `connector_guard_logs_update`).
-    - `job_budget`: never insert; an update may only change `labor.materials.pos` and `labor.materials.updated_at` / `by` (trigger `connector_guard_job_budget_update`), which is the ticket checked mark.
+    - `job_budget` (one trigger, `connector_guard_job_budget_update`, on insert and update): only two changes are allowed. (1) `check_in_po_ticket`: `labor.materials.pos` and `labor.materials.updated_at` / `by` (the ticket checked mark). (2) `draft_rfi`: new RFIs with `status = 'draft'` added at the end of `labor.rfis`. Every other column and `labor` key (budget, billing, lookahead, the PO lines, amounts) stays as it was; a new row (a job with no budget row yet) may hold nothing else. Never deleted.
     - `material_orders` (once `docs/material-orders.sql` is run): insert or edit only while `status = 'draft'`. Never sent, never deleted.
     - Storage bucket `files`: upload `<job>/sheets/<id>.jpg` or `_t.jpg`. Never overwrite or delete.
   - Every other public table refuses inserts and updates from these tokens.
   - Normal app sign-ins are not affected. Every rule reads "allowed unless it's a Claude token".
-  - It only adds `AS RESTRICTIVE` policies (ANDed with the existing ones), two column-guard triggers and one helper function. It changes no existing policy, is safe to run again, and has a rollback section.
+  - It only adds `AS RESTRICTIVE` policies (ANDed with the existing ones), five column-guard triggers and one helper function. It changes no existing policy, is safe to run again, and has a rollback section.
 
   **Steps for Ken (Supabase dashboard → SQL Editor):**
   1. Paste all of `docs/connector-guard.sql` and Run. It runs in one transaction, so if anything doesn't match the real tables nothing changes and you see the error. Send that error to the developer.
@@ -190,7 +191,7 @@ What a fresh Claude chat does with "check off the 328 ticket": `get_po_tickets` 
   5. Re-run the file after adding new tables, so they get the no-delete and no-write rules too.
   6. To undo: run the ROLLBACK section at the bottom of the file.
 
-  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 69 checks (run again with this PR on a local Postgres 16, all passing, including the new ticket / receipt rules and `docs/expenses-office-fill.sql`), originally 62 checks (with the real `docs/expenses.sql` loaded; the 8 `material_orders` checks added with `draft_material_order` have not been run yet) covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
+  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 78 checks, including 13 field RFI checks for `docs/rfis.sql` (run again after merging Draft RFI with the PO ticket / receipt tools on a local Postgres 16, all passing, including the ticket / receipt rules, `docs/expenses-office-fill.sql` and the combined `job_budget` rule), originally 62 checks (with the real `docs/expenses.sql` loaded; the 8 `material_orders` checks added with `draft_material_order` have not been run yet) covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
   **Not verified against the live project:**
   - the real existing policies, triggers and column types (assumed: `bid_notes` and `takeoffs.data` are jsonb; `logs` has `user_id` and `send_gc`);
   - that Supabase OAuth tokens carry `client_id` and normal sessions don't;

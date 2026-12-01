@@ -18,6 +18,7 @@ const MO_OUT = path.join(root, 'supabase', 'functions', 'mcp', 'matorder_lib.js'
 const EXPORTS = ['tkApply', 'tkRows', 'tkTotals', 'TK_SECS', 'tkScaleTag',
   'BID_ST', 'bidStat', 'bidDeleted', 'bidClaude', 'bidGcs', 'bidPlainNotes', 'bidLink', 'creditLines', 'awardAmt', 'awardedAll', 'awardedView', 'bidDay',
   'tcHrs', 'tcPeriodOf', 'isoAddD', 'TC_OFF', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcIsJob', 'tcLabCode', 'tcKey', 'tcOfficeCode',
+  'rfiNo', 'rfiClean', 'rfiNext', 'rfiMerge', 'rfiIsOpen',
   'matClean', 'matCalc', 'matPO', 'matPoKey', 'matQ', 'poGroups', 'poLeft', 'poLineDone', 'poOpenLines', 'poTickets', 'poSideRow'];
 const DECLARED_ON = { TC_OFF: 'TC_ANCHOR' };
 // app runtime (state, DOM, database, UI) and short names that only show up as local variables: never copied

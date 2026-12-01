@@ -11,7 +11,7 @@ import { TOOLS, callTool } from './tools.js';
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 export const SERVER_INFO = { name: 'alpha-operations', title: 'Alpha Operations', version: '1.0.0' };
 const INSTRUCTIONS = 'Alpha Operations is Alpha Drywall\'s jobs, bids, takeoff, plans, daily report and time card app. ' +
-  'Tools that change the app (create_bid, add_sheets, set_takeoff, add_daily_report, add_change_order_note, add_expense, draft_material_order, check_in_po_ticket, fill_receipt) only show a preview unless called with confirm=true. ' +
+  'Tools that change the app (create_bid, add_sheets, set_takeoff, draft_rfi, add_daily_report, add_change_order_note, add_expense, draft_material_order, check_in_po_ticket, fill_receipt) only show a preview unless called with confirm=true. ' +
   '"Check off the <job> ticket": get_po_tickets, read each ticket photo, then check_in_po_ticket. "Fill in the receipts": get_receipts_to_fill, read each photo, then fill_receipt (it only fills blanks; report its flags). ' +
   'Always show the user the preview and get their OK before calling again with confirm=true. Nothing is ever deleted, emailed or sent to a GC. Jobs and bids can be named by id, by job number (e.g. "330") or by part of the name. ' +
   'Quantities from get_takeoff_rows are the app\'s own bid sheet rows (LF / SF rounded up, heights rounded up to the next even foot).';

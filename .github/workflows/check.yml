@@ -97,6 +97,8 @@ jobs:
         run: node .github/scripts/matorder-test.js
       - name: Test the PO export (Alpha's real PO template filled from lib/matorder.js, every cell where the module says, formulas and unused tabs kept, valid workbook)
         run: node .github/scripts/po-xlsx-test.js
+      - name: Test Draft RFI (RFI 001, 002… per job in job_budget.labor.rfis, foreman CC the PM / office CC the foremen, Log it, Mark answered with the RFI n sheet, view-only crew can't, pins only gain the Draft RFI button)
+        run: node .github/scripts/rfi-test.js
       - name: Test the Claude connector (mcp edge function, office users only; OAuth discovery, 401 / 403 refusals, every tool, write tools only with confirm and never delete, material order drafts, bundled lib/matorder.js in sync, consent page)
         run: node .github/scripts/mcp-test.js
       - name: Test the Claude connector reads every row past the server's 1000-row page (jobs sharing a created_at once each, list_jobs / list_bids counts, findJob, scoreboard, time cards, orders, plan sheets and the add_sheets upload check)
