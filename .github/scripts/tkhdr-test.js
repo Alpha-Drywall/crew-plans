@@ -77,11 +77,18 @@ const W = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});r
     assert.ok(d.slack >= 40, 'room to spare for wider Windows / Linux fonts (' + d.slack + 'px free)');
     ok('bottom tools in working order, fit on one row; More holds Line width, Copy to sheet and Fit');
     const p = await openEst(B, 390, async pg => {
-      await pg.eval('tkEstSet(false)'); await pg.sleep(500);
-      return pg.eval("(()=>{const v=document.querySelector('#tkViews').getBoundingClientRect(),b=document.querySelector('#tkBackJ').getBoundingClientRect();return {below:v.top>b.bottom-2,wide:v.width>300}})()");
+      await pg.eval('tkEstSet(false)'); await pg.sleep(800);
+      return pg.eval(`(()=>{const R=s=>document.querySelector(s).getBoundingClientRect();const v=R('#tkViews'),b=R('#tkBackJ'),it=R('#tkPanT'),m=R('#tkBack'),t=R('#tkv .tkvtw');
+        const seg=R('#tkv .vtools .tkseg'),draw=R('#tkv .vtools [data-tm=draw]'),more=R('#tkMore');const P=document.querySelector('#tkMoreP');
+        const inMore=['[data-tm=scale]','#tkUndo','#tkSnap','#tkOrtho','#tkLay','[data-tm=measure]','#tkHR','#tkWm','#tkCopy','#tkFit'].every(s=>P.contains(document.querySelector(s)));
+        const row=document.querySelector('#tkv .vtools .trow');
+        return {line2:v.top>b.bottom-2&&Math.abs(it.top-v.top)<8,line1:Math.abs(m.top-b.top)<4&&Math.abs(t.top-b.top)<8&&t.width>150,
+          home:getComputedStyle(document.querySelector('#tkHomeB')).display,dots:document.querySelector('#tkBack .tkdots').offsetWidth>0,
+          seg:seg.width>330&&seg.bottom<=draw.top+2,big:draw.height>=48&&Math.abs(more.top-draw.top)<4,inMore,noScroll:row.scrollWidth<=row.clientWidth+1}})()`);
     });
-    assert.deepStrictEqual(p, { below: true, wide: true }, 'phone: Plans | Estimate on its own full-width line under the bar');
-    ok('phone: Plans | Estimate full width on a second line');
+    assert.deepStrictEqual(p, { line2: true, line1: true, home: 'none', dots: true, seg: true, big: true, inMore: true, noScroll: true }, JSON.stringify(p));
+    ok('phone (the approved mock-up): ‹ List, ‹ sheet ›, ⋯ on top; Plans | Estimate with Items and ⚙ under it; Linear/Segments/Area/Count row; big Take off, Select, Move, Undo, More; the rest in More; no sideways scrolling');
+
   } finally { await B.close(); }
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
