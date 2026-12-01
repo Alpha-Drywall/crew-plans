@@ -113,7 +113,7 @@ Foremen and office only: view-only crew don't see this topic.
 1. No time to check a delivery? Open the PO, tap 📷 Ticket photo (tap it again for another page), then Save ticket only. The office or Claude checks the lines later.
 2. Saved tickets show on the PO as 📷 Ticket 1, 2… Tap one to see it big. "needs checking" goes away when the lines are checked in.
 3. Something short or not here yet? Tap ✉ Email vendor about shortage. It opens your email to the vendor with the PM and foremen copied and the list of what is still owed. No prices.
-4. Check the Sending to box at the top before you open the email: it shows the vendor and its town. Regional vendors (Idaho, Nevada) are only used on jobs in that state. If the app can’t tell which one, it says Pick the vendor; choose it in Change vendor.
+4. Check the Sending to box at the top before you open the email: it shows the vendor and its town. Salt Lake suppliers cover Utah and Nevada out to Elko, Winnemucca and Wendover; Reno branches are for Nevada past that; Idaho jobs use the branch in their town, else Idaho Falls. If the app can’t tell which one, it says Pick the vendor; choose it in Change vendor.
 5. Tap Open email, then press Ctrl+V (or Paste) in the email to drop in the PO sheet. No email app on the phone? Use Copy email text instead.
 6. After you send it, tap Log it on the message at the bottom so the PO shows who emailed and when.
 

@@ -21,7 +21,7 @@ function grab(name) {
 }
 const names = ['esc', 'num', 'MAT_UNITS', 'MAT_SYN', 'MAT_STOP', 'matUnit', 'matQ', 'matPO', 'matPOEq', 'MAT_MON', 'matDay', 'matDays', 'matTok', 'matCat', 'matScore',
   'matParseText', 'matCalc', 'matRowText', 'matClean', 'laborNoPos', 'matPoKey', 'PO_ST', 'poKey', 'poLeft', 'poLineDone', 'poGroups', 'poLen', 'poDelRows', 'poHist', 'poRecvTxt',
-  'poSideRow', 'poTickets', 'poEmails', 'poOpenLines', 'VEND_STATES', 'VEND_ST', 'vendArea', 'vendTown', 'vendJobState', 'vendPick', 'poVendor', 'poVendorMail', 'poMailHtml', 'drRead'];
+  'poSideRow', 'poTickets', 'poEmails', 'poOpenLines', 'VEND_STATES', 'VEND_ST', 'vendArea', 'vendTown', 'VEND_TOWNS', 'VEND_NV_MAIN', 'VEND_ID_NEAR', 'vendRe', 'vendJobPlace', 'vendPick', 'poVendor', 'poVendorMail', 'poMailHtml', 'drRead'];
 let LANG = 'en';
 const ctx = { Math, Date, String, Number, Set, Map, Object, Array, JSON, encodeURIComponent, LOGO_PNG: 'data:image/png;base64,AAAA', vl: (e, s) => LANG === 'es' ? s : e, readRows: (f, k) => k === 'mat' ? [{ text: 'Mud', qty: 3 }] : [], $: () => null, $$: () => [], today: () => '2026-12-04' };
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', ctx);
