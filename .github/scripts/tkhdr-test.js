@@ -63,6 +63,7 @@ const W = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});r
       await pg.eval("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"); await pg.sleep(100);
       r.closedEsc = await pg.eval("document.querySelector('#tkMoreP').hidden");
       r.overflow = await pg.eval("(()=>{const t=document.querySelector('#tkv .vtools .trow');return t.scrollWidth-t.clientWidth})()");
+      r.slack = await pg.eval("Math.round(document.querySelector('#tkv .vtools .tkgrow').getBoundingClientRect().width)");
       return r;
     });
     assert.deepStrictEqual(d.ids, ['tkBackJ', 'tkHomeB', 'tkvtw', 'tkViews', 'tkPanT', 'tkViewB', 'tkBack'], 'bar order: ' + d.ids);
@@ -73,6 +74,7 @@ const W = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});r
     assert.deepStrictEqual(d.tools.filter(x => want.includes(x)), want, 'tools in working order: ' + d.tools);
     assert.ok(d.moreHidden && d.open && d.closedAfterPick && d.closedEsc, 'More opens with Line width, Copy to sheet and Fit; closes after a pick and on Esc');
     assert.ok(d.overflow <= 1, 'the tools fit on one row at 1440 (' + d.overflow + 'px over)');
+    assert.ok(d.slack >= 40, 'room to spare for wider Windows / Linux fonts (' + d.slack + 'px free)');
     ok('bottom tools in working order, fit on one row; More holds Line width, Copy to sheet and Fit');
     const p = await openEst(B, 390, async pg => {
       await pg.eval('tkEstSet(false)'); await pg.sleep(500);
