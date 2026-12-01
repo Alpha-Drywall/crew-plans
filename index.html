@@ -637,7 +637,7 @@ details.mpo>summary{list-style:none;cursor:pointer;align-items:center;flex-wrap:
 .potit{margin-left:auto;text-align:right}.potit>b{display:block;font-size:20px;letter-spacing:.5px}.pono{font-size:18px;font-weight:800;border:2px solid #111;padding:3px 8px;margin-top:4px;display:inline-block}
 .pogrid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #111;border-top:0;margin-bottom:12px}.pof{padding:5px 8px;border-top:1px solid #111;min-width:0}.pof:nth-child(odd){border-right:1px solid #111}
 .pof>span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#555}.pof>b{display:block;font-size:15px;overflow-wrap:anywhere}.pof small{font-weight:600;color:#444;white-space:nowrap}
-.poevery{width:100%;min-height:52px;margin:0 0 10px;font-size:16px;border:2px solid #2e7d32;color:#1b5e20;background:#f3faf3}
+.poevery{width:100%;min-height:52px;margin:0 0 10px;font-size:16px;border:2px solid #9aa4af;color:#1f2937;background:#fff}
 .potbl{border:1px solid #111}.poth{display:none}
 .poln{display:grid;grid-template-columns:minmax(0,1fr) 116px;align-items:stretch;border-top:1px solid #111}.poln:first-of-type{border-top:0}.potbl .poth+.poln{border-top:0}
 .porow{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 10px;align-items:start;padding:10px 8px;min-height:56px;box-sizing:border-box;cursor:pointer}
@@ -646,6 +646,11 @@ details.mpo>summary{list-style:none;cursor:pointer;align-items:center;flex-wrap:
 .poall{margin:6px;border:2px solid #2e7d32;background:#fff;color:#1b5e20;border-radius:12px;font-weight:800;font-size:16px;min-height:56px;padding:6px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15}
 .poall.on{background:#2e7d32;color:#fff}.poall.part{background:#fff1d0;border-color:#f2a516;color:#7a4f00}.poall small{font-size:12px;font-weight:700}
 .poall.done{border-color:#c9e6ca;background:#e3f4e4;color:#1b5e20;font-size:14px;cursor:default}
+.poall.act{border-color:#9aa4af;color:#1f2937;background:#fff}.poall.act small{color:#555}
+.poall.miss,.poall.part.bad{border-color:#b42318;background:#fde8e6;color:#8a1c12}.poall.amb{border-color:#f2a516;background:#fff1d0;color:#7a4f00}
+.pof small.pocnt{display:block;white-space:normal;margin-top:2px}
+.poln.done{background:#f4faf4}.poln.short{box-shadow:inset 5px 0 0 #b42318;background:#fff5f4}
+.poshort{display:inline-block;background:#b42318;color:#fff;font-weight:800;font-size:12px;border-radius:6px;padding:1px 6px;margin-right:2px}
 .poln.done .pod b{color:#38414b}.poln.picked{background:#f6fbf6}.poln.editing{background:#fffaf0}
 .poed{border-top:1px dashed #999;background:#fffaf0;padding:10px 10px 12px}.poed .field{margin-bottom:8px}.poed input[data-pq]{font-size:20px;max-width:180px}
 .pochk{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 8px}.pochk label{display:flex;align-items:center;gap:8px;font-weight:700;min-height:44px}.pochk input{width:24px;height:24px}
@@ -4219,7 +4224,7 @@ const TIPS={
     ['#tabBody [data-pocopy]',"Each PO on the order shows its status, how many lines came and when it's expected. Tap it to open the crew copy and check in a delivery.","Cada orden muestra su estado, cuántas líneas llegaron y cuándo se espera. Tócala para abrir la copia de la cuadrilla y recibir una entrega."],
     ['#tabBody .pometa .postc',"Ordered, Partly delivered or Complete. A PO turns Complete when every line is here (or the office closed a short).","Pedido, Entrega parcial o Completo. La orden queda Completa cuando llegó cada línea (o la oficina cerró un faltante)."]],
   poCopy:[
-    ['#poCopy .poall',"✓ All here: tap it when a line came in full. Tap it again to undo.","✓ Llegó todo: tócalo cuando una línea llegó completa. Tócalo otra vez para deshacer."],
+    ['#poCopy .poall',"The box on the right says how each line stands: ✓ Good, Missing n, or Not checked. Tap it when the line came in full; tap it again to undo.","El cuadro a la derecha dice cómo está cada línea: ✓ Bien, Faltan n o Sin revisar. Tócalo cuando la línea llegó completa; tócalo otra vez para deshacer."],
     ['#poCopy .porow',"Only part came, or some is damaged? Tap the line, enter how many came and check Short or Damaged.","¿Llegó solo una parte o algo dañado? Toca la línea, pon cuántos llegaron y marca Faltante o Dañado."],
     ['#poPhoto',"Optional: take a photo of the delivery ticket.","Opcional: toma una foto de la boleta de entrega."],
     ['#poPhotoLib',"Or pick the ticket photo from your photos.","O escoge la foto de la boleta de tus fotos."],
@@ -7708,18 +7713,27 @@ const poRecvTxt=g=>vl(g.done+' of '+g.total+' line'+(g.total===1?'':'s')+' recei
 function poCopyHtml(g,job,picks,edit,o){o=o||{};job=job||{};picks=picks||{};const jn=String(job.name||'').replace(/^\s*\d{3,}\s*[-–]\s*/,''),jno=((String(job.name||'').match(/^\s*(\d{3,})/)||[])[1])||'';
   const logo=typeof LOGO_PNG!=='undefined'?LOGO_PNG:'';const f=(l,v)=>'<div class="pof"><span>'+esc(l)+'</span><b>'+(v?esc(v):'&nbsp;')+'</b></div>';
   const open=g.lines.filter(l=>!poLineDone(l)&&poLeft(l)>0&&!picks[l.id]).length;
+  const nGood=g.lines.filter(l=>poLineDone(l)||!(poLeft(l)>0)).length,nMiss=g.lines.filter(l=>!(poLineDone(l)||!(poLeft(l)>0))&&(l.short||num(l.got)>0)).length,nNot=g.lines.length-nGood-nMiss;
+  const cnt=[nGood+' '+vl('good','bien'),nMiss+' '+vl('missing','faltan'),nNot+' '+vl('not checked','sin revisar')].join(' · ');
   let h='<div class="poppr"><div class="pohd">'+(logo?'<img src="'+logo+'" alt="Alpha Drywall">':'<b>ALPHA DRYWALL</b>')+'<div class="potit"><b>'+esc(vl('PURCHASE ORDER','ORDEN DE COMPRA'))+'</b><div class="pono">PO # '+esc(g.po||vl('(no number)','(sin número)'))+'</div></div></div>'+
     '<div class="pogrid">'+f(vl('Job name','Trabajo'),jn)+f(vl('Job #','Trabajo #'),jno)+f(vl('Ship to','Enviar a'),job.addr||'')+f(vl('Vendor','Proveedor'),g.sup)+f(vl('Date wanted on site','Fecha en la obra'),g.exp?matDay(g.exp):'')+
-    '<div class="pof"><span>'+esc(vl('Status','Estado'))+'</span><b>'+poStChip(g.st)+' <small>'+esc(poRecvTxt(g))+'</small></b></div></div>'+
-    (!o.ro&&open>1?'<button type="button" class="btn poevery" data-pevery>'+esc(vl('✓ Everything left came','✓ Llegó todo lo que faltaba'))+'</button>':'')+
+    '<div class="pof"><span>'+esc(vl('Status','Estado'))+'</span><b>'+poStChip(g.st)+' <small>'+esc(poRecvTxt(g))+'</small><small class="pocnt">'+esc(cnt)+'</small></b></div></div>'+
+    (!o.ro&&open>1?'<button type="button" class="btn poevery" data-pevery>'+esc(vl('Everything left came','Llegó todo lo que faltaba'))+'</button>':'')+
     '<div class="potbl" role="list"><div class="poth" aria-hidden="true"><span>'+esc(vl('Qty','Cant.'))+'</span><span>'+esc(vl('Unit','Unidad'))+'</span><span>'+esc(vl('Description','Descripción'))+'</span><span>'+esc(vl('Length','Largo'))+'</span><span>'+esc(vl('Received','Recibido'))+'</span></div>';
   g.lines.forEach(l=>{const left=poLeft(l),done=poLineDone(l),p=picks[l.id],L=poLen(l.item),u=l.unit?' '+l.unit:'';
     const st=l.pre?vl('Delivered before the app','Entregado antes de la app'):matQ(l.got)+' '+vl('of','de')+' '+matQ(l.qty)+u+' '+vl('here','aquí')+(left>0&&!done?' · '+matQ(left)+' '+vl('left','faltan'):'')+(l.short?' · '+vl('Short','Faltante')+(l.short.note?': '+l.short.note:''):'')+(l.short_ok&&!l.short&&left>0?' · '+vl('short closed by the office','faltante cerrado por la oficina'):'');
     const pq=p?matQ(p.qty):'';
-    const btn=o.ro?'':p?'<button type="button" class="poall '+(p.all?'on':'part')+'" data-pall="'+esc(l.id)+'" aria-pressed="true">'+(p.all?'✓ ':'')+'<b>'+esc(pq)+'</b> '+esc(vl('here','aquí'))+(p.short||p.dmg?'<small>'+esc(p.dmg?vl('Damaged','Dañado'):vl('Short','Faltante'))+'</small>':'')+'</button>'
-      :done||!(left>0)?'<span class="poall done">✓ '+esc(vl('Complete','Completo'))+'</span>':'<button type="button" class="poall" data-pall="'+esc(l.id)+'" aria-pressed="false">✓ '+esc(vl('All here','Llegó todo'))+(num(l.got)>0?'<small>'+esc(vl('the '+matQ(left)+' left','los '+matQ(left)+' que faltan'))+'</small>':'')+'</button>';
-    h+='<div class="poln'+(done?' done':'')+(p?' picked':'')+(edit===l.id?' editing':'')+'" role="listitem"><div class="porow"'+(o.ro?'':' data-pl="'+esc(l.id)+'" tabindex="0" role="button"')+'>'+
-      '<span class="poq">'+esc(matQ(l.qty))+'</span><span class="pou">'+esc(l.unit||'')+'</span><span class="pod"><b>'+esc(L.desc)+'</b><small class="pomob">'+esc([matQ(l.qty)+u,L.len].filter(Boolean).join(' · '))+'</small><small>'+esc(st)+'</small></span><span class="pol">'+esc(L.len)+'</span></div>'+btn+'</div>';
+    const got=num(l.got),over=Math.round((got-num(l.qty))*100)/100,good=done||!(left>0),shortNow=!p&&!good&&!!l.short;
+    /* the right box says the result (read down the column), and is still the tap target: picked now = what will be saved; else the saved state */
+    const bx=p?[p.all?'on':'part'+(p.short||p.dmg?' bad':''),(p.all?'✓ ':'')+'<b>'+esc(pq)+'</b> '+esc(vl('here','aquí'))+(p.short||p.dmg?' · '+esc(p.dmg?vl('Damaged','Dañado'):vl('Short','Faltante')):''),'']
+      :good?['done','✓ '+esc(vl('Good','Bien'))+(over>0&&!l.pre?' · +'+esc(matQ(over))+' '+esc(vl('extra','de más')):''),'']
+      :l.short?['miss',esc(vl('Missing','Faltan'))+' '+esc(matQ(left)+u),vl('Tap if it came','Toca si llegó')]
+      :got>0?['amb',esc(vl('Missing','Faltan'))+' '+esc(matQ(left)+u),matQ(got)+' '+vl('of','de')+' '+matQ(l.qty)+' '+vl('here','aquí')]
+      :['act',esc(vl('Not checked','Sin revisar')),vl('Tap ✓ if all here','Toca ✓ si llegó todo')];
+    const btn=o.ro||(good&&!p)?'<span class="poall '+bx[0]+'">'+bx[1]+(bx[2]?'<small>'+esc(bx[2])+'</small>':'')+'</span>'
+      :'<button type="button" class="poall '+bx[0]+'" data-pall="'+esc(l.id)+'" aria-pressed="'+(p?'true':'false')+'">'+bx[1]+(bx[2]?'<small>'+esc(bx[2])+'</small>':'')+'</button>';
+    h+='<div class="poln'+(done?' done':'')+(shortNow?' short':'')+(p?' picked':'')+(edit===l.id?' editing':'')+'" role="listitem"><div class="porow"'+(o.ro?'':' data-pl="'+esc(l.id)+'" tabindex="0" role="button"')+'>'+
+      '<span class="poq">'+esc(matQ(l.qty))+'</span><span class="pou">'+esc(l.unit||'')+'</span><span class="pod"><b>'+esc(L.desc)+'</b><small class="pomob">'+esc([matQ(l.qty)+u,L.len].filter(Boolean).join(' · '))+'</small><small>'+(shortNow?'<span class="poshort">'+esc(vl('Short','Faltante'))+'</span> ':'')+esc(st)+'</small></span><span class="pol">'+esc(L.len)+'</span></div>'+btn+'</div>';
     if(edit===l.id&&!o.ro){const v=p?p.qty:(left>0?left:'');
       h+='<div class="poed" data-ped="'+esc(l.id)+'"><label class="field"><span>'+esc(vl('How many came now?','¿Cuántos llegaron ahora?'))+(left>0?' ('+esc(matQ(left)+u)+' '+esc(vl('left','faltan'))+')':'')+'</span><input type="number" inputmode="decimal" min="0" step="any" data-pq value="'+esc(v)+'"></label>'+
         '<div class="pochk"><label><input type="checkbox" data-ps'+(p&&p.short?' checked':'')+'> '+esc(vl('Short / backordered','Faltante / pendiente'))+'</label><label><input type="checkbox" data-pdm'+(p&&p.dmg?' checked':'')+'> '+esc(vl('Damaged','Dañado'))+'</label></div>'+
@@ -7746,7 +7760,7 @@ function poDraw(){const w=PO.el;if(!w)return;if(S.view!=='job'||!S.job||S.job.id
   Object.keys(PO.picks).forEach(id=>{if(!g.lines.some(l=>String(l.id)===id))delete PO.picks[id]});
   const ro=poRo(),n=poDelRows(g.lines,PO.picks).length,hist=poHist(g,S.mat.logs),nf=(PO.files||[]).length;
   w.innerHTML='<div class="pocbar"><button type="button" class="btn" data-pox>‹ '+esc(vl('Materials','Materiales'))+'</button><b class="grow">'+esc(g.po?'PO '+g.po:vl('No PO #','Sin PO #'))+(g.sup?' · '+esc(g.sup):'')+'</b>'+poStChip(g.st)+'</div>'+
-    '<div class="pocin">'+(ro?'<div class="card small" style="background:#fff8e6">'+esc(roMsg()||vl('View only.','Solo lectura.'))+'</div>':'<p class="muted small pohint">'+esc(vl('Tap ✓ All here when a line came in full. Tap the line itself for a partial, short or damaged count.','Toca ✓ Llegó todo cuando una línea llegó completa. Toca la línea para una cantidad parcial, faltante o dañada.'))+'</p>')+
+    '<div class="pocin">'+(ro?'<div class="card small" style="background:#fff8e6">'+esc(roMsg()||vl('View only.','Solo lectura.'))+'</div>':'<p class="muted small pohint">'+esc(vl('Tap the box on the right when a line came in full. Tap the line itself for a partial, short or damaged count.','Toca el cuadro a la derecha cuando una línea llegó completa. Toca la línea para una cantidad parcial, faltante o dañada.'))+'</p>')+
     poCopyHtml(g,S.job,PO.picks,PO.edit,{ro})+
     (hist.length?'<div class="card pohist"><b>'+esc(vl('Deliveries on this PO','Entregas de esta orden'))+'</b>'+hist.map(h=>'<div class="row" style="gap:8px;margin-top:6px"><span class="grow small">'+esc(matDay(h.date))+(h.by?' · '+esc(h.by):'')+' · '+h.n+' '+esc(h.n===1?vl('line','línea'):vl('lines','líneas'))+(h.rows.some(r=>r.short)?' · <b style="color:#b42318">'+esc(vl('short','faltante'))+'</b>':'')+'</span>'+(h.photo?'<button type="button" class="btn sm" data-pph="'+esc(h.photo)+'">📷 '+esc(vl('Ticket','Boleta'))+'</button>':'')+'</div>').join('')+'</div>':'')+poExtrasHtml(g,ro)+'</div>'+
     (ro?'':'<div class="pobar"><div class="pobarin'+(nf?' tk':'')+'"><div class="pophs"><label class="btn poph'+(PO.file?' on':'')+(PO.pbusy?' busy':'')+'" id="poPhoto" title="'+esc(vl('Ticket photo','Foto de boleta'))+'">'+(PO.purl?'<img src="'+esc(PO.purl)+'" alt="">':'📷')+'<span>'+esc(PO.pbusy?vl('Loading photo…','Cargando foto…'):nf>1?vl(nf+' pages','Hojas: '+nf):PO.file?vl('Photo added','Foto lista'):vl('Take photo','Tomar foto'))+'</span><input type="file" accept="image/*,.heic,.heif" capture="environment" hidden></label>'+
@@ -7847,7 +7861,7 @@ async function poMailLog(g,mm){const text=String(mm.log).slice(0,300);
   const ok=await poWrite([{emailed:text,po:String(g.po||'').slice(0,30)}],{name:lsGet('crewplans.logName')||myName()||'Foreman'});if(ok)toast(vl('Logged: ','Registrado: ')+text);return ok}
 async function poSave(g){if(PO.busy)return;if(poRo()){toast(roMsg()||vl('View only.','Solo lectura.'));return}
   const who=$('#poWho',PO.el),nm=who?who.value.trim().slice(0,60):'';if(!nm){toast(vl('Enter your name.','Escribe tu nombre.'));if(who)who.focus();return}
-  const rows=poDelRows(g.lines,PO.picks);if(!rows.length){toast(vl('Tap ✓ All here or enter what came first.','Primero toca ✓ Llegó todo o pon lo que llegó.'));return}
+  const rows=poDelRows(g.lines,PO.picks);if(!rows.length){toast(vl('Tap a line\'s box or enter what came first.','Primero toca el cuadro de una línea o pon lo que llegó.'));return}
   lsSet('crewplans.logName',nm);PO.busy=true;poDraw();
   const ok=await poWrite(rows,{name:nm,file:PO.file,blob:PO.pblob,more:(PO.files||[]).slice(1)});PO.busy=false;
   if(ok){PO.picks={};PO.edit='';poFilesClear();
