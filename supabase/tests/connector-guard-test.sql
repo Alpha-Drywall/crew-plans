@@ -97,10 +97,11 @@ select public.chk('app: cannot enter an expense as someone else''s login', $q$in
 select public.chk('app: a payee needs entered_by', $q$insert into public.expenses (date, amount, vendor, category, user_name, payee_name) values ('2026-11-28', 20, 'Maverik', 'Gas', 'Mike', 'Mike')$q$, 'blocked');
 select public.chk('app: change the entered-for expense', $q$update public.expenses set note = 'fuel', payee_name = 'Dan', user_name = 'Dan' where payee_name = 'Mike'$q$, 'ok');
 select public.chk('app: cannot switch entered_by to another login', $q$update public.expenses set entered_by = '00000000-0000-4000-8000-00000000000b' where payee_name = 'Dan'$q$, 'blocked');
-select public.chk('app: expense with a cost code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '142')$q$, 'ok');
-select public.chk('app: change the cost code', $q$update public.expenses set cost_code = '112' where cost_code = '142'$q$, 'ok');
-select public.chk('app: clear the cost code', $q$update public.expenses set cost_code = null where cost_code = '112'$q$, 'ok');
+select public.chk('app: expense with a cost code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '141')$q$, 'ok');
+select public.chk('app: change the cost code', $q$update public.expenses set cost_code = '111' where cost_code = '141'$q$, 'ok');
+select public.chk('app: clear the cost code', $q$update public.expenses set cost_code = null where cost_code = '111'$q$, 'ok');
 select public.chk('app: only a listed cost code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '999')$q$, 'blocked');
+select public.chk('app: a labor code is not a receipt code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '112')$q$, 'blocked');
 select public.chk('app: turn an entered-for expense back into my own', $q$update public.expenses set payee_name = null, entered_by = null, entered_by_name = null where payee_name = 'Dan'$q$, 'ok');
 select public.chk('app: save a material order draft', $q$insert into public.material_orders (job_id, po_no, status, vendor) values ('11111111-1111-4111-8111-111111111111', '330-001', 'draft', 'LKL')$q$, 'ok');
 select public.chk('app: mark a material order sent', $q$update public.material_orders set status = 'sent', sent_at = now() where po_no = '330-001'$q$, 'ok');

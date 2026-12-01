@@ -29,7 +29,7 @@ Who sees what in the app: view-only crew see Field topics; foremen see Field and
 1. Open a sheet, tap 📍 Pin, then tap the spot on the sheet.
 2. Pick Issue, Question, Extra work or Note, and type what is going on.
 3. Tap + Photo to take a picture or pick one from your phone. You can add several. Then tap Save.
-4. Tap a pin to see it again. Tap a photo to see it full screen; swipe or use the arrows for the next one.
+4. Tap a pin to see it again. Tap a photo to see it full screen; pinch or double-tap to zoom in, swipe or use the arrows for the next one.
 5. Receipt photos go in Expenses (see Turn in a receipt).
 
 ### Turn in a receipt {#receipt}
@@ -37,10 +37,10 @@ Who sees what in the app: view-only crew see Field topics; foremen see Field and
 Foremen and office only: view-only crew don't see this topic.
 
 1. On Home tap 🧾 Expenses: turn in a receipt (or ☰ → Turn in a receipt / my receipts).
-2. Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture.
+2. Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture. Tap the photo to see it big and zoom in.
 3. Fill in Amount, Date and Store / vendor.
 4. Paid with: Alpha card, or My own money (reimburse me) if you paid and need it back.
-5. Pick the Category and the Job (or No job / shop). Cost code is optional.
+5. Pick the Category and the Job (or No job / shop). Cost code is optional; receipts use the material codes (111 Framing, 121 Board, 131 Finishing, 141 Misc, 161 Insulation), not the time card codes.
 6. Tap Turn in receipt. You can change or delete it for 7 days; after that it is locked.
 
 ### No signal and save problems {#offline}
@@ -94,7 +94,7 @@ Foremen and office only: view-only crew don't see this topic.
 1. Open the job, tap Materials, then tap the PO that came (or 📋 Check in delivery). It opens a copy of the PO with no prices.
 2. Tap ✓ All here on each line that came in full. ✓ Everything left came does every open line at once.
 3. Only part came, or some is damaged? Tap the line, enter how many came, check Short / backordered or Damaged and add a note.
-4. Optional: 📷 take a photo of the delivery ticket. Check your name, then tap Save delivery.
+4. Optional: 📷 Take photo of the delivery ticket, or 🖼 From photos to pick one you already took. Tap a photo to zoom in. Check your name, then tap Save delivery.
 5. It counts right away and goes on your daily report for today under Materials delivered, so you don't enter it twice. Finish the rest of the report as usual.
 6. The next delivery on the same PO starts where the last one left off. The PO shows Partly delivered until every line is here, then Complete.
 7. No signal? Save it anyway; it goes out when you're back online, like the daily report.
