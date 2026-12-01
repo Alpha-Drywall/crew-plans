@@ -155,7 +155,7 @@ t('PDF pages: one per month per person, newest month first, rows by date, totals
   assert.ok(/await loadExcel\(\);const wb=new ExcelJS\.Workbook\(\),ws=wb\.addWorksheet\('Expenses'\)/.test(html), 'Excel uses the app\'s ExcelJS (same as Export To Excel)');
 });
 t('form check: amount, date not in the future, vendor, category, paid with, name', () => {
-  const ok = { amount: '42.17', date: '2026-11-29', vendor: 'Maverik', category: 'Gas', paid_with: 'card', name: 'Ana' };
+  const ok = { amount: '42.17', date: '2026-11-29', vendor: 'Maverik', category: 'Gas', paid_with: 'card', name: 'Ana', job_id: 'j1', cost_code: '111' };
   const c = o => T.expCheck(Object.assign({}, ok, o), '2026-11-29');
   assert.strictEqual(c({}), '');
   assert.ok(/amount/.test(c({ amount: '' })));
@@ -165,8 +165,34 @@ t('form check: amount, date not in the future, vendor, category, paid with, name
   assert.ok(/date/.test(c({ date: '' })));
   assert.ok(/vendor/.test(c({ vendor: '  ' })));
   assert.ok(/category/.test(c({ category: 'Beer' })));
+  assert.ok(/category/.test(c({ category: '' })), 'no photo: category needed');
   assert.ok(/paid/.test(c({ paid_with: 'venmo' })));
   assert.ok(/name/.test(c({ name: '' })));
+});
+t('with a receipt photo, Amount and Store / vendor are optional (saved as null and blank); without a photo both are still needed', () => {
+  const ok = { amount: '42.17', date: '2026-11-29', vendor: 'Maverik', category: 'Gas', paid_with: 'card', name: 'Ana', job_id: 'j1', cost_code: '111' };
+  const c = (o, ph) => T.expCheck(Object.assign({}, ok, o), '2026-11-29', ph);
+  assert.strictEqual(c({ amount: '', vendor: '' }, true), '', 'photo: both blank is OK');
+  assert.strictEqual(c({ amount: '', vendor: '', category: '' }, true), '', 'photo: category blank is OK too (saved as Other, the database default)');
+  assert.ok(html.includes("category:v.category||'Other',"), 'blank category saves as Other');
+  assert.ok(html.includes("opt('',vl('– from the photo','– de la foto'),!cat)"), 'blank category choice');
+  assert.strictEqual(c({ amount: '  ' }, true), '');
+  assert.ok(/amount/.test(c({ amount: '' }, false)) && /vendor/.test(c({ vendor: '' }, false)), 'no photo: still required');
+  assert.ok(/dollars and cents/.test(c({ amount: 'abc' }, true)) && /more than \$0/.test(c({ amount: '0' }, true)) && /too big/.test(c({ amount: '60000' }, true)), 'a typed amount is still checked');
+  assert.ok(/date/.test(c({ amount: '', date: '' }, true)), 'the date is still needed');
+  assert.ok(html.includes("const er=expCheck(v,today(),expHasPhoto(old,st),{noCc:"), "the photo decides");
+  assert.ok(html.includes("amount:String(v.amount||'').trim()?expAmt(v.amount).v:null,vendor:String(v.vendor||'').trim(),"), 'blank amount saves null, blank vendor saves an empty string');
+  assert.ok(html.includes("No photo of the receipt. Turn it in anyway?"), 'the no-photo confirm stays');
+  assert.strictEqual((html.match(/<small class="muted exphint">'\+vl\('Optional with a photo','Opcional con foto'\)/g) || []).length, 2, 'grey hint under Amount and Store / vendor');
+  const blank = { id: 'z', user_id: 'u1', user_name: 'Ana', date: '2026-11-20', amount: null, vendor: '', category: 'Other', paid_with: 'card', receipt_path: 'expenses/u1/z.jpg' };
+  const q = T.expQbRows([blank], {})[0];
+  assert.strictEqual(q[1], ''); assert.strictEqual(q[2], '', 'blank, not 0.00');
+  assert.ok(!/NaN|\$0\.00/.test(T.expCsv([blank], {})), 'CSV: no NaN or $0');
+  const t0 = T.expTotals([blank, R[0]]); assert.strictEqual(t0.total, 42.17); assert.strictEqual(t0.n, 2);
+  assert.deepStrictEqual(J(T.expFlags(blank)), ['No amount'], 'All receipts flags it (needs a look)');
+  assert.ok(T.expFilter([blank], { flag: true }).length === 1);
+  assert.strictEqual(T.expPdfGroups([blank])[0].total, 0);
+  assert.ok(html.includes("num(r.amount)>0?expMoney(r.amount):''];"), 'PDF amount blank');
 });
 t('receipt photo: images only (HEIC ok), 8 MB max before shrinking, camera input, ~1600px JPEG 0.7', () => {
   assert.strictEqual(T.expFileErr({ type: 'image/jpeg', size: 3e6 }), '');
@@ -310,7 +336,7 @@ t('Turn in for: own-expense, edit window, remove photo and cancel flows are unto
   assert.strictEqual(T.expEditable(OB, 'f1', Date.parse('2026-11-29T12:00:00Z')), true, 'the foreman who entered it can edit for 7 days');
   assert.strictEqual(T.expEditable(OB, 'u9', Date.parse('2026-11-29T12:00:00Z')), false, 'nobody else');
   assert.strictEqual(T.expEditable(OB, 'f1', Date.parse('2026-12-05T15:00:00Z')), false, 'locked after 7 days');
-  const ok = { amount: '42.17', date: '2026-11-29', vendor: 'Maverik', category: 'Gas', paid_with: 'card', name: 'Ken', for: 'Mike' };
+  const ok = { amount: '42.17', date: '2026-11-29', vendor: 'Maverik', category: 'Gas', paid_with: 'card', name: 'Ken', for: 'Mike', job_id: 'none', cost_code: '001' };
   assert.strictEqual(T.expCheck(ok, '2026-11-29'), '');
   assert.ok(/too long/.test(T.expCheck(Object.assign({}, ok, { for: 'y'.repeat(61) }), '2026-11-29')));
   const nd = { amount: '', vendor: '', note: '', for: 'Mike' };
@@ -349,13 +375,21 @@ t('Cost code: the MATERIAL codes (labor code minus 1), blank first, Spanish labe
   assert.strictEqual(T.expCcLabel('141'), '141 Misc / Clean / Sup');
   assert.deepStrictEqual(J(Object.keys(T.EXP_CC_ES).sort()), J(T.EXP_CC.map(o => o[0]).sort()), 'Spanish label for every code');
   assert.ok(html.includes("(cc&&!expCcOk(cc)?opt(cc,cc,true):'')"), 'editing an older receipt keeps its saved code as an option');
-  assert.ok(html.includes("<select name=\"cost_code\" aria-label=\"'+esc(vl('Cost code (optional)','Código de costo (opcional)'))+'\">'+opt('','–',!cc)"), 'blank is the default');
+  assert.ok(html.includes("<select name=\"cost_code\" aria-label=\"'+esc(vl('Cost code','Código de costo'))+'\">'+opt('',vl('Pick a code','Escoge el código'),!cc)"), 'nothing picked at first: the person picks it');
   assert.ok(html.includes("vl('Cost code','Código')"), 'Spanish label on the form');
 });
-t('Cost code: optional, never required; only a listed code passes the form check', () => {
-  const ok = { amount: '42.17', date: '2026-11-29', vendor: 'Maverik', category: 'Gas', paid_with: 'card', name: 'Ana' };
-  assert.strictEqual(T.expCheck(ok, '2026-11-29'), '', 'no cost_code field at all');
-  assert.strictEqual(T.expCheck(Object.assign({}, ok, { cost_code: '' }), '2026-11-29'), '');
+t('Job and cost code: always picked on new saves and edits (No job / shop + 001 Office for non-job spending); only a listed code passes', () => {
+  const ok = { amount: '42.17', date: '2026-11-29', vendor: 'Maverik', category: 'Gas', paid_with: 'card', name: 'Ana', job_id: 'j1', cost_code: '111' };
+  assert.strictEqual(T.expCheck(ok, '2026-11-29'), '');
+  assert.strictEqual(T.expCheck(Object.assign({}, ok, { cost_code: '' }), '2026-11-29'), 'Pick a cost code.');
+  assert.strictEqual(T.expCheck(Object.assign({}, ok, { cost_code: undefined }), '2026-11-29', true), 'Pick a cost code.', 'a photo does not make it optional');
+  assert.strictEqual(T.expCheck(Object.assign({}, ok, { cost_code: '' }), '2026-11-29', false, { noCc: true }), '', 'cost code column not set up yet: the existing setup path lets it go blank');
+  assert.strictEqual(T.expCheck(Object.assign({}, ok, { job_id: '' }), '2026-11-29'), 'Pick the job.');
+  assert.strictEqual(T.expCheck(Object.assign({}, ok, { job_id: '' }), '2026-11-29', true), 'Pick the job.', 'a photo does not make it optional');
+  assert.strictEqual(T.expCheck(Object.assign({}, ok, { job_id: 'none', cost_code: '001' }), '2026-11-29'), '', 'no job: No job / shop and 001 Office');
+  assert.ok(html.includes("opt('',vl('Pick the job','Escoge el trabajo'),!job)+opt('none',vl('No job / shop','Sin trabajo / taller'),job==='none')"), 'Pick the job first, No job / shop is an explicit choice');
+  assert.ok(html.includes("job=r?(r.job_id||'none'):(d.job_id!=null?d.job_id:''),"), 'an old receipt with no job edits as No job / shop; a new one starts unpicked');
+  assert.ok(html.includes("{noCc:EXP.cols.cost_code==='missing'}") && html.includes("EXP.cols.cost_code='missing';return 'cost_code'"), 'setup message path kept');
   assert.strictEqual(T.expCheck(Object.assign({}, ok, { cost_code: '141' }), '2026-11-29'), '');
   assert.ok(/cost code/.test(T.expCheck(Object.assign({}, ok, { cost_code: '999' }), '2026-11-29')));
   assert.deepStrictEqual(J(T.EXP_CATS), ['Gas', 'Materials', 'Meals', 'Lodging', 'Tools', 'Other'], 'Category unchanged');

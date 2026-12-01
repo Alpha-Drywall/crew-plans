@@ -38,9 +38,9 @@ Foremen and office only: view-only crew don't see this topic.
 
 1. On Home tap 🧾 Expenses: turn in a receipt (or ☰ → Turn in a receipt / my receipts).
 2. Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture. Tap the photo to see it big and zoom in.
-3. Fill in Amount, Date and Store / vendor.
+3. Fill in the Date. Amount and Store / vendor are optional when there is a photo (the office fills them in from it); without a photo they are needed.
 4. Paid with: Alpha card, or My own money (reimburse me) if you paid and need it back.
-5. Pick the Category and the Job (or No job / shop). Cost code is optional; receipts use the material codes (111 Framing, 121 Board, 131 Finishing, 141 Misc, 161 Insulation), not the time card codes.
+5. Always pick the Job (or No job / shop) and the Cost code (001 Office when it is not for a job). Receipts use the material codes (111 Framing, 121 Board, 131 Finishing, 141 Misc, 161 Insulation), not the time card codes. Category is optional when there is a photo.
 6. Tap Turn in receipt. You can change or delete it for 7 days; after that it is locked.
 
 ### No signal and save problems {#offline}
@@ -108,6 +108,14 @@ Foremen and office only: view-only crew don't see this topic.
 5. Sent it? Tap Log it on the message so the RFI shows as Sent. No mail app on the phone? Use Copy email text and paste it anywhere.
 6. RFIs on the Plans tab (Open list) shows every RFI and whether it is open. When the GC answers: tap the RFI, Mark answered, paste the answer and pick the revised sheet.
 
+### Delivery ticket photo and emailing the vendor about a shortage {#poticket}
+
+1. No time to check a delivery? Open the PO, tap 📷 Ticket photo (tap it again for another page), then Save ticket only. The office or Claude checks the lines later.
+2. Saved tickets show on the PO as 📷 Ticket 1, 2… Tap one to see it big. "needs checking" goes away when the lines are checked in.
+3. Something short or not here yet? Tap ✉ Email vendor about shortage. It opens your email to the vendor with the PM and foremen copied and the list of what is still owed. No prices.
+4. Tap Open email, then press Ctrl+V (or Paste) in the email to drop in the PO sheet. No email app on the phone? Use Copy email text instead.
+5. After you send it, tap Log it on the message at the bottom so the PO shows who emailed and when.
+
 ### Turn in a receipt for a crew member {#turninfor}
 
 1. For someone with no login: open 🧾 Expenses and start a receipt as usual.
@@ -161,5 +169,6 @@ Foremen and office only: view-only crew don't see this topic.
 ### Claude connector {#claude}
 
 1. The Claude connector works with office logins only (each person signs in with their own app login); foremen and crew cannot use it.
+2. Ask Claude "check off the 328 ticket" to check in a delivery from a saved ticket photo, or "fill in the receipts" to fill blank amounts and stores from receipt photos. It shows you first and only fills blanks.
 
 Still stuck? Ask your office.

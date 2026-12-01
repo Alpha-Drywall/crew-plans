@@ -447,4 +447,154 @@ export function registerWrites(tool, H) {
       return done(plan, { orders: (r.data || []).map(o => ({ id: o.id, po: o.po_no, status: o.status })), vendor_email: plan.show.vendor_email,
         next: 'Open the job\'s Materials tab in the app to review, export the PO and mark it sent. The connector never sends it.' });
     }, W);
+  /* ---------- PO delivery tickets (job_budget.labor.materials + daily report rows, the same data as the app's PO delivery checklist) ---------- */
+  // How the app keeps it (index.html, "PO ticket photos"): ticket photos are pos[<po key>].tickets on job_budget.labor.materials (office) or
+  // {ticket:true, po, photo, at} rows in logs.materials (foremen). Received = the logs.materials rows linked to a line (matCalc), so check_in_po_ticket
+  // writes those same rows; a "pre" mark would count a whole line as delivered and can't record a partial or short.
+  const SIGN_SECS = 60 * 60;
+  async function matData(ctx, j) {
+    const b = (await rows(ctx.db.from('job_budget').select('labor').eq('job_id', j.id).limit(1)))[0];
+    const labor = (b && b.labor) || {};
+    const logs = await allRows(() => ctx.db.from('logs').select('id,date,name,user_id,materials').eq('job_id', j.id).order('date'), 20000);
+    const M = A.matClean(labor.materials);
+    return { has: !!b, labor, M, logs, C: A.matCalc(M, logs, ctx.today) };
+  }
+  const lineOut = l => clean({ line_id: String(l.id), item: l.item, ordered: l.qty, unit: l.unit || undefined, received: l.got, still_owed: A.poLeft(l), short: l.short ? clean({ note: l.short.note, marked: l.short.date, by: l.short.by }) : undefined, delivered_before_the_app: l.pre ? true : undefined });
+  async function signed(ctx, paths, secs) {
+    if (!paths.length) return {};
+    const r = await ctx.db.storage.from(BUCKET).createSignedUrls(paths, secs);
+    const out = {}; for (const d of (r && r.data) || []) if (d && d.path && d.signedUrl) out[d.path] = d.signedUrl;
+    return out;
+  }
+  const poOf = (D, po) => { const k = A.matPO(po); const g = A.poGroups(D.C.lines).find(x => A.matPO(x.po) === k); if (!g) throw new Error('No PO "' + po + '" on this job. POs: ' + A.poGroups(D.C.lines).map(x => x.po || '(no number)').join(', ')); return g; };
+
+  tool('get_po_tickets', 'Get delivery tickets to check',
+    'Step 1 for "check off the <job> ticket" / "check in the delivery ticket": the vendor delivery ticket photos the crew saved on a job\'s POs that still need checking, each with a short-lived image link (1 hour) and the PO\'s open lines ' +
+    '(line_id, item, ordered, unit, already received, still owed, short note). Open each image and read what the ticket says was delivered, match it to the open lines by item, then call check_in_po_ticket (preview first, show the user, confirm). ' +
+    'all=true also lists tickets already checked. Read only.',
+    { job: JOB_ARG, po: textArg('Only this PO, e.g. "328-001" (optional).', 30), all: { type: 'boolean', description: 'Also list tickets that are already checked (default false).' } }, ['job'],
+    async (a, ctx) => {
+      const j = await findJob(ctx, a.job, 'job'), D = await matData(ctx, j);
+      if (!D.C.lines.length) return { ...jobRef(j), pos: [], note: 'No PO lines on this job\'s Materials tab yet.' };
+      let G = A.poGroups(D.C.lines);
+      if (a.po) G = [poOf(D, a.po)];
+      const list = G.map(g => ({ g, T: A.poTickets(g.po, D.M, D.logs).filter(t => a.all || t.status !== 'checked') })).filter(x => x.T.length);
+      const urls = await signed(ctx, list.flatMap(x => x.T.map(t => t.path)), SIGN_SECS);
+      return clean({ ...jobRef(j), pos: list.map(({ g, T }) => clean({ po: g.po, vendor: g.sup, status: g.st, lines_received: g.done + ' of ' + g.total,
+        tickets: T.map(t => clean({ ticket_path: t.path, status: t.status, saved: t.at || t.date, by: t.name, image_url: urls[t.path], link_expires_in: urls[t.path] ? '1 hour' : undefined })),
+        open_lines: A.poOpenLines(g).map(lineOut) })),
+        none: list.length ? undefined : 'No ticket photos ' + (a.all ? '' : 'waiting to be checked ') + 'on ' + j.name + (a.po ? ' PO ' + a.po : '') + '.',
+        next: list.length ? 'Read each ticket image, then call check_in_po_ticket with the ticket_path and what was received per line_id (preview first).' : undefined });
+    });
+
+  tool('check_in_po_ticket', 'Check in a delivery from a ticket',
+    'Step 2 for "check off the <job> ticket": record what a delivery ticket shows as received on a PO, the same way the app\'s Save delivery does: delivery rows (qty per line, Short / backordered with a note) on your own daily report for delivered_on ' +
+    '(added to it when you already have one that day, else a new report that is never sent to the GC), the ticket photo linked to them, and the ticket marked checked. Received totals, short flags and the PO status update in the app. ' +
+    'received: [{line_id (from get_po_tickets), qty (what came this time; 0 with short=true for nothing), short (true when less came than still owed or it is backordered), note}]. Lines not listed are left as they are. ' +
+    'confirm=false (default) previews the rows and what will still be owed. Never changes the order lines, never deletes, never emails.',
+    { job: JOB_ARG, po: textArg('The PO, e.g. "328-001".', 30), ticket_path: textArg('ticket_path from get_po_tickets.', 300),
+      received: { type: 'array', description: '[{line_id, qty, short?, note?}]', items: { type: 'object', properties: { line_id: { type: 'string' }, qty: { type: 'number' }, short: { type: 'boolean' }, note: { type: 'string' } }, required: ['line_id', 'qty'] } },
+      delivered_on: textArg('Delivery date on the ticket, YYYY-MM-DD (default today).'), confirm: CONFIRM }, ['job', 'po', 'ticket_path', 'received'],
+    async (a, ctx) => {
+      const j = await findJob(ctx, a.job, 'job'), d = day(a.delivered_on, 'delivered_on') || ctx.today;
+      if (d > ctx.today) throw new Error('delivered_on is in the future.');
+      const D = await matData(ctx, j), g = poOf(D, a.po);
+      const T = A.poTickets(g.po, D.M, D.logs), tk = T.find(t => t.path === a.ticket_path);
+      if (!tk) throw new Error('That ticket is not on PO ' + g.po + '. Tickets: ' + (T.map(t => t.path).join(', ') || 'none') + '.');
+      if (!a.received.length || a.received.length > 100) throw new Error('received needs 1 to 100 lines.');
+      const at = new Date().toISOString(), seen = new Set(), warn = [];
+      const R = a.received.map((x, i) => {
+        if (!x || typeof x !== 'object') throw new Error('received[' + i + '] must be an object.');
+        const l = g.lines.find(y => String(y.id) === String(x.line_id));
+        if (!l) throw new Error('line_id "' + x.line_id + '" is not on PO ' + g.po + '. Lines: ' + g.lines.map(y => y.id + ' ' + y.item).join('; '));
+        if (seen.has(String(l.id))) throw new Error('line_id ' + l.id + ' is listed twice.'); seen.add(String(l.id));
+        const q = Math.round(Number(x.qty) * 100) / 100;
+        if (!(q >= 0 && q < 1e6)) throw new Error('qty for ' + l.item + ' must be 0 or more.');
+        if (!(q > 0) && !x.short) throw new Error(l.item + ': qty 0 needs short=true (nothing came) or leave the line out.');
+        if (q > A.poLeft(l) + 1e-9) warn.push(l.item + ': ' + q + ' is more than the ' + A.poLeft(l) + ' still owed (it will show as Over).');
+        const r = { text: String(l.item || '').slice(0, 300), qty: q, unit: String(l.unit || '').slice(0, 20), po: String(l.po || '').slice(0, 30), line: String(l.id) };
+        if (x.short) r.short = true;
+        const nt = String(x.note || '').trim(); if (nt) r.note = nt.slice(0, 200);
+        r.photo = tk.path; r.at = at;
+        return r;
+      });
+      if (tk.status === 'checked') warn.push('This ticket is already marked checked: make sure it was not counted before.');
+      const mine = (await rows(ctx.db.from('logs').select('id,date,name,materials,send_gc').eq('job_id', j.id).eq('user_id', ctx.user.id).eq('date', d).limit(1)))[0];
+      const after = A.matCalc(D.M, D.logs.concat([{ date: d, name: ctx.office.name, user_id: ctx.user.id, materials: R }]), ctx.today);
+      const g2 = A.poGroups(after.lines).find(x => x.key === g.key);
+      const plan = { summary: 'Check in ' + R.length + ' line' + (R.length === 1 ? '' : 's') + ' on PO ' + g.po + ' (' + j.name + ') delivered ' + d + ' from the ticket, on ' + (mine ? 'your daily report for that day' : 'a new daily report of yours for that day (not sent to the GC)') + ', and mark the ticket checked.',
+        show: { rows: R.map(r => clean({ line_id: r.line, item: r.text, qty: r.qty, unit: r.unit, short: r.short, note: r.note })), report: mine ? 'added to your report of ' + d : 'new report for ' + d,
+          still_owed_after: A.poOpenLines(g2).map(lineOut), po_status_after: g2.st, warnings: warn.length ? warn : undefined } };
+      if (!a.confirm) return preview(plan);
+      if (!D.has) throw new Error('This job has no Materials row (job_budget) to mark the ticket on. Nothing written.');
+      if (mine) {
+        if (mine.send_gc) throw new Error('Your report for ' + d + ' is set to email the GC; change it in the app. Nothing written.');
+        const cur = Array.isArray(mine.materials) ? mine.materials : [];
+        await one(ctx.db.from('logs').update({ materials: cur.concat(R) }).eq('id', mine.id).select('id')); // append only (the guard checks it)
+      } else {
+        await one(ctx.db.from('logs').insert({ job_id: j.id, user_id: ctx.user.id, date: d, name: String(ctx.office.name || 'Office').slice(0, 60), materials: R, send_gc: false, updated_at: at }).select('id').single());
+      }
+      // mark the ticket checked: re-read, change only materials.pos[key].tickets (and stamp materials.updated_at), like the app's matSave
+      const b = (await rows(ctx.db.from('job_budget').select('labor').eq('job_id', j.id).limit(1)))[0];
+      const L = (b && b.labor) || {}, M = Object.assign({}, L.materials || {}), k = A.matPoKey(g.po);
+      M.pos = Object.assign({}, M.pos && typeof M.pos === 'object' && !Array.isArray(M.pos) ? M.pos : {});
+      const e = Object.assign({}, M.pos[k]), list = Array.isArray(e.tickets) ? e.tickets.slice() : [];
+      const i = list.findIndex(t => t && t.path === tk.path), mark = { status: 'checked', checked_at: at, checked_by: by(ctx) };
+      if (i >= 0) list[i] = Object.assign({}, list[i], mark); else list.push(Object.assign({ path: tk.path, at: tk.at || at, src: tk.src || 'report' }, mark));
+      e.tickets = list; M.pos[k] = e; M.updated_at = at;
+      await one(ctx.db.from('job_budget').update({ labor: Object.assign({}, L, { materials: M }) }).eq('job_id', j.id).select('job_id'));
+      return done(plan, { still_owed: plan.show.still_owed_after, po_status: g2.st });
+    }, W);
+
+  /* ---------- receipts turned in with a photo but no amount (public.expenses, docs/expenses.sql) ---------- */
+  const expMissing = e => /expenses/.test(String(e && e.message || e)) && /exist|schema cache/.test(String(e && e.message || e));
+  const EXP_NOTE = 'Filled by Claude – check';
+  const toFill = r => r && !r.deleted_at && r.receipt_path && (r.amount == null || !(Number(r.amount) > 0) || !String(r.vendor || '').trim());
+  tool('get_receipts_to_fill', 'Get receipts to fill in',
+    'Step 1 for "fill in the receipts": receipts turned in with a photo but no amount (or no store / vendor), not deleted, oldest first, each with a short-lived photo link (1 hour), what the person already typed, ' +
+    'and whether your login can change it (the app lets a person change their own receipt for 7 days; others need docs/expenses-office-fill.sql run). Open each photo, read the store, date, total and what it was for, then call fill_receipt (preview first). Read only.',
+    { limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Most receipts to return (default 30).' } }, [],
+    async (a, ctx) => {
+      let L;
+      try { L = await allRows(() => ctx.db.from('expenses').select('*').order('date'), 20000); } catch (e) { if (expMissing(e)) return { set_up: false, note: 'Expenses is not set up in the database yet (docs/expenses.sql).' }; throw e; }
+      L = L.filter(toFill);
+      const n = Math.min(L.length, Math.max(1, Math.min(100, Math.floor(+a.limit) || 30)));
+      const urls = await signed(ctx, L.slice(0, n).map(r => r.receipt_path), SIGN_SECS);
+      const now = Date.parse(ctx.today + 'T12:00:00Z');
+      return { count: L.length, shown: n, receipts: L.slice(0, n).map(r => clean({ id: r.id, person: r.payee_name || r.user_name, date: r.date, vendor: r.vendor || undefined, amount: r.amount == null ? undefined : r.amount, category: r.category,
+        job: r.job_name || (r.job_id ? r.job_id : 'No job / shop'), cost_code: r.cost_code || undefined, note: r.note || undefined, photo_url: urls[r.receipt_path],
+        yours_to_change: r.user_id === ctx.user.id && Date.parse(r.created_at || 0) > now - 7.5 * 864e5 ? true : undefined })),
+        note: 'fill_receipt only fills empty fields (amount, store / vendor, a category left as Other with no amount) and never changes the job or cost code.' };
+    });
+
+  tool('fill_receipt', 'Fill in a receipt from its photo',
+    'Step 2 for "fill in the receipts": fill the EMPTY fields of one receipt from what its photo shows: amount (when blank), store / vendor (when blank), category (only when it was left blank, which the app saves as Other, and the amount is blank too). ' +
+    'It never overwrites what a person typed: when the photo disagrees with a typed amount, store or date it returns a flag for the user instead. It never changes the job, cost code, who paid or the photo. The note gets "' + EXP_NOTE + '" in front so the office knows to look. ' +
+    'confirm=false (default) previews.',
+    { id: textArg('The receipt id from get_receipts_to_fill.', 64), vendor: textArg('Store / vendor on the receipt.', 80), date: textArg('Date on the receipt, YYYY-MM-DD (only compared, never changed).'),
+      amount: { type: 'number', description: 'Total on the receipt in dollars, more than 0 and up to 50,000.' }, category: { type: 'string', enum: EXP_CATS, description: 'Category from what was bought.' }, confirm: CONFIRM }, ['id'],
+    async (a, ctx) => {
+      if (a.amount != null && !(a.amount > 0 && a.amount <= 50000)) throw new Error('amount must be more than 0 and at most 50,000.');
+      const dt = day(a.date, 'date');
+      let r;
+      try { r = (await rows(ctx.db.from('expenses').select('*').eq('id', String(a.id)).limit(1)))[0]; } catch (e) { if (expMissing(e)) throw new Error('Expenses is not set up in the database yet (docs/expenses.sql).'); throw e; }
+      if (!r || r.deleted_at) throw new Error('No receipt with id ' + a.id + ' (or it was deleted).');
+      const set = {}, flags = [], same = [];
+      const amt = a.amount == null ? null : Math.round(a.amount * 100) / 100, hasAmt = r.amount != null && Number(r.amount) > 0;
+      if (amt != null) { if (!hasAmt) set.amount = amt; else if (Math.round(Number(r.amount) * 100) !== Math.round(amt * 100)) flags.push('Amount typed $' + Number(r.amount).toFixed(2) + ' but the photo reads $' + amt.toFixed(2) + ': not changed, ask the person.'); else same.push('amount'); }
+      const v = String(a.vendor || '').trim(), rv = String(r.vendor || '').trim();
+      if (v) { if (!rv) set.vendor = v.slice(0, 80); else if (rv.toLowerCase() !== v.toLowerCase()) flags.push('Store typed "' + rv + '" but the photo reads "' + v + '": not changed.'); else same.push('vendor'); }
+      if (dt) { if (String(r.date || '') !== dt) flags.push('Date typed ' + r.date + ' but the photo reads ' + dt + ': not changed (fix it in the app if the photo is right).'); else same.push('date'); }
+      if (a.category) { const blank = !r.category || (r.category === 'Other' && !hasAmt);
+        if (blank && a.category !== r.category) set.category = a.category; else if (r.category && r.category !== a.category) flags.push('Category is ' + r.category + ', the photo looks like ' + a.category + ': not changed.'); }
+      const filled = Object.keys(set);
+      if (filled.length) set.note = (EXP_NOTE + (r.note ? ': ' + r.note : '')).slice(0, 500);
+      const plan = { summary: filled.length ? 'Fill ' + filled.join(', ') + ' on the receipt of ' + (r.payee_name || r.user_name || 'someone') + ' from ' + r.date + ' and mark it "' + EXP_NOTE + '".' : 'Nothing to fill on this receipt.',
+        show: { receipt: clean({ id: r.id, person: r.payee_name || r.user_name, date: r.date, vendor: rv || undefined, amount: hasAmt ? Number(r.amount) : undefined, category: r.category, job: r.job_name || 'No job / shop', cost_code: r.cost_code || undefined }),
+          will_set: filled.length ? set : undefined, flags: flags.length ? flags : undefined, matches: same.length ? same : undefined } };
+      if (!a.confirm || !filled.length) return preview(plan, filled.length ? {} : { nothing_to_fill: true });
+      const u = await one(ctx.db.from('expenses').update(set).eq('id', r.id).select('id'));
+      if (!u || !u.length) throw new Error('Your login can\'t change this receipt (the app only lets the person who turned it in change it for 7 days). Ken can run docs/expenses-office-fill.sql so office logins can fill blank receipts. Nothing changed.');
+      return done(plan, { flags: flags.length ? flags : undefined });
+    }, W);
 }
