@@ -29,11 +29,12 @@ const MOCK = fs.readFileSync(path.join(__dirname, 'fixtures', 'mock-supabase.js'
 const BID = '22222222-2222-4222-8222-222222222222';
 const CLEAN = "document.querySelectorAll('.mwrap,.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())";
 const SECTIONS = [
-  ['Jobs', "lsSet('crewplans.jobView','all');homeGo('jobs')", "!!document.querySelector('main.hm .job')"],
+  ['Jobs', "lsSet('acv.jobsView','app');lsSet('crewplans.jobView','all');homeGo('jobs')", "!!document.querySelector('main.hm tr.drow')"],
+  ['Jobs Board', "lsSet('acv.jobsView','board');homeGo('jobs')", "!!document.querySelector('main.hm .jboard')"],
   ['Time cards', "lsSet('acv.tcView','app');homeGo('tc')", "!!document.querySelector('main.tcm')&&!TC.loading"],
   ['Expenses', "homeGo('exp')", "!!document.querySelector('#expView')"],
   ['Lookahead', "homeGo('look')", "!!document.querySelector('#lkGrid table')&&!LK.loading"],
-  ['Dashboard', "homeGo('dash')", "!!document.querySelector('main.dmain table')"],
+  ['Old Dashboard link', "lsSet('acv.jobsView','app');homeGo('dash')", "S.view==='jobs'&&!!document.querySelector('main.hm tr.drow')"],
   ['Bid list', "lsSet('crewplans.bidPane','list');homeGo('bids')", "!!document.querySelector('main.hm .bidc')"],
   ['Summary', "lsSet('crewplans.bidPane','pipe');homeGo('bids')", "!!document.querySelector('#pipe')"],
   ['Takeoff list', "document.querySelector('.hsec [data-bpane=tk]').click()", "!!document.querySelector('#tkPick')"],
@@ -101,15 +102,15 @@ async function withApp(B, w, pw, long, sbw, fn) {
       else if (ov) assert.ok(all.every(x => x[1].sb === 0 && !x[1].sbw), label + ': overlay scrollbars take no room (no gutter kept)');
       if (!ov) assert.ok(all.every(x => x[1].sbw), label + ': classic scrollbars measured (html.sbw)');
       if (sbw && !ov) assert.ok(all.some(x => x[1].sb === sbw), label + ': the ' + sbw + ' px scrollbar showed');
-      ok('top bar pinned at ' + label + ': logo, Estimating | Operations and ☰ identical on all ' + all.length + ' states (8 sections short and long, scrollbar on / off, Continue chip, 4 switch clicks, Estimating counts none / 1 digit / 2 digits)');
+      ok('top bar pinned at ' + label + ': logo, Estimating | Operations and ☰ identical on all ' + all.length + ' states (9 sections and views short and long, scrollbar on / off, Continue chip, 4 switch clicks, Estimating counts none / 1 digit / 2 digits)');
     }
     // the gutter is only kept while the office top bar shows: never in Lookahead TV mode or on a job (plans, takeoff viewer, forms on a job)
     await withApp(B, 1440, '', true, 0, async pg => {
       const g = () => pg.eval("getComputedStyle(document.documentElement).scrollbarGutter");
-      await pg.eval("homeGo('jobs')"); await pg.wait("!!document.querySelector('main.hm .job')"); assert.strictEqual(await g(), 'stable', 'office list: gutter kept');
+      await pg.eval("lsSet('acv.jobsView','app');homeGo('jobs')"); await pg.wait("!!document.querySelector('main.hm tr.drow')"); assert.strictEqual(await g(), 'stable', 'office list: gutter kept');
       await pg.eval('openLook()'); await pg.wait("!!document.querySelector('#lkGrid table')&&!LK.loading"); await pg.eval('lookTvOn()');
       await pg.wait("document.documentElement.classList.contains('lktv')"); assert.strictEqual(await g(), 'auto', 'TV mode: no gutter');
-      await pg.eval("lookTvOff(true);homeGo('jobs')"); await pg.wait("!document.documentElement.classList.contains('lktv')&&!!document.querySelector('main.hm .job')");
+      await pg.eval("lookTvOff(true);homeGo('jobs')"); await pg.wait("!document.documentElement.classList.contains('lktv')&&!!document.querySelector('main.hm tr.drow')");
       await pg.eval("openJob('11111111-1111-4111-8111-111111111111')"); await pg.wait("!!document.querySelector('#tabBody')&&!document.querySelector('#app>.hhead')");
       assert.strictEqual(await g(), 'auto', 'job screen: no gutter');
     });

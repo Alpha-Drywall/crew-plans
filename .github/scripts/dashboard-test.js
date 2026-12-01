@@ -1,4 +1,5 @@
-// Tests for the Dashboard per-job math (Done % from hours, % billed, % man days used, flags). Pulls the functions out of index.html and runs them with stubbed data.
+// Tests for the per-job math behind the Jobs home's App view (the old Dashboard: Done % from hours, % billed, % man days used, flags). Pulls the functions out of index.html and runs them with stubbed data.
+// The page itself (tiles, filters, Board) is tested in jobs-home-test.js.
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');

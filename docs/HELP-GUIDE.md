@@ -126,6 +126,14 @@ Foremen and office only: view-only crew don't see this topic.
 
 ## Office topics
 
+### Jobs home: App and Board {#jobshome}
+
+1. Operations › Jobs is the one page for every job (the old Dashboard is part of it). My jobs / All jobs, then Active, Needs attention or Done.
+2. App shows the numbers: Jobs, Contract, Billed to date and Done tiles (Hide summary folds them), the job table with Last report, and Needs attention. Tap a job to open it.
+3. Board shows the jobs like the JOB BOARD spreadsheet, with Retention on the right. Click a cell to type in it; clear it to go back to what the app knows.
+4. ⤓ Excel saves the board; 🖨 prints it on one landscape page width. App | Board is remembered on each device.
+5. A finished job: ⋯ job menu › Move to retention. It leaves Active and shows under Done and in the Retention table. Back to active undoes it.
+
 ### Time card review and Excel {#tcoffice}
 
 1. Time cards (Operations bar). Crew time cards at the bottom shows each foreman: Not started, Draft, Submitted, Saved to Excel or Not saved yet.
