@@ -82,6 +82,15 @@ function pureTests() {
     await T.expPickPhoto(st3, { name: 'b' }, async () => ({ jpeg: 'b' }), () => { });
     r1({ jpeg: 'a' }); assert.strictEqual(await p1, false); assert.deepStrictEqual(J(st3.blob), { jpeg: 'b' }, 'newest pick wins');
     T.expRemovePhoto(st3, null); assert.deepStrictEqual(J(st3), { file: null, url: '' }, 'Remove clears the converted copy');
+    // a photo that never finishes converting gives up with a clear message instead of hanging on "Loading photo…"
+    const T2 = vm.runInNewContext(grab('expTimed') + ';expTimed', { Promise, setTimeout, clearTimeout, Error });
+    await assert.rejects(T2(new Promise(() => { }), 20, 'gave up'), /gave up/, 'times out');
+    assert.strictEqual(await T2(Promise.resolve(7), 1000, 'x'), 7, 'a quick photo passes through');
+    assert.ok(/const EXP_PHOTO_MS=\d+;/.test(html) && html.includes('const img=await expTimed(loadImageFile(file),EXP_PHOTO_MS,'), 'receipt photo conversion has a time limit');
+    assert.ok(html.includes("Converting HEIC photo…"), 'HEIC photos say Converting, not just Loading');
+    assert.ok(html.includes('turn off “High efficiency pictures”'), 'HEIC failure tells them how to fix it');
+    assert.ok(html.includes("root.addEventListener('drop',") && html.includes('expPickPhoto(st,fl,expShrink,()=>(st.show||show)())})}'), 'receipt form takes a dropped photo');
+    assert.ok(html.includes('try{loadHeic().catch(()=>{})}catch(e){}'), 'HEIC converter preloads when the receipt form opens');
     // PO ticket: same
     ctx.PO.file = null; ctx.PO.purl = 'blob:po0';
     const f = { name: 't.heic' }; const q = T.poPickPhoto(f);
