@@ -1,0 +1,85 @@
+// Tests for the takeoff page's new header and toolbar (Ken approved the mock-up, Nov 30): one dark bar with ‹ sheet › together, Plans | Estimate,
+// Items, View and the Takeoff menu last; the bottom tools in working order (Scale, Take off + Linear/Segments/Area/Count, Finish, Undo point,
+// Snap/Ortho, Select/Move/Measure, then Undo/Redo and More with Line width, Copy to sheet and Fit); phones put Plans | Estimate on a second line.
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const { launch, openApp, BASE_INIT } = require('./browser.js');
+const html = fs.readFileSync('index.html', 'utf8');
+let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
+const MOCK0 = fs.readFileSync(path.join(__dirname, 'fixtures', 'mock-supabase.js'), 'utf8'), SEED = fs.readFileSync(path.join(__dirname, 'fixtures', 'seed-office.js'), 'utf8');
+const J0 = '11111111-1111-4111-8111-111111111111', BID = '22222222-2222-4222-8222-222222222222';
+function mockFor(role) {
+  if (role === 'office') return MOCK0;
+  let m = MOCK0.replace("n==='claim_office'?true", "n==='claim_office'?false").replace('members:[]', 'members:window.__seedMembers||[]');
+  m = m.replace('is_anonymous:false}', role === 'viewer' ? 'is_anonymous:true,user_metadata:{pw_set:true}}' : 'is_anonymous:false,user_metadata:{pw_set:true}}');
+  assert.notStrictEqual(m, MOCK0); return m;
+}
+const memSeed = role => "window.__seedMembers=['" + J0 + "','j331','j318'].map(j=>({job_id:j,user_id:'u-office',role:'" + (role === 'viewer' ? 'viewer' : 'editor') + "',name:'Ken'}));\n";
+const CLEAN = "document.querySelectorAll('.mwrap:not(.tcshw),.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())";
+/** the form under a root: every field and data- control (names only, no values that change by the minute), minus the header bits the page row may hold */
+const SIG = root => `(()=>{const r=document.querySelector(${JSON.stringify(root)});if(!r)return null;
+  return [...r.querySelectorAll('input,select,textarea,button,[data-fday],label>span,.field>span')].filter(e=>!e.closest('.tchd,.pgrow,[data-tcv],.drvw')).map(e=>e.tagName+(e.name?'[name='+e.name+']':'')+(e.type&&e.tagName==='INPUT'?'['+e.type+']':'')+
+    [...e.attributes].filter(a=>a.name.startsWith('data-')).map(a=>'['+a.name+']').join('')+(e.tagName==='SPAN'?':'+e.textContent.trim():'')+(e.tagName==='SELECT'?'#'+e.options.length:''))})()`;
+async function withApp(B, app, w, role, fn, extra) {
+  const init = (role !== 'office' ? memSeed(role) : '') + BASE_INIT + "if(!sessionStorage.getItem('__kt')){sessionStorage.setItem('__kt','1');localStorage.removeItem('acv.pageWidth');" + (extra || '') + "}" + SEED;
+  const pg = await openApp(B, { width: w, height: w < 700 ? 844 : 900, app, mock: mockFor(role), init });
+  const boot = async () => { await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN); };
+  pg.reload = async () => { await pg.eval('location.reload()'); await pg.sleep(400); await boot(); };
+  try { await boot(); return await fn(pg); } finally { await pg.close(); }
+}
+const clickEl = async (pg, sel) => { const r = await pg.eval(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const b=e.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`); assert.ok(r, 'on screen: ' + sel); await pg.click(r[0], r[1]); };
+
+
+async function openEst(B, w, fn, keepW) {
+  return withApp(B, html, w, 'office', async pg => {
+    await pg.eval("lsSet('crewplans.bidView','all');homeGo('bids')"); await clickEl(pg, '.hsec [data-bpane=tk]'); await pg.wait("!!document.querySelector('[data-tkp=\"" + BID + "\"]')");
+    await clickEl(pg, '[data-tkp="' + BID + '"]'); await pg.wait("!!document.querySelector('#tkv')&&TKV&&TKV.W>0&&TK&&TK.loaded", 10000); await pg.sleep(300);
+    if (!keepW) await pg.eval("localStorage.removeItem('acv.tkEstW');TKE.html='';tkEstRender&&TKE.on&&tkEstRender()");
+    await pg.eval("['a','b'].forEach((id,i)=>tkDo({t:'item',v:{id:'w'+id,name:'Wall '+id,code:'S'+i,desc:'3-5/8 20ga w/ 5/8 X both sides',unit:'LF',sec:'INTERIOR',color:'#e53935'}}))");
+    await pg.sleep(600); await pg.eval('tkEstSet(false)'); await pg.sleep(200); await clickEl(pg, '#tkv [data-tkv="est"]');
+    await pg.wait("TKE.on&&!document.querySelector('#tkEst').hidden&&!!document.querySelector('#tkEsT th.c-name')"); await pg.sleep(300);
+    await pg.eval("document.querySelectorAll('.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())");
+    return fn(pg);
+  });
+}
+const W = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});return e?Math.round(e.getBoundingClientRect().width):0})()`;
+
+(async () => {
+  const B = await launch();
+  if (!B) { if (process.env.CI) throw new Error('Chrome not found (set CHROME=...)'); console.log('skip - no Chrome here'); return; }
+  try {
+    const d = await openEst(B, 1440, async pg => {
+      await pg.eval('tkEstSet(false)'); await pg.sleep(500);
+      const r = await pg.eval(`(()=>{const ids=[...document.querySelectorAll('#tkv .vbar > *')].filter(e=>getComputedStyle(e).display!=='none').map(e=>e.id||e.className);
+        const tw=document.querySelector('#tkv .tkvtw');const tools=[...document.querySelectorAll('#tkv .vtools .trow [data-tm],#tkv .vtools .trow [data-lm],#tkv .vtools .trow > .tb,#tkv .vtools .trow .undobar .tb,#tkv .vtools .trow .tkmorew > .tb')].map(b=>b.dataset.tm||b.dataset.lm||b.id);
+        const top=Math.round(document.querySelector('#tkViews').getBoundingClientRect().top),bar=Math.round(document.querySelector('#tkv .vbar').getBoundingClientRect().top);
+        return {ids,tw:[...tw.children].map(e=>e.id||e.className),tools,sameRow:Math.abs(top-bar)<12,moreHidden:document.querySelector('#tkMoreP').hidden}})()`);
+      await pg.eval("document.querySelector('#tkMore').click()"); await pg.sleep(150);
+      r.open = await pg.eval("(()=>{const p=document.querySelector('#tkMoreP');return !p.hidden&&!!p.querySelector('#tkFit')&&!!p.querySelector('#tkCopy')&&!!p.querySelector('#tkWm')&&p.getBoundingClientRect().height>40})()");
+      await pg.eval("document.querySelector('#tkFit').click()"); await pg.sleep(150);
+      r.closedAfterPick = await pg.eval("document.querySelector('#tkMoreP').hidden");
+      await pg.eval("document.querySelector('#tkMore').click()"); await pg.sleep(100);
+      await pg.eval("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"); await pg.sleep(100);
+      r.closedEsc = await pg.eval("document.querySelector('#tkMoreP').hidden");
+      r.overflow = await pg.eval("(()=>{const t=document.querySelector('#tkv .vtools .trow');return t.scrollWidth-t.clientWidth})()");
+      return r;
+    });
+    assert.deepStrictEqual(d.ids, ['tkBackJ', 'tkHomeB', 'tkvtw', 'tkViews', 'tkPanT', 'tkViewB', 'tkBack'], 'bar order: ' + d.ids);
+    assert.deepStrictEqual(d.tw, ['tkPrev', 'vt', 'tkNext'], 'the sheet arrows sit beside the sheet name');
+    assert.ok(d.sameRow, 'Plans | Estimate is in the top bar on a computer');
+    ok('computer: one bar - ‹ Takeoff list, Home, ‹ sheet ›, Plans | Estimate, Items, View, Takeoff menu last');
+    const want = ['scale', 'draw', 'run', 'seg', 'area', 'count', 'tkDone', 'tkUndo', 'tkSnap', 'tkOrtho', 'select', 'pan', 'measure', 'tkHU', 'tkHR', 'tkMore'];
+    assert.deepStrictEqual(d.tools.filter(x => want.includes(x)), want, 'tools in working order: ' + d.tools);
+    assert.ok(d.moreHidden && d.open && d.closedAfterPick && d.closedEsc, 'More opens with Line width, Copy to sheet and Fit; closes after a pick and on Esc');
+    assert.ok(d.overflow <= 1, 'the tools fit on one row at 1440 (' + d.overflow + 'px over)');
+    ok('bottom tools in working order, fit on one row; More holds Line width, Copy to sheet and Fit');
+    const p = await openEst(B, 390, async pg => {
+      await pg.eval('tkEstSet(false)'); await pg.sleep(500);
+      return pg.eval("(()=>{const v=document.querySelector('#tkViews').getBoundingClientRect(),b=document.querySelector('#tkBackJ').getBoundingClientRect();return {below:v.top>b.bottom-2,wide:v.width>300}})()");
+    });
+    assert.deepStrictEqual(p, { below: true, wide: true }, 'phone: Plans | Estimate on its own full-width line under the bar');
+    ok('phone: Plans | Estimate full width on a second line');
+  } finally { await B.close(); }
+  console.log(n + ' tests passed');
+})().catch(e => { console.error(e); process.exit(1); });
