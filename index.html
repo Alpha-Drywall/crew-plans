@@ -1305,6 +1305,17 @@ html.fn-on #viewer .vtools [data-mode=pan],html.fn-on #viewer .vtools [data-mode
 html.fn-on #viewer .vtools .trow{gap:8px}
 html.fn-on #viewer .snav{min-width:56px;min-height:72px}
 html.fn-on #pcBar button{min-height:44px}
+.rfic{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px}.rfic .grow{min-width:120px}
+.rfil{max-height:60vh;overflow:auto;margin-bottom:4px}
+.rfirow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px;cursor:pointer;font:inherit;color:inherit;min-height:52px}
+.rfirow small{display:block;margin-top:2px}.rfino{font-weight:800;white-space:nowrap}.rfihit{color:#9a3412}
+.rfihitb{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px;margin:8px 0}
+.rfikv{margin:0 0 10px}.rfikv span{display:block;font-size:12px;font-weight:600;color:var(--muted)}.rfikv b{font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
+.rfif .rfiq{min-height:150px;font-size:17px}.rfilab{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+.rfisnap{display:flex;gap:10px;align-items:center;margin-top:4px}.rfisnap img{width:180px;max-width:50%;border:1px solid var(--line);border-radius:8px}
+.rficam{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rficam .btn{cursor:pointer}
+.rfiphw{position:relative;display:inline-block}.rfiphx{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#334155;color:#fff;font-size:12px;cursor:pointer}
+.rfinote{color:#9a3412;margin:6px 0}.rficopyt{width:100%;font:13px ui-monospace,Menlo,monospace}.rfibtns{flex-wrap:wrap}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <style id="viewcss">
@@ -1837,6 +1848,13 @@ const HELP_TOPICS=[
     ['It counts right away and goes on your daily report for today under Materials delivered, so you don\'t enter it twice. Finish the rest of the report as usual.','Cuenta de una vez y va en tu reporte diario de hoy en Materials delivered, para no escribirlo dos veces. Termina el resto del reporte como siempre.'],
     ['The next delivery on the same PO starts where the last one left off. The PO shows Partly delivered until every line is here, then Complete.','La siguiente entrega de la misma orden sigue donde se quedó la anterior. La orden dice Partly delivered hasta que llegue cada línea, y luego Complete.'],
     ['No signal? Save it anyway; it goes out when you\'re back online, like the daily report.','¿Sin señal? Guárdala de todos modos; se manda cuando vuelva la señal, como el reporte diario.']]},
+  {id:'rfi',aud:'foreman',t:['Draft an RFI (question to the GC)','Hacer un RFI (pregunta al contratista)'],s:[
+    ['On a sheet: tap 📍 Pin, tap the spot, then ❓ Draft RFI. For a question that isn\'t on a sheet: on the job\'s Plans tab, tap + Draft RFI.','En una hoja: toca 📍 Pin, toca el lugar y luego ❓ Nuevo RFI. Para una pregunta que no está en una hoja: en la pestaña Plans del trabajo, toca + Nuevo RFI.'],
+    ['Say the question in plain words; the microphone on the keyboard works. A suggested answer and photos are optional. The sheet and a picture of the spot come from the pin.','Di la pregunta con palabras sencillas; el micrófono del teclado funciona. La respuesta sugerida y las fotos son opcionales. La hoja y una imagen del lugar salen del pin.'],
+    ['Pick when you need the answer by, then Save draft, or Save and email. Each job numbers its RFIs: RFI 001, 002 and so on.','Escoge para cuándo necesitas la respuesta y luego Guardar borrador, o Guardar y enviar. Cada trabajo numera sus RFI: RFI 001, 002 y así.'],
+    ['Email RFI opens your own email to the GC with the RFI written out. Foremen copy the PM; the office copies the foremen. Press Ctrl+V / Paste in the email to add the RFI form with the sheet picture.','Enviar RFI abre tu propio correo al contratista con el RFI ya escrito. Los mayordomos le mandan copia al PM; la oficina a los mayordomos. Presiona Ctrl+V / Pegar en el correo para poner el formato del RFI con la imagen de la hoja.'],
+    ['Sent it? Tap Log it on the message so the RFI shows as Sent. No mail app on the phone? Use Copy email text and paste it anywhere.','¿Lo enviaste? Toca Registrar en el mensaje para que el RFI quede como Enviado. ¿No hay app de correo en el teléfono? Usa Copiar texto del correo y pégalo donde quieras.'],
+    ['RFIs on the Plans tab (Open list) shows every RFI and whether it is open. When the GC answers: tap the RFI, Mark answered, paste the answer and pick the revised sheet.','RFIs en la pestaña Plans (Ver lista) muestra cada RFI y si sigue abierto. Cuando el contratista conteste: toca el RFI, Marcar contestado, pega la respuesta y escoge la hoja revisada.']]},
   {id:'turninfor',aud:'foreman',t:['Turn in a receipt for a crew member','Entregar un recibo por alguien de la cuadrilla'],s:[
     ['For someone with no login: open 🧾 Expenses and start a receipt as usual.','Para alguien sin cuenta: abre 🧾 Expenses y empieza un recibo como siempre.'],
     ['Under Turn in for, pick the crew member (names come from the crew list). Myself is the default.','En Turn in for, escoge a la persona (los nombres vienen de la lista de la cuadrilla). Myself (yo mismo) es lo normal.'],
@@ -2040,7 +2058,7 @@ const VIEW_PREVIEW_ID='00000000-0000-4000-8000-00000000fe12';
 const vwPreview=()=>!!(S.viewAs==='viewer'&&S.realAdmin);
 const PR={ops:[],files:[],n:0};
 const PR_TABLES=OFF_TABLES.filter(t=>t!=='expenses').concat(['crew_roster']);
-const RO_RPC=['office_names','foreman_accounts','labor_budget'];
+const RO_RPC=['office_names','foreman_accounts','labor_budget','rfi_list','rfi_pm_email'];
 const isPractice=()=>!!(S.asUser&&S.asUser.practice);
 const roView=()=>!!(S.asUser&&!S.asUser.practice);
 const roMsg=()=>!S.asUser?(S.viewAs==='viewer'&&S.realAdmin?vl('View-only preview: read-only, nothing is saved.','Vista solo lectura: no se guarda nada.'):''):S.asUser.practice?'Not available in practice mode.':'Viewing as '+S.asUser.name+' — read-only.';
@@ -2986,6 +3004,7 @@ function render(){
   else if(S.tab==='takeoff'){$('#tabBody').innerHTML=renderTakeoff();bindTakeoff()}
   else renderLogList();
   jobRowFa();
+  rfiMount();
   {const nb=nudgeBanner();const tb=$('#tabBody');if(nb&&tb&&!$('#nudgeCard',tb)){tb.insertAdjacentHTML('afterbegin',nb);const g=$('#nudgeGo');if(g)g.onclick=()=>{S.tab='progress';window.scrollTo(0,0);render()}}}
   matPaint();
   tmNagSync();
@@ -5019,7 +5038,7 @@ function acctMenu(){
 }
 async function jobMenu(){
   const j=S.job;
-  const m=modal('<h2>'+esc(j.name)+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(j.stage==='bid'?'<button class="btn primary" data-a="award">Mark awarded (turn into a job)</button><button class="btn" data-a="bidinfo">Bid details: amount, status, GCs, follow-ups</button><button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+'<button class="btn'+(j.stage==='bid'?'':' primary')+'" data-a="people">People & invite links</button><button class="btn" data-a="scope">Scope items</button><button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button><button class="btn" data-a="dl">Download job (save to OneDrive)</button><button class="btn" data-a="edit">Edit job (name, PM, GC email)</button><button class="btn danger" data-a="del">'+(j.stage==='bid'?'Delete bid':'Delete job')+'</button><button class="btn" data-a="x">Close</button></div>');
+  const m=modal('<h2>'+esc(j.name)+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(j.stage==='bid'?'<button class="btn primary" data-a="award">Mark awarded (turn into a job)</button><button class="btn" data-a="bidinfo">Bid details: amount, status, GCs, follow-ups</button><button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+'<button class="btn'+(j.stage==='bid'?'':' primary')+'" data-a="people">People & invite links</button><button class="btn" data-a="scope">Scope items</button><button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button>'+(j.stage==='bid'?'':'<button class="btn" data-a="rfi">'+esc(vl('RFIs (questions to the GC)','RFI (preguntas al contratista)'))+'</button>')+'<button class="btn" data-a="dl">Download job (save to OneDrive)</button><button class="btn" data-a="edit">Edit job (name, PM, GC email)</button><button class="btn danger" data-a="del">'+(j.stage==='bid'?'Delete bid':'Delete job')+'</button><button class="btn" data-a="x">Close</button></div>');
   $('[data-a=x]',m).onclick=()=>m.close();undoMenuHook(m);
   const aw=$('[data-a=award]',m);if(aw)aw.onclick=()=>{m.close();awardBid(j)};
   const bi=$('[data-a=bidinfo]',m);if(bi)bi.onclick=()=>{m.close();bidPanel(j)};
@@ -5028,6 +5047,7 @@ async function jobMenu(){
   $('[data-a=people]',m).onclick=()=>{m.close();peoplePanel()};
   $('[data-a=scope]',m).onclick=()=>{m.close();scopeEditor()};
   $('[data-a=tm]',m).onclick=()=>{m.close();S.tab='log';render();setTimeout(()=>{const b=$('#tmLog');if(b&&b.innerHTML)b.scrollIntoView({behavior:'smooth',block:'start'});else toast('No T&M tickets on this job yet. Foremen make them on the Daily Report.')},300)};
+  const rfm=$('[data-a=rfi]',m);if(rfm)rfm.onclick=()=>{m.close();rfiListBox()};
   $('[data-a=dl]',m).onclick=()=>{m.close();downloadJob()};
   $('[data-a=edit]',m).onclick=async()=>{m.close();const v=await formBox('Edit job',[{k:'name',label:'Job name',value:j.name,req:true},{k:'addr',label:'Address or GC',value:j.addr},{k:'pm',label:'PM',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No PM']])},{k:'gc_name',label:'General contractor (company)',value:j.gc_name||''},{k:'gc_email',label:'GC email for daily reports (separate several with commas)',value:j.gc_email||'',ph:'super@gc.com, pm@gc.com'}]);if(v){const bad=String(v.gc_email||'').split(/[,;\s]+/).filter(x=>x&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));if(bad.length){toast('Check this email: '+bad[0]);return}if(await bidSave(j,{name:v.name.slice(0,120),addr:v.addr.slice(0,160),pm:v.pm||null,gc_name:v.gc_name.slice(0,120),gc_email:v.gc_email.slice(0,400)},'Job saved.',()=>{loadJobs();render()})){loadJobs();if(S.tab==='log'){S.tab='log';const a=$('#app');a.dataset.tab='';render()}}}};
   $('[data-a=del]',m).onclick=async()=>{
@@ -6239,6 +6259,249 @@ function shareLink(inv,email){
 }
 
 /* plans tab */
+/* ===== RFIs: questions to the GC, numbered per job (RFI 001, 002…), kept in job_budget.labor.rfis =====
+   Each: {n,id,title,question,answer_suggested,loc,sheet_id,sheet_name,pin_id,snapshot_path,photos,by,by_id,at,needed_by,status,sent_at,sent_by,emailed_to,answer,answered_at,answer_sheet_id,upd_at}
+   status: draft | sent | answered | closed. The office and the job's foremen (editor access) draft, email and log them; view-only crew never see them.
+   Office saves re-read job_budget, change only labor.rfis and write only if updated_at has not moved (else read again and retry), so nothing the
+   sync, the Materials tab or another tab wrote is lost. Foremen have no write access to job_budget: they read and save through the rfi_list /
+   rfi_save database functions in docs/rfis.sql (and rfi_pm_email gives them the PM's address for CC). Email RFI opens the sender's own email (mailto); the app never sends anything itself. */
+const RFI_ST={draft:['Draft','Borrador','#eef2f6','#334155'],sent:['Sent','Enviado','#dbeafe','#1e40af'],answered:['Answered','Contestado','#dcfce7','#166534'],closed:['Closed','Cerrado','#f1f5f9','#64748b']};
+const RFI={jobs:{},listM:null};
+const rfiNo=n=>'RFI '+String(Math.max(0,Math.round(num(n)))).padStart(3,'0');
+const rfiClean=L=>(Array.isArray(L)?L:[]).filter(r=>r&&typeof r==='object'&&!Array.isArray(r)&&r.id&&num(r.n)>0);
+const rfiNext=list=>rfiClean(list).reduce((m,r)=>Math.max(m,Math.round(num(r.n))),0)+1;
+const rfiIsOpen=r=>!!r&&r.status!=='answered'&&r.status!=='closed';
+/** who may draft, email and log RFIs: office and the job's foremen (editor access) on a numbered job; never view-only crew or the View-only preview */
+const rfiCan=()=>!!(S.job&&S.job.stage!=='bid'&&canWrite()&&!vwPreview());
+const rfiStChip=st=>{const k=RFI_ST[st]?st:'draft',x=RFI_ST[k];return '<span class="badge rfist" data-rfist="'+k+'" style="background:'+x[2]+';color:'+x[3]+'">'+esc(vl(x[0],x[1]))+'</span>'};
+/** put one RFI into the list. An id already there keeps its number (n), id and who / when it was started; a new one gets the next number. Returns {list,rec}; the list passed in is not changed. */
+function rfiMerge(list,rec,now){const L=rfiClean(list).map(r=>Object.assign({},r)),i=L.findIndex(r=>r.id===rec.id);
+  if(i>=0){const o=L[i],r=Object.assign({},o,rec,{n:o.n,id:o.id,at:o.at||rec.at||now,by:o.by||rec.by,by_id:o.by_id||rec.by_id,upd_at:now});L[i]=r;return {list:L,rec:r}}
+  const r=Object.assign({status:'draft'},rec,{n:rfiNext(L),at:rec.at||now,upd_at:now});L.push(r);return {list:L,rec:r}}
+/** a short title from the question when none was typed: its first sentence, at most 60 letters */
+const rfiTitleOf=t=>{const s=String(t||'').trim().split(/[\n.?!]/)[0].trim();return s.length>60?s.slice(0,57).replace(/\s+\S*$/,'')+'…':s};
+/** where a pin sits on the sheet, in words (for the RFI and the email) */
+const rfiWhere=(x,y)=>{if(x==null||y==null||x===''||y==='')return '';x=num(x,-1);y=num(y,-1);if(x<0||y<0)return '';return (y<.34?'upper ':y>.66?'lower ':'middle ')+(x<.34?'left':x>.66?'right':'center')+' of the sheet'};
+/** the part of the sheet saved with an RFI: 4:3, a bit under half the sheet's short side wide, centred on the pin and kept inside the sheet. Pixels of the full sheet image. */
+function rfiCrop(W,H,x,y){W=Math.max(1,num(W));H=Math.max(1,num(H));const w=Math.round(Math.min(W,Math.max(400,Math.min(W,H)*.45))),h=Math.round(Math.min(H,w*.75));
+  const cx=clamp(num(x),0,1)*W,cy=clamp(num(y),0,1)*H,sx=Math.round(clamp(cx-w/2,0,W-w)),sy=Math.round(clamp(cy-h/2,0,H-h));return {sx,sy,w,h,px:cx-sx,py:cy-sy}}
+const RFI_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const rfiDay=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v||''));return m?RFI_MON[+m[2]-1]+' '+(+m[3])+', '+m[1]:''};
+/** current sheets that are this RFI's answer page (Scan & fix sheets reads "RFI 05" pages: docInfo key RFI5) */
+function rfiSheetHits(r,sheets){const n=Math.round(num(r&&r.n));if(!n)return [];return (sheets||[]).filter(s=>{if(!s||s.is_current===false)return false;const d=docInfo(s),m=d&&/^RFI(\d+)(?:R\d+)?$/.exec(d.key);return !!m&&+m[1]===n})}
+/** who gets the email. To: the GC PM (the first address in the job's GC email). CC: a foreman sending -> the job's PM (office email);
+   the office sending -> the job's foremen (members with editor access and an email). o: {office, members, accounts, officeIds, pmEmail, pmName, meEmail} */
+function rfiWho(job,o){o=o||{};const ok=x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x),me=String(o.meEmail||'').trim().toLowerCase(),notes=[];
+  const gc=String(job&&job.gc_email||'').split(/[\s,;]+/).map(x=>x.trim()).filter(ok);const to=gc.slice(0,1);let cc=[];
+  if(o.office){const acc=new Map((o.accounts||[]).filter(a=>a&&a.user_id&&a.email).map(a=>[a.user_id,String(a.email).trim()])),off=new Set(o.officeIds||[]);
+    (o.members||[]).filter(m=>m&&m.role==='editor'&&!off.has(m.user_id)).forEach(m=>{const e=acc.get(m.user_id)||String(m.email||'').trim();if(ok(e)&&!cc.some(x=>x.toLowerCase()===e.toLowerCase()))cc.push(e)});
+    if(!cc.length)notes.push(vl('No foreman with an email on this job, so nobody is on CC.','No hay mayordomo con correo en este trabajo, así que nadie va en copia.'))}
+  else{const e=String(o.pmEmail||'').trim();if(ok(e))cc=[e];else notes.push(vl('Couldn\'t find '+(o.pmName||'the PM')+'\'s email: add them on CC yourself.','No se encontró el correo de '+(o.pmName||'el PM')+': agrégalo en copia (CC).'))}
+  cc=cc.filter(e=>e.toLowerCase()!==me&&!to.some(t=>t.toLowerCase()===e.toLowerCase()));
+  if(!to.length)notes.push(vl('No GC email on this job yet: type the GC PM\'s address in To. The office can add it under ⋯ → Edit job.','Este trabajo no tiene correo del contratista: escribe el correo del PM del contratista en Para. La oficina lo puede agregar en ⋯ → Edit job.'));
+  return {to,cc,notes}}
+/** the email: subject "RFI 00n – <job> – <title>", plain-text body (English: it goes to the GC), mailto link, the text for Copy email text and the log line.
+   o: {to,cc,sender,sheet,links:[{label,url}]} */
+function rfiMail(r,job,o){o=o||{};const jn=String(job&&job.name||'').trim(),no=rfiNo(r.n),title=String(r.title||'').trim()||rfiTitleOf(r.question)||'Question';
+  const subj=no+' – '+jn+' – '+title,to=o.to||[],cc=o.cc||[],sh=o.sheet||r.sheet_name||'',L=o.links||[];
+  const sa=String(r.answer_suggested||'').trim(),body=[no+' – '+title,'','Job: '+jn,'RFI #: '+no,'Date: '+(rfiDay(r.at)||rfiDay(new Date().toISOString())),r.needed_by?'Response needed by: '+rfiDay(r.needed_by):null,
+    sh?'Sheet: '+sh:null,r.loc&&String(r.loc).trim()?'Location: '+String(r.loc).trim():null,'','Question:',String(r.question||'').trim(),'',sa?'Suggested answer:\n'+sa+'\n':null,
+    L.length?'Pictures (these links work for 7 days):\n'+L.map(x=>x.label+': '+x.url).join('\n')+'\n':null,
+    'Please reply with direction or a clarification. Any added work will be priced as a change order.','','Thank you,',String(o.sender||'').trim()||null,'Alpha Drywall, LLC']
+    .filter(x=>x!==null).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  const enc=x=>encodeURIComponent(x).replace(/%40/g,'@');
+  const href='mailto:'+enc(to.join(','))+'?'+(cc.length?'cc='+enc(cc.join(','))+'&':'')+'subject='+enc(subj)+'&body='+enc(body);
+  const text=['To: '+(to.join(', ')||'(the GC PM)'),cc.length?'CC: '+cc.join(', '):null,'Subject: '+subj,'',body].filter(x=>x!==null).join('\n');
+  return {href,subj,body,to,cc,text,log:'Emailed '+no+(to.length?' to '+to.join(', '):'')}}
+/** the RFI form as rich HTML for the clipboard (pasted into the email): Alpha logo, the RFI fields, the question, the suggested answer, the sheet picture. Inline styles only. */
+function rfiHtml(r,job,o){o=o||{};const e=x=>esc(x==null?'':String(x)),no=rfiNo(r.n),title=String(r.title||'').trim()||rfiTitleOf(r.question),logo=typeof LOGO_PNG!=='undefined'?LOGO_PNG:'';
+  const td='padding:6px 10px;border:1px solid #c9ced6;font:14px Arial,sans-serif;vertical-align:top',th=td+';background:#f1f3f6;font-weight:bold;width:150px';
+  const row=(k,v)=>v?'<tr><td style="'+th+'">'+e(k)+'</td><td style="'+td+'">'+e(v)+'</td></tr>':'';
+  const box=(k,v)=>v?'<p style="margin:14px 0 4px;font:bold 14px Arial,sans-serif">'+e(k)+'</p><div style="border:1px solid #c9ced6;padding:10px;font:14px Arial,sans-serif;white-space:pre-wrap">'+e(v)+'</div>':'';
+  return '<div style="max-width:680px;font:14px Arial,sans-serif;color:#111">'+
+    '<table style="width:100%;border-collapse:collapse;margin-bottom:10px"><tr><td style="padding:0">'+(logo?'<img src="'+logo+'" alt="Alpha Drywall" width="150" style="width:150px;height:auto">':'<b>ALPHA DRYWALL</b>')+'</td>'+
+    '<td style="padding:0;text-align:right;font:bold 20px Arial,sans-serif">REQUEST FOR INFORMATION<br><span style="font-size:16px">'+e(no)+'</span></td></tr></table>'+
+    '<table style="width:100%;border-collapse:collapse">'+row('Job',job&&job.name)+row('RFI #',no)+row('Title',title)+row('Date',rfiDay(r.at))+row('To',(o.to||[]).join(', '))+row('From',[o.sender,'Alpha Drywall, LLC'].filter(Boolean).join(', '))+
+    row('Response needed by',rfiDay(r.needed_by))+row('Sheet',o.sheet||r.sheet_name)+row('Location',r.loc)+'</table>'+
+    box('Question',String(r.question||'').trim())+box('Suggested answer',String(r.answer_suggested||'').trim())+
+    (o.snap?'<p style="margin:14px 0 4px;font:bold 14px Arial,sans-serif">Sheet'+(o.sheet||r.sheet_name?': '+e(o.sheet||r.sheet_name):'')+'</p><img src="'+e(o.snap)+'" alt="Part of the sheet around the question" width="640" style="width:100%;max-width:640px;border:1px solid #c9ced6">':'')+
+    ((o.links||[]).length?'<p style="margin:12px 0 4px;font:13px Arial,sans-serif">Pictures (links work for 7 days): '+(o.links||[]).map(x=>'<a href="'+e(x.url)+'">'+e(x.label)+'</a>').join(' · ')+'</p>':'')+
+    '<p style="margin:14px 0 0;font:13px Arial,sans-serif;color:#444">Please reply with direction or a clarification. Any added work will be priced as a change order.</p></div>'}
+/* reads: the office reads job_budget; foremen read through rfi_list (docs/rfis.sql), or the job's labor the way the Labor tab does until that is set up */
+const rfiNoFn=e=>/rfi_(list|save)|PGRST202|Could not find the function|function .* does not exist/i.test(String((e&&e.message)||e||'')+' '+String(e&&e.code||''));
+async function rfiLoad(jid,force){const c=RFI.jobs[jid];if(c&&!force&&Date.now()-c.at<60000)return c.list;let list;
+  if(isAdminRole()){const b=await q(sb.from('job_budget').select('labor').eq('job_id',jid).maybeSingle());list=rfiClean(b&&b.labor&&b.labor.rfis)}
+  else{try{list=rfiClean(await q(sb.rpc('rfi_list',{j:jid},{get:true})))}catch(e){if(!rfiNoFn(e))throw e;const L=await laborBudgetRead(jid);list=rfiClean(L&&L.rfis)}}
+  RFI.jobs[jid]={list,at:Date.now()};return list}
+/** save one RFI (new or changed fields of one already there). Office: re-read, change only labor.rfis, write only if updated_at has not moved (else retry).
+   Foremen: the rfi_save database function. Returns the saved RFI (with its number). Throws with a plain message. */
+async function rfiPut(jid,rec){const now=new Date().toISOString();
+  if(isAdminRole()){for(let i=0;i<4;i++){const row=await q(sb.from('job_budget').select('labor,updated_at').eq('job_id',jid).maybeSingle());const L=(row&&row.labor)||{};const m=rfiMerge(L.rfis,rec,now),labor=Object.assign({},L,{rfis:m.list});
+      if(!row){try{await q(sb.from('job_budget').insert({job_id:jid,labor,updated_at:now}))}catch(e){if(/duplicate|23505/i.test(String(e&&(e.code||'')+' '+(e.message||''))))continue;throw e}}
+      else{let u=sb.from('job_budget').update({labor,updated_at:now}).eq('job_id',jid);u=row.updated_at?u.eq('updated_at',row.updated_at):u.is('updated_at',null);const d=await q(u.select('job_id'));if(!d||!d.length)continue}
+      RFI.jobs[jid]={list:m.list,at:Date.now()};if(S.labor&&S.job&&S.job.id===jid)S.labor.rfis=m.list;return m.rec}
+    throw new Error(vl('Someone else saved this job at the same moment. Try again.','Alguien más guardó este trabajo al mismo tiempo. Intenta otra vez.'))}
+  let d;try{d=await q(sb.rpc('rfi_save',{j:jid,r:rec}))}catch(e){if(rfiNoFn(e))throw new Error(vl('RFIs from the field need a one-time setup by the office first (docs/rfis.sql). Ask the office to draft this one for now.','Los RFI desde el campo necesitan que la oficina haga una configuración primero (docs/rfis.sql). Por ahora pide a la oficina que lo haga.'));throw e}
+  const list=rfiClean(d);if(list.length)RFI.jobs[jid]={list,at:Date.now()};return list.find(x=>x.id===rec.id)||rfiMerge((RFI.jobs[jid]||{}).list,rec,now).rec}
+/* pictures: RFI files go under <job>/rfi/ in the files bucket (under <job>/photos/ if that folder is refused) */
+async function rfiUpload(jid,blob,name){try{return await putFile(jid+'/rfi/'+name,blob)}catch(e){return putFile(jid+'/photos/'+name,blob)}}
+/** the cropped sheet picture around the pin, with a red ring and RFI tag on the spot. null when the sheet image can't be read. */
+async function rfiSnapBlob(img,x,y){if(!img||!img.naturalWidth)return null;const W=img.naturalWidth,H=img.naturalHeight,c=rfiCrop(W,H,x,y),k=Math.min(1,1400/c.w);
+  const draw=src=>{const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(c.w*k));cv.height=Math.max(1,Math.round(c.h*k));const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
+    g.drawImage(src,c.sx,c.sy,c.w,c.h,0,0,cv.width,cv.height);const px=c.px*k,py=c.py*k,R=Math.max(16,cv.width*.03);
+    g.lineWidth=Math.max(4,R/4);g.strokeStyle='#dc2626';g.beginPath();g.arc(px,py,R,0,Math.PI*2);g.stroke();
+    g.font='bold '+Math.round(R)+'px Arial';const tw=g.measureText('RFI').width+R*.6;g.fillStyle='#dc2626';g.fillRect(px+R*.8,py-R*1.9,tw,R*1.3);g.fillStyle='#fff';g.fillText('RFI',px+R*1.1,py-R*.9);
+    return toBlob(cv,.85)};
+  try{return await draw(img)}catch(e){}
+  /* the sheet came straight from a storage link (not this device's saved copy): read it again as a file so the picture can be cut from it */
+  try{const bm=await createImageBitmap(await (await fetch(img.currentSrc||img.src)).blob());return await draw(bm)}catch(e){return null}}
+const rfiMe=()=>isAdminRole()?meOffice():(myName()||(S.me&&S.me.user_metadata&&S.me.user_metadata.full_name)||vl('Foreman','Mayordomo'));
+function rfiOpenMail(href){location.href=href}
+
+/* the RFIs card on the job's Plans tab (office and foremen): open count, the list, + Draft RFI */
+function rfiCardHtml(){const c=S.job&&RFI.jobs[S.job.id],L=c?c.list:null,open=L?L.filter(rfiIsOpen).length:0;
+  return '<div class="card rfic" id="rfiCard"><div class="grow"><b>RFIs</b> <span class="muted small" data-rfin>'+(L?esc(open+' '+vl('open','abiertos')+' · '+L.length+' '+vl('total','en total')):esc(vl('Loading…','Cargando…')))+'</span></div>'+
+    '<button type="button" class="btn sm" id="rfiList">'+esc(vl('Open list','Ver lista'))+'</button><button type="button" class="btn sm primary" id="rfiNew">+ '+esc(vl('Draft RFI','Nuevo RFI'))+'</button></div>'}
+function rfiMount(){const tb=$('#tabBody');if(!tb||!S.job||S.tab!=='plans'||!rfiCan()||$('#rfiCard',tb))return;tb.insertAdjacentHTML('afterbegin',rfiCardHtml());
+  $('#rfiList').onclick=()=>rfiListBox();$('#rfiNew').onclick=()=>rfiForm({});const jid=S.job.id;
+  if(!RFI.jobs[jid])rfiLoad(jid).then(rfiCardPaint).catch(()=>{const n=$('#rfiCard [data-rfin]');if(n)n.textContent=vl('Couldn\'t load RFIs. Check your signal.','No se pudieron cargar los RFI. Revisa tu señal.')})}
+function rfiCardPaint(){if(!S.job)return;const L=(RFI.jobs[S.job.id]||{}).list;const n=$('#rfiCard [data-rfin]');if(n&&L)n.textContent=L.filter(rfiIsOpen).length+' '+vl('open','abiertos')+' · '+L.length+' '+vl('total','en total');if(RFI.listM&&RFI.listM.draw)RFI.listM.draw()}
+/* the job's RFI log: newest first, status chips, an RFI page found by Scan & fix sheets offered as the answer */
+async function rfiListBox(){if(!rfiCan())return;const j=S.job;if(RFI.listM)RFI.listM.close();let f='all';
+  const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">RFIs · '+esc(j.name||'')+'</span><button class="ico" data-close aria-label="Close">✕</button></h2>'+
+    '<div class="chips" style="margin-bottom:10px">'+[['all',vl('All','Todos')],['open',vl('Open','Abiertos')],['done',vl('Answered','Contestados')]].map(x=>'<button type="button" class="chip" data-rff="'+x[0]+'">'+esc(x[1])+'</button>').join('')+'</div>'+
+    '<div data-rfil class="rfil"><div class="muted">'+esc(vl('Loading…','Cargando…'))+'</div></div><div class="mbtns"><button type="button" class="btn" data-x>'+esc(vl('Close','Cerrar'))+'</button><button type="button" class="btn primary" data-rfinew>+ '+esc(vl('Draft RFI','Nuevo RFI'))+'</button></div>',()=>{if(RFI.listM===m)RFI.listM=null});
+  RFI.listM=m;$('[data-x]',m).onclick=()=>m.close();$('[data-close]',m).onclick=()=>m.close();$('[data-rfinew]',m).onclick=()=>{m.close();rfiForm({})};
+  m.draw=()=>{const L=((RFI.jobs[j.id]||{}).list||[]).slice().sort((a,b)=>num(b.n)-num(a.n)).filter(r=>f==='all'||(f==='open'?rfiIsOpen(r):!rfiIsOpen(r)));
+    $$('[data-rff]',m).forEach(b=>b.classList.toggle('on',b.dataset.rff===f));
+    $('[data-rfil]',m).innerHTML=L.length?L.map(r=>{const hit=rfiIsOpen(r)&&!r.answer_sheet_id&&rfiSheetHits(r,S.sheets).length;
+      return '<button type="button" class="rfirow" data-rfi="'+esc(r.id)+'"><span class="rfino">'+esc(rfiNo(r.n))+'</span><span class="grow"><b>'+esc(r.title||rfiTitleOf(r.question))+'</b><small class="muted">'+
+        esc([r.sheet_name,r.status==='sent'&&r.sent_at?vl('Sent ','Enviado ')+rfiDay(r.sent_at):'',r.needed_by&&rfiIsOpen(r)?vl('needed by ','para el ')+rfiDay(r.needed_by):'',r.answered_at&&!rfiIsOpen(r)?vl('answered ','contestado ')+rfiDay(r.answered_at):''].filter(Boolean).join(' · '))+'</small>'+
+        (hit?'<small class="rfihit">📄 '+esc(vl('Answer sheet found: ','Hoja de respuesta encontrada: ')+rfiSheetHits(r,S.sheets)[0].name)+'</small>':'')+'</span>'+rfiStChip(r.status)+'</button>'}).join('')
+      :'<div class="empty"><b>'+esc(f==='all'?vl('No RFIs on this job yet','Todavía no hay RFI en este trabajo'):vl('None here','Ninguno aquí'))+'</b>'+esc(vl('Tap + Draft RFI, or drop a pin on a sheet and tap Draft RFI.','Toca + Nuevo RFI, o pon un pin en una hoja y toca Draft RFI.'))+'</div>';
+    $$('[data-rfi]',m).forEach(b=>b.onclick=()=>{const r=((RFI.jobs[j.id]||{}).list||[]).find(x=>x.id===b.dataset.rfi);if(r)rfiView(r)})};
+  $$('[data-rff]',m).forEach(b=>b.onclick=()=>{f=b.dataset.rff;m.draw()});
+  m.draw();try{await rfiLoad(j.id,true);if(RFI.listM===m)m.draw();rfiCardPaint()}catch(e){toast(errMsg(e))}}
+/** one RFI: what it asks, the sheet picture and photos, and what can be done next (Email RFI, Copy email text, Edit, Mark answered, Close, Open sheet) */
+function rfiView(r){const j=S.job;if(!j)return;const cur=()=>((RFI.jobs[j.id]||{}).list||[]).find(x=>x.id===r.id)||r;r=cur();const can=rfiCan(),open=rfiIsOpen(r);
+  const sh=r.sheet_id&&S.sheets.find(s=>s.id===r.sheet_id),ash=r.answer_sheet_id&&S.sheets.find(s=>s.id===r.answer_sheet_id),hits=open&&!r.answer_sheet_id?rfiSheetHits(r,S.sheets):[];
+  const pics=[r.snapshot_path].concat(Array.isArray(r.photos)?r.photos:[]).filter(p=>typeof p==='string'&&p);
+  const line=(k,v)=>v?'<div class="rfikv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>':'';
+  const m=modal('<h2 style="display:flex;align-items:center;gap:8px"><span class="grow">'+esc(rfiNo(r.n)+' · '+(r.title||rfiTitleOf(r.question)))+'</span>'+rfiStChip(r.status)+'</h2>'+
+    line(vl('Question','Pregunta'),r.question)+line(vl('Suggested answer','Respuesta sugerida'),r.answer_suggested)+line(vl('Sheet','Hoja'),r.sheet_name||(sh&&sh.name))+line(vl('Location','Lugar'),r.loc)+
+    line(vl('Needed by','Para el'),rfiDay(r.needed_by))+line(vl('Started','Empezado'),[r.by,rfiDay(r.at)].filter(Boolean).join(' · '))+
+    line(vl('Emailed','Enviado'),r.sent_at?[rfiDay(r.sent_at),r.sent_by,(Array.isArray(r.emailed_to)?r.emailed_to:[]).join(', ')].filter(Boolean).join(' · '):'')+
+    line(vl('Answer','Respuesta'),r.answer)+line(vl('Answered','Contestado'),rfiDay(r.answered_at))+line(vl('Revised sheet','Hoja revisada'),ash&&ash.name)+
+    (pics.length?'<div class="photos" data-rfipics>'+pics.map(p=>'<img class="ph" alt="" data-path="'+esc(p)+'">').join('')+'</div>':'')+
+    (can&&hits.length?'<div class="rfihitb">📄 '+esc(vl('Looks like the answer came in: ','Parece que llegó la respuesta: ')+hits[0].name)+' <button type="button" class="btn sm" data-rfilink>'+esc(vl('Link it','Vincular'))+'</button></div>':'')+
+    '<div class="mbtns rfibtns">'+(can&&open?'<button type="button" class="btn primary" data-rfisend>✉ '+esc(vl('Email RFI','Enviar RFI'))+'</button><button type="button" class="btn" data-rficopy>'+esc(vl('Copy email text','Copiar texto del correo'))+'</button><button type="button" class="btn" data-rfiedit>'+esc(vl('Edit','Editar'))+'</button><button type="button" class="btn" data-rfians>'+esc(vl('Mark answered','Marcar contestado'))+'</button>':'')+
+    (can&&r.status==='answered'?'<button type="button" class="btn" data-rficlose>'+esc(vl('Close RFI','Cerrar RFI'))+'</button>':'')+(can&&!open?'<button type="button" class="btn" data-rfireopen>'+esc(vl('Reopen','Reabrir'))+'</button>':'')+
+    (sh||ash?'<button type="button" class="btn" data-rfish>'+esc(vl('Open sheet','Abrir hoja'))+'</button>':'')+'<button type="button" class="btn" data-x>'+esc(vl('Close','Cerrar'))+'</button></div>');
+  const pb=$('[data-rfipics]',m);if(pb){fillImgs(pb);$$('.ph',pb).forEach(i=>i.onclick=()=>showPhoto(i.dataset.path,pics))}
+  const on=(k,fn)=>{const b=$('[data-'+k+']',m);if(b)b.onclick=fn};
+  on('x',()=>m.close());on('rfisend',()=>{m.close();rfiSend(cur())});on('rficopy',()=>{m.close();rfiSend(cur(),{copyOnly:true})});on('rfiedit',()=>{m.close();rfiForm({rec:cur()})});
+  on('rfians',()=>{m.close();rfiAnswer(cur())});on('rfilink',()=>{m.close();rfiAnswer(cur(),hits[0].id)});
+  on('rficlose',()=>{m.close();rfiStatus(cur(),'closed',vl('Closed ','Cerrado '))});on('rfireopen',()=>{m.close();rfiStatus(cur(),cur().sent_at?'sent':'draft',vl('Reopened ','Reabierto '))});
+  on('rfish',()=>{$$('.mwrap').forEach(w=>w.close());const id=(sh||ash).id;if(V)switchSheet(id);else openSheet(id)})}
+async function rfiStatus(r,st,msg){const j=S.job;if(!j)return;const prev={status:r.status};try{const s=await rfiPut(j.id,{id:r.id,status:st});rfiCardPaint();
+    toast(msg+rfiNo(s.n)+'.',{fn:async()=>{await rfiPut(j.id,Object.assign({id:r.id},prev));rfiCardPaint();toast(vl('Undone.','Deshecho.'))}})}catch(e){toast(errMsg(e))}}
+/** Mark answered: paste the GC's answer, and link the revised sheet (an RFI page Scan & fix sheets found for this number comes first and is picked) */
+function rfiAnswer(r,pick){const j=S.job;if(!j||!rfiCan())return;const hits=rfiSheetHits(r,S.sheets),hid=new Set(hits.map(s=>s.id)),rest=curSheets().filter(s=>!hid.has(s.id));
+  const sel=pick||r.answer_sheet_id||(hits[0]&&hits[0].id)||'';
+  const m=modal('<h2>'+esc(vl('Mark answered: ','Marcar contestado: ')+rfiNo(r.n))+'</h2><form>'+
+    '<label class="field"><span>'+esc(vl('The GC\'s answer (paste it here)','La respuesta del contratista (pégala aquí)'))+'</span><textarea name="answer" rows="6">'+esc(r.answer||'')+'</textarea></label>'+
+    '<label class="field"><span>'+esc(vl('Answered on','Contestado el'))+'</span><input name="answered_at" type="date" value="'+esc(String(r.answered_at||today()).slice(0,10))+'"></label>'+
+    '<label class="field"><span>'+esc(vl('Revised sheet (optional)','Hoja revisada (opcional)'))+'</span><select name="answer_sheet_id"><option value="">'+esc(vl('None','Ninguna'))+'</option>'+
+      hits.concat(rest).map(s=>'<option value="'+esc(s.id)+'"'+(s.id===sel?' selected':'')+'>'+esc((hid.has(s.id)?'★ ':'')+(s.name||'Sheet')+(hid.has(s.id)?' ('+rfiNo(r.n)+')':''))+'</option>').join('')+'</select></label>'+
+    '<div class="mbtns"><button type="button" class="btn" data-x>'+esc(vl('Cancel','Cancelar'))+'</button><button type="submit" class="btn primary">'+esc(vl('Save answer','Guardar respuesta'))+'</button></div></form>');
+  $('[data-x]',m).onclick=()=>m.close();
+  $('form',m).onsubmit=async e=>{e.preventDefault();const f=e.target.elements,b=$('[type=submit]',m);b.disabled=true;const prev={status:r.status,answer:r.answer||null,answered_at:r.answered_at||null,answer_sheet_id:r.answer_sheet_id||null};
+    const up={id:r.id,status:'answered',answer:String(f.answer.value||'').trim().slice(0,4000),answered_at:f.answered_at.value||today(),answer_sheet_id:f.answer_sheet_id.value||null};
+    try{const s=await rfiPut(j.id,up);m.close();rfiCardPaint();toast(vl('Answer saved on ','Respuesta guardada en ')+rfiNo(s.n)+'.',{fn:async()=>{await rfiPut(j.id,Object.assign({id:r.id},prev));rfiCardPaint();toast(vl('Undone.','Deshecho.'))}})}catch(err){b.disabled=false;toast(errMsg(err))}};
+  setTimeout(()=>{const t=$('textarea',m);if(t)t.focus()},50)}
+/** a pin's Draft RFI button (plan sheet viewer, Plans layer only): starts an RFI from the pin, or opens the RFI the pin already has */
+function rfiPinBtn(pin,lay){if(!rfiCan()||lay!=='plans'||!V||V.sh.is_current===false)return '';const r=pin&&((RFI.jobs[S.job.id]||{}).list||[]).find(x=>x.pin_id===pin.id);
+  return '<button type="button" class="btn" data-rfipin>'+(r?esc(rfiNo(r.n)):'❓ '+esc(vl('Draft RFI','Nuevo RFI')))+'</button>'}
+async function rfiFromPin(pin,at,text){if(!S.job||!V)return;if(pin)try{await rfiLoad(S.job.id)}catch(e){}if(!V)return;const r=pin&&((RFI.jobs[S.job.id]||{}).list||[]).find(x=>x.pin_id===pin.id);if(r){rfiView(r);return}
+  if(!pin&&V.mode==='pin')setMode('pan');
+  rfiForm({pin:pin?{id:pin.id,x:pin.x,y:pin.y,text:text||pin.text||''}:{isNew:true,x:at.x,y:at.y,text:text||''},sheet:V.sh,img:V.img})}
+/** Draft RFI form (also Edit): question in plain words, short title, suggested answer, sheet and spot (from the pin, with the cropped sheet picture), location, photos, needed by */
+function rfiForm(o){o=o||{};const j=S.job;if(!j||!rfiCan())return;const ed=o.rec||null,jid=j.id,pin=o.pin||null;
+  const sh=o.sheet||(ed&&ed.sheet_id&&S.sheets.find(s=>s.id===ed.sheet_id))||null;let photos=ed&&Array.isArray(ed.photos)?ed.photos.filter(p=>typeof p==='string'):[];let snap=null,snapU='';
+  if(!ed&&!RFI.jobs[jid])rfiLoad(jid).catch(()=>{});
+  const where=pin?rfiWhere(pin.x,pin.y):'',sheets=curSheets();
+  const m=modal('<h2>'+esc(ed?vl('Edit ','Editar ')+rfiNo(ed.n):vl('Draft RFI','Nuevo RFI'))+'</h2><form class="rfif" novalidate>'+
+    '<label class="field"><span>'+esc(vl('What do you need to ask the GC? Plain words are fine.','¿Qué le quieres preguntar al contratista? Con palabras sencillas está bien.'))+'</span><textarea name="question" rows="6" class="rfiq" placeholder="'+esc(vl('Say it like you would tell the PM. Tap the microphone on the keyboard to talk instead of typing.','Dilo como se lo dirías al PM. Toca el micrófono del teclado para hablar en vez de escribir.'))+'">'+esc(ed?ed.question||'':pin&&pin.text||'')+'</textarea></label>'+
+    '<label class="field"><span>'+esc(vl('Short title (optional)','Título corto (opcional)'))+'</span><input name="title" maxlength="80" value="'+esc(ed?ed.title||'':'')+'" placeholder="'+esc(vl('e.g. Head of wall at the corridor','p. ej. Remate de muro en el pasillo'))+'"></label>'+
+    '<label class="field"><span>'+esc(vl('Suggested answer (optional)','Respuesta sugerida (opcional)'))+'</span><textarea name="answer_suggested" rows="3" placeholder="'+esc(vl('What you think it should be','Lo que crees que debe ser'))+'">'+esc(ed?ed.answer_suggested||'':'')+'</textarea></label>'+
+    (pin&&sh?'<div class="field"><span class="rfilab">'+esc(vl('Sheet and spot','Hoja y lugar'))+'</span><div class="rfisnap"><img data-rfisnap alt="" hidden><div><b>'+esc(sh.name||'Sheet')+'</b><div class="muted small">'+esc(where)+'</div></div></div></div>'
+      :'<label class="field"><span>'+esc(vl('Sheet (optional)','Hoja (opcional)'))+'</span><select name="sheet_id"><option value="">'+esc(vl('No sheet','Sin hoja'))+'</option>'+sheets.map(s=>'<option value="'+esc(s.id)+'"'+(ed&&ed.sheet_id===s.id?' selected':'')+'>'+esc(s.name||'Sheet')+'</option>').join('')+'</select></label>')+
+    '<label class="field"><span>'+esc(vl('Location (room, grid lines, level)','Lugar (cuarto, ejes, nivel)'))+'</span><input name="loc" maxlength="160" value="'+esc(ed?ed.loc||'':'')+'"></label>'+
+    '<div class="field"><span class="rfilab">'+esc(vl('Photos (optional)','Fotos (opcional)'))+'</span><div class="photos" data-rfiph></div><div class="rficam"><label class="btn"><input type="file" accept="image/*,.heic,.heif" capture="environment" data-rficam hidden>📷 '+vl('Take photo','Tomar foto')+'</label><label class="btn"><input type="file" accept="image/*,.heic,.heif" multiple data-rficam hidden>🖼 '+vl('From photos','De fotos')+'</label></div></div>'+
+    '<label class="field"><span>'+esc(vl('Answer needed by','Respuesta para el'))+'</span><input name="needed_by" type="date" value="'+esc(ed?ed.needed_by||'':isoAddD(today(),7))+'"></label>'+
+    '<div class="mbtns"><button type="button" class="btn" data-x>'+esc(vl('Cancel','Cancelar'))+'</button><button type="submit" class="btn" data-rfisave>'+esc(ed?vl('Save','Guardar'):vl('Save draft','Guardar borrador'))+'</button>'+(ed&&!rfiIsOpen(ed)?'':'<button type="button" class="btn primary" data-rfisend>✉ '+esc(vl('Save and email','Guardar y enviar'))+'</button>')+'</div></form>',()=>{if(snapU)try{URL.revokeObjectURL(snapU)}catch(e){}});
+  const drawPh=()=>{const b=$('[data-rfiph]',m);b.innerHTML=photos.map((p,i)=>'<span class="rfiphw"><img class="ph" alt="" data-path="'+esc(p)+'"><button type="button" class="rfiphx" data-rm="'+i+'" aria-label="'+esc(vl('Remove photo','Quitar foto'))+'">✕</button></span>').join('');
+    fillImgs(b);$$('.ph',b).forEach(i=>i.onclick=()=>showPhoto(i.dataset.path,photos));$$('[data-rm]',b).forEach(x=>x.onclick=()=>{photos.splice(+x.dataset.rm,1);drawPh()})};
+  drawPh();
+  $$('[data-rficam]',m).forEach(inp=>inp.onchange=async()=>{const fs=[...inp.files].filter(isImgFile);inp.value='';if(!fs.length)return;const b=$('[data-rfiph]',m);b.insertAdjacentHTML('beforeend','<span class="muted small" data-up>'+esc(vl('Uploading…','Subiendo…'))+'</span>');
+    for(const f of fs){try{photos.push(await rfiUpload(jid,await photoFromFile(f),uuid()+'.jpg'))}catch(e){toast(errMsg(e))}}drawPh()});
+  if(pin&&o.img&&!ed)rfiSnapBlob(o.img,pin.x,pin.y).then(b=>{if(!b)return;snap=b;const i=$('[data-rfisnap]',m);if(i){snapU=URL.createObjectURL(b);i.src=snapU;i.hidden=false}});
+  $('[data-x]',m).onclick=()=>m.close();
+  const go=async send=>{const f=$('form',m).elements,q0=String(f.question.value||'').trim();if(!q0){toast(vl('Type or say the question first.','Primero escribe o di la pregunta.'));f.question.focus();return}
+    $$('.mbtns button',m).forEach(b=>b.disabled=true);
+    const id=ed?ed.id:uuid(),rec={id,title:(String(f.title.value||'').trim()||rfiTitleOf(q0)).slice(0,80),question:q0.slice(0,4000),answer_suggested:String(f.answer_suggested.value||'').trim().slice(0,2000),loc:String(f.loc.value||'').trim().slice(0,160),needed_by:f.needed_by.value||null,photos:photos.slice(0,12)};
+    if(f.sheet_id){const s=sheets.find(x=>x.id===f.sheet_id.value);rec.sheet_id=s?s.id:null;rec.sheet_name=s?s.name||'':''}
+    else if(pin&&sh&&!ed){rec.sheet_id=sh.id;rec.sheet_name=sh.name||'';if(!rec.loc)rec.loc=where}
+    let pid=null;if(!ed){rec.by=rfiMe();rec.by_id=S.me&&S.me.id;rec.status='draft';if(pin){pid=pin.isNew?uuid():pin.id;rec.pin_id=pid}
+      if(snap)try{rec.snapshot_path=await rfiUpload(jid,snap,id+'_sheet.jpg')}catch(e){toast(vl('The sheet picture didn\'t upload; the RFI is saved without it.','La imagen de la hoja no se subió; el RFI se guarda sin ella.'))}}
+    let s;try{s=await rfiPut(jid,rec)}catch(e){$$('.mbtns button',m).forEach(b=>b.disabled=false);toast(errMsg(e));return}
+    if(pin&&pin.isNew&&V&&V.sh&&V.sh.id===(sh&&sh.id))await run(sb.from('pins').insert({id:pid,job_id:jid,sheet_id:sh.id,layer:'plans',x:pin.x,y:pin.y,kind:'question',text:(rfiNo(s.n)+': '+s.title).slice(0,2000),photos:[],status:'open'}));
+    m.close();if(V)loadSheetData();rfiCardPaint();
+    if(send)rfiSend(s);else toast((ed?vl('Saved ','Guardado ')+rfiNo(s.n):vl('Saved as a draft: ','Guardado como borrador: ')+rfiNo(s.n))+'.')};
+  $('form',m).onsubmit=e=>{e.preventDefault();go(false)};const sd=$('[data-rfisend]',m);if(sd)sd.onclick=()=>go(true);
+  setTimeout(()=>{const t=$('.rfiq',m);if(t&&!ed&&!(pin&&pin.text))t.focus()},60)}
+/** Email RFI: who it goes to, then opens the sender's own email (mailto) with the RFI filled in, puts the RFI form (with the sheet picture) on the clipboard
+   to paste into the email, and offers Log it. o.copyOnly: Copy email text (phones with no mail app). Nothing is sent by the app. */
+async function rfiSend(r,o){o=o||{};const j=S.job;if(!j||!rfiCan())return;
+  const m=modal('<h2>'+esc((o.copyOnly?vl('Copy email text: ','Copiar texto: '):vl('Email ','Enviar '))+rfiNo(r.n))+'</h2><div data-rfiw class="muted">'+esc(vl('Getting it ready…','Preparando…'))+'</div>'+
+    '<div class="mbtns"><button type="button" class="btn" data-x>'+esc(vl('Cancel','Cancelar'))+'</button>'+(o.copyOnly?'':'<button type="button" class="btn" data-rficopy disabled>'+esc(vl('Copy email text','Copiar texto del correo'))+'</button>')+
+    '<button type="button" class="btn primary" data-go disabled>'+(o.copyOnly?esc(vl('Copy','Copiar')):'✉ '+esc(vl('Open email','Abrir correo')))+'</button></div>');
+  $('[data-x]',m).onclick=()=>m.close();
+  let who,links=[],snapData='';
+  try{const P={office:isAdminRole(),meEmail:S.me&&S.me.email};
+    if(P.office){P.officeIds=(S.office||[]).map(x=>x.user_id).filter(Boolean);
+      [P.members,P.accounts]=await Promise.all([q(sb.from('members').select('user_id,name,role').eq('job_id',j.id)).catch(()=>S.members||[]),q(sb.rpc('foreman_accounts')).catch(()=>[])])}
+    else{const pm=(S.office||[]).find(x=>x.id===j.pm);P.pmName=pm?pm.name:'';P.pmEmail=pm&&pm.email||'';
+      if(!P.pmEmail&&j.pm)try{P.pmEmail=String((await q(sb.rpc('rfi_pm_email',{j:j.id},{get:true})))||'')}catch(e){}
+      if(!P.pmEmail&&j.pm)try{const a=await q(sb.from('admins').select('id,email').eq('id',j.pm).maybeSingle());P.pmEmail=(a&&a.email)||''}catch(e){}}
+    who=rfiWho(j,P);
+    const pics=[r.snapshot_path].concat(Array.isArray(r.photos)?r.photos:[]).filter(p=>typeof p==='string'&&p);
+    if(pics.length&&navigator.onLine!==false)try{const {data}=await signUrls(pics,7*86400);const u={};(data||[]).forEach(d=>{if(d&&d.path&&d.signedUrl)u[d.path]=d.signedUrl});let k=0;
+      pics.forEach(p=>{if(u[p])links.push({label:p===r.snapshot_path?'Sheet picture':'Photo '+(++k),url:u[p]})})}catch(e){}
+    if(r.snapshot_path&&!o.copyOnly)try{const [url]=await urlsFor([r.snapshot_path]);if(url){const b=await (await fetch(url)).blob();snapData=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result||''));fr.onerror=()=>res('');fr.readAsDataURL(b)})}}catch(e){}
+  }catch(e){who=who||rfiWho(j,{});toast(errMsg(e))}
+  if(!m.isConnected)return;
+  const mm=rfiMail(r,j,{to:who.to,cc:who.cc,sender:rfiMe(),sheet:r.sheet_name,links});
+  $('[data-rfiw]',m).innerHTML='<div class="rfikv"><span>'+esc(vl('To','Para'))+'</span><b>'+esc(who.to.join(', ')||'—')+'</b></div>'+(who.cc.length?'<div class="rfikv"><span>CC</span><b>'+esc(who.cc.join(', '))+'</b></div>':'')+
+    '<div class="rfikv"><span>'+esc(vl('Subject','Asunto'))+'</span><b>'+esc(mm.subj)+'</b></div>'+who.notes.map(n=>'<p class="small rfinote">'+esc(n)+'</p>').join('')+
+    '<p class="small muted">'+esc(o.copyOnly?vl('Copies the To, CC, subject and the whole RFI so you can paste it into any email or text.','Copia el Para, CC, asunto y todo el RFI para pegarlo en cualquier correo o mensaje.')
+      :vl('Your own email opens with the RFI filled in. The RFI form with the sheet picture is copied too, so you can paste it into the email. Picture links work for 7 days.','Se abre tu correo con el RFI ya escrito. También se copia el formato del RFI con la imagen de la hoja para pegarlo en el correo. Los enlaces de las fotos sirven 7 días.'))+'</p>';
+  $$('[data-go],[data-rficopy]',m).forEach(b=>b.disabled=false);
+  const copyText=async()=>{let ok=false;try{await navigator.clipboard.writeText(mm.text);ok=true}catch(e){}
+    if(ok){m.close();toast(vl('Email text copied. Paste it into your email or a text.','Texto copiado. Pégalo en tu correo o en un mensaje.'));setTimeout(()=>rfiLogToast(j.id,r,mm),300);return}
+    $('[data-rfiw]',m).innerHTML='<p class="small">'+esc(vl('Press and hold to select all, then copy:','Mantén presionado para seleccionar todo y copia:'))+'</p><textarea class="rficopyt" rows="10" readonly>'+esc(mm.text)+'</textarea>';const t=$('.rficopyt',m);if(t){t.focus();t.select()}setTimeout(()=>rfiLogToast(j.id,r,mm),300)};
+  const cb=$('[data-rficopy]',m);if(cb)cb.onclick=copyText;
+  $('[data-go]',m).onclick=async()=>{if(o.copyOnly){copyText();return}
+    let copied=false;try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){const html=rfiHtml(r,j,{to:who.to,sender:rfiMe(),sheet:r.sheet_name,links,snap:snapData});
+      await Promise.race([navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([mm.body],{type:'text/plain'})})]),new Promise((res,rej)=>setTimeout(()=>rej(new Error('slow')),1500))]);copied=true}}catch(e){}
+    m.close();rfiOpenMail(mm.href);
+    setTimeout(()=>{if(copied)toast(vl('Press Ctrl+V / Paste in the email to drop in the RFI form','Presiona Ctrl+V / Pegar en el correo para poner el formato del RFI'));rfiLogToast(j.id,r,mm)},300)}}
+/* the "Sent it? Log it" toast (like Email follow-up on bids): one tap marks the RFI sent (sent_at / sent_by / emailed_to), with Undo; ignoring it logs nothing */
+function rfiLogToast(jid,r,mm){
+  return toast(vl('Email opened. Sent it? Log ','Se abrió el correo. ¿Lo enviaste? Registra ')+rfiNo(r.n)+vl(' as sent.',' como enviado.'),{label:vl('Log it','Registrar'),noUndo:true,ms:20000,fn:async()=>{
+    const prev={status:r.status||'draft',sent_at:r.sent_at||null,sent_by:r.sent_by||null,emailed_to:r.emailed_to||null};
+    const s=await rfiPut(jid,{id:r.id,status:r.status==='answered'||r.status==='closed'?r.status:'sent',sent_at:new Date().toISOString(),sent_by:rfiMe(),emailed_to:(mm.to||[]).concat(mm.cc||[])});
+    rfiCardPaint();toast(vl('Logged: ','Registrado: ')+rfiNo(s.n)+vl(' sent',' enviado'),{fn:async()=>{await rfiPut(jid,Object.assign({id:r.id},prev));rfiCardPaint();toast(vl('Undone.','Deshecho.'))}})}})}
 function renderPlans(){
   let h='';const admin=isAdminRole();
   const addB0=admin?'<label class="btn sm primary" title="Add a plan set or photos. Revised sheets are found automatically; old versions are kept.">+ Add plans<input type="file" id="planFile" accept="application/pdf,image/*,.heic,.heif" multiple hidden></label>':'';
@@ -10677,7 +10940,7 @@ function pinDialog(pin,at){
     '<div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted)">Photos</span><div class="photos" data-ph></div></div>'+
     (isNew?'':'<div class="muted small">Added by '+esc(who(pin.created_by))+' · '+esc(fmtWhen(pin.created_at))+(pin.status==='done'?'<br>Marked done by '+esc(who(pin.done_by))+' · '+esc(fmtWhen(pin.done_at)):'')+'</div>')+
     '<div class="mbtns">'+(!isNew&&!ro&&(pin.created_by===S.me.id||isAdminRole())?'<button class="btn danger" data-del>Delete</button>':'')+(!isNew&&!ro&&canWrite()?'<button class="btn" data-pcp="copy">Copy to '+pcName(pcOther(lay))+'</button><button class="btn" data-pcp="move">Move to '+pcName(pcOther(lay))+'</button>':'')+(!isNew&&!ro?'<button class="btn" data-done>'+(pin.status==='done'?'Reopen':'Mark done')+'</button>':'')+
-    '<button class="btn" data-x>'+(ro?'Close':'Cancel')+'</button>'+(ro?'':'<button class="btn primary" data-save>Save</button>')+'</div>');
+    (ro?'':rfiPinBtn(pin,lay))+'<button class="btn" data-x>'+(ro?'Close':'Cancel')+'</button>'+(ro?'':'<button class="btn primary" data-save>Save</button>')+'</div>');
   const syncK=()=>$$('[data-k]',m).forEach(b=>b.classList.toggle('on',b.dataset.k===kind));syncK();
   $$('[data-k]',m).forEach(b=>b.onclick=()=>{kind=b.dataset.k;syncK()});
   const drawPh=()=>{
@@ -10704,6 +10967,7 @@ function pinDialog(pin,at){
   if(db)db.onclick=async()=>{const reopen=pin.status==='done',old={status:pin.status,done_by:pin.done_by||null,done_at:pin.done_at||null};if(await run(sb.from('pins').update(reopen?{status:'open',done_by:null,done_at:null}:{status:'done',done_by:S.me.id,done_at:new Date().toISOString()}).eq('id',pin.id))){m.close();loadSheetData();
     toast(reopen?'Pin reopened.':'Pin marked done.',{fn:async()=>{if(await run(sb.from('pins').update(old).eq('id',pin.id)))loadSheetData()}})}};
   $$('[data-pcp]',m).forEach(b=>b.onclick=async()=>{m.close();await pcDo([{table:'pins',rows:[pin]}],{target:pcOther(lay),move:b.dataset.pcp==='move'})});
+  const rfb=$('[data-rfipin]',m);if(rfb)rfb.onclick=()=>{const t=$('[data-text]',m).value.trim();m.close();rfiFromPin(pin,at,t)};
   const dl=$('[data-del]',m);
   if(dl)dl.onclick=async()=>{m.close();const row={...pin};if(await run(sb.from('pins').delete().eq('id',pin.id))){loadSheetData();toast('Pin deleted.',{fn:()=>rowBack('pins',row,loadSheetData)})}};
 }

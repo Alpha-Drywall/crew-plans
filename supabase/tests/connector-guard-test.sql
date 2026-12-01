@@ -20,7 +20,7 @@ create function storage.foldername(name text) returns text[] language sql immuta
 create function storage.extension(name text) returns text language sql immutable as $$ select split_part(name, '.', -1) $$;
 
 -- ---------- stand-in app tables and policies ----------
-create table public.admins (id text primary key, name text, user_id uuid);
+create table public.admins (id text primary key, name text, user_id uuid, email text);
 create table public.jobs (id uuid primary key default gen_random_uuid(), name text, stage text default 'job', pm text, bid_amount numeric, bid_notes jsonb, updated_at timestamptz);
 create table public.sheets (id uuid primary key default gen_random_uuid(), job_id uuid, name text, is_current boolean default true, sort int);
 create table public.takeoffs (job_id uuid primary key, data jsonb, rev int, updated_at timestamptz, updated_by text);
@@ -28,17 +28,18 @@ create table public.logs (id uuid primary key default gen_random_uuid(), job_id 
 create table public.pins (id uuid primary key default gen_random_uuid(), job_id uuid, text text);
 create table public.timecards (id uuid primary key default gen_random_uuid(), owner uuid, workers jsonb);
 create table public.members (job_id uuid, user_id uuid, role text);
+create table public.job_budget (job_id uuid primary key, labor jsonb, amounts jsonb, updated_at timestamptz);
 create table public.no_rls_table (id int);   -- RLS off: the check query must list it
 create function public.is_office() returns boolean language sql stable security definer as $$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
 do $$ declare t text; begin
-  foreach t in array array['admins','jobs','sheets','takeoffs','logs','pins','timecards','members'] loop
+  foreach t in array array['admins','jobs','sheets','takeoffs','logs','pins','timecards','members','job_budget'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy office_all on public.%I for all to authenticated using (public.is_office()) with check (public.is_office())', t);
     execute format('grant all on public.%I to authenticated', t);
   end loop; end $$;
 create policy own_logs on public.logs for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());   -- foremen write their own reports
 
-insert into public.admins values ('o1', 'Ken', '00000000-0000-4000-8000-00000000000a');
+insert into public.admins values ('o1', 'Ken', '00000000-0000-4000-8000-00000000000a', 'ken@x.com');
 -- the app's real Expenses setup (table, stamp trigger, policies, storage rules) from main
 \ir ../../docs/expenses.sql
 -- Turn in for (a foreman enters a receipt for a crew member): the new columns and the stricter own-row policies; loaded twice to prove it re-runs
@@ -51,11 +52,17 @@ insert into public.admins values ('o1', 'Ken', '00000000-0000-4000-8000-00000000
 \ir ../../docs/material-orders.sql
 \ir ../../docs/material-orders.sql
 grant all on public.material_orders to authenticated;
+-- RFIs from the field (rfi_list / rfi_save for the office and the job's foremen); loaded twice to prove it re-runs
+\ir ../../docs/rfis.sql
+\ir ../../docs/rfis.sql
 insert into public.jobs (id, name, stage, bid_notes) values ('11111111-1111-4111-8111-111111111111', '330 - U OF U OR5', 'job', '[{"text":"Night work only"}]'),
   ('22222222-2222-4222-8222-222222222222', 'Spare job', 'job', null);
 insert into public.sheets (id, job_id, name, sort) values ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'A101', 1);
 insert into public.takeoffs values ('11111111-1111-4111-8111-111111111111', '{"items":[{"id":"i1"}],"shapes":[{"id":"a"}],"scales":{"s":{"fpp":0.1}},"sent":{}}', 1, now(), 'ken');
 insert into public.pins (job_id, text) values ('11111111-1111-4111-8111-111111111111', 'question');
+update public.jobs set pm = 'o1' where id = '11111111-1111-4111-8111-111111111111';
+insert into public.job_budget (job_id, labor, updated_at) values ('11111111-1111-4111-8111-111111111111', '{"budget":{"hours":500},"rfis":[{"n":1,"id":"r1","status":"sent","title":"Shaft board"}]}', now());
+insert into public.members values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000b', 'editor'), ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000c', 'viewer');
 insert into public.timecards (owner, workers) values ('00000000-0000-4000-8000-00000000000a', '[]');
 insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/33333333-3333-4333-8333-333333333333.jpg');
 
@@ -106,6 +113,9 @@ select public.chk('app: turn an entered-for expense back into my own', $q$update
 select public.chk('app: save a material order draft', $q$insert into public.material_orders (job_id, po_no, status, vendor) values ('11111111-1111-4111-8111-111111111111', '330-001', 'draft', 'LKL')$q$, 'ok');
 select public.chk('app: mark a material order sent', $q$update public.material_orders set status = 'sent', sent_at = now() where po_no = '330-001'$q$, 'ok');
 select public.chk('app: no one deletes a material order', $q$delete from public.material_orders$q$, 'blocked');
+select public.chk('app: office changes the budget row', $q$update public.job_budget set labor = labor || '{"budget":{"hours":600}}' where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'ok');
+select public.chk('app: office rfi_save adds RFI 002', $q$select public.rfi_save('11111111-1111-4111-8111-111111111111', '{"id":"r2","title":"Soffit","question":"How high?"}')$q$, 'ok');
+select public.chk('app: RFI 002 numbered after RFI 001, budget kept', $q$select 1 from public.job_budget where job_id = '11111111-1111-4111-8111-111111111111' and labor -> 'rfis' -> 1 ->> 'n' = '2' and labor -> 'rfis' -> 1 ->> 'status' = 'draft' and labor -> 'budget' ->> 'hours' = '600'$q$, 'ok');
 select public.chk('app: delete pin', $q$delete from public.pins where text = 'x'$q$, 'ok');
 select public.chk('app: delete job', $q$delete from public.jobs where id = '22222222-2222-4222-8222-222222222222'$q$, 'ok');
 select public.chk('app: upload anywhere in files', $q$insert into storage.objects (bucket_id, name) values ('files', 'x/reports/r.pdf')$q$, 'ok');
@@ -115,6 +125,32 @@ do $$ declare bad text; n int; begin
   if bad is not null then raise exception 'app login checks FAILED: %', bad; end if;
   raise notice 'app login checks passed (%)', n; end $$;
 rollback;  -- put the data back for the Claude checks (the app results above are checked before this)
+
+-- ---------- 1b) RFIs from the field (docs/rfis.sql): a foreman on the job, view-only crew, someone on no job ----------
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated","email":"juan@x.com"}';
+begin;
+select public.chk('foreman: rfi_list reads the job''s RFIs', $q$select 1 where jsonb_array_length(public.rfi_list('11111111-1111-4111-8111-111111111111')) = 1$q$, 'ok');
+select public.chk('foreman: rfi_save adds RFI 002', $q$select public.rfi_save('11111111-1111-4111-8111-111111111111', '{"id":"f2","title":"Fire tape","question":"Above the ceiling?","n":99,"by":"Juan"}')$q$, 'ok');
+select public.chk('foreman: rfi_save edits it, number kept', $q$select public.rfi_save('11111111-1111-4111-8111-111111111111', '{"id":"f2","status":"sent","n":7,"by":"Someone"}')$q$, 'ok');
+select public.chk('foreman: numbers 1, 2; RFI 002 sent, still by Juan (read back with rfi_list)', $q$select 1 from (select public.rfi_list('11111111-1111-4111-8111-111111111111') as l) x
+  where (select jsonb_agg(e -> 'n') from jsonb_array_elements(x.l) e) = '[1,2]' and x.l -> 1 ->> 'status' = 'sent' and x.l -> 1 ->> 'by' = 'Juan' and x.l -> 1 ->> 'by_id' = '00000000-0000-4000-8000-00000000000b'$q$, 'ok');
+select public.chk('foreman: cannot read the budget row itself', $q$select 1 from public.job_budget$q$, 'blocked');
+select public.chk('foreman: rfi_pm_email gives the PM''s email for CC', $q$select 1 where public.rfi_pm_email('11111111-1111-4111-8111-111111111111') = 'ken@x.com'$q$, 'ok');
+select public.chk('foreman: a bad status is refused', $q$select public.rfi_save('11111111-1111-4111-8111-111111111111', '{"id":"f3","status":"paid"}')$q$, 'blocked');
+select public.chk('foreman: cannot write job_budget directly', $q$update public.job_budget set labor = '{}' where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
+select public.chk('foreman: no RFIs on a job he is not on', $q$select public.rfi_save('22222222-2222-4222-8222-222222222222', '{"id":"x"}')$q$, 'blocked');
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000000c","role":"authenticated"}';
+select public.chk('view-only crew: rfi_list refused', $q$select public.rfi_list('11111111-1111-4111-8111-111111111111')$q$, 'blocked');
+select public.chk('view-only crew: rfi_pm_email refused', $q$select public.rfi_pm_email('11111111-1111-4111-8111-111111111111')$q$, 'blocked');
+select public.chk('view-only crew: rfi_save refused', $q$select public.rfi_save('11111111-1111-4111-8111-111111111111', '{"id":"v1"}')$q$, 'blocked');
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated","client_id":"9d5b1c7e-claude"}';
+select public.chk('claude token: rfi_save refused (the connector writes drafts only, checked by the guard)', $q$select public.rfi_save('11111111-1111-4111-8111-111111111111', '{"id":"c1"}')$q$, 'blocked');
+do $$ declare bad text; n int; begin
+  select string_agg(label, '; '), (select count(*) from public.results) into bad, n from public.results where want <> got;
+  if bad is not null then raise exception 'RFI (field) checks FAILED: %', bad; end if;
+  raise notice 'RFI (field) checks passed (%)', n; end $$;
+rollback;
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated","email":"ken@x.com"}';
 
 -- ---------- 2) a Claude connector token for the same office user (client_id claim) ----------
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated","email":"ken@x.com","client_id":"9d5b1c7e-claude"}';
@@ -131,6 +167,8 @@ select public.chk('claude: own daily report', $q$insert into public.logs (job_id
 select public.chk('claude: expense', $q$insert into public.expenses (user_name, date, amount, vendor, category, paid_with, job_id, job_name, note) values ('Ken', '2026-11-27', 84.17, 'Home Depot', 'Tools', 'own', '11111111-1111-4111-8111-111111111111', '330 - U OF U OR5', 'Blades')$q$, 'ok');
 select public.chk('claude: draft_material_order (draft row)', $q$insert into public.material_orders (job_id, po_no, status, vendor, note) values ('11111111-1111-4111-8111-111111111111', '330-002', 'draft', 'LKL', 'Ken (Claude)')$q$, 'ok');
 select public.chk('claude: edit a draft order, still a draft', $q$update public.material_orders set note = 'Ken (Claude) - revised' where po_no = '330-002'$q$, 'ok');
+select public.chk('claude: draft_rfi (a draft RFI added at the end)', $q$update public.job_budget set labor = jsonb_set(labor, '{rfis}', (labor -> 'rfis') || '[{"n":2,"id":"c2","status":"draft","title":"From Claude"}]'), updated_at = now() where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'ok');
+select public.chk('claude: draft_rfi on a job with no budget row', $q$insert into public.job_budget (job_id, labor, updated_at) values ('22222222-2222-4222-8222-222222222222', '{"rfis":[{"n":1,"id":"c1","status":"draft"}]}', now())$q$, 'ok');
 select public.chk('claude: upload sheet image', $q$insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/44444444-4444-4444-8444-444444444444.jpg')$q$, 'ok');
 select public.chk('claude: upload thumbnail', $q$insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/44444444-4444-4444-8444-444444444444_t.jpg')$q$, 'ok');
 -- never deletes
@@ -144,6 +182,13 @@ select public.chk('claude: delete office user', $q$delete from public.admins$q$,
 select public.chk('claude: delete expense', $q$delete from public.expenses$q$, 'blocked');
 select public.chk('claude: delete file', $q$delete from storage.objects$q$, 'blocked');
 select public.chk('claude: delete a material order', $q$delete from public.material_orders$q$, 'blocked');
+select public.chk('claude: delete a job budget row', $q$delete from public.job_budget$q$, 'blocked');
+select public.chk('claude: change budget hours', $q$update public.job_budget set labor = labor || '{"budget":{"hours":1}}' where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
+select public.chk('claude: change amounts', $q$update public.job_budget set amounts = '{"x":1}' where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
+select public.chk('claude: mark an RFI sent', $q$update public.job_budget set labor = jsonb_set(labor, '{rfis,0,status}', '"answered"') where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
+select public.chk('claude: remove an RFI', $q$update public.job_budget set labor = jsonb_set(labor, '{rfis}', '[]') where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
+select public.chk('claude: add an RFI already sent', $q$update public.job_budget set labor = jsonb_set(labor, '{rfis}', (labor -> 'rfis') || '[{"n":9,"id":"c9","status":"sent"}]') where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
+select public.chk('claude: start a budget row with more than RFIs', $q$insert into public.job_budget (job_id, labor) values ('33333333-3333-4333-8333-333333333334', '{"rfis":[],"budget":{"hours":1}}')$q$, 'blocked');
 select public.chk('claude: add an order already sent', $q$insert into public.material_orders (job_id, po_no, status) values ('11111111-1111-4111-8111-111111111111', '330-003', 'sent')$q$, 'blocked');
 select public.chk('claude: mark a draft order sent', $q$update public.material_orders set status = 'sent' where po_no = '330-002'$q$, 'blocked');
 -- only the allowed writes
@@ -182,7 +227,9 @@ do $$ declare p record; begin
   end loop; end $$;
 drop trigger if exists connector_guard_jobs_update on public.jobs;
 drop trigger if exists connector_guard_takeoffs_update on public.takeoffs;
+drop trigger if exists connector_guard_job_budget on public.job_budget;
 drop function if exists public.connector_guard_jobs_update();
+drop function if exists public.connector_guard_job_budget();
 drop function if exists public.connector_guard_takeoffs_update();
 drop function if exists public.is_connector_session();
 insert into public.results select 'rollback: no guard policies left', 'ok', case when (select count(*) from pg_policies where policyname like 'connector_guard%') = 0 then 'ok' else 'blocked' end;

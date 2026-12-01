@@ -38,10 +38,13 @@ const J = x => JSON.parse(JSON.stringify(x));
   assert.ok(/id="poPhoto"[\s\S]*capture="environment"/.test(po) && po.includes("vl('Take photo','Tomar foto')"), 'PO: 📷 Take photo (camera), still #poPhoto');
   assert.ok(/id="poPhotoLib"[^]*?🖼<span>'\+esc\(vl\('From photos','De fotos'\)\)\+'<\/span><input type="file" accept="image\/\*,\.heic,\.heif" hidden>/.test(po), 'PO: 🖼 From photos without capture');
   assert.ok(html.includes("$$('#poPhoto input,#poPhotoLib input',w).forEach(ph=>ph.onchange="), 'both PO inputs go to the same handler');
+  // Draft RFI: the same two, side by side
+  const rf = html.slice(html.indexOf('<div class="rficam">'), html.indexOf('</div></div>', html.indexOf('<div class="rficam">')));
+  assert.ok(rf.includes('<input type="file" accept="image/*,.heic,.heif" capture="environment" data-rficam hidden>📷 \'+vl(\'Take photo\',\'Tomar foto\')') && rf.includes('<input type="file" accept="image/*,.heic,.heif" multiple data-rficam hidden>🖼 \'+vl(\'From photos\',\'De fotos\')'), 'Draft RFI: Take photo and From photos');
   // every capture input sits next to a library input in the same group
-  for (const grp of [ex, po]) { const a = grp.match(/<input type="file"[^>]*>/g) || []; assert.ok(a.some(s => /capture=/.test(s)) && a.some(s => !/capture=/.test(s)), 'group has camera and library'); }
-  assert.strictEqual(cam.length, 2, 'no other camera-only input (a new one needs its From photos button and a line here)');
-  ok('every photo input offers 📷 Take photo and 🖼 From photos (Expenses, PO ticket); HEIC accepted; no camera-only input left');
+  for (const grp of [ex, po, rf]) { const a = grp.match(/<input type="file"[^>]*>/g) || []; assert.ok(a.some(s => /capture=/.test(s)) && a.some(s => !/capture=/.test(s)), 'group has camera and library'); }
+  assert.strictEqual(cam.length, 3, 'no other camera-only input (a new one needs its From photos button and a line here)');
+  ok('every photo input offers 📷 Take photo and 🖼 From photos (Expenses, PO ticket, Draft RFI); HEIC accepted; no camera-only input left');
 }
 
 /* ---- pure: zoom math, receipt pick, PO pick ---- */

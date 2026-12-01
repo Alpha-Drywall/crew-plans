@@ -16,10 +16,12 @@
 --         - add an expense                  (expenses: insert, only if that table exists)
 --         - save a DRAFT material order     (material_orders: insert or edit a row only while status = 'draft', only if that
 --                                            table exists; see docs/material-orders.sql. Never marks one sent, never deletes)
+--         - save a DRAFT RFI                (job_budget: only labor.rfis may change, and only by adding new RFIs with
+--                                            status 'draft' at the end; every other column and labor key stays as it was)
 --       Anything else (time cards, pins, members, office users, sheets edits, ...) is refused for Claude tokens.
 --     * Normal app sign-ins (no client_id) are NOT affected at all: every rule below is "allowed unless it is a Claude token".
 --
---   It only ADDS "restrictive" policies and two small triggers. It does not change or remove any existing policy.
+--   It only ADDS "restrictive" policies and three small triggers. It does not change or remove any existing policy.
 --   Restrictive policies are ANDed with the existing ones, so they can only take access away, and only from Claude tokens.
 --   Run it again any time (it drops and re-creates its own pieces). To undo it, run the ROLLBACK section at the bottom.
 --
@@ -48,7 +50,7 @@ comment on function public.is_connector_session() is 'Alpha Operations connector
 -- 2. Every public table: Claude tokens can never DELETE; and, except the tables handled in step 3, never INSERT or UPDATE.
 do $$
 declare t record;
-  allow_write constant text[] := array['jobs','sheets','takeoffs','logs','expenses','material_orders'];
+  allow_write constant text[] := array['jobs','sheets','takeoffs','logs','expenses','material_orders','job_budget'];
 begin
   for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
            where n.nspname = 'public' and c.relkind in ('r','p') loop
@@ -154,6 +156,39 @@ begin
   return new;
 end $$;
 
+-- job_budget (draft_rfi): only labor.rfis may change, only by adding new DRAFT RFIs at the end. Nothing else on the row (budget, billing,
+-- lookahead, materials, amounts...) can be added, changed or removed by a Claude token. A new row may hold nothing but labor.rfis.
+create or replace function public.connector_guard_job_budget() returns trigger
+  language plpgsql
+  set search_path = ''
+as $$
+declare o jsonb; nw jsonb; n int;
+begin
+  if not public.is_connector_session() then return new; end if;
+  nw := coalesce(new.labor -> 'rfis', '[]'::jsonb);
+  if jsonb_typeof(nw) <> 'array' then raise exception 'Claude connector: labor.rfis must be a list' using errcode = '42501'; end if;
+  if tg_op = 'INSERT' then
+    o := '[]'::jsonb;
+    if (coalesce(new.labor, '{}'::jsonb) - 'rfis') <> '{}'::jsonb or coalesce(to_jsonb(new) -> 'amounts', 'null'::jsonb) <> 'null'::jsonb then
+      raise exception 'Claude connector may only start a job budget row with RFIs in it' using errcode = '42501';
+    end if;
+  else
+    if (to_jsonb(new) - 'labor' - 'updated_at') is distinct from (to_jsonb(old) - 'labor' - 'updated_at')
+       or (coalesce(new.labor, '{}'::jsonb) - 'rfis') is distinct from (coalesce(old.labor, '{}'::jsonb) - 'rfis') then
+      raise exception 'Claude connector may only add RFIs to a job (labor.rfis)' using errcode = '42501';
+    end if;
+    o := coalesce(old.labor -> 'rfis', '[]'::jsonb);
+    if jsonb_typeof(o) <> 'array' then o := '[]'::jsonb; end if;
+  end if;
+  n := jsonb_array_length(o);
+  if jsonb_array_length(nw) < n
+     or (select coalesce(jsonb_agg(x.e order by x.i), '[]'::jsonb) from jsonb_array_elements(nw) with ordinality as x(e, i) where x.i <= n) <> o
+     or exists (select 1 from jsonb_array_elements(nw) with ordinality as x(e, i) where x.i > n and coalesce(x.e ->> 'status', '') <> 'draft') then
+    raise exception 'Claude connector may only add DRAFT RFIs at the end, never change or remove one' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
 do $$
 begin
   if to_regclass('public.jobs') is not null then
@@ -163,6 +198,10 @@ begin
   if to_regclass('public.takeoffs') is not null then
     drop trigger if exists connector_guard_takeoffs_update on public.takeoffs;
     create trigger connector_guard_takeoffs_update before update on public.takeoffs for each row execute function public.connector_guard_takeoffs_update();
+  end if;
+  if to_regclass('public.job_budget') is not null then
+    drop trigger if exists connector_guard_job_budget on public.job_budget;
+    create trigger connector_guard_job_budget before insert or update on public.job_budget for each row execute function public.connector_guard_job_budget();
   end if;
 end $$;
 
@@ -204,7 +243,9 @@ commit;
 -- end $$;
 -- drop trigger if exists connector_guard_jobs_update on public.jobs;
 -- drop trigger if exists connector_guard_takeoffs_update on public.takeoffs;
+-- drop trigger if exists connector_guard_job_budget on public.job_budget;
 -- drop function if exists public.connector_guard_jobs_update();
 -- drop function if exists public.connector_guard_takeoffs_update();
+-- drop function if exists public.connector_guard_job_budget();
 -- drop function if exists public.is_connector_session();
 -- commit;

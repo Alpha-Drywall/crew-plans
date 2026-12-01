@@ -47,7 +47,8 @@ const DB = {
       { id: 'SCREWS|x', qty: 1, unit: 'BX', desc: '#7x7/16" PAN FRAMING DRILL PT (10M)', len: null, cut: 1, cost_code: 111, price: null, price_per: null, loc: '', flags: ['CHECK: framing screws: 4 per stud'] }],
     source: { by: 'Josh (Claude)', takeoff_job: B1, takeoff_name: 'TownePlace Suites Idaho Falls', mo_version: 1 }, sent_at: '2026-11-20T18:00:00Z', updated_at: '2026-11-20T18:00:00Z' }],
   office_settings: [{ key: 'vendors', value: [{ name: 'LKL', addr1: '1 Sample Rd', city: 'Sample City, UT 00000', phone: '801-555-0100', contact: 'Sales desk', email: 'orders@lkl.example' }] }],
-  job_budget: [{ job_id: J331, labor: { materials: { lines: [{ id: 'm1', po: '331-002', sup: 'FBM', item: 'R-13', qty: 10 }] } } }],
+  job_budget: [{ job_id: J331, labor: { materials: { lines: [{ id: 'm1', po: '331-002', sup: 'FBM', item: 'R-13', qty: 10 }] } } },
+    { job_id: J330, updated_at: '2026-11-20T10:00:00Z', labor: { budget: { hours: 500 }, lookahead: { '2026-12-01': ['Sam Hanger'] }, rfis: [{ n: 1, id: 'rfi-1', title: 'Shaft board', question: 'Which board in the elevator shaft?', status: 'sent', sheet_id: 's9', by: 'Fred Foreman', at: '2026-11-25T15:00:00Z', sent_at: '2026-11-25T16:00:00Z', sent_by: 'Fred Foreman', emailed_to: ['pm@bigd.com'], pin_id: 'p1', snapshot_path: J330 + '/rfi/rfi-1_sheet.jpg' }] } }],
   timecards: [{ id: 'tc1', owner: 'u-fm', foreman: 'Fred Foreman', period_start: '2026-11-25', status: 'submitted', workers: [
     { name: 'Fred Foreman', rate: 40, days: { 0: [{ job: '330 - U OF U OR5', code: '112', hrs: 8 }], 1: [{ job: '331 - NORDIC VALLEY', code: '122', hrs: 6 }, { job: '330', code: '112', hrs: 2 }] } },
     { name: 'Sam Hanger', rate: 30, days: { 0: [{ job: '330', code: '122', hrs: 10 }], 4: [{ kind: 'vac', hrs: 8 }] } }] }],
@@ -66,7 +67,7 @@ function builder(table, user) {
   const f = [], ord = []; let lo = 0, hi = Infinity, lim = Infinity, single = false, op = 'select', pay = null;
   const isOffice = DB.admins.some(a => a.user_id === user.id);
   const b = {
-    select: () => b, eq: (c, v) => (f.push(r => r[c] === v), b), gte: (c, v) => (f.push(r => r[c] != null && r[c] >= v), b), lte: (c, v) => (f.push(r => r[c] != null && r[c] <= v), b),
+    select: () => b, eq: (c, v) => (f.push(r => r[c] === v), b), is: (c, v) => (f.push(r => (r[c] == null ? null : r[c]) === v), b), gte: (c, v) => (f.push(r => r[c] != null && r[c] >= v), b), lte: (c, v) => (f.push(r => r[c] != null && r[c] <= v), b),
     order: (c, o) => (ord.push([c, o && o.ascending === false ? -1 : 1]), b), /* like PostgREST: each order() adds a sort key */ limit: n => (lim = n, b), range: (a, z) => (lo = a, hi = z, b), maybeSingle: () => (single = true, b), single: () => (single = true, b),
     insert: p => (op = 'insert', pay = p, b), update: p => (op = 'update', pay = p, b),
     then(res, rej) {
@@ -80,6 +81,7 @@ function builder(table, user) {
       }
       if (op === 'update') {
         if (!isOffice) return out({ data: [], error: null });
+        if (beforeUpdate) { const h = beforeUpdate; beforeUpdate = null; h(table); }
         const L = DB[table].filter(r => f.every(x => x(r))); L.forEach(r => Object.assign(r, JSON.parse(JSON.stringify(pay))));
         writes.push({ table, op, set: JSON.parse(JSON.stringify(pay)), n: L.length });
         return out({ data: L.map(r => JSON.parse(JSON.stringify(r))), error: null });
@@ -92,7 +94,7 @@ function builder(table, user) {
   for (const m of ['upsert', 'delete']) b[m] = () => { writes.push({ table, op: m, forbidden: true }); throw new Error(m + ' attempted'); };
   return b;
 }
-let seq = 0;
+let seq = 0, beforeUpdate = null; // beforeUpdate(table): runs once just before the next update lands (someone else saving in between)
 const STORE = new Set(); // storage object names under files/
 const storage = { from: bucket => { assert.strictEqual(bucket, 'files'); return {
   createSignedUploadUrl: async p => { writes.push({ table: 'storage', op: 'sign', path: p }); return { data: { signedUrl: 'https://proj.supabase.co/storage/v1/object/upload/sign/files/' + p + '?token=t', path: p, token: 't' }, error: null }; },
@@ -175,12 +177,12 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     const nt = await req({ jsonrpc: '2.0', method: 'notifications/initialized' }, 'tok-office'); assert.strictEqual(nt.status, 202);
     const pg = await rpc('ping', {}); assert.deepStrictEqual(pg.body.result, {});
   });
-  await t('tools/list: ten read tools and eight Phase 2 tools, write tools marked as writes, schemas complete', async () => {
+  await t('tools/list: eleven read tools and nine Phase 2 tools, write tools marked as writes, schemas complete', async () => {
     const r = await rpc('tools/list', {});
     const tools = r.body.result.tools;
-    assert.deepStrictEqual(tools.map(x => x.name), ['list_jobs', 'get_job', 'list_bids', 'get_bid', 'get_takeoff_rows', 'list_sheets', 'get_daily_reports', 'time_card_summary', 'awarded_jobs_scoreboard', 'get_material_orders',
-      'create_bid', 'add_sheets', 'set_takeoff', 'draft_rfi_from_pin', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order']);
-    const writers = ['create_bid', 'add_sheets', 'set_takeoff', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order'];
+    assert.deepStrictEqual(tools.map(x => x.name), ['list_jobs', 'get_job', 'list_bids', 'get_bid', 'get_takeoff_rows', 'list_sheets', 'get_daily_reports', 'time_card_summary', 'awarded_jobs_scoreboard', 'get_material_orders', 'list_rfis',
+      'create_bid', 'add_sheets', 'set_takeoff', 'draft_rfi_from_pin', 'draft_rfi', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order']);
+    const writers = ['create_bid', 'add_sheets', 'set_takeoff', 'draft_rfi', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order'];
     for (const x of tools) {
       assert(x.description.length > 60, x.name + ' description'); assert.strictEqual(x.inputSchema.type, 'object'); assert.strictEqual(x.inputSchema.additionalProperties, false);
       const w = writers.includes(x.name);
@@ -378,6 +380,46 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     assert.match(out.rfi_text, /^RFI DRAFT \(not sent\)\nProject: 330 - U OF U OR5 HYBRID ROOM UPGRADE\nTo: Big D/);
     assert.match(out.rfi_text, /Reference: sheet A201 CORRIDOR, right top of the sheet \(80% across, 20% down\)/);
     assert.match(out.rfi_text, /Deflection track not shown/); assert.strictEqual(out.sheet, 'A201 CORRIDOR');
+  });
+  await t('list_rfis: the job\'s RFI log (number, status, sheet, sent, answer), next number, open filter; read only', async () => {
+    const n0 = W0(); const { out } = await call('list_rfis', { job: '330' });
+    assert.strictEqual(W0(), n0);
+    assert.deepStrictEqual([out.count, out.open, out.next_number], [1, 1, 'RFI 002']);
+    assert.deepStrictEqual(out.rfis[0], { number: 'RFI 001', n: 1, title: 'Shaft board', status: 'sent', open: true, question: 'Which board in the elevator shaft?', sheet: 'A201 CORRIDOR', started_by: 'Fred Foreman', started: '2026-11-25', on_a_pin: true, sheet_picture: true, sent: '2026-11-25', sent_by: 'Fred Foreman', emailed_to: ['pm@bigd.com'] });
+    assert.strictEqual(((await call('list_rfis', { job: '330', status: 'answered' })).out.rfis || []).length, 0);
+    const none = (await call('list_rfis', { job: '331' })).out; assert.deepStrictEqual([none.count, none.next_number], [0, 'RFI 001']); assert.match(none.empty, /No RFIs/);
+    assert((await call('list_rfis', { job: 'TownePlace' })).res.isError, 'bids have no RFI log');
+  });
+  await t('draft_rfi: preview with the next number, then a draft in job_budget.labor.rfis only (other labor kept, updated_at checked); never emailed; refuses unknown sheets', async () => {
+    const args = { job: '330', title: 'Head of wall at corridor', question: 'Detail 5/A501 shows 2" deflection track but the spec says 3". Which one?', answer_suggested: '3" slotted', sheet: 'A201', location: 'Corridor 210', needed_by: '2026-12-07' };
+    const p = await pv('draft_rfi', args);
+    assert.match(p.would, /^Save RFI 002 "Head of wall at corridor" on 330 - U OF U OR5 HYBRID ROOM UPGRADE as a draft \(sheet A201 CORRIDOR\), answer needed by 2026-12-07\. Not emailed\./);
+    assert.deepStrictEqual([p.rfi.number, p.rfi.status, p.rfi.sheet, p.rfi.location, p.rfi.started_by], ['RFI 002', 'draft', 'A201 CORRIDOR', 'Corridor 210', 'Ken (Claude)']);
+    const n0 = W0(); const out = await go('draft_rfi', args);
+    const w = writes.slice(n0); assert.deepStrictEqual(w.map(x => [x.table, x.op]), [['job_budget', 'update']], 'one update of job_budget, nothing else');
+    const b = DB.job_budget.find(x => x.job_id === J330);
+    assert.deepStrictEqual(b.labor.budget, { hours: 500 }); assert.deepStrictEqual(b.labor.lookahead, { '2026-12-01': ['Sam Hanger'] }); assert.strictEqual(b.labor.rfis.length, 2);
+    const r = b.labor.rfis[1]; assert.deepStrictEqual([r.n, r.status, r.title, r.sheet_id, r.by, r.by_id, r.loc, r.needed_by], [2, 'draft', 'Head of wall at corridor', 's9', 'Ken (Claude)', 'u-ken', 'Corridor 210', '2026-12-07']);
+    assert.strictEqual(b.labor.rfis[0].status, 'sent', 'RFI 001 untouched'); assert.ok(b.updated_at > '2026-11-20T10:00:00Z');
+    assert.match(out.next, /Plans → RFIs/); assert.strictEqual(out.rfi.number, 'RFI 002');
+    assert(!writes.slice(n0).some(x => x.forbidden), 'no upsert or delete');
+    // a moved updated_at: the stale write matches nothing, the tool reads again and numbers it after the newer RFI
+    // the app saves an RFI (and moves updated_at) between the tool's read and its write: the stale write matches nothing, the tool reads again,
+    // keeps the app's RFI and numbers this one after it
+    beforeUpdate = () => { const x = DB.job_budget.find(y => y.job_id === J330); x.labor = Object.assign({}, x.labor, { rfis: x.labor.rfis.concat([{ n: 3, id: 'from-app', title: 'From the app', status: 'draft' }]) }); x.updated_at = '2026-11-30T00:00:00Z'; };
+    const n3 = W0(); const r3 = await go('draft_rfi', { job: '330', title: 'Fourth', question: 'Q4?' });
+    assert.strictEqual(r3.rfi.number, 'RFI 004'); assert.strictEqual(writes.slice(n3).filter(x => x.table === 'job_budget').length, 2, 'wrote twice: the first matched nothing');
+    assert.deepStrictEqual(DB.job_budget.find(y => y.job_id === J330).labor.rfis.map(x => x.n), [1, 2, 3, 4], 'the app\'s RFI 003 kept');
+    // a job with no budget row yet: one row inserted with just the RFI (331's row put back after)
+    const keep331 = DB.job_budget.filter(x => x.job_id === J331); DB.job_budget = DB.job_budget.filter(x => x.job_id !== J331);
+    try {
+      const n1 = W0(); const o1 = await go('draft_rfi', { job: '331', title: 'Nordic one', question: 'Q?' });
+      assert.deepStrictEqual(writes.slice(n1).map(x => [x.table, x.op]), [['job_budget', 'insert']]); assert.strictEqual(o1.rfi.number, 'RFI 001');
+      assert.deepStrictEqual(Object.keys(writes[n1].rows[0].labor), ['rfis']);
+    } finally { DB.job_budget = DB.job_budget.filter(x => x.job_id !== J331).concat(keep331); }
+    const bad = await call('draft_rfi', Object.assign({}, args, { sheet: 'Z999', confirm: true })); assert(bad.res.isError); assert.match(bad.out, /No current sheet/);
+    const n2 = W0(); assert((await call('draft_rfi', { job: '330', title: 'x', question: 'y', needed_by: 'soon' })).res.isError); assert.strictEqual(W0(), n2);
+    const fm = await rpc('tools/call', { name: 'draft_rfi', arguments: { job: '330', title: 'x', question: 'y', confirm: true } }, 'tok-foreman'); assert.strictEqual(fm.status, 403);
   });
   await t('add_daily_report: preview, then the same row as the signed-in office user, never emailed; a second report that day is refused', async () => {
     const args = { job: '330', date: '2026-11-28', weather: 'Snow', work: 'Hung board level 2', workforce: { Foreman: 1, Drywall: 4 }, materials: [{ text: 'FBM delivery 120 sheets' }] };

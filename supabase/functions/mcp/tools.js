@@ -284,7 +284,25 @@ tool('get_material_orders', 'Get material orders',
       empty: L.length ? undefined : 'No material orders' + (j ? ' on ' + j.name : '') + (a.status ? ' with status ' + a.status : '') + ' yet.' });
   });
 
-registerWrites(tool, { A, MatOrder, moMissing, moLineOut, rows, allRows, jobSheets, findJob, officeList, pmName, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, hit, gcs, JOB_ARG, ANY_ARG });
+/* ---------------- RFIs (job_budget.labor.rfis, the app's Draft RFI log; numbering by the app's own rfiNo / rfiNext) ---------------- */
+const rfiOut = (r, sheets) => { const sh = r.sheet_id && sheets.find(s => s.id === r.sheet_id), ash = r.answer_sheet_id && sheets.find(s => s.id === r.answer_sheet_id);
+  return clean({ number: A.rfiNo(r.n), n: r.n, title: r.title, status: r.status || 'draft', open: A.rfiIsOpen(r), question: str(r.question, 4000), answer_suggested: str(r.answer_suggested, 2000), sheet: r.sheet_name || (sh && sh.name), location: r.loc,
+    needed_by: r.needed_by, started_by: r.by, started: r.at ? String(r.at).slice(0, 10) : undefined, on_a_pin: r.pin_id ? true : undefined, photos: Array.isArray(r.photos) && r.photos.length ? r.photos.length : undefined, sheet_picture: r.snapshot_path ? true : undefined,
+    sent: r.sent_at ? String(r.sent_at).slice(0, 10) : undefined, sent_by: r.sent_by, emailed_to: r.emailed_to, answer: str(r.answer, 4000), answered: r.answered_at ? String(r.answered_at).slice(0, 10) : undefined, revised_sheet: ash ? ash.name : undefined }); };
+tool('list_rfis', 'List RFIs on a job',
+  'The job\'s RFI log from the app (Plans tab → RFIs): each RFI\'s number (RFI 001, 002…), title, status (draft, sent, answered, closed), question, suggested answer, sheet, location, needed-by date, who started it, when it was emailed and to whom, ' +
+  'and the GC\'s answer with the revised sheet. Also the next RFI number. Read only.',
+  { job: JOB_ARG, status: { type: 'string', enum: ['draft', 'sent', 'answered', 'closed', 'open'], description: 'Only RFIs with this status; "open" = draft or sent (optional).' } }, ['job'],
+  async (a, ctx) => {
+    const j = await findJob(ctx, a.job, 'job');
+    const b = (await rows(ctx.db.from('job_budget').select('labor').eq('job_id', j.id).limit(1)))[0];
+    const L = A.rfiClean(b && b.labor && b.labor.rfis), sheets = L.length ? await jobSheets(ctx, j.id, 'id,name,is_current').catch(() => []) : [];
+    const shown = L.filter(r => !a.status || (a.status === 'open' ? A.rfiIsOpen(r) : (r.status || 'draft') === a.status)).sort((x, y) => y.n - x.n);
+    return clean({ job: jobRef(j), count: L.length, open: L.filter(A.rfiIsOpen).length, next_number: A.rfiNo(A.rfiNext(L)), rfis: shown.map(r => rfiOut(r, sheets)),
+      empty: shown.length ? undefined : 'No RFIs' + (a.status ? ' with status ' + a.status : '') + ' on ' + j.name + ' yet.' });
+  });
+
+registerWrites(tool, { A, MatOrder, rfiOut, moMissing, moLineOut, rows, allRows, jobSheets, findJob, officeList, pmName, allJobs, jobRef, currentSheets, takeoffData, str, clean, day, hit, gcs, JOB_ARG, ANY_ARG });
 export const TOOLS = T.map(({ run, ...t }) => t);
 /** run one tool. Unknown arguments are refused so a typo doesn't silently widen a query. */
 export async function callTool(name, args, ctx) {

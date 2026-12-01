@@ -17,7 +17,8 @@ const MO_OUT = path.join(root, 'supabase', 'functions', 'mcp', 'matorder_lib.js'
 // what the connector uses (exported). Names declared on another name's line are mapped here (TC_OFF lives on the TC_ANCHOR line).
 const EXPORTS = ['tkApply', 'tkRows', 'tkTotals', 'TK_SECS', 'tkScaleTag',
   'BID_ST', 'bidStat', 'bidDeleted', 'bidClaude', 'bidGcs', 'bidPlainNotes', 'bidLink', 'creditLines', 'awardAmt', 'awardedAll', 'awardedView', 'bidDay',
-  'tcHrs', 'tcPeriodOf', 'isoAddD', 'TC_OFF', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcIsJob', 'tcLabCode', 'tcKey', 'tcOfficeCode'];
+  'tcHrs', 'tcPeriodOf', 'isoAddD', 'TC_OFF', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcIsJob', 'tcLabCode', 'tcKey', 'tcOfficeCode',
+  'rfiNo', 'rfiClean', 'rfiNext', 'rfiMerge', 'rfiIsOpen'];
 const DECLARED_ON = { TC_OFF: 'TC_ANCHOR' };
 // app runtime (state, DOM, database, UI) and short names that only show up as local variables: never copied
 const DENY = new Set(['S', '$', '$$', 'q', 'sb', 'toast', 'render', 'modal', 'cl', 'seg', 'lerp', 'phase', 'V', 'TK', 'TKV', 'TC', 'PR', 'OFF', 'document', 'window']);
