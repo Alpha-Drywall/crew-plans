@@ -125,7 +125,7 @@ t('crew copy: PO header, lines in order with qty / unit / description / length, 
   const job = { name: '330 - U OF U OR5 HYBRID ROOM UPGRADE', addr: '50 N Medical Dr, Salt Lake City' };
   const h = T.poCopyHtml(g, job, { a3: { qty: 160, short: true } }, 'a3', {});
   ['PURCHASE ORDER', 'PO # 330-001', 'U OF U OR5 HYBRID ROOM UPGRADE', '>330<', '50 N Medical Dr', 'FBM', 'Dec 2', 'Partly delivered', '1 of 3 lines received',
-    '362S162-43 STUD', '362T125-43 TRACK', '5/8&quot; DRYWALL 4x12', '>12&#39;<', 'All here', '160</b> here', 'How many came now?', 'No prices'].forEach(x => assert.ok(h.includes(x), 'has ' + x));
+    '362S162-43 STUD', '362T125-43 TRACK', '5/8&quot; DRYWALL 4x12', '>12&#39;<', 'Not checked', '160</b> here', 'How many came now?', 'No prices'].forEach(x => assert.ok(h.includes(x), 'has ' + x));
   assert.ok(h.indexOf('362S162-43 STUD') < h.indexOf('362T125-43 TRACK') && h.indexOf('362T125-43 TRACK') < h.indexOf('5/8&quot; DRYWALL'), 'PO order');
   assert.ok(!/\$|14\.25|price|precio|cost code/i.test(h.replace(/No prices/g, '')), 'no price, $ or cost code in the crew copy');
   assert.ok(!/111|P1/.test(h.replace(/330-001|U OF U OR5|4x12|50 N Medical/g, '')), 'cost code and location are office-only');
@@ -134,7 +134,39 @@ t('crew copy: PO header, lines in order with qty / unit / description / length, 
   LANG = 'es';
   const es = T.poCopyHtml(g, job, {}, '', {});
   LANG = 'en';
-  ['ORDEN DE COMPRA', 'Llegó todo', 'Entrega parcial', 'Sin precios', 'Proveedor'].forEach(x => assert.ok(es.includes(x), 'Spanish ' + x));
+  ['ORDEN DE COMPRA', 'Sin revisar', 'Entrega parcial', 'Sin precios', 'Proveedor'].forEach(x => assert.ok(es.includes(x), 'Spanish ' + x));
+});
+
+t('crew copy: the right box says the result (✓ Good, red Missing n on a short, amber Missing n partly here, grey Not checked), picks show what will be saved, header counts', () => {
+  const C = T.matCalc({ lines: M.lines.concat([{ id: 'a4', po: '330-001', sup: 'FBM', item: 'SCREWS 1-1/4"', unit: 'BX', qty: 10 }, { id: 'a5', po: '330-001', sup: 'FBM', item: 'CORNER BEAD', unit: 'PCS', qty: 50 }]) },
+    [report('2026-12-02', 'Juan', [{ text: 'x', qty: 400, unit: 'PCS', po: '330-001', line: 'a1' }, { text: 'x', qty: 0, unit: 'PCS', po: '330-001', line: 'a2', short: true },
+      { text: 'x', qty: 4, unit: 'BX', po: '330-001', line: 'a4' }, { text: 'x', qty: 52, unit: 'PCS', po: '330-001', line: 'a5' }])], '2026-12-02');
+  const g = group(C.lines, '330-001');
+  const ln = (h, id) => { const i = h.indexOf('data-pl="' + id + '"'); const s = h.lastIndexOf('<div class="poln', i); const e = h.indexOf('<div class="poln', i); return h.slice(s, e < 0 ? undefined : e); };
+  assert.ok(pick(C, 'a2').short, 'a2 is short');
+  const h = T.poCopyHtml(g, {}, {}, '', {});
+  const sh = ln(h, 'a2');
+  assert.ok(/class="poln short/.test(sh) && sh.includes('class="poshort">Short<'), 'short line: red Short label and row');
+  assert.ok(sh.includes('class="poall miss" data-pall="a2"') && sh.includes('>Missing 120 PCS<small>Tap if it came</small>') && !sh.includes('✓') && !/poall (on|done)/.test(sh), 'short line: red Missing n, tappable, no ✓, no green');
+  const cm = ln(h, 'a1');
+  assert.ok(cm.includes('<span class="poall done">✓ Good</span>') && /class="poln done/.test(cm), 'complete line: ✓ Good');
+  assert.ok(ln(h, 'a5').includes('✓ Good · +2 extra'), 'over: ✓ Good · +n extra');
+  const pa = ln(h, 'a4');
+  assert.ok(pa.includes('class="poall amb" data-pall="a4"') && pa.includes('>Missing 6 BX<small>4 of 10 here</small>'), 'partly here, not short: amber Missing n');
+  const un = ln(h, 'a3');
+  assert.ok(un.includes('class="poall act" data-pall="a3"') && un.includes('>Not checked<small>Tap ✓ if all here</small>') && !un.includes('poshort'), 'untouched line: grey Not checked');
+  assert.ok(h.includes('2 good · 2 missing · 1 not checked'), 'counts in the header');
+  assert.ok(!/data-pevery[^>]*>✓/.test(h), 'Everything left came is an action, no ✓');
+  const pk = T.poCopyHtml(g, {}, { a2: { qty: 120, all: true }, a3: { qty: 100, short: true }, a4: { qty: 2 } }, '', {});
+  assert.ok(ln(pk, 'a2').includes('class="poall on"') && ln(pk, 'a2').includes('✓ <b>120</b> here') && !ln(pk, 'a2').includes('poshort'), 'picked all: green ✓ n here');
+  assert.ok(ln(pk, 'a3').includes('class="poall part bad"') && ln(pk, 'a3').includes('<b>100</b> here · Short'), 'picked part short: red n here · Short');
+  assert.ok(ln(pk, 'a4').includes('class="poall part"') && ln(pk, 'a4').includes('<b>2</b> here<'), 'picked part: amber n here');
+  const ro = T.poCopyHtml(g, {}, {}, '', { ro: true });
+  assert.ok(ro.includes('<span class="poall miss">Missing 120 PCS') && !ro.includes('data-pall'), 'read-only still shows the result, nothing to tap');
+  LANG = 'es';
+  const es = T.poCopyHtml(g, {}, {}, '', {});
+  LANG = 'en';
+  ['Faltan 120 PCS', 'Toca si llegó', '✓ Bien', 'Sin revisar', 'class="poshort">Faltante<', '2 bien · 2 faltan · 1 sin revisar'].forEach(x => assert.ok(es.includes(x), 'Spanish ' + x));
 });
 
 t('wiring: saves through the daily report row (job, user, date upsert), photo through the photos outbox path, read-only rules, roles', () => {
