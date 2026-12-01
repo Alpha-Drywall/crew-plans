@@ -6208,7 +6208,7 @@ async function officeUsers(){
     let list=[];try{list=await q(sb.from('admins').select('*').order('added_at'))}catch(e){toast(errMsg(e))}
     const body=$('[data-body]',m);if(!body)return;body.className='';
     body.innerHTML=list.map(a=>'<div class="prow2"><div class="grow"><b>'+esc(a.name)+'</b>'+(a.user_id===S.me.id?' <span class="badge">you</span>':'')+'<div class="muted small">'+esc(a.email||'')+' · '+(a.user_id?'Signed up':'Waiting for first sign-in')+' · '+S.jobs.filter(j=>j.pm===a.id).length+' jobs as PM</div></div>'+
-      (a.user_id?'':'<button class="btn sm" data-mail="'+esc(a.id)+'">Email steps</button>')+(a.user_id===S.me.id?'':'<button class="ico" data-rm="'+esc(a.id)+'" aria-label="Remove">✕</button>')+'</div>').join('');
+      (a.user_id?'':'<button class="btn sm" data-mail="'+esc(a.id)+'">Email steps</button>'+(isAlphaMail(a.email)?'<a class="btn sm" data-oteams target="_blank" rel="noopener" href="'+esc(teamsUrl(a.email,officeInviteText(a.name)))+'">Teams</a>':''))+(a.user_id===S.me.id?'':'<button class="ico" data-rm="'+esc(a.id)+'" aria-label="Remove">✕</button>')+'</div>').join('');
     $$('[data-mail]',body).forEach(b=>b.onclick=()=>{const a=list.find(x=>x.id===b.dataset.mail);if(!a)return;location.href='mailto:'+encodeURIComponent(a.email).replace(/%40/g,'@')+'?subject='+encodeURIComponent('Your Alpha Operations office login')+'&body='+encodeURIComponent(officeInviteText(a.name))});
     $$('[data-rm]',body).forEach(b=>b.onclick=async()=>{const a=list.find(x=>x.id===b.dataset.rm);if(!a)return;if(!await confirmBox('Remove '+a.name+' from the office list? They\'ll lose office access right away. Their jobs keep their data but show No PM.','Remove'))return;if(await run(sb.from('admins').delete().eq('id',a.id),'Removed.')){await loadOffice();loadJobs();draw()}});
   };
@@ -6288,16 +6288,35 @@ async function newInvite(){
     const d=await run(sb.from('invites').insert({job_id:S.job.id,role,name:n}).select().single());
     const em=$('[name=e]',m).value.trim();if(d&&d.token){m.close();shareLink(d,em)}};
 }
+/* Teams chat and the QR code for texting from a computer (Ken, Nov 30: "When we have the option to send through an email or a text, we should have the
+   option to send through Teams as well" - only for people inside Alpha; and on a computer "how can we invite them by text from our computer?").
+   teamsUrl opens a Teams chat with that person and the message typed in (nothing is sent until they press send). Only for @alpha-drywall.com
+   accounts: GCs, vendors and crew without an Alpha account get email or text. The QR code (lib/qrcode.js, loaded on first use) holds an SMSTO:
+   text, so a phone camera opens a new text with the invite already typed. */
+const ALPHA_MAIL=/@alpha-drywall\.com$/i;
+const isAlphaMail=e=>ALPHA_MAIL.test(String(e||'').trim());
+function teamsUrl(email,msg){return 'https://teams.microsoft.com/l/chat/0/0?users='+encodeURIComponent(String(email||'').trim())+'&message='+encodeURIComponent(String(msg||'').slice(0,1500))}
+const smsQrText=msg=>'SMSTO::'+String(msg||'');
+const onComputer=()=>{try{return !matchMedia('(pointer:coarse)').matches&&!matchMedia('(max-width:700px)').matches}catch(e){return false}};
+let qrLibP=null;
+function qrLib(){if(typeof qrcode==='function')return Promise.resolve(qrcode);if(!qrLibP)qrLibP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/qrcode.js';s.onload=()=>typeof qrcode==='function'?ok(qrcode):no(new Error('qr'));s.onerror=()=>{qrLibP=null;no(new Error('qr'))};document.head.appendChild(s)});return qrLibP}
+/** an <svg> QR code for text, or '' when it can't be made (no library, too long) */
+async function qrSvg(text,cell){try{const Q=await qrLib();const q=Q(0,'M');q.addData(String(text));q.make();return q.createSvgTag(cell||4,8)}catch(e){return ''}}
 function shareLink(inv,email){
   const link=inviteLink(inv.token);
   const msg='You\'re invited to '+S.job.name+' on Alpha Operations. Open this link on your phone: '+link;
   const m=modal('<h2>Send this link to '+esc(inv.name)+'</h2><p class="muted" style="margin-top:0">'+roleName(inv.role)+'. Works on one phone only: the first phone that opens it keeps it.</p><input class="linkbox" readonly value="'+esc(link)+'">'+
-    '<div class="row" style="margin-top:12px"><input data-em type="email" inputmode="email" class="grow" placeholder="Email address" value="'+esc(email||'')+'" style="border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px"><a class="btn primary" data-mail href="#">Email it</a></div>'+
-    '<div style="display:grid;gap:10px;margin-top:10px"><a class="btn primary" data-sms href="sms:?&body='+encodeURIComponent(msg)+'">Text it</a><button class="btn" data-copy>Copy link</button>'+(navigator.share?'<button class="btn" data-share>Share…</button>':'')+'<button class="btn" data-x>Done</button></div>');
+    '<div class="row" style="margin-top:12px"><input data-em type="email" inputmode="email" class="grow" placeholder="Email address" value="'+esc(email||'')+'" style="border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px"><a class="btn primary" data-mail href="#">Email it</a><a class="btn" data-teams href="#" target="_blank" rel="noopener" hidden>'+esc(vl('Teams','Teams'))+'</a></div>'+
+    '<div style="display:grid;gap:10px;margin-top:10px"><a class="btn primary" data-sms href="sms:?&body='+encodeURIComponent(msg)+'">Text it</a>'+
+    (onComputer()?'<div data-qr class="small muted" style="text-align:center;border:1px solid var(--line);border-radius:10px;padding:10px" hidden><div data-qri></div>'+esc(vl('On a computer? Point your phone camera here: a text opens on your phone with the invite typed in. Pick the person and send.','¿En computadora? Apunta la cámara del teléfono aquí: se abre un mensaje en tu teléfono con la invitación escrita. Escoge a la persona y envíalo.'))+'</div><button class="btn" data-copym>'+esc(vl('Copy message','Copiar mensaje'))+'</button>':'')+
+    '<button class="btn" data-copy>Copy link</button>'+(navigator.share?'<button class="btn" data-share>Share…</button>':'')+'<button class="btn" data-x>Done</button></div>');
   $('[data-x]',m).onclick=()=>m.close();
   $('.linkbox',m).onclick=e=>e.target.select();
   const mail=$('[data-mail]',m);const setMail=()=>{const to=$('[data-em]',m).value.trim();mail.href='mailto:'+encodeURIComponent(to).replace(/%40/g,'@')+'?subject='+encodeURIComponent('Alpha Operations: '+S.job.name)+'&body='+encodeURIComponent('Hi '+inv.name+',\n\nYou\'re invited to '+S.job.name+' on Alpha Operations ('+roleName(inv.role)+').\n\nOpen this link on your phone. No account or password needed:\n'+link+'\n\nThe link works on one phone only, so open it on the phone you\'ll use on site.')};
-  setMail();$('[data-em]',m).oninput=setMail;
+  const tm=$('[data-teams]',m);const setTeams=()=>{const to=$('[data-em]',m).value.trim();tm.hidden=!isAlphaMail(to);tm.href=teamsUrl(to,'Hi '+inv.name+', '+msg)};
+  setMail();setTeams();$('[data-em]',m).oninput=()=>{setMail();setTeams()};
+  const qb=$('[data-qr]',m);if(qb)qrSvg(smsQrText(msg),4).then(svg=>{if(svg&&qb.isConnected){$('[data-qri]',qb).innerHTML=svg;qb.hidden=false}});
+  const cm=$('[data-copym]',m);if(cm)cm.onclick=async()=>{try{await navigator.clipboard.writeText(msg);toast(vl('Message copied. Paste it into Phone Link or a text.','Mensaje copiado. Pégalo en Phone Link o en un mensaje.'))}catch(e){toast(vl('Couldn’t copy here.','No se pudo copiar aquí.'))}};
   mail.addEventListener('click',e=>{if(!$('[data-em]',m).value.trim()){e.preventDefault();toast('Type their email address first.');$('[data-em]',m).focus()}});
   $('[data-copy]',m).onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copied.')}catch(e){$('.linkbox',m).select();toast('Press and hold the link to copy it.')}};
   const sh=$('[data-share]',m);if(sh)sh.onclick=()=>navigator.share({title:'Alpha Operations',text:msg}).catch(()=>{});
