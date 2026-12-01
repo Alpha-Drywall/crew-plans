@@ -3579,7 +3579,12 @@ function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category!=nul
     '<button class="btn primary block" type="submit" data-expgo>'+(r?vl('Save changes','Guardar cambios'):vl('Turn in receipt','Entregar recibo'))+'</button>'+(r?'':'<button type="button" class="btn block expcancel" data-expcancel>'+vl('Cancel','Cancelar')+'</button>')+'</form>'}
 function expRead(root){const g=n=>{const e=$('[name="'+n+'"]',root);return e?String(e.value||'').trim():''};const p=$('[name="paid_with"]:checked',root);
   return {amount:g('amount'),date:g('date'),vendor:g('vendor').slice(0,80),category:g('category'),paid_with:p?p.value:'',job_id:g('job_id'),note:g('note').slice(0,500),name:g('name').slice(0,60),for:g('for').slice(0,60),cost_code:g('cost_code').slice(0,8)}}
-async function expShrink(file){const img=await loadImageFile(file);const c=scaledCanvas(img,img.naturalWidth,img.naturalHeight,1600);URL.revokeObjectURL(img.src);const b=await toBlob(c,.7);c.width=c.height=0;return b}
+/* receipt photo -> shrunk JPEG. A phone library photo can be HEIC (many Androids and iPhones save HEIC); Chrome can't open it, so it's converted here first.
+   That conversion is slow on a phone and could hang "Loading photo…" for good, so it gives up after EXP_PHOTO_MS with a clear message (take the photo with the camera instead). */
+const EXP_PHOTO_MS=45000;
+const expHeicMsg=()=>vl('That photo is in HEIC format and this phone couldn’t convert it. Use 📷 Take photo, or turn off “High efficiency pictures” in your camera settings so photos save as JPG.','Esa foto está en formato HEIC y este teléfono no la pudo convertir. Usa 📷 Take photo, o apaga “Imágenes de alta eficiencia” en la cámara para que guarde JPG.');
+function expTimed(p,ms,msg){let t;return Promise.race([p,new Promise((_,rej)=>{t=setTimeout(()=>rej(new Error(msg)),ms)})]).finally(()=>clearTimeout(t))}
+async function expShrink(file){const heic=isHeic(file);const img=await expTimed(loadImageFile(file),EXP_PHOTO_MS,heic?expHeicMsg():vl('That photo took too long to open. Try 📷 Take photo instead.','Esa foto tardó demasiado en abrir. Usa 📷 Take photo.'));const c=scaledCanvas(img,img.naturalWidth,img.naturalHeight,1600);URL.revokeObjectURL(img.src);const b=await toBlob(c,.7);c.width=c.height=0;return b}
 /* photo pick / retake / submit on a form (the Turn in pane, or the edit box); st keeps the picked file across re-draws */
 /* what the photo box shows: the picked photo, else the saved one (unless it was removed in this edit); has = there is a photo to retake / remove */
 function expPhotoState(st,old,urls){const rm=!!(st&&st.rm),saved=!!(old&&old.receipt_path&&!rm),u=(st&&st.url)||(saved?(urls&&urls[old.receipt_path])||'':'');
@@ -3599,14 +3604,20 @@ function expClearDraft(st){if(st){if(st.url)URL.revokeObjectURL(st.url);st.file=
 async function expPickPhoto(st,fl,shrink,redraw){if(st.url)URL.revokeObjectURL(st.url);const tok=st.tok=(st.tok||0)+1;st.file=fl;st.url='';delete st.blob;st.busy=true;redraw();
   let b=null;try{b=await shrink(fl)}catch(e){b=null}
   if(st.tok!==tok||st.file!==fl)return false;delete st.busy;
-  if(b){st.blob=b;st.url=URL.createObjectURL(b)}else toast(vl("Couldn't show a preview of that photo. It is still added; check it after you turn it in.",'No se pudo mostrar la foto. Sigue agregada; revísala después de entregarla.'));
+  if(b){st.blob=b;st.url=URL.createObjectURL(b)}else toast(vl("Couldn't show a preview of that photo. It is still added; check it after you turn it in.",'No se pudo mostrar la foto. Sigue agregada; revísala después de entregarla.')+(typeof isHeic==='function'&&isHeic(fl)&&typeof expHeicMsg==='function'?' '+expHeicMsg():''));
   redraw();return !!b}
 function expBindForm(root,st,old,done){const f=$('form',root);if(!f)return;
   const prev=$('[data-exprev]',root),ph0=$('[data-exp0]',root),camL=$('[data-expcaml]',root),rmb=$('[data-exprm]',root);
   const ph0t=$('[data-exp0t]',root);
   const show=()=>{const ps=expPhotoState(st,old,S.urls),u=ps.url;prev.hidden=!u;ph0.hidden=!!u;if(u)prev.src=u;
-    if(ph0t)ph0t.textContent=st.busy?vl('Loading photo…','Cargando foto…'):st.file&&!u?vl('Photo added (no preview)','Foto agregada (sin vista previa)'):vl('Take a photo of the receipt','Toma una foto del recibo');ph0.classList.toggle('busy',!!st.busy);
+    if(ph0t)ph0t.textContent=st.busy?(isHeic(st.file)?vl('Converting HEIC photo… (can take up to 30 seconds)','Convirtiendo foto HEIC… (puede tardar hasta 30 segundos)'):vl('Loading photo…','Cargando foto…')):st.file&&!u?vl('Photo added (no preview)','Foto agregada (sin vista previa)'):vl('Take a photo of the receipt','Toma una foto del recibo');ph0.classList.toggle('busy',!!st.busy);
     if(camL)camL.textContent=ps.label;if(rmb)rmb.hidden=!ps.has};
+  try{loadHeic().catch(()=>{})}catch(e){}/* get the HEIC converter ready while the form is open, so a library photo converts sooner */
+  if(!root._expDrop){root._expDrop=1;/* drag a receipt photo onto the form (computer), like pins */
+    root.addEventListener('dragover',e=>{if(!e.dataTransfer||![...e.dataTransfer.types||[]].includes('Files'))return;e.preventDefault();root.classList.add('dropon')});
+    root.addEventListener('dragleave',e=>{if(!root.contains(e.relatedTarget))root.classList.remove('dropon')});
+    root.addEventListener('drop',e=>{const fl=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(x=>/^image\//.test(x.type)||isHeic(x));root.classList.remove('dropon');if(!fl)return;e.preventDefault();
+      const er=expFileErr(fl);if(er){toast(er);return}expPickPhoto(st,fl,expShrink,()=>(st.show||show)())})}
   Object.defineProperty(st,'show',{value:show,configurable:true,writable:true});/* the form on screen now: a photo still converting updates it even after a re-draw */
   if(!st.url&&old&&old.receipt_path)urlsFor([old.receipt_path]).then(show);show();
   prev.onclick=()=>{if(st.url)showPhotoUrl(st.url);else if(old&&old.receipt_path&&!st.rm)showPhoto(old.receipt_path)};
