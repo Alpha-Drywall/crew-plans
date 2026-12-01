@@ -1868,7 +1868,7 @@ const HELP_TOPICS=[
     ['No time to check a delivery? Open the PO, tap 📷 Ticket photo (tap it again for another page), then Save ticket only. The office or Claude checks the lines later.','¿No hay tiempo de revisar una entrega? Abre la orden, toca 📷 Ticket photo (tócalo otra vez para otra hoja) y luego Save ticket only. La oficina o Claude revisan las líneas después.'],
     ['Saved tickets show on the PO as 📷 Ticket 1, 2… Tap one to see it big. "needs checking" goes away when the lines are checked in.','Las boletas guardadas salen en la orden como 📷 Ticket 1, 2… Toca una para verla grande. "needs checking" se quita cuando se reciben las líneas.'],
     ['Something short or not here yet? Tap ✉ Email vendor about shortage. It opens your email to the vendor with the PM and foremen copied and the list of what is still owed. No prices.','¿Algo faltó o no ha llegado? Toca ✉ Email vendor about shortage. Abre tu correo al proveedor con copia al PM y a los mayordomos y la lista de lo que falta. Sin precios.'],
-    ['Check the Sending to box at the top before you open the email: it shows the vendor and its town. Regional vendors (Idaho, Nevada) are only used on jobs in that state. If the app can’t tell which one, it says Pick the vendor; choose it in Change vendor.','Revisa el cuadro Se manda a arriba antes de abrir el correo: muestra el proveedor y su ciudad. Los proveedores regionales (Idaho, Nevada) solo se usan en trabajos de ese estado. Si la app no sabe cuál, dice Escoge el proveedor; escógelo en Cambiar proveedor.'],
+    ['Check the Sending to box at the top before you open the email: it shows the vendor and its town. Salt Lake suppliers cover Utah and Nevada out to Elko, Winnemucca and Wendover; Reno branches are for Nevada past that; Idaho jobs use the branch in their town, else Idaho Falls. If the app can’t tell which one, it says Pick the vendor; choose it in Change vendor.','Revisa el cuadro Se manda a arriba antes de abrir el correo: muestra el proveedor y su ciudad. Los proveedores de Salt Lake cubren Utah y Nevada hasta Elko, Winnemucca y Wendover; las sucursales de Reno son para Nevada más allá; los trabajos en Idaho usan la sucursal de su pueblo, si no, Idaho Falls. Si la app no sabe cuál, dice Escoge el proveedor; escógelo en Cambiar proveedor.'],
     ['Tap Open email, then press Ctrl+V (or Paste) in the email to drop in the PO sheet. No email app on the phone? Use Copy email text instead.','Toca Open email y luego Ctrl+V (o Pegar) en el correo para poner la hoja de la orden. ¿No hay app de correo en el teléfono? Usa Copy email text.'],
     ['After you send it, tap Log it on the message at the bottom so the PO shows who emailed and when.','Cuando lo mandes, toca Log it en el mensaje de abajo para que la orden diga quién avisó y cuándo.']]},
   {id:'turninfor',aud:'foreman',t:['Turn in a receipt for a crew member','Entregar un recibo por alguien de la cuadrilla'],s:[
@@ -6214,10 +6214,11 @@ async function officeUsers(){
 
 /* Vendors (☰ → Admin tools): the office vendors list, view only. Main suppliers first, then the regional ones by state (only used on jobs in
    that state). Claude edits the list (office_settings 'vendors'); the page says so. Tap to call or email. */
+const VEND_AREA_NOTE={main:['Utah, and Nevada out to Elko, Winnemucca and Wendover. Also any job the app can’t place.','Utah, y Nevada hasta Elko, Winnemucca y Wendover. También cualquier trabajo que la app no pueda ubicar.'],NV:['Reno branches: Nevada jobs past Elko and Winnemucca.','Sucursales de Reno: trabajos en Nevada más allá de Elko y Winnemucca.'],ID:['Idaho jobs: the branch in the job’s town; if none there, Idaho Falls. Jerome, Filer, Burley and Buhl count as Twin Falls.','Trabajos en Idaho: la sucursal en el pueblo del trabajo; si no hay, Idaho Falls. Jerome, Filer, Burley y Buhl cuentan como Twin Falls.']};
 function vendGroups(L){const grp={};(Array.isArray(L)?L:[]).forEach(v=>{if(!v||!v.name)return;const a=vendArea(v);(grp[a]=grp[a]||[]).push(v)});
-  return Object.keys(grp).sort((a,b)=>a==='main'?-1:b==='main'?1:a.localeCompare(b)).map(a=>({area:a,title:a==='main'?vl('Main suppliers','Proveedores principales'):vendStateName(a)+' — '+vl('only for jobs in that state','solo para trabajos en ese estado'),list:grp[a].slice().sort((x,y)=>String(x.name).localeCompare(String(y.name)))}))}
+  return Object.keys(grp).sort((a,b)=>a==='main'?-1:b==='main'?1:a.localeCompare(b)).map(a=>({area:a,title:a==='main'?vl('Main suppliers','Proveedores principales'):vendStateName(a),sub:VEND_AREA_NOTE[a]?vl(VEND_AREA_NOTE[a][0],VEND_AREA_NOTE[a][1]):'',list:grp[a].slice().sort((x,y)=>String(x.name).localeCompare(String(y.name)))}))}
 function vendCard(v){const tel=String(v.phone||'').replace(/[^\d+]/g,'');
-  return '<div class="prow2" style="align-items:flex-start"><div class="grow"><b>'+esc(v.name)+'</b>'+(v.contact?' <span class="muted small">'+esc(v.contact)+'</span>':'')+
+  return '<div class="prow2" style="align-items:flex-start"><div class="grow"><b>'+esc(v.name)+'</b>'+(v.contact?' <span class="muted small">'+esc(v.contact)+'</span>':'')+(v.note?'<div class="small" style="color:#7a5a00">'+esc(v.note)+'</div>':'')+
     '<div class="muted small">'+esc([v.addr1,v.city].filter(Boolean).join(', '))+'</div><div class="small">'+
     (v.phone?'<a href="tel:'+esc(tel)+'">'+esc(v.phone)+'</a>':'')+(v.phone&&v.email?' · ':'')+(v.email?'<a href="mailto:'+esc(v.email)+'">'+esc(v.email)+'</a>':'')+(!v.phone&&!v.email?'<span class="muted">'+esc(vl('No phone or email yet','Sin teléfono ni correo todavía'))+'</span>':'')+'</div></div></div>'}
 async function vendorsPage(){
@@ -6226,7 +6227,7 @@ async function vendorsPage(){
   $('[data-x]',m).onclick=()=>m.close();
   let L=[];try{const r=await q(sb.from('office_settings').select('value').eq('key','vendors').maybeSingle());L=r&&Array.isArray(r.value)?r.value:[]}catch(e){toast(errMsg(e))}
   const body=$('[data-body]',m);if(!body)return;body.className='';
-  body.innerHTML=L.length?vendGroups(L).map(g=>'<h3 style="margin:12px 0 4px">'+esc(g.title)+' <span class="muted small">'+g.list.length+'</span></h3>'+g.list.map(vendCard).join('')).join('')
+  body.innerHTML=L.length?vendGroups(L).map(g=>'<h3 style="margin:12px 0 2px">'+esc(g.title)+' <span class="muted small">'+g.list.length+'</span></h3>'+(g.sub?'<div class="muted small" style="margin-bottom:4px">'+esc(g.sub)+'</div>':'')+g.list.map(vendCard).join('')).join('')
     :'<p class="muted">'+esc(vl('No vendors on the list yet.','Todavía no hay proveedores en la lista.'))+'</p>'}
 
 /* people & invites */
@@ -7685,28 +7686,48 @@ function poEmails(po,M,logs){const k=matPO(po),P=(M&&M.pos&&M.pos[matPoKey(po)])
 /** lines still owed on a PO: not done and something left, or still flagged short */
 const poOpenLines=g=>((g&&g.lines)||[]).filter(l=>!poLineDone(l)&&(poLeft(l)>0||!!l.short));
 /* Vendors list: SAME RULES as lib/matorder.js moVendor (the connector builds POs with that one); vendors-test.js checks the two agree.
-   (office_settings 'vendors' = [{name, addr1, city, phone, contact, email, area}]).
-   area: 'main' (or empty) = Alpha's everyday suppliers; a 2-letter state ('ID', 'NV' ...) = a regional vendor, only for jobs in that state.
-   vendArea(v) -> 'main' | 'ID' ...     vendTown(v) -> town from city ('Filer, ID 83328' -> 'Filer')
-   vendJobState(job) -> 2-letter state from the job address or name ('..., Elko, NV / GC' -> 'NV'), or '' when it can't tell
+   (office_settings 'vendors' = [{name, addr1, city, phone, contact, email, area, note}]).
+   area: 'main' (or empty) = Alpha's Salt Lake suppliers; 'ID' / 'NV' = a regional branch. note = shown on the Vendors page only.
+   Where each one is used (Ken, Nov 30 2026):
+     main  Utah, and Nevada out to Elko, Winnemucca and Wendover (the main suppliers deliver that far), and any job whose place the app can't read
+     NV    the Reno branches: Nevada jobs past Elko / Winnemucca (Reno, Sparks, Carson City, Fallon, Fernley, Lovelock ...)
+     ID    Idaho jobs: the branch in the job's town; no branch in that town -> the Idaho Falls branch; Twin Falls-area towns (Jerome, Filer,
+           Burley, Buhl, Kimberly, Rupert, Wendell, Gooding) count as Twin Falls
+   vendArea(v) -> 'main' | 'ID' | 'NV'     vendTown(v) -> 'Filer' from 'Filer, ID 83328'
+   vendJobPlace(job) -> {state, town, area}  from the job's address and name; area = which vendors serve it ('main' | 'ID' | 'NV')
    vendPick(sup, list, job) -> {v, sure, why, options}
-     v       the vendor to email / put on the PO, or null when it can't tell (never a guess between two)
-     sure    true when there is no doubt (exact full name, or the only fit); false = say so and let a person pick
-     why     'exact' | 'main' | 'state' | 'town' | 'regional-unknown-state' | 'other-state' | 'ambiguous' | 'none'
-     options the vendors that fit the name (for the picker)
-   Rules: an exact full regional name ('FBM (Reno)') wins; an exact main name ('FBM') still gives way to the same supplier's branch in the job's state. Otherwise the names that fit: a regional vendor is used only when the job is in its state
-   (two in the state: the one whose town is in the job's address or name, else ask); on any other job the main supplier is used; a regional
-   vendor never stands in for a main one on a job outside its state. */
+     v       the vendor, or null when it can't tell (never a guess between two)
+     sure    false = say so and let a person pick
+     why     'exact' | 'only' (one vendor by that name) | 'main' | 'town' | 'idaho-falls' | 'other-area' | 'ambiguous' | 'none'
+     options every vendor that fits the name (for the picker)
+   An exact full regional name ('FBM (Reno)') always wins, and a name only one vendor has (LKL, Quality Truss) is that vendor anywhere.
+   A supplier with no branch in the job's area falls back to its main (Salt Lake) store. */
 const VEND_STATES={ UTAH: 'UT', IDAHO: 'ID', NEVADA: 'NV', WYOMING: 'WY', ARIZONA: 'AZ', COLORADO: 'CO', MONTANA: 'MT', OREGON: 'OR', CALIFORNIA: 'CA', 'NEW MEXICO': 'NM', WASHINGTON: 'WA' };
 const VEND_ST=Object.keys(VEND_STATES).map(k => VEND_STATES[k]);
+/* towns the app knows by name (so "975 Terminal Way, Elko" or "TOWNEPLACE SUITES IDAHO FALLS" works without a state) */
+const VEND_TOWNS={
+  'ELKO': 'NV', 'SPRING CREEK': 'NV', 'CARLIN': 'NV', 'WELLS': 'NV', 'WINNEMUCCA': 'NV', 'BATTLE MOUNTAIN': 'NV', 'WEST WENDOVER': 'NV', 'WENDOVER': 'UT', 'JACKPOT': 'NV', 'ELY': 'NV',
+  'RENO': 'NV', 'SPARKS': 'NV', 'CARSON CITY': 'NV', 'FALLON': 'NV', 'FERNLEY': 'NV', 'LOVELOCK': 'NV', 'MINDEN': 'NV', 'GARDNERVILLE': 'NV', 'DAYTON': 'NV', 'YERINGTON': 'NV',
+  'POCATELLO': 'ID', 'IDAHO FALLS': 'ID', 'TWIN FALLS': 'ID', 'BOISE': 'ID', 'MERIDIAN': 'ID', 'NAMPA': 'ID', 'REXBURG': 'ID', 'BLACKFOOT': 'ID', 'JEROME': 'ID', 'FILER': 'ID',
+  'BURLEY': 'ID', 'BUHL': 'ID', 'KIMBERLY': 'ID', 'RUPERT': 'ID', 'WENDELL': 'ID', 'GOODING': 'ID', 'AMERICAN FALLS': 'ID', 'RIGBY': 'ID', 'CHUBBUCK': 'ID', 'PRESTON': 'ID' };
+/* Nevada towns the Salt Lake (main) suppliers deliver to; the rest of Nevada is Reno's */
+const VEND_NV_MAIN=['ELKO', 'SPRING CREEK', 'CARLIN', 'WELLS', 'WINNEMUCCA', 'BATTLE MOUNTAIN', 'WEST WENDOVER', 'WENDOVER', 'JACKPOT', 'ELY'];
+/* Idaho towns served from a nearby branch town */
+const VEND_ID_NEAR={ 'JEROME': 'TWIN FALLS', 'FILER': 'TWIN FALLS', 'BURLEY': 'TWIN FALLS', 'BUHL': 'TWIN FALLS', 'KIMBERLY': 'TWIN FALLS', 'RUPERT': 'TWIN FALLS', 'WENDELL': 'TWIN FALLS', 'GOODING': 'TWIN FALLS', 'CHUBBUCK': 'POCATELLO', 'AMERICAN FALLS': 'POCATELLO', 'BLACKFOOT': 'POCATELLO', 'REXBURG': 'IDAHO FALLS', 'RIGBY': 'IDAHO FALLS' };
+const vendRe=x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function vendArea(v) { const a = String((v && v.area) || '').trim().toUpperCase(); return a && a !== 'MAIN' ? a : 'main'; }
 function vendTown(v) { return String((v && (v.town || v.city)) || '').split(',')[0].replace(/\d+/g, '').trim(); }
-function vendJobState(job) {
-  const t = String((job && job.addr) || '') + ' / ' + String((job && job.name) || ''), U = t.toUpperCase();
+function vendJobPlace(job) {
+  const U = (String((job && job.addr) || '') + ' / ' + String((job && job.name) || '')).toUpperCase();
+  let town = '';
+  Object.keys(VEND_TOWNS).sort((a, b) => b.length - a.length).some(t => new RegExp('\\b' + vendRe(t) + '\\b').test(U) && (town = t));
   const m = U.match(new RegExp(',\\s*(' + VEND_ST.join('|') + ')\\b')) || U.match(new RegExp('\\b(' + VEND_ST.join('|') + ')\\s+\\d{5}\\b'));
-  if (m) return m[1];
-  for (const k of Object.keys(VEND_STATES)) if (new RegExp('\\b' + k + '\\b').test(U)) return VEND_STATES[k];
-  return '';
+  let state = m ? m[1] : '';
+  if (!state) Object.keys(VEND_STATES).some(k => new RegExp('\\b' + k + '\\b').test(U.replace(/IDAHO FALLS/g, '')) && (state = VEND_STATES[k]));
+  if (!state && town) state = VEND_TOWNS[town];
+  if (town && VEND_TOWNS[town] !== state && state) town = '';
+  const area = state === 'ID' ? 'ID' : state === 'NV' && !(town && VEND_NV_MAIN.includes(town)) ? 'NV' : 'main';
+  return { state, town, area };
 }
 function vendPick(sup, list, job) {
   const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -7717,20 +7738,25 @@ function vendPick(sup, list, job) {
   if (ex.length === 1 && vendArea(ex[0]) !== 'main') return { v: ex[0], sure: true, why: 'exact', options: ex };
   const fit = L.filter(v => { const b = base(v.name); return b === kb || (kb.length >= 2 && (b.startsWith(kb) || kb.startsWith(b))); });
   if (!fit.length) return { v: null, sure: false, why: 'none', options: [] };
-  const st = vendJobState(job), U = (String((job && job.addr) || '') + ' / ' + String((job && job.name) || '')).toUpperCase();
-  const pickOne = (C, why) => {
+  if (fit.length === 1) return { v: fit[0], sure: true, why: 'only', options: fit };
+  const P = vendJobPlace(job), one = (C, why) => {
     if (C.length === 1) return { v: C[0], sure: true, why, options: fit };
     const same = C.filter(v => base(v.name) === kb); if (same.length === 1) return { v: same[0], sure: true, why, options: fit };
-    const tw = C.filter(v => { const t = vendTown(v).toUpperCase(); return t.length >= 3 && new RegExp('\\b' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(U); });
-    if (tw.length === 1) return { v: tw[0], sure: true, why: 'town', options: fit };
-    return { v: null, sure: false, why: 'ambiguous', options: fit };
+    return null;
   };
-  const reg = st ? fit.filter(v => vendArea(v) === st) : [];
-  if (reg.length) return pickOne(reg, 'state');
-  const main = fit.filter(v => vendArea(v) === 'main');
-  if (main.length) return pickOne(main, 'main');
-  if (!st && fit.length === 1) return { v: fit[0], sure: false, why: 'regional-unknown-state', options: fit };
-  return { v: null, sure: false, why: st ? 'other-state' : 'ambiguous', options: fit };
+  const ambiguous = { v: null, sure: false, why: 'ambiguous', options: fit };
+  if (P.area === 'main') {
+    const main = fit.filter(v => vendArea(v) === 'main');
+    if (main.length) return one(main, 'main') || ambiguous;
+    return { v: null, sure: false, why: 'other-area', options: fit };
+  }
+  const reg = fit.filter(v => vendArea(v) === P.area);
+  if (!reg.length) { const main = fit.filter(v => vendArea(v) === 'main'); return (main.length && one(main, 'main')) || { v: null, sure: false, why: 'other-area', options: fit }; }
+  const inTown = t => reg.filter(v => vendTown(v).toUpperCase() === t);
+  if (P.town) { const near = VEND_ID_NEAR[P.town];
+    const r = one(inTown(P.town), 'town') || (near && one(inTown(near), 'town')); if (r) return r; }
+  if (P.area === 'ID') { const r = one(inTown('IDAHO FALLS'), 'idaho-falls'); if (r) return r; }
+  return one(reg, 'only') || ambiguous;
 }
 /** the vendor for a PO's supplier name on this job (vendPick), kept for older callers */
 function poVendor(sup,list,job){return vendPick(sup,list,job).v}
@@ -7739,7 +7765,7 @@ function poVendor(sup,list,job){return vendPick(sup,list,job).v}
 function poVendorMail(o){o=o||{};const g=o.g||{lines:[]},job=o.job||{},me=o.me||{},pm=o.pm||{};const lines=poOpenLines(g);
   const pk=o.vendor?{v:o.vendor,sure:true,why:'picked',options:[]}:vendPick(g.sup,o.vendors,job),v=pk.v,to=v&&/@/.test(String(v.email||''))?String(v.email).trim():'';const warn=[];
   if(!v&&pk.options.length)warn.push(vl('Can’t tell which '+(g.sup||'vendor')+' this job uses ('+pk.options.map(x=>x.name).join(', ')+'). Pick one below; the To line stays empty until you do.','No se sabe cuál '+(g.sup||'proveedor')+' usa este trabajo ('+pk.options.map(x=>x.name).join(', ')+'). Escoge uno abajo; el Para se queda vacío hasta que lo hagas.'));
-  else if(v&&!pk.sure)warn.push(vl(v.name+' is a regional vendor and this job’s state isn’t on its address. Check it’s the right one.',v.name+' es un proveedor regional y el estado de este trabajo no está en su dirección. Revisa que sea el correcto.'));
+  else if(v&&!pk.sure)warn.push(vl('Check '+v.name+' is the right branch for this job.','Revisa que '+v.name+' sea la sucursal correcta para este trabajo.'));
   else if(!to)warn.push(vl('No email for '+(v?v.name:(g.sup||'this vendor'))+' on the vendors list: the To line is empty, type it in.','No hay correo para '+(v?v.name:(g.sup||'este proveedor'))+' en la lista de proveedores: el Para está vacío, escríbelo.'));
   const mine=String(me.email||'').trim().toLowerCase();const cc=[];const ccAdd=e=>{e=String(e||'').trim();if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)&&e.toLowerCase()!==mine&&e.toLowerCase()!==to.toLowerCase()&&!cc.some(x=>x.toLowerCase()===e.toLowerCase()))cc.push(e)};
   ccAdd(pm.email);(o.foremen||[]).forEach(f=>ccAdd(f&&f.email));
