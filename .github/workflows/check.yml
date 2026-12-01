@@ -117,6 +117,8 @@ jobs:
         run: node .github/scripts/mcp-paging-test.js
       - name: Test Expenses (amounts, month totals, QuickBooks CSV, 7-day edit window, office-only view, practice read-only, needs-setup message, Turn in for a crew member, optional cost code with the material codes)
         run: node .github/scripts/expenses-test.js
+      - name: "Test receipt filing (OFFICE FOLDERS/Receipts/<year> file name, the Teams note to the office, file then New / Updated / Deleted note once each, app nudge and status)"
+        run: node .github/scripts/receipts-file-test.js
       - name: Test photos (📷 Take photo and 🖼 From photos on every photo input, picked receipt / ticket photo converted and shown, tap a photo for the zoom viewer)
         run: node .github/scripts/photos-test.js
       - name: Test the Daily Report Form view / App view switch (remembered per device, App view default, every field in Form view, same saved row as App view, Spanish labels)
