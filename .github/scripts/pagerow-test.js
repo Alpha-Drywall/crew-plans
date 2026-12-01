@@ -1,4 +1,4 @@
-// The page row (zone 2) on the office list screens: Jobs, Bids, Summary, Takeoff list, Dashboard, Time cards, Expenses (all three tabs), Crew lookahead.
+// The page row (zone 2) on the office list screens: Jobs (App and Board views; the old Dashboard is part of it), Bids, Summary, Takeoff list, Time cards, Expenses (all three tabs), Crew lookahead.
 // Part 1 (source): one shared pageRow() helper used by every list screen; docs/UI-GUIDE.md's Sizes table matches the CSS variables.
 // Part 2 (headless Chrome on the fake back end): at 1440 / 1200 (Auto, Medium, Wide, Narrow), 960 (Auto, Wide), 820 and 390:
 // every list screen has exactly one page row right under the top bar; same height, same title x and title font on every screen; on computers the title starts
@@ -20,7 +20,7 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
   assert.strictEqual((html.match(/\nfunction pageRow\(o\)\{/g) || []).length, 1, 'one shared pageRow() helper');
   assert.ok(/function pageRowMount\(\)/.test(html) && /hdrFit\(w\);pageRowMount\(\);/.test(html), 'homeMount lifts the row under the top bar');
   const body = name => { const i = html.indexOf('function ' + name + '('); assert.ok(i >= 0, name); return html.slice(i, html.indexOf('\nfunction ', i + 10)); };
-  [['renderJobsSec', "id:'jobs'"], ['bidScopeBar', "id:min?'tk':'list'"], ['renderBidsSec', "'pipe'"], ['renderDash', "id:'dash'"], ['tcBody', "id:'tc'"], ['renderExp', "id:'exp'"], ['renderLook', "id:'look'"]]
+  [['renderJobsSec', "id:'jobs'"], ['bidScopeBar', "id:min?'tk':'list'"], ['renderBidsSec', "'pipe'"], ['tcBody', "id:'tc'"], ['renderExp', "id:'exp'"], ['renderLook', "id:'look'"]]
     .forEach(([f, id]) => assert.ok(body(f).includes('pageRow({') && body(f).includes(id), f + ' builds its header with pageRow'));
   assert.ok(/\(o\.formApp\|\|o\.faSlot\?'<span class="prfa">'\+\(o\.formApp\|\|''\)\+'<\/span>':''\)\+'<\/div><\/div><\/div>'/.test(html), 'Form | App goes last in the row');
   assert.ok(/<div class="prl">'\+\(o\.back\|\|''\)\+'<h2 class="prt">'/.test(html), '‹ Back goes first in the row, before the title');
@@ -60,11 +60,12 @@ function mockFor(role) {
 const memSeed = role => "window.__seedMembers=['" + J0 + "','j331','j318'].map(j=>({job_id:j,user_id:'u-office',role:'" + (role === 'viewer' ? 'viewer' : 'editor') + "',name:'Ken'}));\n";
 const CLEAN = "document.querySelectorAll('.mwrap,.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())";
 const SCREENS = [
-  ['Jobs', "lsSet('crewplans.jobView','all');homeGo('jobs')", "!!document.querySelector('main.hm .job')", "document.querySelector('.pgrow [data-view=mine]').click()"],
+  ['Jobs', "lsSet('acv.jobsView','app');lsSet('crewplans.jobView','all');homeGo('jobs')", "!!document.querySelector('main.hm tr.drow')", "document.querySelector('.pgrow [data-view=mine]').click();document.querySelector('.pgrow [data-jf=att]').click()"],
+  ['Jobs Board', "S.jobsF='active';lsSet('crewplans.jobView','all');lsSet('acv.jobsView','board');homeGo('jobs')", "!!document.querySelector('main.hm .jboard')", "document.querySelector('.pgrow [data-jf=done]').click();document.querySelector('.pgrow [data-jhv=app]').click()"],
   ['Bids', "lsSet('crewplans.bidView','all');lsSet('crewplans.bidPane','list');homeGo('bids')", "!!document.querySelector('main.hm .bidc')", "document.querySelector('.pgrow [data-bview=mine]').click()"],
   ['Summary', "lsSet('crewplans.pipeYear','all');lsSet('crewplans.bidPane','pipe');homeGo('bids')", "!!document.querySelector('#pipe')", "(()=>{const s=document.querySelector('#pipeYear');s.value=s.options[0].value;s.dispatchEvent(new Event('change'))})()"],
   ['Takeoff list', "document.querySelector('.hsec [data-bpane=tk]').click()", "!!document.querySelector('#tkPick')", "document.querySelector('.pgrow [data-bview=mine]').click()"],
-  ['Dashboard', "lsSet('crewplans.bidPane','list');lsSet('crewplans.jobView','all');homeGo('dash')", "!!document.querySelector('main.dmain table')", "document.querySelector('.pgrow [data-dview=mine]').click()"],
+  ['Old Dashboard link (opens Jobs)', "S.jobsF='active';lsSet('acv.jobsView','app');lsSet('crewplans.bidPane','list');lsSet('crewplans.jobView','all');homeGo('dash')", "S.view==='jobs'&&!!document.querySelector('main.hm tr.drow')&&document.querySelector('.hsec .on').dataset.sec==='jobs'", "document.querySelector('.pgrow [data-jf=active]').click()"],
   ['Time cards', "lsSet('acv.tcView','app');homeGo('tc')", "!!document.querySelector('main.tcm')&&!TC.loading&&!!document.querySelector('.pgrow [data-tcv]')", "document.querySelector('.pgrow [data-tcv=form]').click()"],
   ['Expenses Turn in', "openExp('new')", "!!document.querySelector('#expView')", "document.querySelector('.pgrow [data-expp=mine]').click()"],
   ['Expenses My receipts', "openExp('mine')", "!!document.querySelector('#expView')", "document.querySelector('.pgrow [data-expp=all]').click()"],
@@ -137,7 +138,7 @@ async function clickEl(pg, sel) {
           assert.strictEqual(m.tf, m0.tf, label + ': ' + nm + ' title font');
         });
         if (w >= 1100 || pw === 'wide') {
-          await pg.eval("homeGo('jobs')"); await pg.wait("!!document.querySelector('main.hm .job')"); await pg.eval('window.scrollTo(0,600)'); await pg.sleep(150);
+          await pg.eval("S.jobsF='active';lsSet('acv.jobsView','app');homeGo('jobs')"); await pg.wait("!!document.querySelector('main.hm tr.drow')"); await pg.eval('window.scrollTo(0,600)'); await pg.sleep(150);
           const s = await pg.eval(ROW_JS);
           assert.ok(near(s.row.t, s.hh.b) && near(s.hh.t, 0), label + ': the row sticks under the top bar when the page scrolls (' + s.row.t + ')');
           await pg.eval('window.scrollTo(0,0)');
@@ -197,8 +198,8 @@ async function clickEl(pg, sel) {
           else assert.strictEqual(m.fa, null, at + ': no Form | App on this tab');
         };
         const NAME = '330 - U OF U OR5 HYBRID ROOM UPGRADE';
-        await pg.eval("lsSet('acv.drView','app');lsSet('acv.billView','app');lsSet('crewplans.jobView','all');homeGo('jobs')"); await pg.wait("!!document.querySelector('main.hm .job')");
-        await clickEl(pg, '.job[data-id="' + J0 + '"]'); await pg.wait("S.view==='job'&&!!document.querySelector('.pgrow #back')"); await pg.sleep(200); await pg.eval(CLEAN);
+        await pg.eval("lsSet('acv.drView','app');lsSet('acv.billView','app');lsSet('crewplans.jobView','all');lsSet('acv.jobsView','app');homeGo('jobs')"); await pg.wait("!!document.querySelector('main.hm tr.drow')");
+        await clickEl(pg, 'tr.drow[data-dj="' + J0 + '"]'); await pg.wait("S.view==='job'&&!!document.querySelector('.pgrow #back')"); await pg.sleep(200); await pg.eval(CLEAN);
         for (const tab of ['plans', 'progress', 'log', 'mat', 'billing']) {
           if (tab === 'billing') { await clickEl(pg, '.tabs [data-tab=money]'); await pg.wait('S.loaded.billing', 8000); await pg.eval("if(!(S.billing&&S.billing.lines&&S.billing.lines.length)){S.billing={lines:[{n:'Mobilization',v:1000},{n:'Metal framing',v:20000}],history:[]}};render()"); await pg.wait("S.tab==='billing'&&!!document.querySelector('[data-blv]')"); }
           else { await clickEl(pg, '.tabs [data-tab=' + tab + ']'); await pg.wait("S.tab==='" + tab + "'" + (tab === 'log' ? "&&!!document.querySelector('[data-drv]')" : '')); }
@@ -217,7 +218,7 @@ async function clickEl(pg, sel) {
           await clickEl(pg, '.pgrow [data-' + attr + '=app]'); await pg.wait("lsGet('" + lsk + "')==='app'&&!document.querySelector('" + form + "')");
         }
         // ‹ Back goes where it says
-        await clickEl(pg, '.pgrow #back'); await pg.wait("S.view==='jobs'&&!S.job&&!!document.querySelector('main.hm .job')");
+        await clickEl(pg, '.pgrow #back'); await pg.wait("S.view==='jobs'&&!S.job&&!!document.querySelector('main.hm tr.drow')");
         // the bid page (Plans tab under the bid): ‹ Bids
         await pg.eval("lsSet('crewplans.bidView','all');lsSet('crewplans.bidPane','list');homeGo('bids')"); await pg.wait("!!document.querySelector('main.hm .bidc')");
         await pg.eval("S.tab='plans';openJob('" + BID + "')"); await pg.wait("S.view==='job'&&!!document.querySelector('.pgrow #back')");
@@ -230,22 +231,22 @@ async function clickEl(pg, sel) {
         if (w === 1440) for (const sec of ['jobs', 'bids']) {
           await pg.eval("lsSet('crewplans.bidPane','list');homeGo('" + sec + "')"); await pg.wait("!!document.querySelector('.pgrow #listRef')");
           const ord = await pg.eval("[...document.querySelectorAll('.pgrow .prr>*')].map(e=>e.id).filter(Boolean).join(',')");
-          assert.ok(sec === 'jobs' ? /newJob,listRef$/.test(ord) : /newBid,listRef,trkDl/.test(ord), sec + ': ↻ after + New, before exports (' + ord + ')');
+          assert.ok(sec === 'jobs' ? /jhSum,newJob,listRef$/.test(ord) : /newBid,listRef,trkDl/.test(ord), sec + ': ↻ after + New, before exports (' + ord + ')');
           await pg.eval("window.__pgr=1;window.__lj=0;if(!window.__lj0)window.__lj0=loadJobs;window.loadJobs=async()=>{__lj++;return __lj0()}");
           await clickEl(pg, '.pgrow #listRef'); await pg.wait("__lj===1&&!S.listLoading&&!!document.querySelector('.pgrow #listRef:not([disabled])')");
           assert.strictEqual(await pg.eval('window.__pgr'), 1, sec + ': no full page reload');
           await pg.eval('window.loadJobs=__lj0');
         }
-        // from the Dashboard: ‹ Dashboard
+        // an old Dashboard link opens the Jobs home; a job opened from there says ‹ Jobs and goes back to Jobs
         if (w === 1440) {
-          await pg.eval("lsSet('crewplans.jobView','all');homeGo('dash')"); await pg.wait("!!document.querySelector('tr.drow[data-dj=\"" + J0 + "\"]')");
+          await pg.eval("lsSet('crewplans.jobView','all');homeGo('dash')"); await pg.wait("S.view==='jobs'&&!!document.querySelector('tr.drow[data-dj=\"" + J0 + "\"]')");
           await clickEl(pg, 'tr.drow[data-dj="' + J0 + '"]'); await pg.wait("S.view==='job'&&!!document.querySelector('.pgrow #back')"); await pg.sleep(200);
-          assert.strictEqual(await pg.eval("document.querySelector('.pgrow #back').textContent"), '‹ Dashboard', 'from the Dashboard: ‹ Dashboard');
-          await clickEl(pg, '.pgrow #back'); await pg.wait("S.view==='dash'");
+          assert.strictEqual(await pg.eval("document.querySelector('.pgrow #back').textContent"), '‹ Jobs', 'from the Jobs home: ‹ Jobs');
+          await clickEl(pg, '.pgrow #back'); await pg.wait("S.view==='jobs'&&!S.job&&!!document.querySelector('main.hm tr.drow')");
         }
       });
     }
-    ok('↻ on Jobs and Bids reloads the list without a page reload; job and bid pages: one page row between the dark bar and the job tabs, ‹ Back left-most saying where it goes (Jobs, Bids, Dashboard) and going there, the name as the title, Form | App right-most on Daily Report and Billing and still switching (1440 / 1200 / 960 / 820 / 390)');
+    ok('↻ on Jobs and Bids reloads the list without a page reload; job and bid pages: one page row between the dark bar and the job tabs, ‹ Back left-most saying where it goes (Jobs, Bids) and going there, the name as the title, Form | App right-most on Daily Report and Billing and still switching (1440 / 1200 / 960 / 820 / 390)');
 
     // foremen and view-only crew: never a page row
     for (const role of ['foreman', 'viewer']) for (const w of [390, 820, 1440]) {

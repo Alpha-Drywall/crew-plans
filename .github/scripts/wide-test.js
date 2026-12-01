@@ -3,7 +3,7 @@
 // 360 / 390 / 820 / 1180 / 1440 px and checks: no sideways scrolling, the layout used at each width, and the lookahead TV mode
 // (enter, view only, rows fit the screen, refresh through the board's own loader, exit with the button or Esc), the office list pages
 // (jobs, bids, receipts, time cards, job Plans and Daily Report tabs) and the ☰ Display → Page width choice (Auto / Narrow / Medium / Wide).
-// List pages (jobs, bids, summary, dashboard) sit in a centered column on computers with rows that fill it; the office top bar is one slim bar that is
+// List pages (jobs, bids, summary; the Dashboard is the Jobs home's App view now) sit in a centered column on computers with rows that fill it; the office top bar is one slim bar that is
 // identical on every section (logo, Estimating | Operations and ☰ never move, Expenses and Lookahead included, every Page width); the Summary's $ won by year chart (8 years of won bids from the seed) always fits its card, even after the Page width changes.
 // Also the time card page on computers (900 / 1100 / 1200 / 1440 / 1920): name and crew controls on one row, the card high on the page, side panel level with it.
 // WIDE_SHOTS=<dir> also saves a screenshot of each page at each width.
@@ -244,15 +244,15 @@ async function timecards(B) {
 
 const J0 = '11111111-1111-4111-8111-111111111111';
 const PAGES = [
-  ['jobs', "lsSet('crewplans.jobView','all');homeGo('jobs')", "!!document.querySelector('main.hm .cgrid .job')"],
-  ['bids', "lsSet('crewplans.bidView','all');homeGo('bids')", "!!document.querySelector('main.hm .bidc')"],
+  ['jobs', "lsSet('acv.jobsView','app');lsSet('crewplans.jobView','all');homeGo('jobs')", "!!document.querySelector('main.hm tr.drow')&&!!S.dash"],
+  ['jobs-board', "lsSet('acv.jobsView','board');homeGo('jobs')", "!!document.querySelector('main.hm .jboard')&&!!S.jh"],
+  ['bids', "lsSet('crewplans.bidView','all');lsSet('crewplans.bidPane','list');homeGo('bids')", "!!document.querySelector('main.hm .bidc')"],
   ['timecards', "homeGo('tc')", "!!document.querySelector('main.tcm .tcrows')"],
   ['receipts-all', "openExp('all')", "!!document.querySelector('#expView .expt .exprow')"],
   ['receipts-mine', "openExp('mine')", "!!document.querySelector('#expView .expt .exprow')"],
   ['plans', "openJob('" + J0 + "')", "!!document.querySelector('#tabBody .grid .sheet')"],
   ['daily-reports', "S.tab='log';render()", "!!document.querySelector('#logList .logd .card')&&!!document.querySelector('#logForm form,#logForm .card,#logForm *')"],
   ['summary', "closeJob();lsSet('crewplans.pipeYear','all');lsSet('crewplans.bidPane','pipe');homeGo('bids')", "!!document.querySelector('#pipeMon svg')"],
-  ['dashboard', "lsSet('crewplans.bidPane','list');lsSet('crewplans.jobView','all');homeGo('dash')", "!!document.querySelector('main.dmain table')"],
 ];
 /** Rows fill their column: every card in a list (not in a multi-column grid) is at least 60% as wide as its container; no card pokes out of main;
  *  main is centered in the window. Also the summary chart fits its card and the office header spans the window. */
@@ -301,10 +301,19 @@ async function pages(B) {
         const wide = w >= 1100, mid = w >= 700 && w < 1100;
         const list = wide ? (w >= 1400 ? 1240 : 1100) : 900; // phones / iPads: the 900 px home column
         if (name === 'jobs') {
-          assert.strictEqual(L.grid, wide ? (w >= 1400 ? 3 : 2) : mid ? 2 : 1, 'job card columns at ' + w + ' (' + L.grid + ')');
-          assert.strictEqual(L.w, Math.min(w, list), 'jobs column at ' + w);
-          if (wide) assert.ok(await pg.eval("(()=>{const s=document.querySelector('#jobQ'),o=document.querySelector('#jobSort');return !!s&&s.getClientRects().length>0&&Math.abs(s.getBoundingClientRect().top-o.getBoundingClientRect().top)<12})()"), 'jobs search and sort on one row at ' + w);
+          assert.strictEqual(L.w, Math.min(w, wide ? list : 1100), 'jobs column at ' + w);
+          const J = await pg.eval("(()=>{const t=document.querySelector('main .jhtbl'),a=document.querySelector('main .dside'),k=document.querySelector('#jhKpis');const r=e=>e.getBoundingClientRect();return {tblR:Math.round(r(t).right),tblB:Math.round(r(t).bottom),tblT:Math.round(r(t).top),sideL:Math.round(r(a).left),sideT:Math.round(r(a).top),kpis:!!k&&k.getClientRects().length>0,scrolls:getComputedStyle(t).overflowX}})()");
+          assert.ok(J.kpis, 'KPI tiles on the Jobs home at ' + w);
+          if (wide) assert.ok(J.sideL >= J.tblR - 1 && Math.abs(J.sideT - J.tblT) < 4, 'Needs attention beside the table on computers at ' + w + ' ' + JSON.stringify(J));
+          else assert.ok(J.sideT >= J.tblB - 1, 'Needs attention under the table below 1100 at ' + w + ' ' + JSON.stringify(J));
+          assert.strictEqual(J.scrolls, 'auto', 'the job table scrolls in its box at ' + w);
+          if (wide) assert.ok(await pg.eval("(()=>{const s=document.querySelector('#jobQ'),o=document.querySelector('#dSort');return !!s&&s.getClientRects().length>0&&Math.abs(s.getBoundingClientRect().top-o.getBoundingClientRect().top)<12})()"), 'jobs search and sort on one row at ' + w);
           else assert.ok(await pg.eval("!document.querySelector('#jobQ').getClientRects().length"), 'no jobs search box below 1100 (' + w + ')');
+        }
+        if (name === 'jobs-board') {
+          assert.strictEqual(L.w, Math.min(w, wide ? 1400 : 1100), 'board column at ' + w);
+          const J = await pg.eval("(()=>{const a=document.querySelector('.jbmain').getBoundingClientRect(),b=document.querySelector('.jbret').getBoundingClientRect();return {beside:b.left>=a.right-1,under:b.top>=a.bottom-1}})()");
+          assert.ok(wide ? J.beside : J.under, 'Retention ' + (wide ? 'beside' : 'under') + ' the board at ' + w);
         }
         if (name === 'bids') {
           assert.strictEqual(L.grid, 1, 'one bid per row at ' + w);
@@ -316,8 +325,8 @@ async function pages(B) {
             assert.ok(!b.l2, 'the second line moves into columns on computers');
           } else assert.ok(b.l2 && !b.hd && b.e.every(v => v === null), 'phones / iPads keep the two-line bid card (' + w + ')');
         }
-        if (name === 'summary' || name === 'dashboard') assert.strictEqual(L.w, Math.min(w, wide ? list : name === 'dashboard' ? 1100 : 900), name + ' column at ' + w);
-        if (wide && ['jobs', 'bids', 'summary', 'dashboard', 'timecards'].includes(name)) {
+        if (name === 'summary') assert.strictEqual(L.w, Math.min(w, wide ? list : 900), name + ' column at ' + w);
+        if (wide && ['jobs', 'jobs-board', 'bids', 'summary', 'timecards'].includes(name)) {
           const H = await pg.eval(HEAD_JS);
           assert.ok(H && H.row, name + ' ' + w + ': header is one bar (title, divisions, tabs, menu)');
           assert.ok(H.h <= 72, name + ' ' + w + ': header is slim (' + H.h + ' px)');
@@ -338,7 +347,7 @@ async function pages(B) {
         if (name === 'daily-reports') assert.strictEqual(L.beside, wide, 'saved reports beside the form only on computers (' + w + ')');
         if (w === 360 || w === 390) assert.ok(!/t-md|t-wd/.test(L.root), 'phones never get the tier classes');
         if (w !== 360) await shot(pg, name, w);
-        if (name === 'receipts-mine') { await pg.eval("homeGo('jobs')"); }
+        if (name === 'receipts-mine') { await pg.eval("lsSet('acv.jobsView','app');homeGo('jobs')"); }
       }
       const keys = Object.keys(bars), same = k => keys.every(x => bars[x][k] === bars[keys[0]][k]);
       if (keys.length) assert.ok(same('logo') && same('sw') && same('menu') && same('h'), w + ': top bar identical on every section (' + JSON.stringify(bars) + ')');
@@ -348,7 +357,7 @@ async function pages(B) {
 }
 
 /** ☰ Display → Page width: Auto / Narrow / Medium / Wide at 960, 1440 and 1920, saved on the device, no sideways scroll in any mode,
- *  Narrow caps every page (dashboard and lookahead too) to the 860 column, Medium caps every page to 1080. */
+ *  Narrow caps every page (the Jobs home and lookahead too) to the 860 column, Medium caps every page to 1080. */
 async function pageWidth(B) {
   const modes = ['auto', 'narrow', 'medium', 'wide'];
   for (const w of [960, 1440, 1920]) for (const mode of modes) {
@@ -366,10 +375,12 @@ async function pageWidth(B) {
         assert.ok(L.w <= cap, lbl + ': page within the ' + mode + ' column (' + L.w + ' > ' + cap + ')');
         if (name !== 'lookahead') await fills(pg, lbl);
         if (name === 'jobs') {
-          assert.strictEqual(L.grid > 1, mode !== 'narrow', lbl + ' grid');
-          const lw = !isWide ? 900 : mode === 'medium' ? 1080 : mode === 'wide' ? 1400 : w >= 1400 ? 1240 : 1100;
+          const lw = mode === 'narrow' ? 860 : !isWide ? 1100 : mode === 'medium' ? 1080 : mode === 'wide' ? 1400 : w >= 1400 ? 1240 : 1100;
           assert.strictEqual(L.w, Math.min(w, lw), lbl + ' column width');
-          if (isWide) assert.strictEqual(L.grid, mode === 'medium' || w < 1400 ? 2 : 3, lbl + ' job columns (' + L.grid + ')');
+        }
+        if (name === 'jobs-board') {
+          const lw = mode === 'narrow' ? 860 : !isWide ? 1100 : mode === 'medium' ? 1080 : mode === 'wide' ? 1680 : 1400;
+          assert.strictEqual(L.w, Math.min(w, lw), lbl + ' board column width');
         }
         if (name === 'receipts-all') assert.strictEqual(L.head, isWide, 'receipt table ' + mode + ' ' + w);
         if (name === 'timecards') {
@@ -387,7 +398,7 @@ async function pageWidth(B) {
           else assert.ok(lw >= w - 2, 'lookahead uses the window ' + mode + ' ' + w);
         }
         if (SHOTS && (w === 1440 || (mode === 'auto' && w === 960) || (mode === 'wide' && w === 960))) await shot(pg, name + '-' + mode, w);
-        if (name === 'receipts-mine') await pg.eval("homeGo('jobs')");
+        if (name === 'receipts-mine') await pg.eval("lsSet('acv.jobsView','app');homeGo('jobs')");
       }
     }, "localStorage.setItem('acv.pageWidth'," + JSON.stringify(mode) + ");");
     ok('page width ' + mode + ' at ' + w + ' px');
@@ -441,14 +452,15 @@ async function pageWidth(B) {
 }
 
 /** The top bar is the same on every office section: the logo, Estimating | Operations and ☰ sit at the same x on Jobs, Time cards, Expenses (Turn in and
- *  All receipts), Dashboard, Lookahead, Bids and Summary, in Auto / Medium / Wide / Narrow at 1200 and 1440 (and Wide in a 960 half-screen window).
+ *  All receipts), Jobs Board view, Lookahead, Bids and Summary, in Auto / Medium / Wide / Narrow at 1200 and 1440 (and Wide in a 960 half-screen window).
  *  Every section has ☰; the tabs always fit (no overlap, no cut-off labels). Expenses used to shrink the bar to its 760 px form and pile the tabs up. */
 const BAR_PAGES = [
-  ['jobs', "homeGo('jobs')", "!!document.querySelector('main.hm')"],
+  ['jobs', "lsSet('acv.jobsView','app');homeGo('jobs')", "!!document.querySelector('main.hm')"],
   ['timecards', "homeGo('tc')", "!!document.querySelector('main.tcm')&&!TC.loading"],
   ['expenses-turn-in', "openExp('new')", "!!document.querySelector('#expView')"],
   ['expenses-all', "openExp('all')", "!!document.querySelector('#expView .expt')"],
-  ['dashboard', "homeGo('dash')", "!!document.querySelector('main.dmain')"],
+  ['jobs-board', "lsSet('acv.jobsView','board');homeGo('jobs')", "!!document.querySelector('main.hm .jboard')"],
+  ['old-dashboard-link', "lsSet('acv.jobsView','app');homeGo('dash')", "S.view==='jobs'&&!!document.querySelector('main.hm tr.drow')"],
   ['lookahead', "openLook()", "!!document.querySelector('#lkGrid table')&&!LK.loading"],
   ['bids', "lsSet('crewplans.bidPane','list');homeGo('bids')", "!!document.querySelector('main.hm .bidc')"],
   ['summary', "lsSet('crewplans.bidPane','pipe');homeGo('bids')", "!!document.querySelector('#pipe')"],

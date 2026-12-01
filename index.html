@@ -260,6 +260,32 @@ html.t-md .dbar{display:block;height:5px;border-radius:3px;background:#e7eaee;ma
 html.t-md .dtab{font-size:14.5px}html.t-md .dtab th,html.t-md .dtab td{padding:9px 10px;border-left:0;border-right:0}html.t-md .dtab td:not(:first-child){font-variant-numeric:tabular-nums;font-weight:600;min-width:84px}html.t-md .dtab td .muted{font-weight:400}
 html.t-md .dtab th{white-space:nowrap;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;background:#fff;border-top:0}html.t-md .dtab .dnm{font-size:15px}
 html.t-wd main.dmain{max-width:var(--w-list);padding-left:24px;padding-right:24px}
+/* Jobs home (office, Operations › Jobs): App view = the Dashboard's tiles, job table and Needs attention on every width (the table scrolls in its box, the panel stacks under it below 1100 px);
+   Board view = the JOB BOARD.xlsx grid with Retention beside it (under it below 1100 px). Page row: the Needs attention chip and Hide summary get short forms below 1100 px. */
+main.jhm{max-width:var(--w-form)}main.jhm .dkpis{display:grid}main.jhm .dside{display:block;margin-top:12px}html.t-wd main.jhm .dside{margin-top:0}main.jhm .jhtap{margin-top:10px}
+main.jhm .dtab tr.dhot td{background:#fff8f7}main.jhm .dtab .jhlr{white-space:nowrap}main.jhm .jhtbl{overflow-x:auto}
+.pgrow .chip.jhatt.hot{border-color:#f0b4ad;background:#fff4f2;color:#b42318;font-weight:700}.pgrow .chip.jhatt.hot.on{background:#b42318;border-color:#b42318;color:#fff}
+.pgrow .jhai,.pgrow .jhsi{display:none}
+@media (max-width:1099px){.pgrow .jhal,.pgrow .jhsl,.pgrow .jhpr{display:none}.pgrow .jhai,.pgrow .jhsi{display:inline}.pgrow .jhsum{min-width:var(--pr-ctl);padding:0 8px}}
+@media (min-width:700px) and (max-width:899px){.pgrow #newJob{font-size:0;min-width:var(--pr-ctl);padding:0 10px}.pgrow #newJob::before{content:'+';font-size:20px;line-height:1}}
+html.t-wd main.jhm.jhb{max-width:var(--w-grid)}html.pw-narrow main.jhm.jhb{max-width:var(--w-read)}
+.jboard{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.jboard>.card{padding:10px;margin:0;min-width:0}.jboard .jbmain{flex:1 1 560px}.jboard .jbret{flex:0 0 330px}
+@media (max-width:1099px){.jboard{flex-direction:column;flex-wrap:nowrap;align-items:stretch}.jboard .jbmain{flex:none}.jboard .jbret{flex:none}}
+.jbh{margin:2px 4px 8px;font-size:15px;font-weight:800}
+table.jbt{border-collapse:collapse;width:100%}table.jbt th{padding:8px 10px;border:1px solid #cfd5dc;background:var(--head);color:#fff;font-size:12px;font-weight:700;text-align:left;letter-spacing:.03em;white-space:nowrap}
+table.jbt td{padding:7px 10px;border:1px solid #cfd5dc;font-size:13px;vertical-align:top;min-width:44px}table.jbg td.jbp{min-width:180px}
+.jbopen{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#cfd5dc;text-underline-offset:3px}
+.jboard:not(.ro) td.jbe{cursor:text}.jboard:not(.ro) td.jbe:hover{background:#f6f8fa}td.jba{color:#4a535d}td.jbty{font-weight:600}td.jbsv{opacity:.6}
+.jbin{width:100%;min-width:90px;box-sizing:border-box;font:inherit;border:1.5px solid var(--head);border-radius:4px;padding:3px 5px;background:#fff}
+.jbnote{margin:8px 4px 0}
+@media print{@page{size:landscape;margin:10mm}
+ html:has(main.jhb) body{background:#fff}
+ html:has(main.jhb) #app>.hhead,html:has(main.jhb) #app>.pgrow,html:has(main.jhb) .jbnote,html:has(main.jhb) .toast,html:has(main.jhb) .tipb,html:has(main.jhb) .tipw,html:has(main.jhb) .fnrail,html:has(main.jhb) .fnbar{display:none!important}
+ html:has(main.jhb) main.jhb{max-width:none!important;padding:0!important;margin:0!important}
+ html:has(main.jhb) .jboard{display:flex!important;flex-direction:row!important;gap:10px;align-items:flex-start}html:has(main.jhb) .jboard .jbret{flex:0 0 26%}
+ html:has(main.jhb) .jboard>.card{border:0;box-shadow:none;padding:0}html:has(main.jhb) .lscroll{overflow:visible}
+ html:has(main.jhb) table.jbt th{-webkit-print-color-adjust:exact;print-color-adjust:exact}html:has(main.jhb) table.jbt td,html:has(main.jhb) table.jbt th{font-size:9.5px;padding:4px 5px}
+ html:has(main.jhb) .jbopen{text-decoration:none}}
 html.t-wd .dgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;column-gap:16px;align-items:start}html.t-wd .dfoot{grid-column:1/-1}
 html.t-wd .dside{display:block;position:sticky;top:76px}html.t-wd .dside .card{padding:14px 16px}
 .dattl{display:grid;gap:2px;margin:8px -6px 4px}.datt{display:block;text-align:left;background:none;border:0;border-radius:8px;padding:7px 6px;font:inherit;color:inherit;cursor:pointer}.datt:hover,.datt:focus-visible{background:#f3f4f6}
@@ -1903,6 +1929,12 @@ const HELP_TOPICS=[
     ['Under Turn in for, pick the crew member (names come from the crew list). Myself is the default.','En Turn in for, escoge a la persona (los nombres vienen de la lista de la cuadrilla). Myself (yo mismo) es lo normal.'],
     ['Take the photo, fill in the rest and tap Turn in receipt.','Toma la foto, llena lo demás y toca Turn in receipt.'],
     ['The receipt is listed under that person (and reimbursed to them if they paid). You show as who entered it, and can edit it for 7 days.','El recibo queda a nombre de esa persona (y se le reembolsa si pagó). Tú sales como quien lo capturó y puedes cambiarlo durante 7 días.']]},
+  {id:'jobshome',aud:'office',t:['Jobs home: App and Board','Inicio de trabajos: App y Board'],s:[
+    ['Operations › Jobs is the one page for every job (the old Dashboard is part of it). My jobs / All jobs, then Active, Needs attention or Done.','Operations › Jobs es la página de todos los trabajos (el antiguo Dashboard es parte de ella). My jobs / All jobs, luego Active, Needs attention o Done.'],
+    ['App shows the numbers: Jobs, Contract, Billed to date and Done tiles (Hide summary folds them), the job table with Last report, and Needs attention. Tap a job to open it.','App muestra los números: Jobs, Contract, Billed to date y Done (Hide summary los oculta), la tabla de trabajos con Last report y Needs attention. Toca un trabajo para abrirlo.'],
+    ['Board shows the jobs like the JOB BOARD spreadsheet, with Retention on the right. Click a cell to type in it; clear it to go back to what the app knows.','Board muestra los trabajos como la hoja JOB BOARD, con Retention a la derecha. Haz clic en una celda para escribir; bórrala para volver a lo que sabe la app.'],
+    ['⤓ Excel saves the board; 🖨 prints it on one landscape page width. App | Board is remembered on each device.','⤓ Excel guarda el tablero; 🖨 lo imprime a lo ancho. App | Board se recuerda en cada dispositivo.'],
+    ['A finished job: ⋯ job menu › Move to retention. It leaves Active and shows under Done and in the Retention table. Back to active undoes it.','Un trabajo terminado: menú ⋯ › Move to retention. Sale de Active y aparece en Done y en la tabla Retention. Back to active lo regresa.']]},
   {id:'tcoffice',aud:'office',t:['Time card review and Excel','Revisar tarjetas de horas y Excel'],s:[
     ['Time cards (Operations bar). Crew time cards at the bottom shows each foreman: Not started, Draft, Submitted, Saved to Excel or Not saved yet.','Time cards (barra de Operaciones). Crew time cards abajo muestra a cada mayordomo: Not started, Draft, Submitted, Saved to Excel o Not saved yet.'],
     ['Tap a foreman to open his card; Back to my card returns to yours.','Toca a un mayordomo para abrir su tarjeta; Back to my card regresa a la tuya.'],
@@ -3012,11 +3044,11 @@ function render(){
   if(S.sliding){S.pendingRender=true;return}
   const app=$('#app');
   if(S.view==='tc'){if(!TC.force&&tcTyping())return;TC.force=false;app.dataset.job='';app.innerHTML=renderTc();bindTc();homeMount();return}
-  if(S.view==='dash'){app.dataset.job='';app.innerHTML=renderDash();bindDash();homeMount();return}
+  if(S.view==='dash'){S.view='jobs';if(homeTabs())lsSet('crewplans.homeSec','jobs')} /* the Dashboard is part of the Jobs home now */
   if(S.view==='exp'){if(!EXP.force&&$('#expView'))return;EXP.force=false;app.dataset.job='';app.innerHTML=renderExp();bindExp();homeMount();return}
   if(LK.tv&&S.view!=='look')lookTvOff(true);
   if(S.view==='look'){app.dataset.job='';app.innerHTML=renderLook();bindLook();homeMount();return}
-  if(S.view!=='job'||!S.job){if(homeTabs()&&S.jobsLoaded&&!S.homeBoot){S.homeBoot=1;const hs=homeSec();if(hs==='tc'||hs==='look'||hs==='dash'||hs==='exp'){homeGo(hs);return}}app.dataset.job='';app.innerHTML=renderJobs();bindJobs();homeMount();return}
+  if(S.view!=='job'||!S.job){if(homeTabs()&&S.jobsLoaded&&!S.homeBoot){S.homeBoot=1;const hs=homeSec();if(hs==='tc'||hs==='look'||hs==='exp'){homeGo(hs);return}}app.dataset.job='';app.innerHTML=renderJobs();bindJobs();homeMount();return}
   const j=S.job;
   if(S.tab==='tc'||((S.tab==='log'||S.tab==='labor'||S.tab==='mat')&&!canLog()))S.tab='plans';
   if(S.tab==='billing'&&!billTabOk())S.tab='progress';
@@ -3228,15 +3260,14 @@ async function loadDash(){if(!dashOk()||S.dashLoading)return;S.dashLoading=true;
   try{const [bud,ps]=await Promise.all([qAll(()=>sb.from('job_budget').select('job_id,labor').order('job_id')),qAll(()=>sb.from('sheets').select('id,job_id').eq('on_progress',true).eq('is_current',true).order('id')).catch(()=>[])]);
     const L={};(bud||[]).forEach(r=>{L[r.job_id]=r.labor||{}});const A={};const T={};
     const wc=(S.jobs||[]).filter(j=>laborCost(L[j.id]));
-    if(wc.length){const cards=await tcAllRead().catch(()=>null);if(cards)wc.forEach(j=>{const K=tcJobKey(j);T[j.id]=tcJobSplit(cards,K[0],K[1],billCut(laborCost(L[j.id])))})}
+    let cards=null;if(wc.length){cards=await tcAllRead().catch(()=>null);if(cards)wc.forEach(j=>{const K=tcJobKey(j);T[j.id]=tcJobSplit(cards,K[0],K[1],billCut(laborCost(L[j.id])))})}
     const need=(S.jobs||[]).filter(j=>!laborCost(L[j.id])).map(j=>j.id);const G={};
     if(need.length){const lg=await qAllIn(need,part=>sb.from('logs').select('id,job_id,date,hours,hours_by_code').in('job_id',part).order('date').order('id')).catch(()=>[]);(lg||[]).forEach(l=>{(G[l.job_id]=G[l.job_id]||[]).push(l)})}
     await loadNudges();
     const Z={};Object.keys(L).forEach(id=>{const t=dashBill(L[id]).contract;if(t>0)Z[id]=t});S.jobSize=Z;
-    S.dash={L,A,G,T,prog:new Set((ps||[]).map(x=>x.job_id)),at:Date.now()}}
+    S.dash={L,A,G,T,prog:new Set((ps||[]).map(x=>x.job_id)),cards,at:Date.now()}}
   catch(e){S.dashErr=errMsg(e)}finally{S.dashLoading=false}
-  if(S.view==='dash')render()}
-function openDash(){if(!dashOk())return;S.view='dash';window.scrollTo(0,0);render();if(!S.dash)loadDash()}
+  if(S.view==='jobs'&&!S.job&&homeTabs()&&homeSec()==='jobs')render()}
 const dashMon=p=>{const [y,m]=String(p||'').split('-').map(Number);if(!y||!m)return '';const d=new Date(y,m-1,1);return d.toLocaleDateString(undefined,{month:'short'})+(y!==new Date().getFullYear()?' ’'+String(y).slice(2):'')};
 const dashP=v=>v==null?'–':Math.round(v)+'%';
 function dashFlagsHtml(r){const f=[];
@@ -3244,54 +3275,171 @@ function dashFlagsHtml(r){const f=[];
   if(r.under)f.push(['','Under-billed '+r.under+' pts']);
   if(r.nudge)f.push(['w','Progress not marked']);
   return f.map(x=>'<span class="dflag'+(x[0]?' '+x[0]:'')+'">'+esc(x[1])+'</span>').join('')}
-function renderDash(){
-  const pr=homeTabs(),dm=lsGet('crewplans.jobView')||'mine',dchips='<div class="chips"><button class="chip'+(dm==='mine'?' on':'')+'" data-dview="mine">'+vl('My jobs','Mis trabajos')+'</button><button class="chip'+(dm==='all'?' on':'')+'" data-dview="all">'+vl('All jobs','Todos los trabajos')+'</button></div>',
-    dref='<button id="dRef"'+(pr?' class="btn sm prico" title="Refresh"':'')+' aria-label="Refresh"'+(S.dashLoading?' disabled':'')+'>↻</button>';
-  let h='<div class="top"><button id="dBack" aria-label="Back" style="grid-column:1">‹</button><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1>'+(pr?'':dref)+'</div><main class="dmain">'+(pr?pageRow({id:'dash',title:vl('Dashboard','Panel'),switches:dashOk()?dchips:'',actions:dref}):'');
-  if(!dashOk())return h+'<div class="empty">Office only.</div></main>';
-  if(!S.dash)return h+'<div class="empty">'+(S.dashErr?'Couldn’t load: '+esc(S.dashErr):'Loading every job…')+'</div></main>';
-  const D=S.dash;const mode=lsGet('crewplans.jobView')||'mine';const sm=lsGet('crewplans.dashSort')||'att';
-  let jobs=(S.jobs||[]).slice();if(mode==='mine')jobs=jobs.filter(j=>j.pm&&j.pm===S.myOfficeId);
-  const R={};jobs.forEach(j=>{R[j.id]=dashCalc(j,D.L[j.id],D.A[j.id],D.prog.has(j.id),D.G[j.id],(S.nudges||{})[j.id],(D.T||{})[j.id])});
-  jobs=sm==='att'?sortJobs(jobs,'num').sort((x,y)=>R[y.id].flags-R[x.id].flags||R[y.id].over-R[x.id].over):sortJobs(jobs,sm);
-  const att=jobs.filter(j=>R[j.id].flags).length;
-  /* iPad and up: KPI tiles from the same rows (no new reads), the table beside a Needs attention panel on computers */
-  const rs=jobs.map(j=>R[j.id]),sum=f=>rs.reduce((a,r)=>a+num(f(r)),0),con=sum(r=>r.contract),bil=sum(r=>r.billed$),wd=rs.filter(r=>r.done!=null&&r.contract>0),wdc=wd.reduce((a,r)=>a+r.contract,0),
-    avgDone=wdc?wd.reduce((a,r)=>a+r.done*r.contract,0)/wdc:null,ov=rs.filter(r=>r.over).length,ub=rs.filter(r=>r.under).length,np=rs.filter(r=>r.nudge).length;
-  const kpi=(v,l,sub,cls)=>'<div class="kpi'+(cls?' '+cls:'')+'"><div class="kb">'+v+'</div><div class="kl">'+l+'</div>'+(sub?'<div class="ks">'+sub+'</div>':'')+'</div>';
-  const kpis='<div class="kpis dkpis">'+kpi(jobs.length,'Job'+(jobs.length===1?'':'s'),att?'<b class="dwarn">'+att+' need'+(att===1?'s':'')+' attention</b>':'Nothing flagged')+
-    kpi(con?moneyK(con):'–','Contract',con?rs.filter(r=>r.contract).length+' with pay app lines':'No pay app lines yet')+
-    kpi(con?moneyK(bil):'–','Billed to date',con?dashP(bil/con*100)+' of contract':'')+
-    kpi(dashP(avgDone),'Done (from hours)',avgDone!=null?'weighted by contract':'No budget hours yet')+'</div>';
-  const attL=jobs.filter(j=>R[j.id].flags);
-  const side='<aside class="dside"><div class="card"><div class="chd"><b>Needs attention</b><span class="muted small">'+att+'</span></div>'+(attL.length?'<div class="dattl">'+attL.slice(0,12).map(j=>'<button type="button" class="datt" data-dj="'+esc(j.id)+'" data-dt="'+R[j.id].tab+'"><span class="dnm">'+esc(j.name||'Untitled job')+'</span><span>'+dashFlagsHtml(R[j.id])+'</span></button>').join('')+'</div>'+(attL.length>12?'<div class="muted small">+'+(attL.length-12)+' more in the table</div>':''):'<div class="muted small">No flags on these jobs.</div>')+
-    '<div class="dcnt small">'+[[ov,'over / near budget'],[ub,'under-billed'],[np,'progress not marked']].map(x=>'<span><b>'+x[0]+'</b> '+x[1]+'</span>').join('')+'</div></div></aside>';
-  const bar=(v,o)=>v==null?'':'<i class="dbar'+(o?' o':'')+'"><b style="width:'+Math.max(0,Math.min(100,v)).toFixed(1)+'%"></b></i>';
-  if(!pr)h+=dchips;
-  h+='<div class="row" style="gap:6px;margin:0 2px 8px;flex-wrap:wrap"><span class="grow small"><b>'+jobs.length+' job'+(jobs.length===1?'':'s')+'</b>'+(att?' · <span style="color:#b42318;font-weight:700">'+att+' need'+(att===1?'s':'')+' attention</span>':'')+'</span><span class="muted small">Sort</span><select id="dSort" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;background:#fff">'+[['att','Needs attention']].concat(JOB_SORTS).map(o=>'<option value="'+o[0]+'"'+(o[0]===sm?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>';
-  if(S.dashErr)h+='<div class="card small" style="background:#fff4f2">Couldn’t refresh: '+esc(S.dashErr)+'</div>';
-  if(!jobs.length)return h+'<div class="empty"><b>No jobs'+(mode==='mine'?' with you as PM':'')+'</b>'+(mode==='mine'?'Tap All jobs to see everyone’s.':'')+'</div></main>';
-  h+=kpis+'<div class="dgrid"><div class="dmainc"><div class="card lscroll" style="padding:8px"><table class="ltab dtab"><thead><tr><th>Job</th><th>Done</th><th>Billed</th><th>Man days used</th><th class="dcon">Contract</th></tr></thead><tbody>'+
+/* ---- Dashboard pieces, now on the Jobs home (Operations › Jobs, office). The Dashboard tab itself is gone: its tiles, table and Needs attention panel are the Jobs home's App view. ---- */
+/* one row per job (R[j.id]) from the batch loads; before they arrive every job gets empty data (numbers show –) */
+function dashRows(jobs){const D=S.dash||{L:{},A:{},G:{},T:{},prog:new Set()};const R={};
+  (jobs||[]).forEach(j=>{R[j.id]=dashCalc(j,D.L[j.id],D.A[j.id],D.prog.has(j.id),D.G[j.id],(S.nudges||{})[j.id],(D.T||{})[j.id])});return R}
+/* sort: 'att' = flagged jobs first (most flags, then most over budget), job # newest first inside; anything else = the Jobs sort */
+function dashSort(jobs,R,sm){return sm==='att'?sortJobs(jobs,'num').sort((x,y)=>R[y.id].flags-R[x.id].flags||R[y.id].over-R[x.id].over):sortJobs(jobs,sm)}
+/* the KPI tiles' numbers: the same maths the Dashboard used (contract and billed summed, Done weighted by contract) */
+function dashKpiVals(rs){rs=rs||[];const sum=f=>rs.reduce((a,r)=>a+num(f(r)),0),con=sum(r=>r.contract),bil=sum(r=>r.billed$),wd=rs.filter(r=>r.done!=null&&r.contract>0),wdc=wd.reduce((a,r)=>a+r.contract,0);
+  return {n:rs.length,att:rs.filter(r=>r.flags).length,con,bil,lines:rs.filter(r=>r.contract).length,avgDone:wdc?wd.reduce((a,r)=>a+r.done*r.contract,0)/wdc:null,
+    ov:rs.filter(r=>r.over).length,ub:rs.filter(r=>r.under).length,np:rs.filter(r=>r.nudge).length}}
+function dashKpis(K,wait){const kpi=(v,l,sub,cls)=>'<div class="kpi'+(cls?' '+cls:'')+'"><div class="kb">'+v+'</div><div class="kl">'+l+'</div>'+(sub?'<div class="ks">'+sub+'</div>':'')+'</div>',w='…';
+  return '<div class="kpis dkpis" id="jhKpis">'+kpi(K.n,'Job'+(K.n===1?'':'s'),wait?'':K.att?'<b class="dwarn">'+K.att+' need'+(K.att===1?'s':'')+' attention</b>':'Nothing flagged')+
+    kpi(wait?w:K.con?moneyK(K.con):'–','Contract',wait?'':K.con?K.lines+' with pay app lines':'No pay app lines yet')+
+    kpi(wait?w:K.con?moneyK(K.bil):'–','Billed to date',!wait&&K.con?dashP(K.bil/K.con*100)+' of contract':'')+
+    kpi(wait?w:dashP(K.avgDone),'Done (from hours)',wait?'':K.avgDone!=null?'weighted by contract':'No budget hours yet')+'</div>'}
+function dashSide(jobs,R,K){const attL=jobs.filter(j=>R[j.id].flags);
+  return '<aside class="dside"><div class="card"><div class="chd"><b>'+vl('Needs attention','Necesita atención')+'</b><span class="muted small">'+attL.length+'</span></div>'+(attL.length?'<div class="dattl">'+attL.slice(0,12).map(j=>'<button type="button" class="datt" data-dj="'+esc(j.id)+'" data-dt="'+R[j.id].tab+'"><span class="dnm">'+esc(j.name||'Untitled job')+'</span><span>'+dashFlagsHtml(R[j.id])+'</span></button>').join('')+'</div>'+(attL.length>12?'<div class="muted small">+'+(attL.length-12)+' more in the table</div>':''):'<div class="muted small">No flags on these jobs.</div>')+
+    '<div class="dcnt small">'+[[K.ov,'over / near budget'],[K.ub,'under-billed'],[K.np,'progress not marked']].map(x=>'<span><b>'+x[0]+'</b> '+x[1]+'</span>').join('')+'</div></div>'+
+    '<div class="card small muted jhtap">'+vl('Tap any job, or any item here, to open it. Same job page either way.','Toca cualquier trabajo, o cualquier punto aquí, para abrirlo. Es la misma página del trabajo.')+'</div></aside>'}
+/* "Last report": the day of the job's newest daily report, said the short way */
+function jhAgo(iso,td){iso=String(iso||'').slice(0,10);if(!/^\d{4}-\d\d-\d\d$/.test(iso))return '–';const d=dayDiff(iso,td||today());
+  return d<=0?vl('Today','Hoy'):d===1?vl('Yesterday','Ayer'):vl(d+' days ago','hace '+d+' días')}
+function dashTable(jobs,R,last,wait){const bar=(v,o)=>v==null?'':'<i class="dbar'+(o?' o':'')+'"><b style="width:'+Math.max(0,Math.min(100,v)).toFixed(1)+'%"></b></i>',P=v=>wait?'…':dashP(v),td=today();
+  return '<div class="card lscroll jhtbl" style="padding:8px"><table class="ltab dtab"><thead><tr><th>Job</th><th>Done</th><th>Billed</th><th>Man days used</th><th class="dcon">Contract</th><th class="jhlr">'+vl('Last report','Último reporte')+'</th></tr></thead><tbody>'+
     jobs.map(j=>{const r=R[j.id];const pm=pmName(j.pm);
       return '<tr class="drow'+(r.flags?' dhot':'')+'" data-dj="'+esc(j.id)+'" data-dt="'+r.tab+'"><td><div class="dnm">'+esc(j.name||'Untitled job')+'</div><div class="muted small">'+(pm?'PM '+esc(pm):'No PM')+'<span class="dcon2">'+(r.contract?' · '+money(r.contract):'')+'</span></div>'+(r.flags?'<div>'+dashFlagsHtml(r)+'</div>':'')+'</td>'+
-        '<td>'+dashP(r.done)+bar(r.done)+'</td>'+
-        '<td'+(r.under?' class="over"':'')+'>'+dashP(r.billed)+bar(r.billed)+(r.period?'<div class="muted small">'+esc(dashMon(r.period))+'</div>':'')+'</td>'+
-        '<td'+(r.used!=null&&r.used>100?' class="over"':'')+'>'+dashP(r.used)+bar(r.used,r.used>100)+(r.md?'<div class="muted small">'+f0(r.usedMd)+' of '+f0(r.md)+'</div>':'')+'</td>'+
-        '<td class="dcon">'+(r.contract?money(r.contract):'–')+'</td></tr>'}).join('')+'</tbody></table></div></div>'+side+'<div class="dfoot">';
-  h+='<details class="card small"><summary><b>What the columns mean</b></summary><div style="margin-top:6px;display:grid;gap:4px">'+
+        '<td>'+P(r.done)+bar(r.done)+'</td>'+
+        '<td'+(r.under?' class="over"':'')+'>'+P(r.billed)+bar(r.billed)+(r.period?'<div class="muted small">'+esc(dashMon(r.period))+'</div>':'')+'</td>'+
+        '<td'+(r.used!=null&&r.used>100?' class="over"':'')+'>'+P(r.used)+bar(r.used,r.used>100)+(r.md?'<div class="muted small">'+f0(r.usedMd)+' of '+f0(r.md)+'</div>':'')+'</td>'+
+        '<td class="dcon">'+(wait?'…':r.contract?money(r.contract):'–')+'</td><td class="jhlr">'+(last?esc(jhAgo(last[j.id],td)):'…')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+function dashFoot(){return '<details class="card small"><summary><b>What the columns mean</b></summary><div style="margin-top:6px;display:grid;gap:4px">'+
     '<div><b>Done</b> = labor hours used ÷ budgeted hours on each trade’s cost code (112 Framing, 122 Hanging, 132 Finishing, 161 Insulation), job cost sheet used plus time card hours it hasn’t caught up to yet, capped at 100% and weighted by pay app $, the same “% from hours” as the Billing tab. No pay app lines: weighted by each code’s budgeted hours. – = no budget hours.</div>'+
     '<div><b>Billed</b> = $ billed to date on the last confirmed billing month ÷ contract (pay app lines). Month shown below.</div>'+
     '<div><b>Man days used</b> = used ÷ budget man days from the job cost sheet, same as the Labor tab.</div>'+
+    '<div><b>Last report</b> = the day of the job’s newest daily report.</div>'+
     '<div><b>Under-billed</b> = Done is '+DASH_UNDERBILL+'+ points ahead of Billed. <b>Over budget / near budget</b> = the Labor tab alerts (a cost code over 100% / at '+LABOR_WARN+'%+ of its budgeted hours). <b>Progress not marked</b> = '+NUDGE_DAYS+'+ days of crew hours since the last progress markup.</div>'+
-    '<div>Tap a job to open it (Labor tab for labor flags, Billing tab for under-billed, Progress tab otherwise).</div></div></details>'+
-    '<div class="muted small" style="text-align:center">Loaded '+esc(fmtWhen(D.at))+(S.dashLoading?' · refreshing…':'')+'</div></div></div>';
-  return h+'</main>'}
-function bindDash(){
-  $('#dBack').onclick=()=>{S.view='jobs';render()};
-  const rf=$('#dRef');if(rf)rf.onclick=()=>{S.nudgeT=Date.now();loadDash()};
-  $$('[data-dview]').forEach(b=>b.onclick=()=>{lsSet('crewplans.jobView',b.dataset.dview);render()});
-  const ds=$('#dSort');if(ds)ds.onchange=()=>{lsSet('crewplans.dashSort',ds.value);render()};
-  $$('[data-dj]').forEach(el=>el.onclick=()=>{S.tab=el.dataset.dt;S.fromDash=true;openJob(el.dataset.dj)})}
+    '<div>Tap a job to open it (Labor tab for labor flags, Billing tab for under-billed, Progress tab otherwise).</div></div></details>'}
+/* the old Dashboard section and any link or remembered choice that still says 'dash' open the Jobs home */
+function openDash(){if(!homeTabs())return;homeGo('jobs')}
+
+/* ===== Jobs home (office): one page for the job list and the old Dashboard. Page row: Jobs, My jobs / All jobs, Active / Needs attention (n) / Done;
+   Hide summary, + New job, ↻, and App | Board right-most (per device, acv.jobsView, like the Form | App choices).
+   App view: the KPI tiles (Hide summary folds them, per device: acv.jobsSummary), the job table (Done, Billed, Man days used, Contract, Last report) and Needs attention.
+   Board view: Ken's AA-JOB BOARD / JOB BOARD.xlsx as a grid (PROJECT, JOB #, GC, START DATE, SUPPLIER, FOREMAN, PM, EQUIPMENT, LOCATION, NOTES) and the Retention table.
+   Board cells the app knows are filled in from it; typed values (office) live in job_budget.labor.board = {start, supplier, equipment, location, notes, foreman,
+   retention:{on, last_labor}} and win over the app's value; clearing a typed value goes back to the app's. Retention (⋯ job menu) = Done. Foremen never see any of it. ===== */
+const JH_VIEW='acv.jobsView',JH_SUM='acv.jobsSummary';
+const jhView=()=>lsGet(JH_VIEW)==='board'?'board':'app';
+const jhSumHidden=()=>lsGet(JH_SUM)==='hide';
+const jhFilter=()=>['active','att','done'].includes(S.jobsF)?S.jobsF:'active';
+const JB_KEYS=['start','supplier','equipment','location','notes','foreman'];
+/* labor.board, cleaned: strings only, retention {on, last_labor} */
+function boardClean(b){b=b&&typeof b==='object'&&!Array.isArray(b)?b:{};const o={};JB_KEYS.forEach(k=>{const v=b[k];if(v!=null&&String(v).trim())o[k]=String(v).trim().slice(0,300)});
+  const r=b.retention&&typeof b.retention==='object'?b.retention:{};o.retention={on:!!r.on,last_labor:r.last_labor!=null?String(r.last_labor).trim().slice(0,40):''};return o}
+const jhLabor=id=>(S.dash&&S.dash.L&&S.dash.L[id])||(S.labor&&S.job&&S.job.id===id&&isAdminRole()?S.labor:null);
+const jhRetOn=id=>boardClean((jhLabor(id)||{}).board).retention.on;
+/* Active = not in Retention; Needs attention = active jobs with a flag; Done = jobs moved to Retention (the app has no other "job finished" mark) */
+function jhSplit(jobs,R,ret){const active=(jobs||[]).filter(j=>!ret(j)),done=(jobs||[]).filter(j=>ret(j));return {active,att:active.filter(j=>R[j.id]&&R[j.id].flags),done}}
+const jhNo=j=>{const m=String((j&&j.name)||'').match(/^\s*(\d+)/);return m?m[1]:''};
+const jhProj=j=>String((j&&j.name)||'').replace(/^\s*\d+\s*[-–—:.]?\s*/,'').trim().toUpperCase()||String((j&&j.name)||'').toUpperCase();
+const jhMdy=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d\d)-(\d\d)/);return m?(+m[2])+'/'+(+m[3])+'/'+m[1].slice(2):String(iso||'')};
+/* one board row: every column's shown value, where it came from ('typed', 'app' or '' when blank) and the app's own value. x = {fm:[editor names], first:'YYYY-MM-DD' first labor day, last:'YYYY-MM-DD' last labor day} */
+function jhBoardRow(j,L,x){L=L||{};x=x||{};const b=boardClean(L.board),M=L.materials&&Array.isArray(L.materials.lines)?L.materials.lines:[];
+  const la=L.lookahead&&typeof L.lookahead==='object'?Object.keys(L.lookahead).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&Array.isArray(L.lookahead[d])&&L.lookahead[d].length).sort()[0]||'':'';
+  const st=[la,x.first||''].filter(Boolean).sort()[0]||'';
+  const app={start:st?jhMdy(st):'',supplier:[...new Set(M.map(l=>String((l&&l.sup)||'').trim().toUpperCase()).filter(Boolean))].join(', '),foreman:(x.fm||[]).filter(Boolean).join(', '),location:String(j.addr||'').trim(),equipment:'',notes:''};
+  const cell=k=>b[k]?{v:b[k],src:'typed',app:app[k]}:{v:app[k],src:app[k]?'app':'',app:app[k]};
+  const ll=b.retention.last_labor?{v:b.retention.last_labor,src:'typed',app:x.last?jhMdy(x.last):''}:{v:x.last?jhMdy(x.last):'',src:x.last?'app':'',app:x.last?jhMdy(x.last):''};
+  return {id:j.id,project:jhProj(j),no:jhNo(j),gc:String(j.gc_name||'').trim().toUpperCase(),pm:pmName(j.pm)||'',start:cell('start'),supplier:cell('supplier'),foreman:cell('foreman'),
+    equipment:cell('equipment'),location:cell('location'),notes:cell('notes'),ret:b.retention.on,last_labor:ll}}
+const JB_COLS=[['project','PROJECT'],['no','JOB #'],['gc','GC'],['start','START DATE'],['supplier','SUPPLIER'],['foreman','FOREMAN'],['pm','PM'],['equipment','EQUIPMENT'],['location','LOCATION'],['notes','NOTES']];
+const JB_RCOLS=[['project','PROJECT'],['no','JOB #'],['last_labor','LAST LABOR DATE']];
+const jbVal=c=>c&&typeof c==='object'?c.v:c==null?'':String(c);
+/* the board as plain rows for the Excel file: same columns and order as on screen */
+function jhBoardAoa(rows,ret){return {board:[JB_COLS.map(c=>c[1])].concat(rows.map(r=>JB_COLS.map(c=>jbVal(r[c[0]])))),ret:[JB_RCOLS.map(c=>c[1])].concat(ret.map(r=>JB_RCOLS.map(c=>jbVal(r[c[0]]))))}}
+function jhBoardRows(jobs){const D=S.dash||{L:{}},X=S.jh||{};return (jobs||[]).map(j=>jhBoardRow(j,D.L[j.id],{fm:(X.fm||{})[j.id],first:(X.first||{})[j.id],last:(X.labor||{})[j.id]}))}
+function jhBoardHtml(main,ret,wait){const ed=homeTabs()&&!S.listLoading;
+  const td=(r,k)=>{const c=r[k];if(k==='project')return '<td class="jbp"><button type="button" class="jbopen" data-dj="'+esc(r.id)+'" data-dt="progress">'+esc(r.project)+'</button></td>';
+    if(c&&typeof c==='object')return '<td class="jbe'+(c.src==='typed'?' jbty':c.src==='app'?' jba':'')+'" data-bk="'+k+'" data-bj="'+esc(r.id)+'" tabindex="0" title="'+esc(c.src==='typed'?vl('Typed in. Clear it to use the app’s value','Escrito a mano. Bórralo para usar el valor de la app')+(c.app?' ('+c.app+')':''):c.src==='app'?vl('From the app. Click to type over it','De la app. Haz clic para escribir encima'):vl('Click to type','Haz clic para escribir'))+'">'+esc(c.v)+'</td>';
+    return '<td>'+esc(c||'')+'</td>'};
+  const tbl=(cols,rows,cls,empty)=>'<table class="jbt '+cls+'"><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr data-jb="'+esc(r.id)+'">'+cols.map(c=>td(r,c[0])).join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'" class="muted small">'+empty+'</td></tr>')+'</tbody></table>';
+  return '<div class="jboard'+(ed?'':' ro')+'"><section class="jbmain card"><h3 class="jbh">'+vl('Alpha Drywall Job Board','Tablero de trabajos de Alpha Drywall')+'</h3><div class="lscroll">'+tbl(JB_COLS,main,'jbg',vl('No jobs here.','No hay trabajos aquí.'))+'</div>'+
+    '<div class="muted small jbnote">'+vl('Same columns and order as JOB BOARD.xlsx. Click a cell to type in it; clear it to go back to what the app knows. Click a project to open the job.','Mismas columnas y orden que JOB BOARD.xlsx. Haz clic en una celda para escribir; bórrala para volver a lo que sabe la app. Haz clic en un proyecto para abrir el trabajo.')+(wait?' '+vl('Loading…','Cargando…'):'')+'</div></section>'+
+    '<section class="jbret card"><h3 class="jbh">'+vl('Retention','Retención')+'</h3><div class="lscroll">'+tbl(JB_RCOLS,ret,'jbr',vl('No jobs in retention. Move one there from its ⋯ job menu.','No hay trabajos en retención. Muévelo desde el menú ⋯ del trabajo.'))+'</div></section></div>'}
+function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine',vw=jhView(),f=jhFilter(),qq=jobQOn(),sm=lsGet('crewplans.dashSort')||'att',hide=jhSumHidden(),wait=!S.dash;
+  let jobs=(S.jobs||[]).slice();if(mode==='mine')jobs=jobs.filter(j=>j.pm&&j.pm===S.myOfficeId);
+  const R=dashRows(jobs),sp=jhSplit(jobs,R,j=>jhRetOn(j.id)),na=sp.att.length;
+  const chips='<div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">'+vl('My jobs','Mis trabajos')+'</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">'+vl('All jobs','Todos los trabajos')+'</button></div>'+
+    '<div class="chips jhf">'+[['active',vl('Active','Activos')],['att',vl('Needs attention','Necesita atención')],['done',vl('Done','Terminados')]].map(([k,l])=>'<button class="chip'+(k==='att'?' jhatt'+(na?' hot':''):'')+(f===k?' on':'')+'" data-jf="'+k+'" aria-pressed="'+(f===k)+'"'+(k==='att'?' title="'+esc(l)+'"':'')+'>'+(k==='att'?'<span class="jhal">'+l+' · </span><span class="jhai" aria-hidden="true">⚠ </span>'+(wait?'…':na):l)+'</button>').join('')+'</div>';
+  const acts=(vw==='app'?'<button class="btn sm jhsum" id="jhSum" aria-pressed="'+hide+'" title="'+esc(hide?vl('Show summary','Mostrar resumen'):vl('Hide summary','Ocultar resumen'))+'"><span class="jhsi" aria-hidden="true">▤</span><span class="jhsl">'+(hide?vl('Show summary','Mostrar resumen'):vl('Hide summary','Ocultar resumen'))+'</span></button>':'')+
+    '<button class="btn primary sm" id="newJob">'+vl('+ New job','+ Nuevo trabajo')+'</button>'+listRefHtml()+
+    (vw==='board'?'<button class="btn sm prico jhpr" id="jbPrint" title="'+esc(vl('Print the board','Imprimir el tablero'))+'" aria-label="'+esc(vl('Print the board','Imprimir el tablero'))+'">🖨</button><button class="btn sm" id="jbXlsx" title="'+esc(vl('Download the board as Excel','Descargar el tablero en Excel'))+'" aria-label="'+esc(vl('Download the board as Excel','Descargar el tablero en Excel'))+'">⤓<span class="jhsl"> Excel</span></button>':'');
+  const fa='<div class="drvw jhvw" role="group" aria-label="'+esc(vl('Jobs layout','Diseño de trabajos'))+'">'+[['app',vl('App','App')],['board',vl('Board','Tablero')]].map(([k,l])=>'<button type="button" data-jhv="'+k+'" aria-pressed="'+(vw===k)+'"'+(vw===k?' class="on"':'')+'>'+esc(l)+'</button>').join('')+'</div>';
+  let h=pageRow({id:'jobs',title:vl('Jobs','Trabajos'),switches:chips,actions:acts,formApp:fa});
+  if(!S.jobsLoaded)return h+'<div class="empty">Loading jobs…</div>';
+  if(!S.jobs.length)return h+'<div class="empty"><b>No jobs yet</b>Add a job, upload its plan PDF, then invite your foreman from the job\'s ⋯ menu.</div>';
+  let list=f==='att'?sp.att:f==='done'?sp.done:sp.active;const n0=list.length;if(qq)list=list.filter(jobQMatch);
+  const none=qq&&n0?'<div class="empty"><b>No jobs match “'+esc(String(S.jobQ||'').trim())+'”</b>Clear the search to see them all.</div>':'<div class="empty"><b>'+(f==='att'?vl('Nothing needs attention','Nada necesita atención'):f==='done'?vl('No done jobs','No hay trabajos terminados'):mode==='mine'?'No jobs with you as PM':vl('No active jobs','No hay trabajos activos'))+'</b>'+(f==='done'?vl('Move a finished job to Retention from its ⋯ job menu.','Mueve un trabajo terminado a Retención desde su menú ⋯.'):mode==='mine'?'Tap All jobs to see everyone’s.':'')+'</div>';
+  if(S.dashErr)h+='<div class="card small" style="background:#fff4f2">Couldn’t refresh: '+esc(S.dashErr)+'</div>';
+  if(vw==='board'){const ret=jhBoardRows(sortJobs(sp.done,'num')),main=jhBoardRows(sortJobs(list,'num'));return h+jhBoardHtml(main,ret,wait||!S.jh)}
+  list=dashSort(list,R,sm);const K=dashKpiVals(list.map(j=>R[j.id]));
+  h+=(hide?'':dashKpis(K,wait))+'<div class="row jtools jhbar" style="gap:6px;margin:0 2px 8px;flex-wrap:wrap"><span class="grow small"><b>'+list.length+' job'+(list.length===1?'':'s')+'</b>'+(!wait&&K.att?' · <span style="color:#b42318;font-weight:700">'+K.att+' need'+(K.att===1?'s':'')+' attention</span>':'')+'</span>'+
+    '<input type="search" id="jobQ" class="jq" placeholder="Search jobs" aria-label="Search jobs" value="'+esc(S.jobQ||'')+'" autocomplete="off"><span class="muted small">Sort</span><select id="dSort" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;background:#fff">'+[['att','Needs attention']].concat(JOB_SORTS).map(o=>'<option value="'+o[0]+'"'+(o[0]===sm?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>';
+  return h+'<div class="dgrid jhgrid"><div class="dmainc">'+(list.length?dashTable(list,R,S.jh?S.jh.report:null,wait):none)+'</div>'+dashSide(list,R,K)+'<div class="dfoot">'+dashFoot()+
+    '<div class="muted small" style="text-align:center">'+(S.dash?'Loaded '+esc(fmtWhen(S.dash.at)):'Loading every job…')+(S.dashLoading&&S.dash?' · refreshing…':'')+'</div></div></div>'}
+/* extra reads for the Jobs home: who is foreman (editors) on each job, each job's newest daily report, and its first / last labor day (daily reports with hours, and time cards for Retention jobs) */
+async function jhLoad(){if(!homeTabs()||S.jhLoading)return;S.jhLoading=true;
+  try{const [mem,lg]=await Promise.all([qAll(()=>sb.from('members').select('user_id,name,role,job_id').order('job_id').order('user_id')).catch(()=>[]),qAll(()=>sb.from('logs').select('id,job_id,date,hours').order('date').order('id')).catch(()=>[])]);
+    const fm={},report={},first={},labor={};(mem||[]).forEach(m=>{if(m&&m.role==='editor'&&m.name){const a=fm[m.job_id]=fm[m.job_id]||[];if(!a.includes(m.name))a.push(m.name)}});
+    (lg||[]).forEach(l=>{if(!l||!l.date)return;const d=String(l.date).slice(0,10);if(!report[l.job_id]||d>report[l.job_id])report[l.job_id]=d;if(num(l.hours)>0){if(!first[l.job_id]||d<first[l.job_id])first[l.job_id]=d;if(!labor[l.job_id]||d>labor[l.job_id])labor[l.job_id]=d}});
+    const rj=(S.jobs||[]).filter(j=>jhRetOn(j.id));
+    if(rj.length){const cards=(S.dash&&S.dash.cards)||await tcAllRead().catch(()=>null);if(cards)rj.forEach(j=>{const K=tcJobKey(j);const ds=[...tcJobLive(cards,K[0],K[1],'').days].filter(d=>d<=tcToday()).sort();const d=ds[ds.length-1];if(d&&(!labor[j.id]||d>labor[j.id]))labor[j.id]=d})}
+    S.jh={fm,report,first,labor,at:Date.now()}}
+  catch(e){}finally{S.jhLoading=false}
+  if(S.view==='jobs'&&!S.job&&homeTabs())render()}
+function jhLoadAll(){if(!homeTabs())return;if(!S.dash&&!S.dashLoading)loadDash().then(()=>jhLoad());else if(!S.jh&&!S.jhLoading)jhLoad()}
+/* office write of labor.board: re-read the row, change only the board key, write only if updated_at is still what was read (else re-read and try again). No row yet: insert one. */
+async function jhBoardSave(jid,fn){for(let i=0;i<4;i++){
+    const r=await q(sb.from('job_budget').select('labor,updated_at').eq('job_id',jid).maybeSingle());
+    const L=(r&&r.labor)||{},B=boardClean(L.board);fn(B);if(!B.retention.on&&!B.retention.last_labor)delete B.retention;
+    const labor=Object.assign({},L,{board:B}),now=new Date().toISOString();
+    if(!r){try{await q(sb.from('job_budget').insert({job_id:jid,labor,updated_at:now}));return labor}catch(e){if(i<3&&/23505|duplicate/i.test(String(e&&(e.code||'')+' '+(e.message||''))))continue;throw e}}
+    let p=sb.from('job_budget').update({labor,updated_at:now}).eq('job_id',jid);p=r.updated_at==null?p.is('updated_at',null):p.eq('updated_at',r.updated_at);
+    const d=await q(p.select('job_id'));if(Array.isArray(d)?d.length:d)return labor}
+  throw new Error(vl('Someone else changed this job just now. Try again.','Alguien más cambió este trabajo ahora mismo. Inténtalo de nuevo.'))}
+/* after a board write: keep the loaded copies in step and redraw */
+function jhBoardKept(jid,labor){if(S.dash&&S.dash.L)S.dash.L[jid]=labor;if(S.labor&&S.job&&S.job.id===jid)S.labor.board=labor.board;if(S.view==='jobs'&&!S.job)render()}
+async function jhRetSet(jid,on){if(!homeTabs())return false;const j=(S.jobs||[]).find(x=>x.id===jid);
+  try{const L=await jhBoardSave(jid,B=>{B.retention.on=!!on});jhBoardKept(jid,L);if(on&&S.jh&&!(S.jh.labor||{})[jid]){S.jh=null;jhLoad()}
+    toast(on?vl('Moved to Retention. It shows under Done and in the Board’s Retention table.','Movido a Retención. Aparece en Terminados y en la tabla de Retención del tablero.'):vl('Back to active.','De vuelta a activos.'),{fn:async()=>{try{const L2=await jhBoardSave(jid,B=>{B.retention.on=!on});jhBoardKept(jid,L2);toast('Undone.')}catch(e){toast(errMsg(e))}}});return true}
+  catch(e){toast(errMsg(e));return false}}
+/* inline edit of one board cell (office): Enter or leaving the cell saves, Esc cancels; an empty value goes back to the app's value */
+function jhCellEdit(td){if(!homeTabs()||td.querySelector('input'))return;const k=td.dataset.bk,jid=td.dataset.bj,row=jhBoardRows([(S.jobs||[]).find(x=>x.id===jid)].filter(Boolean))[0];if(!row)return;
+  const c=row[k],typed=c.src==='typed'?c.v:'',old=td.innerHTML;let done=false;
+  td.innerHTML='<input class="jbin" type="text" maxlength="'+(k==='last_labor'||k==='start'?40:300)+'" value="'+esc(c.v)+'" placeholder="'+esc(c.app||(k==='start'||k==='last_labor'?'m/d/yy':''))+'" aria-label="'+esc((JB_COLS.concat(JB_RCOLS).find(x=>x[0]===k)||['',''])[1])+'">';
+  const inp=td.querySelector('input');inp.focus();inp.select();
+  const end=async save=>{if(done)return;done=true;const v=inp.value.trim().slice(0,300);
+    if(!save||v===typed||(!typed&&v===c.app)){td.innerHTML=old;return}
+    td.innerHTML=esc(v||c.app||'');td.classList.add('jbsv');
+    try{const L=await jhBoardSave(jid,B=>{if(k==='last_labor')B.retention.last_labor=v;else if(v)B[k]=v;else delete B[k]});jhBoardKept(jid,L)}
+    catch(e){toast(errMsg(e));td.classList.remove('jbsv');td.innerHTML=old}};
+  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();end(true)}else if(e.key==='Escape'){e.preventDefault();end(false)}};
+  inp.onblur=()=>end(true);inp.onclick=e=>e.stopPropagation()}
+/* ⤓ Excel: the board as on screen (same columns, same order), Retention to the right like JOB BOARD.xlsx */
+async function jhBoardXlsx(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine';let jobs=(S.jobs||[]).slice();if(mode==='mine')jobs=jobs.filter(j=>j.pm&&j.pm===S.myOfficeId);
+  const R=dashRows(jobs),sp=jhSplit(jobs,R,j=>jhRetOn(j.id)),f=jhFilter(),list=f==='att'?sp.att:f==='done'?sp.done:sp.active;
+  const A=jhBoardAoa(jhBoardRows(sortJobs(list,'num')),jhBoardRows(sortJobs(sp.done,'num')));
+  const pb=progressBox(vl('Building the Excel file…','Creando el archivo de Excel…'));
+  try{await loadExcel();const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('JOB BOARD',{pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});const off=JB_COLS.length+2;
+    const n=Math.max(A.board.length,A.ret.length);for(let i=0;i<n;i++){const r=ws.getRow(i+1);(A.board[i]||[]).forEach((v,c)=>{r.getCell(c+1).value=v});(A.ret[i]||[]).forEach((v,c)=>{r.getCell(off+c).value=v})}
+    const hd=ws.getRow(1);hd.font={bold:true,color:{argb:'FFFFFFFF'}};[...Array(JB_COLS.length).keys()].map(c=>c+1).concat([...Array(JB_RCOLS.length).keys()].map(c=>off+c)).forEach(c=>{hd.getCell(c).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1D232B'}}});
+    [34,8,18,12,14,20,10,14,20,34].forEach((w,i)=>ws.getColumn(i+1).width=w);ws.getColumn(off-1).width=3;[34,8,16].forEach((w,i)=>ws.getColumn(off+i).width=w);ws.views=[{state:'frozen',ySplit:1}];
+    const buf=await wb.xlsx.writeBuffer();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download='JOB BOARD '+today()+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);pb.close()}
+  catch(e){pb.close();toast(errMsg(e))}}
+function bindJobsHome(){
+  $$('[data-jf]').forEach(b=>b.onclick=()=>{S.jobsF=b.dataset.jf;window.scrollTo(0,0);render()});
+  $$('[data-jhv]').forEach(b=>b.onclick=()=>{lsSet(JH_VIEW,b.dataset.jhv==='board'?'board':'app');render();const nb=$('.pgrow [data-jhv="'+jhView()+'"]');if(nb)nb.focus()});
+  const sm=$('#jhSum');if(sm)sm.onclick=()=>{lsSet(JH_SUM,jhSumHidden()?null:'hide');render()};
+  const ds=$('#dSort');if(ds)ds.onchange=()=>{lsSet('crewplans.dashSort',ds.value);if(ds.value==='size'&&!S.jobSize)loadJobSizes();render()};
+  $$('[data-dj]').forEach(el=>el.onclick=()=>{S.tab=el.dataset.dt;openJob(el.dataset.dj)});
+  $$('.jboard:not(.ro) td.jbe').forEach(td=>{td.onclick=()=>jhCellEdit(td);td.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();jhCellEdit(td)}}});
+  const pr=$('#jbPrint');if(pr)pr.onclick=()=>window.print();
+  const xl=$('#jbXlsx');if(xl)xl.onclick=jhBoardXlsx;
+  jhLoadAll()}
 /* ===== Expenses: anyone signed in (office, foreman, crew) turns in a receipt from their phone: photo + a few fields, one tap. Nobody approves it; it is just turned in.
    My receipts: your own, by month, edit / delete for EXP_EDIT_DAYS days, then locked. All receipts (office only): filters, totals, flags, QuickBooks CSV / Excel / PDF.
    Data: table expenses + photos at files/expenses/<user id>/<id>.jpg (private; signed URLs). The SQL is docs/expenses.sql; until it is run the screen says it needs setup.
@@ -4194,7 +4342,8 @@ const TIPS={
     ['.job',"Tap a job to open its plans and progress sheets.","Toca un trabajo para abrir sus planos y hojas de avance."],
     ['#tcOpen',"Time cards for your crew are here.","Aquí están las tarjetas de tiempo de tu cuadrilla."],
     ['.hdiv',"Office: Estimating is your bids and takeoffs. Operations runs the awarded jobs. An awarded bid moves over as the same job.","Oficina: Estimating (Estimación) son tus licitaciones y cuantificaciones. Operations (Operaciones) maneja los trabajos ganados. Una licitación ganada pasa como el mismo trabajo."],
-    ['.hsec',"In Operations: switch between jobs, time cards, the crew lookahead and the dashboard here.","En Operations: cambia aquí entre trabajos, tarjetas de tiempo, el plan de cuadrilla y el tablero."],
+    ['.hsec',"In Operations: switch between jobs, time cards, expenses and the crew lookahead here.","En Operations: cambia aquí entre trabajos, tarjetas de tiempo, gastos y el plan de cuadrilla."],
+    ['[data-jhv]',"Office: App shows each job's numbers and what needs attention. Board shows the jobs like the JOB BOARD spreadsheet; click a cell to type in it.","Oficina: App muestra los números de cada trabajo y lo que necesita atención. Board muestra los trabajos como la hoja JOB BOARD; haz clic en una celda para escribir."],
     ['#newJob',"Office: start a new job here, then add its plans.","Oficina: crea un trabajo nuevo aquí y luego agrega los planos."],
     ['#acct',"Menu: turn tips on or off, switch to Español, and more.","Menú: activa o apaga los consejos, cambia a English, y más."]],
   tc:[
@@ -5029,7 +5178,7 @@ window.addEventListener('resize',()=>{if(pwApply()&&S.view==='tc'){TC.force=true
 
 function renderJobs(){
   let h='<div class="top"><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1><button id="acct" aria-label="Account">☰</button></div>';
-  if(homeTabs())return h+'<main class="hm mw-list'+(densOn('home')?' dense':'')+'">'+(homeSec()==='bids'?renderBidsSec():renderJobsSec())+'</main>';
+  if(homeTabs()){const bs=homeSec()==='bids';return h+'<main class="hm '+(bs?'mw-list':'dmain jhm'+(jhView()==='board'?' jhb':''))+(densOn('home')?' dense':'')+'">'+(bs?renderBidsSec():renderJobsSec())+'</main>'}
   h+='<main'+(densOn('home')?' class="dense"':'')+'>';
   if(S.isAdmin)h+='<button class="btn primary block" id="newJob" style="margin-bottom:10px">+ New job</button>';
   if(canSeeTc())h+='<button class="btn block" id="tcOpen" style="margin-bottom:10px">⏱ Time cards</button>';
@@ -5062,6 +5211,7 @@ function bindJobs(){
   if($('#tcOpen'))$('#tcOpen').onclick=openTimecards;
   if($('#expOpen'))$('#expOpen').onclick=()=>openExp();
   if(homeTabs()&&homeSec()==='bids')bindBidsSec();
+  else if(homeTabs())bindJobsHome();
   $$('[data-view]').forEach(b=>b.onclick=()=>{lsSet('crewplans.jobView',b.dataset.view);render()});
   $$('[data-bview]').forEach(b=>b.onclick=()=>{lsSet('crewplans.bidView',b.dataset.bview);render()});
   const jq=$('#jobQ');if(jq)jq.oninput=()=>{S.jobQ=jq.value;render();const n=$('#jobQ');if(n){n.focus();const l=n.value.length;try{n.setSelectionRange(l,l)}catch(e){}}};
@@ -5104,7 +5254,7 @@ function acctMenu(){
 }
 async function jobMenu(){
   const j=S.job;
-  const m=modal('<h2>'+esc(j.name)+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(j.stage==='bid'?'<button class="btn primary" data-a="award">Mark awarded (turn into a job)</button><button class="btn" data-a="bidinfo">Bid details: amount, status, GCs, follow-ups</button><button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+'<button class="btn'+(j.stage==='bid'?'':' primary')+'" data-a="people">People & invite links</button><button class="btn" data-a="scope">Scope items</button><button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button>'+(j.stage==='bid'?'':'<button class="btn" data-a="rfi">'+esc(vl('RFIs (questions to the GC)','RFI (preguntas al contratista)'))+'</button>')+'<button class="btn" data-a="dl">Download job (save to OneDrive)</button><button class="btn" data-a="edit">Edit job (name, PM, GC email)</button><button class="btn danger" data-a="del">'+(j.stage==='bid'?'Delete bid':'Delete job')+'</button><button class="btn" data-a="x">Close</button></div>');
+  const m=modal('<h2>'+esc(j.name)+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(j.stage==='bid'?'<button class="btn primary" data-a="award">Mark awarded (turn into a job)</button><button class="btn" data-a="bidinfo">Bid details: amount, status, GCs, follow-ups</button><button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+'<button class="btn'+(j.stage==='bid'?'':' primary')+'" data-a="people">People & invite links</button><button class="btn" data-a="scope">Scope items</button><button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button>'+(j.stage==='bid'?'':'<button class="btn" data-a="rfi">'+esc(vl('RFIs (questions to the GC)','RFI (preguntas al contratista)'))+'</button>')+''+(homeTabs()&&j.stage!=='bid'?'<button class="btn" data-a="ret">'+(jhRetOn(j.id)?vl('Back to active','De vuelta a activos'):vl('Move to retention','Mover a retención'))+'</button>':'')+'<button class="btn" data-a="dl">Download job (save to OneDrive)</button><button class="btn" data-a="edit">Edit job (name, PM, GC email)</button><button class="btn danger" data-a="del">'+(j.stage==='bid'?'Delete bid':'Delete job')+'</button><button class="btn" data-a="x">Close</button></div>');
   $('[data-a=x]',m).onclick=()=>m.close();undoMenuHook(m);
   const aw=$('[data-a=award]',m);if(aw)aw.onclick=()=>{m.close();awardBid(j)};
   const bi=$('[data-a=bidinfo]',m);if(bi)bi.onclick=()=>{m.close();bidPanel(j)};
@@ -5115,6 +5265,7 @@ async function jobMenu(){
   $('[data-a=tm]',m).onclick=()=>{m.close();S.tab='log';render();setTimeout(()=>{const b=$('#tmLog');if(b&&b.innerHTML)b.scrollIntoView({behavior:'smooth',block:'start'});else toast('No T&M tickets on this job yet. Foremen make them on the Daily Report.')},300)};
   const rfm=$('[data-a=rfi]',m);if(rfm)rfm.onclick=()=>{m.close();rfiListBox()};
   $('[data-a=dl]',m).onclick=()=>{m.close();downloadJob()};
+  const rt=$('[data-a=ret]',m);if(rt)rt.onclick=()=>{m.close();jhRetSet(j.id,!jhRetOn(j.id))};
   $('[data-a=edit]',m).onclick=async()=>{m.close();const v=await formBox('Edit job',[{k:'name',label:'Job name',value:j.name,req:true},{k:'addr',label:'Address or GC',value:j.addr},{k:'pm',label:'PM',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No PM']])},{k:'gc_name',label:'General contractor (company)',value:j.gc_name||''},{k:'gc_email',label:'GC email for daily reports (separate several with commas)',value:j.gc_email||'',ph:'super@gc.com, pm@gc.com'}]);if(v){const bad=String(v.gc_email||'').split(/[,;\s]+/).filter(x=>x&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));if(bad.length){toast('Check this email: '+bad[0]);return}if(await bidSave(j,{name:v.name.slice(0,120),addr:v.addr.slice(0,160),pm:v.pm||null,gc_name:v.gc_name.slice(0,120),gc_email:v.gc_email.slice(0,400)},'Job saved.',()=>{loadJobs();render()})){loadJobs();if(S.tab==='log'){S.tab='log';const a=$('#app');a.dataset.tab='';render()}}}};
   $('[data-a=del]',m).onclick=async()=>{
     m.close();if(j.stage==='bid'){if(await bidDeleteMany([j]))closeJob();return}
@@ -5138,14 +5289,14 @@ function jobTabsHtml(ids){const rows=jobTabRows(ids),two=rows.length>1;
 /* ===== Home sections (office): one bar under the header for Jobs · Bids · Time cards · Lookahead · Dashboard. The last section is remembered.
    Foremen and view-only crew keep the simple home (their jobs + their time cards). ===== */
 const HS_ICO={jobs:'<path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/>',bids:'<path d="M6.5 3.5h8l4 4v13h-12z"/><path d="M14.5 3.5v4h4M9.5 12.5h6M9.5 16.5h4"/>',tc:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',look:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h3M13.5 14h3"/>',dash:'<path d="M5 20V12M10 20V6M15 20v-5M20 20V9"/>',exp:'<path d="M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',tk:'<path d="M4 20l1.2-4.2L16 5a2.1 2.1 0 013 3L8.2 18.8z"/><path d="M14 7l3 3"/>'};
-const HOME_SECS=[['jobs','Jobs'],['bids','Bids'],['tc','Time cards'],['exp','Expenses'],['look','Lookahead'],['dash','Dashboard']];
+const HOME_SECS=[['jobs','Jobs'],['bids','Bids'],['tc','Time cards'],['exp','Expenses'],['look','Lookahead']]; /* no Dashboard tab: it is the Jobs home's App view; a remembered 'dash' opens Jobs */
 /* two divisions: ESTIMATING = Bids (tracker, takeoff, quotes, in for review); OPERATIONS = everything that runs awarded jobs. Office people / settings live in the ☰ menu on every screen. */
 const homeDivOf=s=>s==='bids'?'est':'ops';
-const OPS_SECS=['jobs','tc','exp','look','dash'];
+const OPS_SECS=['jobs','tc','exp','look'];
 const homeTabs=()=>!!(S.isAdmin&&!S.asUser&&!isPractice()&&!S.viewAs);
-const homeSecOk=s=>s==='jobs'||s==='bids'||(s==='tc'&&canSeeTc())||(s==='exp'&&expAccess(S).mine)||(s==='look'&&lookCan())||(s==='dash'&&dashOk());
-function homeSec(){let s=lsGet('crewplans.homeSec');if(!s){s=lsGet('crewplans.jobView')==='bids'?'bids':'jobs';lsSet('crewplans.homeSec',s)}if(lsGet('crewplans.jobView')==='bids')lsSet('crewplans.jobView','mine');return HOME_SECS.some(x=>x[0]===s)?s:'jobs'}
-function homeCur(){if(S.view==='tc'||S.view==='look'||S.view==='dash'||S.view==='exp')return S.view;const s=homeSec();return s==='bids'?'bids':'jobs'}
+const homeSecOk=s=>s==='jobs'||s==='bids'||(s==='tc'&&canSeeTc())||(s==='exp'&&expAccess(S).mine)||(s==='look'&&lookCan());
+function homeSec(){let s=lsGet('crewplans.homeSec');if(s==='dash'){s='jobs';lsSet('crewplans.homeSec','jobs')}if(!s){s=lsGet('crewplans.jobView')==='bids'?'bids':'jobs';lsSet('crewplans.homeSec',s)}if(lsGet('crewplans.jobView')==='bids')lsSet('crewplans.jobView','mine');return HOME_SECS.some(x=>x[0]===s)?s:'jobs'}
+function homeCur(){if(S.view==='tc'||S.view==='look'||S.view==='exp')return S.view;const s=homeSec();return s==='bids'?'bids':'jobs'}
 /* Bids tab count: YOUR bids due this calendar week (Mon-Sun), not an alert to clear; red only when one is due today */
 function homeBarHtml(){const cur=homeCur(),td=today(),wk=bidComingGroups((S.bids||[]).filter(j=>S.myOfficeId&&j.pm===S.myOfficeId),td).filter(g=>g[0]==='today'||g[0]==='week'),nb=wk.reduce((a,g)=>a+g[2].length,0),due=wk.some(g=>g[0]==='today'),nr=bidRevCount('all'),div=homeDivOf(cur),pane=S.tkPick?'tk':lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   const dv=(d,l,x)=>'<button type="button" data-div="'+d+'"'+(d===div?' class="on" aria-current="page"':'')+'>'+l+(x?'<span class="hdb">'+x+'</span>':'')+'</button>';
@@ -5197,21 +5348,12 @@ function homeGo(s){S.tkPick=false;if(!homeSecOk(s))s='jobs';lsSet('crewplans.hom
   if(S.view==='look'&&s!=='look'){LK.sel=[];LK.multi=false;lookTvOff(true)}
   if(s==='tc'){TC.backJob=null;openTimecards();return}
   if(s==='look'){openLook();return}
-  if(s==='dash'){openDash();return}
   if(s==='exp'){openExp();return}
   S.view='jobs';window.scrollTo(0,0);render()}
 const jobCard=j=>{const n=(S.nudges||{})[j.id];return '<div class="card job" data-id="'+esc(j.id)+'"><div class="grow"><div class="name">'+esc(j.name||'Untitled job')+'</div>'+(j.addr?'<div class="muted">'+esc(j.addr)+'</div>':'')+(n?'<div class="small" style="color:#9a3412;margin-top:2px">⚠ Progress not marked · '+n.days+' days of hours</div>':'')+'</div><span class="chev">›</span></div>'};
 /* jobs search (computers only: the box is hidden below 1100 px, and so is its filter) */
 const jobQOn=()=>document.documentElement.classList.contains('t-wd')&&!!String(S.jobQ||'').trim();
 const jobQMatch=j=>{const q=String(S.jobQ||'').trim().toLowerCase();return !q||(String(j.name||'')+' '+String(j.addr||'')+' '+(pmName(j.pm)||'')).toLowerCase().includes(q)};
-function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine',qq=jobQOn(),all=qq?S.jobs.filter(jobQMatch):S.jobs,none='<div class="empty"><b>No jobs match “'+esc(String(S.jobQ||'').trim())+'”</b>Clear the search to see them all.</div>';
-  let h=pageRow({id:'jobs',title:vl('Jobs','Trabajos'),switches:'<div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">'+vl('My jobs','Mis trabajos')+'</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">'+vl('All jobs','Todos los trabajos')+'</button></div>',actions:densChip('home')+'<button class="btn primary sm" id="newJob">'+vl('+ New job','+ Nuevo trabajo')+'</button>'+listRefHtml()});
-  if(!S.jobsLoaded)return h+'<div class="empty">Loading jobs…</div>';
-  if(!S.jobs.length)return h+'<div class="empty"><b>No jobs yet</b>Add a job, upload its plan PDF, then invite your foreman from the job\'s ⋯ menu.</div>';
-  if(mode==='mine'){const mine0=S.jobs.filter(j=>j.pm&&j.pm===S.myOfficeId),mine=sortJobs(qq?mine0.filter(jobQMatch):mine0);return h+jobSortBar(mine0.length)+(mine.length?'<div class="cgrid">'+mine.map(jobCard).join('')+'</div>':qq&&mine0.length?none:'<div class="empty"><b>No jobs with you as PM</b>Tap All jobs to see everyone\'s.</div>')}
-  h+=jobSortBar(S.jobs.length);if(!all.length)return h+none;const groups={};sortJobs(all).forEach(j=>{const k=pmName(j.pm)||'No PM';(groups[k]=groups[k]||[]).push(j)});
-  Object.keys(groups).sort((a,b)=>a==='No PM'?1:b==='No PM'?-1:a.localeCompare(b)).forEach(k=>{h+='<div class="logday"><span>'+esc(k)+'</span><span class="muted">'+groups[k].length+' job'+(groups[k].length===1?'':'s')+'</span></div><div class="cgrid">'+groups[k].map(jobCard).join('')+'</div>'});
-  return h}
 
 /* ===== Bids: tracker fields on each bid (amount, status, result, GCs invited, follow-up log) and the Pipeline page. Office only. ===== */
 const BID_ST=[['open','Open'],['submitted','Submitted'],['won','Won'],['lost','Lost'],['nobid','No bid'],['rebid','Re-bid']];
@@ -5593,7 +5735,7 @@ const BIDP={paint:null};
 /* ↻ on the Jobs and Bid list page rows (office): reloads the jobs and bids (with their notes, so the Follow up reminders too) without reloading the page. Same look as ↻ on Dashboard / Expenses. */
 const listRefHtml=()=>'<button id="listRef" class="btn sm prico" title="'+esc(vl('Refresh','Actualizar'))+'" aria-label="'+esc(vl('Refresh','Actualizar'))+'"'+(S.listLoading?' disabled':'')+'>↻</button>';
 async function listRefresh(){if(S.listLoading)return;S.listLoading=true;S.nudgeT=0;const b=$('#listRef');if(b)b.disabled=true;
-  try{await loadJobs()}finally{S.listLoading=false}if(S.view==='jobs'&&!S.job)render()}
+  try{await loadJobs();if(homeTabs()&&homeSec()==='jobs'){S.dashErr='';await loadDash();await jhLoad()}}finally{S.listLoading=false}if(S.view==='jobs'&&!S.job)render()}
 function bidRefresh(){try{BIDP.paint&&BIDP.paint()}catch(e){}try{render()}catch(e){}}
 async function bidSave(j,o,msg,after){const prev={};Object.keys(o).forEach(k=>{prev[k]=j[k]===undefined?null:j[k]});
   if(!await run(sb.from('jobs').update(o).eq('id',j.id)))return false;Object.assign(j,o);pipeRepaint();

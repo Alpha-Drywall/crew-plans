@@ -17,8 +17,10 @@ jobs:
         run: node .github/scripts/timecards-test.js
       - name: Test view-as (read-only) and practice mode
         run: node .github/scripts/viewas-test.js
-      - name: Test the Dashboard per-job math
+      - name: "Test the Jobs home per-job math (the old Dashboard numbers: Done from hours, billed, man days used, flags)"
         run: node .github/scripts/dashboard-test.js
+      - name: Test the Jobs home (Jobs and Dashboard in one; App | Board remembered per device; Active / Needs attention / Done; KPI tiles = the Dashboard maths; Board values from the app; click-to-type cells write only labor.board with the updated_at check; Retention; old Dashboard links open Jobs; foremen unchanged)
+        run: node .github/scripts/jobs-home-test.js
       - name: Test materials vs. the order (paste, PO PDF rows and columns, matching, status, flags)
         run: node .github/scripts/materials-test.js
       - name: Test the PO delivery checklist (partial deliveries, All here, second delivery, Complete, daily report rows, no prices in the crew copy)
