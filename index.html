@@ -5464,7 +5464,10 @@ const bidPlainNotes=notes=>(Array.isArray(notes)?notes:[]).filter(n=>n&&n.kind!=
 /* The Claude box on bids (Send to Claude / Ask Claude again / Cancel request / Waiting on Claude and the step line) is turned off (Ken, Nov 30 2026): Claude doesn't pick requests up by itself, and the office tracks bid progress. Data and alphaBids stay so old notes still read. */
 const CLAUDE_UI=false;
 /* What stays (Ken, Nov 30): a read-only "Claude: Takeoff done" tag (bid list card + bid details panel) Claude puts on a bid after it draws the takeoff in the app (alphaBids.claudeStatus(id,'takeoff',note)); the office can Clear it. */
-const claudeDone=c=>!!(c&&c.state==='takeoff');
+/* Claude's progress line (Ken, Dec 1 2026): read-only Plans split → Takeoff done → Bid sheet ready, set by Claude as it works; never "Ready for your review" (that one is the office's) */
+const CLAUDE_PROG=['split','takeoff','sheet'];
+const claudeDone=c=>!!(c&&CLAUDE_PROG.includes(c.state));
+const claudeProgHtml=c=>'<ol class="bclsteps" aria-label="Claude progress">'+CLAUDE_PROG.map(k=>{const i=CLAUDE_PROG.indexOf(k),at=CLAUDE_PROG.indexOf(c.state);return '<li class="'+(i===at?'on':i<at?'done':'')+'"'+(i===at?' aria-current="step"':'')+'>'+esc(claudeLabel(k))+'</li>'}).join('')+'</ol>';
 const CLAUDE_ST=[['waiting','Waiting on Claude'],['split','Plans split'],['takeoff','Takeoff done'],['sheet','Bid sheet ready'],['review','Ready for your review'],['cancelled','Cancelled']];
 const claudeKey=v=>{const t=String(v==null?'':v).trim().toLowerCase().replace(/[\s_-]+/g,' ');if(/^cancel/.test(t))return 'cancelled';if(/^(needs|ready).*review$|^review$/.test(t))return 'review';const m=CLAUDE_ST.find(x=>x[0]===t||x[1].toLowerCase()===t);return m?m[0]:''};
 const claudeLabel=k=>(CLAUDE_ST.find(x=>x[0]===k)||[])[1]||'';
@@ -5830,7 +5833,7 @@ function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Arr
   const rwhen=r=>r.ts?fmtWhen(r.ts):r.at?shortDay(r.at):'';
   h+=bidLinkHtml(j,rwhen);
   if(revOk&&CLAUDE_UI)h+=claudePanelHtml(cl,rwhen);
-  else if(S.isAdmin&&claudeDone(cl))h+='<div class="bclbar" role="status"><div class="grow">'+claudeChip(cl)+(cl.note?'<div class="small" style="margin-top:4px">'+esc(cl.note)+'</div>':'')+'<div class="muted small">'+esc(cl.by||'Claude')+(cl.ts?' · '+esc(fmtWhen(cl.ts)):cl.at?' · '+esc(shortDay(cl.at)):'')+' · see Open plans &amp; takeoff</div></div><div class="row"><button class="btn sm" data-cldone title="Take the Claude tag off this bid">Clear</button></div></div>';
+  else if(S.isAdmin&&claudeDone(cl))h+='<div class="bclbar" role="status"><div class="grow">'+claudeChip(cl)+claudeProgHtml(cl)+(cl.note?'<div class="small" style="margin-top:4px">'+esc(cl.note)+'</div>':'')+'<div class="muted small">'+esc(cl.by||'Claude')+(cl.ts?' · '+esc(fmtWhen(cl.ts)):cl.at?' · '+esc(shortDay(cl.at)):'')+' · Claude stops at Bid sheet ready; Ready for review is yours</div></div><div class="row"><button class="btn sm" data-cldone title="Take the Claude tag off this bid">Clear</button></div></div>';
   if(revOk&&rv&&rv.on)h+='<div class="brevbar" role="status"><div class="grow"><span class="brev">In for review</span><div class="muted small">'+esc([rv.by?'Sent by '+rv.by:'',rwhen(rv)].filter(Boolean).join(' · '))+'</div></div><button class="btn sm primary" data-revdone>✓ Mark reviewed</button><button class="btn sm" data-revcan>Cancel review</button></div>';
   else if(revOk&&rv&&rv.state==='done')h+='<div class="muted small brevdone">✓ Reviewed'+esc((rv.by?' by '+rv.by:'')+(rwhen(rv)?' · '+rwhen(rv):''))+'</div>';
   h+='<div class="bpnum"><label class="field"><span>Bid amount</span><div class="bmoney"><b>$</b><input data-f="amt" inputmode="decimal" placeholder="0" value="'+(j.bid_amount!=null&&j.bid_amount!==''?esc(Math.round(num(j.bid_amount)).toLocaleString()):'')+'"></div></label>'+
@@ -11260,7 +11263,8 @@ window.alphaBids={
   awarded:(year)=>awardedRows(pipeAll(),today(),S.office||[],awLocalGet).filter(r=>!year||r.year===+year).map(r=>({id:r.id,name:r.name,gc:r.gc,amount:r.amt,awarded:r.date||null,lines:r.lines.map(l=>({estimator:l.name,amount:l.amount}))})),
   claudeStatus:async(jid,status,note)=>{const k=claudeKey(status);if(!k)throw new Error('Unknown status "'+status+'". Use one of: '+CLAUDE_ST.map(x=>x[0]).join(', '));
     const r=await q(sb.from('jobs').select('id,bid_notes').eq('id',jid).single());const cur=bidClaude(r.bid_notes);
-    if(!cur&&k!=='takeoff')throw new Error('No Claude request on this bid.');if(cur&&cur.state==='cancelled'&&k!=='cancelled'&&k!=='takeoff')throw new Error('The office canceled this request. Leave it alone unless they send it again.');
+    if(k==='review')throw new Error('Ready for your review is set by the office, not Claude. Stop at sheet (Bid sheet ready).');const prog=CLAUDE_PROG.includes(k);
+    if(!cur&&!prog)throw new Error('No Claude request on this bid.');if(cur&&cur.state==='cancelled'&&k!=='cancelled'&&!prog)throw new Error('The office canceled this request. Leave it alone unless they send it again.');
     const arr=(Array.isArray(r.bid_notes)?r.bid_notes:[]).concat([claudeNote(k,'Claude',today(),new Date().toISOString(),note)]);
     await q(sb.from('jobs').update({bid_notes:arr}).eq('id',jid));const row=(S.bids||[]).find(x=>x.id===jid);if(row)row.bid_notes=arr;
     try{if(S.view==='job'&&S.job&&S.job.id===jid){S.job.bid_notes=arr;const t1=CLAUDE_UI&&$('#jt');if(t1){const o1=$('.bclsub',t1);if(o1)o1.remove();t1.insertAdjacentHTML('beforeend','<div class="sub bclsub">'+claudeChip(claudeOf(S.job))+'</div>');$('#jt2').innerHTML=t1.innerHTML}}else if(S.view==='jobs')render()}catch(e){}

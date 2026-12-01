@@ -14,7 +14,7 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['CLAUDE_ST', 'claudeKey', 'claudeLabel', 'claudeNote', 'bidClaude', 'claudeColErr', 'claudeLocalGet', 'claudeLocalAdd', 'claudeOf', 'claudeChip', 'claudeAdd', 'bidPlainNotes', 'claudePanelHtml'];
+const names = ['CLAUDE_ST', 'claudeKey', 'claudeLabel', 'claudeNote', 'bidClaude', 'claudeColErr', 'claudeLocalGet', 'claudeLocalAdd', 'claudeOf', 'claudeChip', 'claudeAdd', 'bidPlainNotes', 'claudePanelHtml', 'CLAUDE_PROG', 'claudeDone', 'claudeProgHtml'];
 const store = {};
 const toasts = [];
 let dbErr = null, saved = null;
@@ -117,10 +117,19 @@ const TS = '2026-11-28T15:00:00Z', TD = '2026-11-28';
     assert(/window\.alphaBids=\{/.test(html) && html.includes('claudeStatus:async(jid,status,note)'), 'alphaBids kept');
   });
   await t('Claude: Takeoff done tag stays: bid list card and bid panel (with Clear), not the job header; Claude can set it without a request', () => {
-    assert(html.includes("const claudeDone=c=>!!(c&&c.state==='takeoff');"));
+    assert(html.includes("const CLAUDE_PROG=['split','takeoff','sheet'];") && html.includes('const claudeDone=c=>!!(c&&CLAUDE_PROG.includes(c.state));'));
     assert(html.includes('(CLAUDE_UI?cl&&cl.on:claudeDone(cl))?claudeChip(cl)'), 'list card');
     assert(html.includes('else if(S.isAdmin&&claudeDone(cl))') && html.includes('data-cldone') && html.includes("$('[data-cldone]',b)"), 'panel + Clear');
-    assert(html.includes("if(!cur&&k!=='takeoff')throw"), 'no request needed for takeoff');
+    assert(html.includes("if(!cur&&!prog)throw"), 'no request needed for split / takeoff / sheet');
+  });
+  await t('Claude progress line: Plans split, Takeoff done, Bid sheet ready (read-only, in the bid panel); never Ready for your review', () => {
+    for (const k of ['split', 'takeoff', 'sheet']) assert.strictEqual(T.claudeDone(T.bidClaude([T.claudeNote(k, 'Claude', TD, TS, '')])), true, k);
+    for (const k of ['review', 'waiting', 'cancelled']) assert.strictEqual(T.claudeDone(T.bidClaude([T.claudeNote(k, 'Claude', TD, TS, '')])), false, k);
+    const h = T.claudeProgHtml(T.bidClaude([T.claudeNote('takeoff', 'Claude', TD, TS, '')]));
+    assert(h.includes('<li class="done">Plans split</li>') && h.includes('<li class="on" aria-current="step">Takeoff done</li>') && h.includes('<li class="">Bid sheet ready</li>'), h);
+    assert(!h.includes('review'), 'no review step');
+    assert(html.includes('claudeChip(cl)+claudeProgHtml(cl)'), 'panel shows the line');
+    assert(html.includes("if(k==='review')throw new Error('Ready for your review is set by the office"), 'Claude cannot set review');
   });
   console.log(n + ' Send to Claude tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
