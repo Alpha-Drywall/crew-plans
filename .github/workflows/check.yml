@@ -93,6 +93,8 @@ jobs:
         run: node .github/scripts/tkdefaults-test.js
       - name: Test drawing an arc segment (Arc to next point, saved arc entry, collinear fallback, undo, arc length, Extend line)
         run: node .github/scripts/arc-draw-test.js
+      - name: Test the calmer Materials tab (one amber summary line per PO, PO cards for the office too, Edit line in the PO checklist)
+        run: node .github/scripts/materials-tidy-test.js
       - name: Test the vendors list (main suppliers vs regional by state, which branch a PO's supplier means on a job, app and connector agree, Sending to box and picker, ☰ Vendors page)
         run: node .github/scripts/vendors-test.js
       - name: Test material orders from the takeoff (lib/matorder.js studs by length, track, board, fasteners, alternates and thermal insulation off the PO, vendor names, CHECK flags, 35-line PO tabs, Dalling and First Watch match rates, IFA Elko long-word codes and board-only wood walls)
