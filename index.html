@@ -2848,9 +2848,15 @@ async function msPanel(){
   let st=null;try{const {data,error}=await sb.functions.invoke('crew-sync',{body:{action:'ms_status'}});if(error){let msg=error.message;try{const j=await error.context.json();msg=j.error||msg}catch(e){}throw new Error(msg)}st=data}catch(e){$('[data-b]',m).textContent=errMsg(e);return}
   const b=$('[data-b]',m);b.className='';
   b.innerHTML=(st.connected?'<p>✓ Connected as <b>'+esc(st.account||'?')+'</b>'+(st.connected_at?' since '+esc(fmtWhen(st.connected_at)):'')+'.</p><p class="muted small">Time cards, daily reports and labor go through this Microsoft login. If its password changes, tap Reconnect.</p>':'<p>Not connected. Time cards and daily reports are saved in the app but not copied to Shared Documents yet.</p><p class="muted small">Sign in with the Microsoft account the app should use. Files will show that person as the one who saved them.</p>')+
-    '<div style="display:grid;gap:10px;margin-top:12px"><button class="btn primary" data-c>'+(st.connected?'Reconnect':'Connect Microsoft')+'</button>'+(st.connected?'<button class="btn" data-t>Test now (file waiting time cards and reports)</button><button class="btn danger" data-d>Disconnect</button>':'')+'</div>';
+    '<div style="display:grid;gap:10px;margin-top:12px"><button class="btn primary" data-c>'+(st.connected?'Reconnect':'Connect Microsoft')+'</button>'+(st.connected?'<button class="btn" data-t>Test now (file waiting time cards and reports)</button><button class="btn danger" data-d>Disconnect</button>':'')+'</div>'+
+    (st.connected?'<div class="msrc" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><b>Receipts</b><p class="muted small" style="margin:4px 0 8px">Every receipt photo is filed in Shared Documents › OFFICE FOLDERS › Receipts › (year), and a note with the photo goes to this address in Teams (the same chat as the time card PDF).</p>'+
+      '<label class="field"><span>Send receipts in Teams to</span><input type="email" data-rto placeholder="office@alpha-drywall.com" autocomplete="off"></label><button class="btn sm" data-rsv style="margin-top:6px">Save</button></div>':'');
   $('[data-c]',b).onclick=async()=>{try{const {data,error}=await sb.functions.invoke('crew-sync',{body:{action:'ms_connect_url'}});if(error)throw error;location.href=data.url}catch(e){toast(errMsg(e))}};
-  const t=$('[data-t]',b);if(t)t.onclick=async()=>{t.disabled=true;t.textContent='Working…';try{const {data,error}=await sb.functions.invoke('crew-sync',{body:{action:'timecards'}});let msg='';if(error){try{const j=await error.context.json();msg=j.error}catch(e){msg=error.message}}else{const r2=await sb.functions.invoke('crew-sync',{body:{action:'reports'}});msg='Time cards: '+JSON.stringify(data.timecards||{})+(r2.data?' · Reports: '+JSON.stringify(r2.data.reports||{}):'')}modal('<h2>Test result</h2><pre style="white-space:pre-wrap;font-size:12px">'+esc(msg)+'</pre><div class="mbtns"><button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>')}catch(e){toast(errMsg(e))}t.disabled=false;t.textContent='Test now (file waiting time cards and reports)'};
+  const t=$('[data-t]',b);if(t)t.onclick=async()=>{t.disabled=true;t.textContent='Working…';try{const {data,error}=await sb.functions.invoke('crew-sync',{body:{action:'timecards'}});let msg='';if(error){try{const j=await error.context.json();msg=j.error}catch(e){msg=error.message}}else{const r2=await sb.functions.invoke('crew-sync',{body:{action:'reports'}});const r3=await sb.functions.invoke('crew-sync',{body:{action:'receipts'}});msg='Time cards: '+JSON.stringify(data.timecards||{})+(r2.data?' · Reports: '+JSON.stringify(r2.data.reports||{}):'')+(r3.data?' · Receipts: '+JSON.stringify(r3.data.receipts||[]):'')}modal('<h2>Test result</h2><pre style="white-space:pre-wrap;font-size:12px">'+esc(msg)+'</pre><div class="mbtns"><button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>')}catch(e){toast(errMsg(e))}t.disabled=false;t.textContent='Test now (file waiting time cards and reports)'};
+  const rto=$('[data-rto]',b);if(rto){let cur={};q(sb.from('office_settings').select('value').eq('key','receipts').maybeSingle()).then(r=>{cur=(r&&r.value)||{};rto.value=cur.teams_to||''}).catch(()=>{rto.placeholder='Receipt filing needs setup (docs/expenses-filing.sql)'});
+    $('[data-rsv]',b).onclick=async()=>{const v=rto.value.trim();if(v&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('That email looks wrong.');return}
+      const val=Object.assign({},cur,{teams_to:v||null});if(!val.since)val.since=new Date().toISOString();
+      if(await run(sb.from('office_settings').upsert({key:'receipts',value:val,updated_at:new Date().toISOString()},{onConflict:'key'}))){cur=val;toast(v?'Receipts will go to '+v+' in Teams.':'Receipts are filed but not sent in Teams.')}}}
   const d=$('[data-d]',b);if(d)d.onclick=async()=>{if(!await confirmBox('Disconnect Microsoft? Time cards and daily reports will stop copying to Shared Documents until someone connects again.','Disconnect'))return;await sb.functions.invoke('crew-sync',{body:{action:'ms_disconnect'}});m.close();toast('Disconnected.')};
 }
 /* menu/pill wording: English or Spanish (same language as Tips) */
@@ -3627,6 +3633,7 @@ async function expSubmit(root,st,old,done){
     const saved=Object.assign({id,user_id:S.me.id,created_at:old?old.created_at:null},old||{},row);
     const rs=(EXP.rows||[]).filter(x=>x.id!==id);rs.unshift(saved);EXP.rows=rs;if(EXP.all){const al=EXP.all.filter(x=>x.id!==id);al.unshift(saved);EXP.all=al}
     const off=navigator.onLine===false||!OFF.online;
+    if(!off)expNudge();
     if(done)done(saved,off);
   }catch(e){toast(expNeedsSetupCostCode(e)?(EXP.cols.cost_code=false,expCcSetupMsg()):v.for&&expNeedsSetupOnBehalf(e)?expForSetupMsg():errMsg(e))}
   finally{EXP.busy=false;if(go&&go.isConnected){go.disabled=false;go.textContent=lab}}}
@@ -3689,13 +3696,25 @@ function bindExp(){
   $$('[data-exo]').forEach(b=>b.onclick=e=>{const im=e&&e.target&&e.target.closest&&e.target.closest('img[data-path]');if(im){showPhoto(im.dataset.path);return}/* the photo opens the zoom viewer; the rest of the row opens the receipt */
     const r=(EXP.pane==='all'?EXP.all:EXP.rows||[]).find(x=>x.id===b.dataset.exo)||(EXP.rows||[]).find(x=>x.id===b.dataset.exo);if(r)expView(r)});
   fillImgs($('#expView'))}
+/* Receipt filing (server, crew-sync action 'receipts'; rules in supabase/functions/crew-sync/receipts.js, setup docs/expenses-filing.sql):
+   each photo is copied to SharePoint OFFICE FOLDERS/Receipts/<year> and the office gets a Teams note with the photo. Saving or deleting a receipt
+   nudges the server right away (the nightly run picks up anything missed). Not from practice mode or "view as". */
+let expNudgeT=0;function expNudge(ms){if(S.asUser||navigator.onLine===false)return;clearTimeout(expNudgeT);
+  expNudgeT=setTimeout(()=>{sb.functions.invoke('crew-sync',{body:{action:'receipts'}}).catch(()=>{})},ms||1200)}
+/** One line under a receipt: where it was filed and whether the office got it in Teams ('' when there's nothing to say yet). */
+function expFilingText(f,r){if(!f)return r&&r.created_at?vl('Filing to the office…','Enviando a la oficina…'):'';const out=[];
+  if(f.file_error)out.push('⚠ '+vl('Not filed yet: ','Aún no archivado: ')+f.file_error);else if(f.filed_at)out.push('✓ '+vl('Filed in ','Archivado en ')+(f.file_folder||'Receipts')+(f.file_name?' / '+f.file_name:''));
+  if(f.teams_error)out.push('⚠ Teams: '+f.teams_error);else if(f.teams_sent_at)out.push('✓ '+vl('Sent to the office in Teams','Enviado a la oficina por Teams'));
+  return out.join(' · ')}
+async function expFilingFill(m,r){const el=$('[data-fil]',m);if(!el||!r.id)return;
+  try{const f=await q(sb.from('expense_filing').select('*').eq('expense_id',r.id).maybeSingle());el.textContent=expFilingText(f,r)}catch(e){el.textContent=''}}
 /* one receipt: photo + details; your own within 7 days: Edit / Delete */
 function expView(r){const A=expAccess(S),ed=A.submit&&expEditable(r,S.me&&S.me.id),mine=S.me&&r.user_id===S.me.id,fl=expFlags(r);
   const m=modal('<h2>'+esc(r.vendor||'(no vendor)')+' · '+(num(r.amount)>0?expMoney(r.amount):'–')+'</h2>'+(r.receipt_path?'<img class="expbig" data-path="'+esc(r.receipt_path)+'" alt="Receipt photo">':'<div class="expph0">🧾<div>'+vl('No photo','Sin foto')+'</div></div>')+
     '<table class="ltab expdt"><tbody>'+[[vl('Date','Fecha'),fmtDay(r.date)],[vl('Person','Persona'),r.user_name||'']].concat(expEnteredBy(r)?[[vl('Entered by','Ingresado por'),expEnteredBy(r)]]:[]).concat([[vl('Paid with','Pagado con'),r.paid_with==='own'?vl('Own money: reimburse','Su dinero: reembolso'):vl('Alpha card','Tarjeta de Alpha')],[vl('Category','Categoría'),expCatLabel(r.category)],[vl('Job','Trabajo'),expJobLabel(r)]].concat(r.cost_code?[[vl('Cost code','Código de costo'),expCcLabel(r.cost_code)]]:[]).concat([[vl('Note','Nota'),r.note||''],[vl('Turned in','Entregado'),r.created_at?fmtWhen(r.created_at):vl('Waiting to upload','Esperando para subir')]])).map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</tbody></table>'+
     (fl.length?'<p class="small" style="color:#b42318">⚠ '+esc(fl.join(' · '))+'</p>':'')+(mine&&!ed&&A.submit?'<p class="muted small">🔒 '+vl('Locked: receipts can be changed for 7 days after they are turned in.','Bloqueado: los recibos se pueden cambiar durante 7 días después de entregarlos.')+'</p>':'')+
-    '<div class="mbtns">'+(ed?'<button class="btn danger" data-del>'+vl('Delete','Borrar')+'</button><button class="btn" data-ed>'+vl('Edit','Editar')+'</button>':'')+'<button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');
-  $('.mcard',m).classList.add('expmc');fillImgs(m);const big=$('.expbig',m);if(big)big.onclick=()=>showPhoto(r.receipt_path);
+    '<p class="muted small expfil" data-fil></p><div class="mbtns">'+(ed?'<button class="btn danger" data-del>'+vl('Delete','Borrar')+'</button><button class="btn" data-ed>'+vl('Edit','Editar')+'</button>':'')+'<button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');
+  $('.mcard',m).classList.add('expmc');fillImgs(m);expFilingFill(m,r);const big=$('.expbig',m);if(big)big.onclick=()=>showPhoto(r.receipt_path);
   $('[data-x]',m).onclick=()=>m.close();
   const de=$('[data-del]',m);if(de)de.onclick=async()=>{m.close();expDelete(r)};
   const eb=$('[data-ed]',m);if(eb)eb.onclick=()=>{m.close();expEdit(r)}}
@@ -3705,7 +3724,7 @@ function expEdit(r){const st={file:null,url:''};const m=modal('<h2>'+vl('Edit re
 async function expDelete(r){if(!expAccess(S).submit||!expEditable(r,S.me&&S.me.id)){toast(expRoMsg());return}
   if(!await confirmBox(vl('Delete this receipt (','¿Borrar este recibo (')+(num(r.amount)>0?expMoney(r.amount):'')+' '+(r.vendor||'')+')?',vl('Delete','Borrar')))return;
   const at=new Date().toISOString();if(await run(sb.from('expenses').update({deleted_at:at}).eq('id',r.id))==null)return;
-  const drop=()=>{EXP.rows=(EXP.rows||[]).filter(x=>x.id!==r.id);if(EXP.all)EXP.all=EXP.all.filter(x=>x.id!==r.id)};drop();EXP.force=true;render();
+  const drop=()=>{EXP.rows=(EXP.rows||[]).filter(x=>x.id!==r.id);if(EXP.all)EXP.all=EXP.all.filter(x=>x.id!==r.id)};drop();EXP.force=true;render();expNudge(15000);/* after the Undo window, so an undone delete never tells the office */
   toast(vl('Receipt deleted.','Recibo borrado.'),{fn:async()=>{if(await run(sb.from('expenses').update({deleted_at:null}).eq('id',r.id))==null)return;EXP.rows=[r].concat(EXP.rows||[]);if(EXP.all)EXP.all=[r].concat(EXP.all);EXP.force=true;render()}})}
 function expDl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000)}
 function expFileName(f,ext){return fileSafe('Alpha expenses'+(f.month?' '+expMonthLabel(f.month):'')+' '+today())+'.'+ext}

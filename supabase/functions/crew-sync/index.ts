@@ -1,4 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import './receipts.js';
+const Rcpt = (globalThis as any).Rcpt;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -384,6 +386,70 @@ export async function sendTimecardPdfs(g: Graph, db: { teamsPending(): Promise<a
   }
   return out;
 }
+/** The 1:1 Teams chat between the connected Microsoft account and `to` (same chat the time card PDF goes to). */
+async function teamsChat(g: Graph, to: string) {
+  const me: any = await g.req('GET', '/me?$select=id');
+  const bind = (u: string) => ({ '@odata.type': '#microsoft.graph.aadUserConversationMember', roles: ['owner'], 'user@odata.bind': `https://graph.microsoft.com/v1.0/users('${u}')` });
+  return (await g.req('POST', '/chats', { chatType: 'oneOnOne', members: [bind(me.id), bind(to)] })) as any;
+}
+export type RcptDb = {
+  settings(): Promise<{ teams_to?: string; since?: string } | null>;
+  receipts(): Promise<any[]>; filing(ids: string[]): Promise<any[]>; setFiling(id: string, p: Record<string, unknown>): Promise<void>; photo(path: string): Promise<Uint8Array>;
+};
+/** Receipts: copy each photo to OFFICE FOLDERS/Receipts/<year> and post a note (with the photo) to the office in Teams. Rules: receipts.js. */
+export async function fileReceipts(g: Graph, db: RcptDb, now = new Date().toISOString()) {
+  const set = (await db.settings()) || {};
+  const to = String(set.teams_to === undefined ? 'office@alpha-drywall.com' : set.teams_to || '').trim(), since = set.since ? String(set.since) : '';
+  const rows = await db.receipts(); if (!rows.length) return [];
+  const F: Record<string, any> = {}; (await db.filing(rows.map((r) => r.id))).forEach((f) => { F[f.expense_id] = f; });
+  const out: any[] = []; let chat: any = null; const dr = await g.drive();
+  for (const r of rows) {
+    const f = F[r.id] || { expense_id: r.id }; const res: any = { id: r.id };
+    let todo = Rcpt.rcptTodo(r, f, { to, since });
+    if (!todo.file && !todo.teams) continue;
+    let bytes: Uint8Array | null = null;
+    if (todo.file) {
+      const tries = (Number(f.file_tries) || 0) + 1;
+      try {
+        bytes = await db.photo(r.receipt_path);
+        const folder = Rcpt.rcptFolder(r), name = Rcpt.rcptFileName(r);
+        let item: any = null;
+        if (f.file_item && f.file_folder === folder) {
+          try {
+            item = await g.req('PUT', `/drives/${dr}/items/${f.file_item}/content`, bytes, { 'Content-Type': 'image/jpeg' });
+            if (item && item.name !== name) item = await g.req('PATCH', `/drives/${dr}/items/${f.file_item}?@microsoft.graph.conflictBehavior=rename`, { name });
+          } catch (e) { if (!/-> 404/.test(String((e as Error).message))) throw e; item = null; }
+        }
+        if (!item) item = await g.req('PUT', `/drives/${dr}/root:/${encPath(folder + '/' + name)}:/content?@microsoft.graph.conflictBehavior=rename`, bytes, { 'Content-Type': 'image/jpeg' });
+        Object.assign(f, { filed_at: now, filed_ver: r.updated_at, file_item: item.id, file_folder: folder, file_name: item.name, file_url: item.webUrl, file_error: null, file_tries: tries });
+        await db.setFiling(r.id, f); res.filed = folder + '/' + item.name;
+      } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); f.file_tries = tries; f.file_error = msg; await db.setFiling(r.id, f); res.error = msg; out.push(res); continue; }
+      todo = Rcpt.rcptTodo(r, f, { to, since });
+    }
+    if (todo.teams) {
+      const tries = (Number(f.teams_tries) || 0) + 1;
+      try {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new Error('Teams address looks wrong: ' + to);
+        if (!chat) chat = await teamsChat(g, to);
+        if (!bytes && r.receipt_path && todo.teams !== 'deleted') { try { bytes = await db.photo(r.receipt_path); } catch { bytes = null; } }
+        const img = bytes && bytes.length < 3_500_000 ? '1' : null;
+        const content = Rcpt.rcptTeamsHtml(r, { kind: todo.teams, fileUrl: f.file_url, fileName: f.file_name, imgRef: img });
+        const msg: any = { body: { contentType: 'html', content } };
+        if (img) msg.hostedContents = [{ '@microsoft.graph.temporaryId': img, contentBytes: b64(bytes!), contentType: 'image/jpeg' }];
+        await g.req('POST', `/chats/${chat.id}/messages`, msg);
+        const p: any = { teams_to: to, teams_error: null, teams_tries: 0 };
+        if (todo.teams === 'deleted') p.teams_deleted_at = now; else { p.teams_sent_at = f.teams_sent_at || now; p.teams_ver = r.updated_at; }
+        Object.assign(f, p); await db.setFiling(r.id, f); res.teams = todo.teams;
+      } catch (e) {
+        const msg = String((e as Error).message || e).slice(0, 300);
+        Object.assign(f, { teams_tries: tries, teams_error: /403|Forbidden|scope|consent|Authorization/i.test(msg) ? 'Teams needs one more Microsoft permission. Office: ☰ → Microsoft connection → Connect again. (' + msg + ')' : msg });
+        await db.setFiling(r.id, f); res.error = msg;
+      }
+    }
+    out.push(res);
+  }
+  return out;
+}
 export type TcDb = { pendingTimecards(): Promise<any[]>; setTimecard(id: string, patch: Record<string, unknown>): Promise<void> };
 export async function fileTimecards(g: Graph, db: TcDb, opt: { folder?: string; dryRun?: boolean } = {}) {
   const cards = await db.pendingTimecards(); const results: any[] = [];
@@ -665,7 +731,7 @@ Deno.serve(async (req) => {
     let who = '';
     if (!isCron) {
       const u = createClient(URL_, ANON, { global: { headers: { Authorization: 'Bearer ' + auth } } });
-      if (action === 'reports' || action === 'timecards') {
+      if (action === 'reports' || action === 'timecards' || action === 'receipts') {
         // any signed-in crew/office user may nudge filing of pending reports (it only processes saved reports)
         const { data: who, error } = await u.auth.getUser(auth);
         if (error || !who || !who.user) return json({ error: 'Sign in required' }, 401);
@@ -760,6 +826,14 @@ Deno.serve(async (req) => {
       teamsPending: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,teams_to,pdf_path,submitted_at,teams_sent_at,teams_error,teams_tries').eq('status', 'submitted').not('teams_to', 'is', null).not('pdf_path', 'is', null).lt('teams_tries', 4).limit(10))) as any[]).filter((c) => !c.teams_sent_at || c.teams_sent_at < c.submitted_at),
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
       pdf: db.pdf,
+    });
+    if (action === 'receipts' || action === 'all') out.receipts = await fileReceipts(g, {
+      settings: async () => ((await must(sb.from('office_settings').select('value').eq('key', 'receipts').maybeSingle())) || {}).value || null,
+      // newest first, only what can still need work: the last 60 days (a receipt edited or deleted later than that is left alone)
+      receipts: async () => must(sb.from('expenses').select('id,user_name,payee_name,entered_by_name,date,amount,vendor,category,paid_with,job_name,cost_code,note,receipt_path,created_at,updated_at,deleted_at').gte('updated_at', new Date(Date.now() - 60 * 864e5).toISOString()).order('updated_at', { ascending: false }).limit(60)),
+      filing: async (ids) => ids.length ? must(sb.from('expense_filing').select('*').in('expense_id', ids)) : [],
+      setFiling: async (id, p) => { await must(sb.from('expense_filing').upsert({ ...p, expense_id: id, updated_at: new Date().toISOString() }, { onConflict: 'expense_id' })); },
+      photo: async (path) => { const { data, error } = await sb.storage.from('files').download(path); if (error) throw new Error('Photo download: ' + error.message); return new Uint8Array(await data.arrayBuffer()); },
     });
     if (action === 'reports' || action === 'all') out.reports = await fileReports(g, db, Deno.env.get('DAILY_FROM') || 'dailyreports@alpha-drywall.com');
     if (action === 'labor' || action === 'all') {
