@@ -55,6 +55,7 @@ async function openApp(B, opts) {
       const u = m.params.request.url; let body = null, type = 'text/html', status = 200;
       if (/^http:\/\/app\.test\/(index\.html)?(\?.*)?(#.*)?$/.test(u)) body = opts.app;
       else if (/supabase-js/.test(u)) { body = opts.mock; type = 'application/javascript'; }
+      else if (/^http:\/\/app\.test\/lib\/[a-z0-9-]+\.js$/.test(u)) { body = fs.readFileSync(path.join(__dirname, '..', '..', 'lib', u.split('/').pop()), 'utf8'); type = 'application/javascript'; }
       else if (/^https:\/\/mock\.files\//.test(u)) { body = SHEET_SVG; type = 'image/svg+xml'; }
       else { status = 404; body = ''; type = 'text/plain'; }
       B.send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: status, responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body, 'utf8').toString('base64') }, s).catch(() => { });
