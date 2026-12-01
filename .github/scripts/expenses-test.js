@@ -116,7 +116,7 @@ t('practice mode never writes expenses; offline outbox takes them on a real logi
   ctx.S.asUser = { practice: false };
   assert.strictEqual(k('/rest/v1/expenses', 'POST'), 'block', 'view as');
   ctx.S.asUser = null;
-  assert.ok(html.includes("||(!isPractice()&&/^expenses\\//.test(objPath))"), 'receipt photos queue offline (not in practice)');
+  assert.ok(html.includes("||(!isPractice()&&/^(?:[0-9a-f-]{36}\\/)?expenses\\//.test(objPath))"), 'receipt photos queue offline (not in practice)');
 });
 t('QuickBooks CSV: header, MM/DD/YYYY, plain amounts, quotes and commas escaped, formulas defused, links', () => {
   const rows = [R[0], Object.assign({}, R[1], { vendor: 'Joe\'s "Best" Tacos, Inc', note: 'lunch\nfor crew' }), Object.assign({}, R[3], { vendor: '=HYPERLINK("x")', user_name: '+Mike' }), R[5]];
@@ -202,7 +202,7 @@ t('receipt photo: images only (HEIC ok), 8 MB max before shrinking, camera input
   assert.strictEqual(T.expFileErr({ type: 'image/png', size: 8 * 1024 * 1024 }), '');
   assert.ok(html.includes('<input type="file" accept="image/*,.heic,.heif" capture="environment" data-expcam hidden>'), 'camera input');
   assert.ok(html.includes("const c=scaledCanvas(img,img.naturalWidth,img.naturalHeight,1600);URL.revokeObjectURL(img.src);const b=await toBlob(c,.7)"), 'compressed before upload');
-  assert.ok(html.includes("expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id+"), 'stored under files/expenses/<user>/<id>');
+  assert.ok(html.includes("expReceiptPath(old,st,S.me.id+'/expenses/'+id+"), 'stored under files/<user>/expenses/<id> (the bucket rule reads the first folder as the user id)');
   assert.ok(!/getPublicUrl/.test(html), 'never a public URL');
   assert.ok(html.includes('createSignedUrls(ps.slice(i,i+100),7*86400)'), 'export links are signed and expire');
 });
@@ -343,7 +343,7 @@ t('Turn in for: own-expense, edit window, remove photo and cancel flows are unto
   assert.strictEqual(T.expHasDraft(nd, { file: null, url: '' }), false, 'picking a person alone is not a draft to throw away');
   assert.ok(html.includes("receipt_path:path},expWho(v,S.me.id,myName(),old),"), 'save builds the person columns from the form');
   assert.ok(html.includes("else await q(sb.from('expenses').insert(Object.assign({id,user_id:S.me.id},row)));"), 'user_id stays the logged-in user (RLS own / office, photo folder)');
-  assert.ok(html.includes("path=expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id"), 'photo stays in the foreman\'s own folder');
+  assert.ok(html.includes("path=expReceiptPath(old,st,S.me.id+'/expenses/'+id"), 'photo stays in the foreman\'s own folder');
   assert.ok(T.expNeedsSetupOnBehalf({ message: "Could not find the 'payee_name' column of 'expenses' in the schema cache", code: 'PGRST204' }));
   assert.ok(!T.expNeedsSetupOnBehalf({ message: 'network down' }));
   assert.ok(html.includes('docs/expenses-on-behalf.sql'), 'friendly setup message names the SQL file');
