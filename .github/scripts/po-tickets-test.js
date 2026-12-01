@@ -21,7 +21,7 @@ function grab(name) {
 }
 const names = ['esc', 'num', 'MAT_UNITS', 'MAT_SYN', 'MAT_STOP', 'matUnit', 'matQ', 'matPO', 'matPOEq', 'MAT_MON', 'matDay', 'matDays', 'matTok', 'matCat', 'matScore',
   'matParseText', 'matCalc', 'matRowText', 'matClean', 'laborNoPos', 'matPoKey', 'PO_ST', 'poKey', 'poLeft', 'poLineDone', 'poGroups', 'poLen', 'poDelRows', 'poHist', 'poRecvTxt',
-  'poSideRow', 'poTickets', 'poEmails', 'poOpenLines', 'poVendor', 'poVendorMail', 'poMailHtml', 'drRead'];
+  'poSideRow', 'poTickets', 'poEmails', 'poOpenLines', 'VEND_STATES', 'VEND_ST', 'vendArea', 'vendTown', 'vendJobState', 'vendPick', 'poVendor', 'poVendorMail', 'poMailHtml', 'drRead'];
 let LANG = 'en';
 const ctx = { Math, Date, String, Number, Set, Map, Object, Array, JSON, encodeURIComponent, LOGO_PNG: 'data:image/png;base64,AAAA', vl: (e, s) => LANG === 'es' ? s : e, readRows: (f, k) => k === 'mat' ? [{ text: 'Mud', qty: 3 }] : [], $: () => null, $$: () => [], today: () => '2026-12-04' };
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', ctx);
@@ -235,7 +235,7 @@ const ADD_PHOTOS = k => `(async()=>{const c=document.createElement('canvas');c.w
     });
     t('office: Email vendor opens the mailto (To vendor, CC foreman, not the PM who is sending), puts the PO sheet on the clipboard, Log it records it on the PO', () => {
       const o = office;
-      assert.ok(/To: orders@fbm\.example/.test(o.modal) && /CC: dave@alpha\.example/.test(o.modal), o.modal);
+      assert.ok(/Sending to\s*FBM · main supplier\s*Sam Smith · orders@fbm\.example/.test(o.modal) && /CC: dave@alpha\.example/.test(o.modal), o.modal);
       assert.ok(o.href.startsWith('mailto:orders@fbm.example?cc=dave@alpha.example&subject=Short%20delivery%20and%20open%20items'), o.href);
       assert.ok(!/ken%40|ken@alpha/i.test(o.href.split('&subject')[0]), 'the sender is not copied');
       assert.ok(!/%24|14\.25|price/i.test(o.href), 'no prices');
@@ -270,7 +270,7 @@ const ADD_PHOTOS = k => `(async()=>{const c=document.createElement('canvas');c.w
       assert.deepStrictEqual(JSON.parse(fm.row), ['at,photo,po,ticket|330-001']);
       assert.strictEqual(fm.budget, 'null', 'nothing written to job_budget');
       assert.deepStrictEqual(fm.tks, ['📷 Ticket 1', '📷 Ticket 2 needs checking']);
-      assert.ok(/To: orders@fbm\.example/.test(fm.modal), fm.modal);
+      assert.ok(/Sending to\s*FBM · main supplier\s*Sam Smith · orders@fbm\.example/.test(fm.modal), fm.modal);
       assert.deepStrictEqual(fm.errors, []);
     });
   } finally { await B.close(); }

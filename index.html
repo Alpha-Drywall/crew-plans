@@ -1851,7 +1851,7 @@ const HELP_TOPICS=[
     ['Filing needs the job name to start with the job number (like 331 - ...). If it says ⚠ Not filed, tell the office.','Para guardarse, el nombre del trabajo debe empezar con el número (como 331 - ...). Si dice ⚠ Not filed, avisa a la oficina.']]},
   {id:'podelivery',aud:'foreman',t:['Check in a material delivery (PO checklist)','Recibir una entrega de material (lista de la orden)'],s:[
     ['Open the job, tap Materials, then tap the PO that came (or 📋 Check in delivery). It opens a copy of the PO with no prices.','Abre el trabajo, toca Materials y luego la orden que llegó (o 📋 Check in delivery). Se abre una copia de la orden sin precios.'],
-    ['Tap ✓ All here on each line that came in full. ✓ Everything left came does every open line at once.','Toca ✓ All here en cada línea que llegó completa. ✓ Everything left came marca todas las líneas abiertas a la vez.'],
+    ['The box on the right of each line says how it stands: ✓ Good, Missing n, or Not checked. Tap a Not checked box when that line came in full. Everything left came does every open line at once.','El cuadro a la derecha de cada línea dice cómo está: ✓ Bien, Falta n, o Sin revisar. Toca un cuadro Sin revisar cuando esa línea llegó completa. Llegó todo lo que faltaba marca todas las líneas abiertas a la vez.'],
     ['Only part came, or some is damaged? Tap the line, enter how many came, check Short / backordered or Damaged and add a note.','¿Llegó solo una parte o algo dañado? Toca la línea, pon cuántos llegaron, marca Short / backordered o Damaged y agrega una nota.'],
     ['Optional: 📷 Take photo of the delivery ticket, or 🖼 From photos to pick one you already took. Tap a photo to zoom in. Check your name, then tap Save delivery.','Opcional: 📷 Take photo (tomar foto) de la boleta de entrega, o 🖼 From photos (de fotos) para escoger una que ya tomaste. Toca una foto para hacer zoom. Revisa tu nombre y toca Save delivery.'],
     ['It counts right away and goes on your daily report for today under Materials delivered, so you don\'t enter it twice. Finish the rest of the report as usual.','Cuenta de una vez y va en tu reporte diario de hoy en Materials delivered, para no escribirlo dos veces. Termina el resto del reporte como siempre.'],
@@ -1868,6 +1868,7 @@ const HELP_TOPICS=[
     ['No time to check a delivery? Open the PO, tap 📷 Ticket photo (tap it again for another page), then Save ticket only. The office or Claude checks the lines later.','¿No hay tiempo de revisar una entrega? Abre la orden, toca 📷 Ticket photo (tócalo otra vez para otra hoja) y luego Save ticket only. La oficina o Claude revisan las líneas después.'],
     ['Saved tickets show on the PO as 📷 Ticket 1, 2… Tap one to see it big. "needs checking" goes away when the lines are checked in.','Las boletas guardadas salen en la orden como 📷 Ticket 1, 2… Toca una para verla grande. "needs checking" se quita cuando se reciben las líneas.'],
     ['Something short or not here yet? Tap ✉ Email vendor about shortage. It opens your email to the vendor with the PM and foremen copied and the list of what is still owed. No prices.','¿Algo faltó o no ha llegado? Toca ✉ Email vendor about shortage. Abre tu correo al proveedor con copia al PM y a los mayordomos y la lista de lo que falta. Sin precios.'],
+    ['Check the Sending to box at the top before you open the email: it shows the vendor and its town. Regional vendors (Idaho, Nevada) are only used on jobs in that state. If the app can’t tell which one, it says Pick the vendor; choose it in Change vendor.','Revisa el cuadro Se manda a arriba antes de abrir el correo: muestra el proveedor y su ciudad. Los proveedores regionales (Idaho, Nevada) solo se usan en trabajos de ese estado. Si la app no sabe cuál, dice Escoge el proveedor; escógelo en Cambiar proveedor.'],
     ['Tap Open email, then press Ctrl+V (or Paste) in the email to drop in the PO sheet. No email app on the phone? Use Copy email text instead.','Toca Open email y luego Ctrl+V (o Pegar) en el correo para poner la hoja de la orden. ¿No hay app de correo en el teléfono? Usa Copy email text.'],
     ['After you send it, tap Log it on the message at the bottom so the PO shows who emailed and when.','Cuando lo mandes, toca Log it en el mensaje de abajo para que la orden diga quién avisó y cuándo.']]},
   {id:'turninfor',aud:'foreman',t:['Turn in a receipt for a crew member','Entregar un recibo por alguien de la cuadrilla'],s:[
@@ -5031,7 +5032,7 @@ function acctMenu(){
     const m=modal('<h2>Account</h2><p class="muted">'+(S.isAdmin?'Signed in as office: '+esc(S.me.email||who(S.me.id)):S.realAdmin?'Office login, looking at the field view.':isForeman()?'Signed in as foreman: '+esc(S.me.email||''):'Crew access on this phone. Your access comes from invite links; signing out would remove it from this phone.')+'</p><div style="display:grid;gap:10px;margin-top:12px">'+
       (expAccess(S).mine?H(vl('Expenses','Gastos'))+'<button class="btn" data-exp>🧾 '+vl('Turn in a receipt / my receipts','Entregar un recibo / mis recibos')+'</button>':'')+
       H(vl('Account','Cuenta'))+(S.isAdmin||isForeman()?'<button class="btn" data-pw>Change password</button><button class="btn" data-out>Sign out</button>':'<button class="btn primary" data-fm>Make a foreman login</button><button class="btn" data-off>Office or foreman sign in on this device</button>')+
-      (S.isAdmin?H(vl('Admin tools','Herramientas de administración'))+'<button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><div class="mnote">One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.</div><button class="btn" data-users>Office users</button>':'')+
+      (S.isAdmin?H(vl('Admin tools','Herramientas de administración'))+'<button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><div class="mnote">One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.</div><button class="btn" data-users>Office users</button><button class="btn" data-vend>🏬 '+vl('Vendors','Proveedores')+'</button>':'')+
       (S.realAdmin?H(vl('View as','Ver como'))+(S.isAdmin?'<button class="btn" data-vam>'+vl('View as…','Ver como…')+'</button>':'<button class="btn primary" data-vas="office">'+vl('Switch back to office view','Volver a la vista de oficina')+'</button>'):'')+
       H(vl('Display & app','Pantalla y app'))+appInstTop()+'<button class="btn" data-disp>Display: text size &amp; high contrast</button>'+appBtns()+'<button class="btn" data-autooff>'+(autoOffOn()?vl('Auto-save my jobs for offline: On','Guardar mis trabajos sin señal: Sí'):vl('Auto-save my jobs for offline: Off','Guardar mis trabajos sin señal: No'))+'</button><div class="mnote">'+vl('On by default on iPads and tablets. Keeps '+(S.realAdmin?'your PM jobs':'every job you are on')+' ready with no signal, and updates them whenever there is Wi-Fi.','Activado en iPads y tabletas. Deja '+(S.realAdmin?'tus trabajos como PM':'todos tus trabajos')+' listos sin señal y los actualiza cuando hay Wi-Fi.')+'</div>'+
       H(vl('Help','Ayuda'))+'<button class="btn" data-help>📖 '+vl('Help guide: how do I…?','Guía de ayuda: ¿cómo…?')+'</button><button class="btn" data-tips>'+(es?'Consejos e idioma':'Tips & language')+'</button><button class="btn" data-intro>▶ Play intro</button>'+failLogHtml()+'<button class="btn" data-x>Close</button></div>');
@@ -5050,6 +5051,7 @@ function acctMenu(){
     $$('[data-vas]',m).forEach(va=>va.onclick=()=>{m.close();setViewAs(va.dataset.vas)});
     const vam=$('[data-vam]',m);if(vam)vam.onclick=()=>{m.close();viewAsMenu()};
     const ou=$('[data-users]',m);if(ou)ou.onclick=()=>{m.close();officeUsers()};
+    const vd=$('[data-vend]',m);if(vd)vd.onclick=()=>{m.close();vendorsPage()};
     const msc=$('[data-msc]',m);if(msc)msc.onclick=()=>{m.close();msPanel()};
     const trk=$('[data-trk]',m);if(trk)trk.onclick=()=>{m.close();trkImport()};
     const pw=$('[data-pw]',m);if(pw)pw.onclick=()=>{m.close();setPasswordBox('Change password')};
@@ -6209,6 +6211,23 @@ async function officeUsers(){
     if(await run(sb.from('admins').insert({name:v.name.slice(0,40),email:v.email.toLowerCase()}),'Added. Send them the sign-up steps.')){await loadOffice();draw()}};
   draw();
 }
+
+/* Vendors (☰ → Admin tools): the office vendors list, view only. Main suppliers first, then the regional ones by state (only used on jobs in
+   that state). Claude edits the list (office_settings 'vendors'); the page says so. Tap to call or email. */
+function vendGroups(L){const grp={};(Array.isArray(L)?L:[]).forEach(v=>{if(!v||!v.name)return;const a=vendArea(v);(grp[a]=grp[a]||[]).push(v)});
+  return Object.keys(grp).sort((a,b)=>a==='main'?-1:b==='main'?1:a.localeCompare(b)).map(a=>({area:a,title:a==='main'?vl('Main suppliers','Proveedores principales'):vendStateName(a)+' — '+vl('only for jobs in that state','solo para trabajos en ese estado'),list:grp[a].slice().sort((x,y)=>String(x.name).localeCompare(String(y.name)))}))}
+function vendCard(v){const tel=String(v.phone||'').replace(/[^\d+]/g,'');
+  return '<div class="prow2" style="align-items:flex-start"><div class="grow"><b>'+esc(v.name)+'</b>'+(v.contact?' <span class="muted small">'+esc(v.contact)+'</span>':'')+
+    '<div class="muted small">'+esc([v.addr1,v.city].filter(Boolean).join(', '))+'</div><div class="small">'+
+    (v.phone?'<a href="tel:'+esc(tel)+'">'+esc(v.phone)+'</a>':'')+(v.phone&&v.email?' · ':'')+(v.email?'<a href="mailto:'+esc(v.email)+'">'+esc(v.email)+'</a>':'')+(!v.phone&&!v.email?'<span class="muted">'+esc(vl('No phone or email yet','Sin teléfono ni correo todavía'))+'</span>':'')+'</div></div></div>'}
+async function vendorsPage(){
+  const m=modal('<h2>🏬 '+esc(vl('Vendors','Proveedores'))+'</h2><p class="small" style="margin-top:0;background:#eef5ff;border:1px solid #c9dcf5;border-radius:8px;padding:6px 8px">'+
+    esc(vl('To add, change or remove a vendor, ask Claude in any chat.','Para agregar, cambiar o quitar un proveedor, pídeselo a Claude en cualquier chat.'))+'</p><div data-body class="muted">'+esc(vl('Loading…','Cargando…'))+'</div><div class="mbtns"><button class="btn" data-x>'+esc(vl('Close','Cerrar'))+'</button></div>');
+  $('[data-x]',m).onclick=()=>m.close();
+  let L=[];try{const r=await q(sb.from('office_settings').select('value').eq('key','vendors').maybeSingle());L=r&&Array.isArray(r.value)?r.value:[]}catch(e){toast(errMsg(e))}
+  const body=$('[data-body]',m);if(!body)return;body.className='';
+  body.innerHTML=L.length?vendGroups(L).map(g=>'<h3 style="margin:12px 0 4px">'+esc(g.title)+' <span class="muted small">'+g.list.length+'</span></h3>'+g.list.map(vendCard).join('')).join('')
+    :'<p class="muted">'+esc(vl('No vendors on the list yet.','Todavía no hay proveedores en la lista.'))+'</p>'}
 
 /* people & invites */
 function inviteLink(t){return location.origin+location.pathname+'?invite='+encodeURIComponent(t)}
@@ -7665,14 +7684,63 @@ function poEmails(po,M,logs){const k=matPO(po),P=(M&&M.pos&&M.pos[matPoKey(po)])
   return out.sort((a,b)=>a.at.localeCompare(b.at))}
 /** lines still owed on a PO: not done and something left, or still flagged short */
 const poOpenLines=g=>((g&&g.lines)||[]).filter(l=>!poLineDone(l)&&(poLeft(l)>0||!!l.short));
-/** the vendor on the office vendors list (office_settings 'vendors') for a PO's supplier name: exact name, else starts with */
-function poVendor(sup,list){const k=String(sup||'').trim().toLowerCase();if(!k)return null;const L=(Array.isArray(list)?list:[]).filter(v=>v&&v.name);
-  return L.find(v=>String(v.name).trim().toLowerCase()===k)||L.find(v=>String(v.name).trim().toLowerCase().startsWith(k)||k.startsWith(String(v.name).trim().toLowerCase()))||null}
+/* Vendors list: SAME RULES as lib/matorder.js moVendor (the connector builds POs with that one); vendors-test.js checks the two agree.
+   (office_settings 'vendors' = [{name, addr1, city, phone, contact, email, area}]).
+   area: 'main' (or empty) = Alpha's everyday suppliers; a 2-letter state ('ID', 'NV' ...) = a regional vendor, only for jobs in that state.
+   vendArea(v) -> 'main' | 'ID' ...     vendTown(v) -> town from city ('Filer, ID 83328' -> 'Filer')
+   vendJobState(job) -> 2-letter state from the job address or name ('..., Elko, NV / GC' -> 'NV'), or '' when it can't tell
+   vendPick(sup, list, job) -> {v, sure, why, options}
+     v       the vendor to email / put on the PO, or null when it can't tell (never a guess between two)
+     sure    true when there is no doubt (exact full name, or the only fit); false = say so and let a person pick
+     why     'exact' | 'main' | 'state' | 'town' | 'regional-unknown-state' | 'other-state' | 'ambiguous' | 'none'
+     options the vendors that fit the name (for the picker)
+   Rules: an exact full regional name ('FBM (Reno)') wins; an exact main name ('FBM') still gives way to the same supplier's branch in the job's state. Otherwise the names that fit: a regional vendor is used only when the job is in its state
+   (two in the state: the one whose town is in the job's address or name, else ask); on any other job the main supplier is used; a regional
+   vendor never stands in for a main one on a job outside its state. */
+const VEND_STATES={ UTAH: 'UT', IDAHO: 'ID', NEVADA: 'NV', WYOMING: 'WY', ARIZONA: 'AZ', COLORADO: 'CO', MONTANA: 'MT', OREGON: 'OR', CALIFORNIA: 'CA', 'NEW MEXICO': 'NM', WASHINGTON: 'WA' };
+const VEND_ST=Object.keys(VEND_STATES).map(k => VEND_STATES[k]);
+function vendArea(v) { const a = String((v && v.area) || '').trim().toUpperCase(); return a && a !== 'MAIN' ? a : 'main'; }
+function vendTown(v) { return String((v && (v.town || v.city)) || '').split(',')[0].replace(/\d+/g, '').trim(); }
+function vendJobState(job) {
+  const t = String((job && job.addr) || '') + ' / ' + String((job && job.name) || ''), U = t.toUpperCase();
+  const m = U.match(new RegExp(',\\s*(' + VEND_ST.join('|') + ')\\b')) || U.match(new RegExp('\\b(' + VEND_ST.join('|') + ')\\s+\\d{5}\\b'));
+  if (m) return m[1];
+  for (const k of Object.keys(VEND_STATES)) if (new RegExp('\\b' + k + '\\b').test(U)) return VEND_STATES[k];
+  return '';
+}
+function vendPick(sup, list, job) {
+  const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const base = x => norm(String(x || '').replace(/\([^)]*\)\s*$/, ''));
+  const L = (Array.isArray(list) ? list : []).filter(v => v && v.name), k = norm(sup), kb = base(sup);
+  if (!k) return { v: null, sure: false, why: 'none', options: [] };
+  const ex = L.filter(v => norm(v.name) === k);
+  if (ex.length === 1 && vendArea(ex[0]) !== 'main') return { v: ex[0], sure: true, why: 'exact', options: ex };
+  const fit = L.filter(v => { const b = base(v.name); return b === kb || (kb.length >= 2 && (b.startsWith(kb) || kb.startsWith(b))); });
+  if (!fit.length) return { v: null, sure: false, why: 'none', options: [] };
+  const st = vendJobState(job), U = (String((job && job.addr) || '') + ' / ' + String((job && job.name) || '')).toUpperCase();
+  const pickOne = (C, why) => {
+    if (C.length === 1) return { v: C[0], sure: true, why, options: fit };
+    const same = C.filter(v => base(v.name) === kb); if (same.length === 1) return { v: same[0], sure: true, why, options: fit };
+    const tw = C.filter(v => { const t = vendTown(v).toUpperCase(); return t.length >= 3 && new RegExp('\\b' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(U); });
+    if (tw.length === 1) return { v: tw[0], sure: true, why: 'town', options: fit };
+    return { v: null, sure: false, why: 'ambiguous', options: fit };
+  };
+  const reg = st ? fit.filter(v => vendArea(v) === st) : [];
+  if (reg.length) return pickOne(reg, 'state');
+  const main = fit.filter(v => vendArea(v) === 'main');
+  if (main.length) return pickOne(main, 'main');
+  if (!st && fit.length === 1) return { v: fit[0], sure: false, why: 'regional-unknown-state', options: fit };
+  return { v: null, sure: false, why: st ? 'other-state' : 'ambiguous', options: fit };
+}
+/** the vendor for a PO's supplier name on this job (vendPick), kept for older callers */
+function poVendor(sup,list,job){return vendPick(sup,list,job).v}
 /** The shortage email. o = {g (poGroups entry from matCalc lines), job, vendors, pm:{name,email,phone}, foremen:[{name,email}], me:{name,email}, hist (poHist), tickets:[{url}], today}.
     Returns {href,to,cc,subj,body,text,log,warn}. No prices ever, only qty, unit, item, received and still owed. */
 function poVendorMail(o){o=o||{};const g=o.g||{lines:[]},job=o.job||{},me=o.me||{},pm=o.pm||{};const lines=poOpenLines(g);
-  const v=poVendor(g.sup,o.vendors),to=v&&/@/.test(String(v.email||''))?String(v.email).trim():'';const warn=[];
-  if(!to)warn.push(vl('No email for '+(g.sup||'this vendor')+' on the vendors list: the To line is empty, type it in.','No hay correo para '+(g.sup||'este proveedor')+' en la lista de proveedores: el Para está vacío, escríbelo.'));
+  const pk=o.vendor?{v:o.vendor,sure:true,why:'picked',options:[]}:vendPick(g.sup,o.vendors,job),v=pk.v,to=v&&/@/.test(String(v.email||''))?String(v.email).trim():'';const warn=[];
+  if(!v&&pk.options.length)warn.push(vl('Can’t tell which '+(g.sup||'vendor')+' this job uses ('+pk.options.map(x=>x.name).join(', ')+'). Pick one below; the To line stays empty until you do.','No se sabe cuál '+(g.sup||'proveedor')+' usa este trabajo ('+pk.options.map(x=>x.name).join(', ')+'). Escoge uno abajo; el Para se queda vacío hasta que lo hagas.'));
+  else if(v&&!pk.sure)warn.push(vl(v.name+' is a regional vendor and this job’s state isn’t on its address. Check it’s the right one.',v.name+' es un proveedor regional y el estado de este trabajo no está en su dirección. Revisa que sea el correcto.'));
+  else if(!to)warn.push(vl('No email for '+(v?v.name:(g.sup||'this vendor'))+' on the vendors list: the To line is empty, type it in.','No hay correo para '+(v?v.name:(g.sup||'este proveedor'))+' en la lista de proveedores: el Para está vacío, escríbelo.'));
   const mine=String(me.email||'').trim().toLowerCase();const cc=[];const ccAdd=e=>{e=String(e||'').trim();if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)&&e.toLowerCase()!==mine&&e.toLowerCase()!==to.toLowerCase()&&!cc.some(x=>x.toLowerCase()===e.toLowerCase()))cc.push(e)};
   ccAdd(pm.email);(o.foremen||[]).forEach(f=>ccAdd(f&&f.email));
   if(pm.name&&!pm.email&&String(pm.name)!==String(me.name||''))warn.push(vl('No email for '+pm.name+' (PM) on this login: add them on CC.','No hay correo de '+pm.name+' (PM) en esta cuenta: agrégalo en CC.'));
@@ -7694,7 +7762,7 @@ function poVendorMail(o){o=o||{};const g=o.g||{lines:[]},job=o.job||{},me=o.me||
   const enc=x=>encodeURIComponent(x).replace(/%40/g,'@');
   const href='mailto:'+enc(to)+'?'+(cc.length?'cc='+enc(cc.join(','))+'&':'')+'subject='+enc(subj)+'&body='+enc(t);
   const log='Emailed '+(g.sup||'vendor')+' about short, by '+(me.name||'')+', '+matDay(o.today||'');
-  return {href,to,cc,subj,body:t,text:'To: '+to+'\nCC: '+cc.join(', ')+'\nSubject: '+subj+'\n\n'+t,log,warn}}
+  return {href,to,cc,subj,body:t,text:'To: '+to+'\nCC: '+cc.join(', ')+'\nSubject: '+subj+'\n\n'+t,log,warn,vendor:v||null,pick:pk}}
 /** the PO sheet for the email (inline styles, so it pastes into Outlook / Gmail): the crew copy's header and lines, what is still owed marked, logo, no prices */
 function poMailHtml(g,job,o){o=o||{};job=job||{};const e=esc,jn=String(job.name||'').replace(/^\s*\d{3,}\s*[-–]\s*/,''),jno=((String(job.name||'').match(/^\s*(\d{3,})/)||[])[1])||'';
   const logo=o.logo!=null?o.logo:(typeof LOGO_PNG!=='undefined'?LOGO_PNG:'');const td='border:1px solid #111;padding:4px 6px;font:13px Arial,sans-serif;vertical-align:top;';
@@ -7833,18 +7901,33 @@ async function poMailData(g){const off=isAdminRole()&&!S.asUser,safe=f=>Promise.
   const tickets=(sig||[]).map(d=>({url:(d&&d.signedUrl)||''}));
   const who=$('#poWho',PO.el),me={name:off?meOffice():((who&&who.value.trim())||myName()),email:(S.me&&S.me.email)||''};
   return {vendors:vs||[],pm,foremen:fms,tickets,me}}
+/** the top of the shortage email box: who it goes to, in big letters with the vendor's town, so a wrong branch can't hide behind "L&W";
+    a picker of every vendor (Main suppliers first, then by state); CC, subject and any warnings */
+function vendLabel(v){if(!v)return '';const a=vendArea(v),t=vendTown(v);return v.name+(a==='main'?' · '+vl('main supplier','proveedor principal'):(t&&!String(v.name).includes(t)?' · '+t:'')+' · '+a)}
+function poMailHead(mm,vendors){const v=mm.vendor,L=Array.isArray(vendors)?vendors:[];
+  const box=v?'<div data-pmto style="border:2px solid var(--ok,#1f8a4c);border-radius:10px;padding:8px 10px;margin:-4px 0 8px"><div class="small muted">'+esc(vl('Sending to','Se manda a'))+'</div><div style="font-size:1.05em"><b>'+esc(vendLabel(v))+'</b></div><div class="small">'+esc([v.contact,mm.to||vl('no email on the list','sin correo en la lista'),v.phone].filter(Boolean).join(' · '))+'</div></div>'
+    :'<div data-pmto style="border:2px solid #c0392b;border-radius:10px;padding:8px 10px;margin:-4px 0 8px;color:#a12b1f"><b>'+esc(vl('Pick the vendor: the app can’t tell which one this is.','Escoge el proveedor: la app no sabe cuál es.'))+'</b></div>';
+  const ix=v?L.indexOf(v):-1,grp={};L.forEach((x,i)=>{if(!x||!x.name)return;const a=vendArea(x);(grp[a]=grp[a]||[]).push(i)});
+  const keys=Object.keys(grp).sort((a,b)=>a==='main'?-1:b==='main'?1:a.localeCompare(b));
+  const sel='<label class="small" style="display:block;margin:0 0 8px">'+esc(vl('Change vendor','Cambiar proveedor'))+': <select data-pmv><option value="-1">'+esc(vl('— pick —','— escoge —'))+'</option>'+
+    keys.map(a=>'<optgroup label="'+esc(a==='main'?vl('Main suppliers','Proveedores principales'):vendStateName(a))+'">'+grp[a].map(i=>'<option value="'+i+'"'+(i===ix?' selected':'')+'>'+esc(vendLabel(L[i]))+'</option>').join('')+'</optgroup>').join('')+'</select></label>';
+  return box+sel+'<div class="small" style="margin:0 0 8px"><div><b>CC:</b> '+esc(mm.cc.join(', ')||vl('(nobody)','(nadie)'))+'</div><div><b>'+esc(vl('Subject','Asunto'))+':</b> '+esc(mm.subj)+'</div></div>'+
+    (mm.warn.length?'<div class="small" data-pmw style="background:#fff8e6;border:1px solid #f2d48a;border-radius:8px;padding:6px 8px;margin-bottom:8px">'+mm.warn.map(w=>'<div>'+esc(w)+'</div>').join('')+'</div>':'')}
+function vendStateName(a){const k=Object.keys(VEND_STATES).find(x=>VEND_STATES[x]===a);return k?k.charAt(0)+k.slice(1).toLowerCase().replace(/ (\w)/g,(s,c)=>' '+c.toUpperCase())+' ('+a+')':a}
 /** Email vendor about shortage: preview, then Open email (mailto + the PO sheet on the clipboard) or Copy email text; then Log it */
 async function poMailOpen(g){if(poRo()){toast(roMsg()||vl('View only.','Solo lectura.'));return}
   const D=await poMailData(g);if(!PO.el)return;
-  const mm=poVendorMail({g,job:S.job,vendors:D.vendors,pm:D.pm,foremen:D.foremen,me:D.me,hist:poHist(g,S.mat.logs),tickets:D.tickets,today:today()});
+  const mk=vend=>poVendorMail({g,job:S.job,vendors:D.vendors,vendor:vend,pm:D.pm,foremen:D.foremen,me:D.me,hist:poHist(g,S.mat.logs),tickets:D.tickets,today:today()});
+  let mm=mk(null);
   const html=poMailHtml(g,S.job);PO.mail=mm;
   const m=modal('<h2>'+esc(vl('Email '+(g.sup||'the vendor')+' about the shortage','Avisar a '+(g.sup||'el proveedor')+' del faltante'))+'</h2>'+
-    '<div class="small" style="margin:-4px 0 8px"><div><b>'+esc(vl('To','Para'))+':</b> '+esc(mm.to||vl('(empty)','(vacío)'))+'</div><div><b>CC:</b> '+esc(mm.cc.join(', ')||vl('(nobody)','(nadie)'))+'</div><div><b>'+esc(vl('Subject','Asunto'))+':</b> '+esc(mm.subj)+'</div></div>'+
-    (mm.warn.length?'<div class="small" data-pmw style="background:#fff8e6;border:1px solid #f2d48a;border-radius:8px;padding:6px 8px;margin-bottom:8px">'+mm.warn.map(w=>'<div>'+esc(w)+'</div>').join('')+'</div>':'')+
+    '<div data-pmhead>'+poMailHead(mm,D.vendors)+'</div>'+
     '<pre class="small" data-pmb style="white-space:pre-wrap;max-height:260px;overflow:auto;background:#f6f7f9;border:1px solid var(--line);border-radius:8px;padding:8px;font-family:ui-monospace,Consolas,monospace">'+esc(mm.body)+'</pre>'+
     '<p class="small muted" style="margin:6px 0 10px">'+esc(vl('Opens the email on this phone or computer. Nothing is sent until you send it. No prices are in it.','Abre el correo en este teléfono o computadora. No se manda nada hasta que tú lo mandes. No lleva precios.'))+'</p>'+
     '<div class="mbtns"><button type="button" class="btn" data-x>'+esc(vl('Cancel','Cancelar'))+'</button><button type="button" class="btn" data-pmc>'+esc(vl('Copy email text','Copiar el texto'))+'</button><button type="button" class="btn primary" data-pmo>✉ '+esc(vl('Open email','Abrir correo'))+'</button></div>');
   $('[data-x]',m).onclick=()=>m.close();
+  const bindPick=()=>{const sel=$('[data-pmv]',m);if(sel)sel.onchange=()=>{const i=+sel.value;const vend=i>=0?(D.vendors||[])[i]||null:null;mm=mk(vend);PO.mail=mm;
+    $('[data-pmhead]',m).innerHTML=poMailHead(mm,D.vendors);const pre=$('[data-pmb]',m);if(pre)pre.textContent=mm.body;bindPick()}};bindPick();
   $('[data-pmo]',m).onclick=()=>{const clip=poClipPut(html,mm.body);poGoMail(mm.href);m.close();
     clip.then(k=>toast(k==='html'?vl('Email opened. Press Ctrl+V (or Paste) in the email to drop in the PO sheet.','Se abrió el correo. Presiona Ctrl+V (o Pegar) en el correo para poner la hoja de la orden.')
       :vl('Email opened. The PO sheet couldn’t go on the clipboard here; the list of what is owed is in the email text.','Se abrió el correo. No se pudo copiar la hoja de la orden aquí; la lista de lo que falta va en el texto del correo.')));

@@ -92,7 +92,7 @@ Foremen and office only: view-only crew don't see this topic.
 ### Check in a material delivery (PO checklist) {#podelivery}
 
 1. Open the job, tap Materials, then tap the PO that came (or 📋 Check in delivery). It opens a copy of the PO with no prices.
-2. Tap ✓ All here on each line that came in full. ✓ Everything left came does every open line at once.
+2. The box on the right of each line says how it stands: ✓ Good, Missing n, or Not checked. Tap a Not checked box when that line came in full. Everything left came does every open line at once.
 3. Only part came, or some is damaged? Tap the line, enter how many came, check Short / backordered or Damaged and add a note.
 4. Optional: 📷 Take photo of the delivery ticket, or 🖼 From photos to pick one you already took. Tap a photo to zoom in. Check your name, then tap Save delivery.
 5. It counts right away and goes on your daily report for today under Materials delivered, so you don't enter it twice. Finish the rest of the report as usual.
@@ -113,8 +113,9 @@ Foremen and office only: view-only crew don't see this topic.
 1. No time to check a delivery? Open the PO, tap 📷 Ticket photo (tap it again for another page), then Save ticket only. The office or Claude checks the lines later.
 2. Saved tickets show on the PO as 📷 Ticket 1, 2… Tap one to see it big. "needs checking" goes away when the lines are checked in.
 3. Something short or not here yet? Tap ✉ Email vendor about shortage. It opens your email to the vendor with the PM and foremen copied and the list of what is still owed. No prices.
-4. Tap Open email, then press Ctrl+V (or Paste) in the email to drop in the PO sheet. No email app on the phone? Use Copy email text instead.
-5. After you send it, tap Log it on the message at the bottom so the PO shows who emailed and when.
+4. Check the Sending to box at the top before you open the email: it shows the vendor and its town. Regional vendors (Idaho, Nevada) are only used on jobs in that state. If the app can’t tell which one, it says Pick the vendor; choose it in Change vendor.
+5. Tap Open email, then press Ctrl+V (or Paste) in the email to drop in the PO sheet. No email app on the phone? Use Copy email text instead.
+6. After you send it, tap Log it on the message at the bottom so the PO shows who emailed and when.
 
 ### Turn in a receipt for a crew member {#turninfor}
 
