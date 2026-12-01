@@ -652,12 +652,16 @@ details.mpo>summary{list-style:none;cursor:pointer;align-items:center;flex-wrap:
 .poed [data-pn]{width:100%;box-sizing:border-box;min-height:44px}.poedb{justify-content:flex-end;gap:8px;margin-top:8px}.poedb .btn{min-width:96px}
 .pofoot{font-size:12px;color:#555;text-align:center;margin-top:8px}
 .pohist{margin-top:12px}
+.exphint{display:block;font-size:12px;margin-top:2px}
+.potks,.pomail{margin-top:12px}.potkl{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.potk{min-height:44px;gap:6px}.ponck{background:#fff1d0;color:#7a4f00;font-size:11px}
+.pomail #poMail{min-height:48px}.poeml{margin-top:8px;display:grid;gap:3px}
+.pobarin.tk{grid-template-columns:auto minmax(0,1fr) auto auto}.pobarin #poTk{min-height:52px}
 .pobar{position:fixed;left:0;right:0;bottom:0;z-index:3;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 14px #0001;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
 .pobarin{max-width:860px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
 .pobarin #poWho{min-height:48px;min-width:0;box-sizing:border-box}.pobarin #poSave{min-height:52px;font-size:16px;padding:8px 16px}.pobarin #poSave[disabled]{opacity:.5}
 .pophs{display:flex;gap:6px;min-width:0}.poph{min-height:52px;cursor:pointer;gap:6px;padding:6px 10px}.poph.busy{opacity:.7}.poph img{width:34px;height:34px;object-fit:cover;border-radius:6px}.poph.on{border-color:#2e7d32;color:#1b5e20}
 .pobarn{max-width:860px;margin:4px auto 0;text-align:center}
-@media(max-width:520px){.pobarin{grid-template-columns:auto minmax(0,1fr)}.pobarin #poSave{grid-column:1/-1}.poph span{display:none}.pocin{padding-bottom:190px}.pohd img{height:44px}.potit>b{font-size:15px}.pono{font-size:15px}}
+@media(max-width:520px){.pobarin,.pobarin.tk{grid-template-columns:auto minmax(0,1fr)}.pobarin #poSave,.pobarin #poTk{grid-column:1/-1}.poph span{display:none}.pocin{padding-bottom:190px}.pohd img{height:44px}.potit>b{font-size:15px}.pono{font-size:15px}}
 @media(min-width:700px){.poth{display:grid;grid-template-columns:64px 64px minmax(0,1fr) 72px 140px;border-bottom:2px solid #111;background:#f2f3f5;font-size:12px;font-weight:800;text-transform:uppercase}.poth span{padding:6px 8px;border-left:1px solid #111}.poth span:first-child{border-left:0}
   .poln{grid-template-columns:minmax(0,1fr) 140px}.porow{grid-template-columns:64px 64px minmax(0,1fr) 72px;gap:0;padding:0;align-items:stretch}.porow>span{padding:10px 8px;border-left:1px solid #111}.porow>span:first-child{border-left:0}
   .porow .pou,.porow .pol{display:block;font-size:15px}.pod .pomob{display:none!important}.poall{border-left-width:2px}.poln>.poall,.poln>span.poall{margin:6px 8px}.poln{border-top:1px solid #111}}
@@ -1681,7 +1685,7 @@ async function offlineFetch(input,init){
     throw new TypeError('Failed to fetch: not saved on this device yet');
   }
   const objPath=stor?decodeURIComponent(u.pathname.replace(/^\/storage\/v1\/object\/[^/]+\//,'')):'';
-  const queueable=rest?(rpc?rpc==='set_area_pct':(isPractice()?PR_TABLES:OFF_TABLES).includes(name)):(method==='POST'&&(/\/(photos|reports)\//.test(objPath)||(!isPractice()&&/^expenses\//.test(objPath))));
+  const queueable=rest?(rpc?rpc==='set_area_pct':(isPractice()?PR_TABLES:OFF_TABLES).includes(name)):(method==='POST'&&(/\/(photos|reports|po\/tickets)\//.test(objPath)||(!isPractice()&&/^expenses\//.test(objPath))));
   if(!queueable)return fetch(input,init);
   await OFF.ready;
   const sub=(S.me&&S.me.id)||jwtSub(hdr);const prefer=hdr.get('prefer')||'';
@@ -1791,9 +1795,9 @@ const HELP_TOPICS=[
   {id:'receipt',aud:'field',noViewOnly:true,t:['Turn in a receipt','Entregar un recibo'],s:[
     ['On Home tap 🧾 Expenses: turn in a receipt (or ☰ → Turn in a receipt / my receipts).','En Inicio toca 🧾 Expenses (Gastos) (o ☰ → Entregar un recibo / mis recibos).'],
     ['Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture. Tap the photo to see it big and zoom in.','Toca 📷 Take photo (o 🖼 From photos) y que salga todo el recibo en la foto. Toca la foto para verla grande y hacer zoom.'],
-    ['Fill in Amount, Date and Store / vendor.','Llena Amount (cantidad), Date (fecha) y Store / vendor (tienda).'],
+    ['Fill in the Date. Amount and Store / vendor are optional when there is a photo (the office fills them in from it); without a photo they are needed.','Llena Date (fecha). Amount (cantidad) y Store / vendor (tienda) son opcionales si hay foto (la oficina los llena con la foto); sin foto se necesitan.'],
     ['Paid with: Alpha card, or My own money (reimburse me) if you paid and need it back.','Paid with: Alpha card (tarjeta de Alpha), o My own money (reimburse me) si pagaste tú y te lo deben regresar.'],
-    ['Pick the Category and the Job (or No job / shop). Cost code is optional; receipts use the material codes (111 Framing, 121 Board, 131 Finishing, 141 Misc, 161 Insulation), not the time card codes.','Escoge la Category (categoría) y el Job (trabajo) (o No job / shop). El código de costo es opcional; los recibos usan los códigos de material (111 Estructura, 121 Panel, 131 Acabado, 141 Varios, 161 Aislamiento), no los de la tarjeta de tiempo.'],
+    ['Always pick the Job (or No job / shop) and the Cost code (001 Office when it is not for a job). Receipts use the material codes (111 Framing, 121 Board, 131 Finishing, 141 Misc, 161 Insulation), not the time card codes. Category is optional when there is a photo.','Siempre escoge el Job (trabajo) (o No job / shop) y el código de costo (001 Oficina si no es para un trabajo). Los recibos usan los códigos de material (111 Estructura, 121 Panel, 131 Acabado, 141 Varios, 161 Aislamiento), no los de la tarjeta de tiempo. La Category (categoría) es opcional si hay foto.'],
     ['Tap Turn in receipt. You can change or delete it for 7 days; after that it is locked.','Toca Turn in receipt. Puedes cambiarlo o borrarlo durante 7 días; después se bloquea.']]},
   {id:'offline',aud:'field',t:['No signal and save problems','Sin señal y problemas al guardar'],s:[
     ['No signal? Keep working on jobs you already opened. Changes are saved on the phone.','¿Sin señal? Sigue trabajando en los trabajos que ya abriste. Los cambios se guardan en el teléfono.'],
@@ -1837,6 +1841,12 @@ const HELP_TOPICS=[
     ['It counts right away and goes on your daily report for today under Materials delivered, so you don\'t enter it twice. Finish the rest of the report as usual.','Cuenta de una vez y va en tu reporte diario de hoy en Materials delivered, para no escribirlo dos veces. Termina el resto del reporte como siempre.'],
     ['The next delivery on the same PO starts where the last one left off. The PO shows Partly delivered until every line is here, then Complete.','La siguiente entrega de la misma orden sigue donde se quedó la anterior. La orden dice Partly delivered hasta que llegue cada línea, y luego Complete.'],
     ['No signal? Save it anyway; it goes out when you\'re back online, like the daily report.','¿Sin señal? Guárdala de todos modos; se manda cuando vuelva la señal, como el reporte diario.']]},
+  {id:'poticket',aud:'foreman',t:['Delivery ticket photo and emailing the vendor about a shortage','Foto de la boleta y avisar al proveedor de un faltante'],s:[
+    ['No time to check a delivery? Open the PO, tap 📷 Ticket photo (tap it again for another page), then Save ticket only. The office or Claude checks the lines later.','¿No hay tiempo de revisar una entrega? Abre la orden, toca 📷 Ticket photo (tócalo otra vez para otra hoja) y luego Save ticket only. La oficina o Claude revisan las líneas después.'],
+    ['Saved tickets show on the PO as 📷 Ticket 1, 2… Tap one to see it big. "needs checking" goes away when the lines are checked in.','Las boletas guardadas salen en la orden como 📷 Ticket 1, 2… Toca una para verla grande. "needs checking" se quita cuando se reciben las líneas.'],
+    ['Something short or not here yet? Tap ✉ Email vendor about shortage. It opens your email to the vendor with the PM and foremen copied and the list of what is still owed. No prices.','¿Algo faltó o no ha llegado? Toca ✉ Email vendor about shortage. Abre tu correo al proveedor con copia al PM y a los mayordomos y la lista de lo que falta. Sin precios.'],
+    ['Tap Open email, then press Ctrl+V (or Paste) in the email to drop in the PO sheet. No email app on the phone? Use Copy email text instead.','Toca Open email y luego Ctrl+V (o Pegar) en el correo para poner la hoja de la orden. ¿No hay app de correo en el teléfono? Usa Copy email text.'],
+    ['After you send it, tap Log it on the message at the bottom so the PO shows who emailed and when.','Cuando lo mandes, toca Log it en el mensaje de abajo para que la orden diga quién avisó y cuándo.']]},
   {id:'turninfor',aud:'foreman',t:['Turn in a receipt for a crew member','Entregar un recibo por alguien de la cuadrilla'],s:[
     ['For someone with no login: open 🧾 Expenses and start a receipt as usual.','Para alguien sin cuenta: abre 🧾 Expenses y empieza un recibo como siempre.'],
     ['Under Turn in for, pick the crew member (names come from the crew list). Myself is the default.','En Turn in for, escoge a la persona (los nombres vienen de la lista de la cuadrilla). Myself (yo mismo) es lo normal.'],
@@ -1874,7 +1884,8 @@ const HELP_TOPICS=[
     ['Plans | Estimate shows every item in one table; Export To Excel saves it.','Plans | Estimate muestra todos los artículos en una tabla; Export To Excel la guarda.'],
     ['⋯ More on a bid: In for review, Didn\'t bid, Delete (Restore is under Deleted bids). Mark awarded asks for the job name with the job number first.','⋯ More en una licitación: In for review, Didn\'t bid, Delete (Restore está en Deleted bids). Mark awarded pide el nombre con el número de trabajo primero.']]},
   {id:'claude',aud:'office',t:['Claude connector','Conector de Claude'],s:[
-    ['The Claude connector works with office logins only (each person signs in with their own app login); foremen and crew cannot use it.','El conector de Claude solo funciona con cuentas de oficina (cada quien entra con su propia cuenta de la app); los mayordomos y la cuadrilla no lo pueden usar.']]}
+    ['The Claude connector works with office logins only (each person signs in with their own app login); foremen and crew cannot use it.','El conector de Claude solo funciona con cuentas de oficina (cada quien entra con su propia cuenta de la app); los mayordomos y la cuadrilla no lo pueden usar.'],
+    ['Ask Claude "check off the 328 ticket" to check in a delivery from a saved ticket photo, or "fill in the receipts" to fill blank amounts and stores from receipt photos. It shows you first and only fills blanks.','Pídele a Claude "check off the 328 ticket" para recibir una entrega con la foto de la boleta, o "fill in the receipts" para llenar cantidades y tiendas en blanco con las fotos de los recibos. Primero te lo muestra y solo llena lo que está en blanco.']]}
 ];
 /** Which topics a person gets: 'office' (office login), 'foreman' (own login, or a crew link with edit access), or 'field' (view-only crew). */
 function helpAudience(s){s=s||{};if(s.isAdmin)return 'office';const me=s.me;if(!me||s.viewAs==='viewer')return 'field';
@@ -2050,7 +2061,7 @@ function roKind(u,method){const p=u.pathname;
   if(p.startsWith('/rest/v1/rpc/')){const r=decodeURIComponent(p.slice(13));return RO_RPC.includes(r)?'read':isPractice()&&r==='set_area_pct'?'practice':'block'}
   if(p.startsWith('/rest/v1/'))return isPractice()&&method!=='PUT'&&PR_TABLES.includes(decodeURIComponent(p.slice(9)))?'practice':'block';
   if(p.startsWith('/storage/v1/object/sign/')||p.startsWith('/storage/v1/object/list/'))return 'read';
-  if(p.startsWith('/storage/v1/object/'))return isPractice()&&method==='POST'&&/\/(photos|reports)\//.test(p)?'practice':'block';
+  if(p.startsWith('/storage/v1/object/'))return isPractice()&&method==='POST'&&/\/(photos|reports|po\/tickets)\//.test(p)?'practice':'block';
   if(p==='/auth/v1/token')return 'read';
   return 'block';
 }
@@ -3085,8 +3096,8 @@ function fnMore(){
     else if(k==='menu')acctMenu()})}
 
 /* labor (office edits budget; everyone on the job can view) */
-/* PO PDF paths (labor.materials.pos) are office only: never kept in a foreman, viewer, view-as or practice session */
-const laborNoPos=L=>{if(L&&L.materials&&L.materials.pos){L=Object.assign({},L,{materials:Object.assign({},L.materials)});delete L.materials.pos}return L};
+/* PO PDF paths (labor.materials.pos) are office only: never kept in a foreman, viewer, view-as or practice session. Only the ticket photos and vendor email log of a PO (pos[key].tickets / .emails) are kept for them. */
+const laborNoPos=L=>{if(L&&L.materials&&L.materials.pos){const P=L.materials.pos,K={};if(P&&typeof P==='object')Object.keys(P).forEach(k=>{const e=P[k]||{},o={};if(Array.isArray(e.tickets))o.tickets=e.tickets;if(Array.isArray(e.emails))o.emails=e.emails;if(Object.keys(o).length)K[k]=o});L=Object.assign({},L,{materials:Object.assign({},L.materials)});if(Object.keys(K).length)L.materials.pos=K;else delete L.materials.pos}return L};
 async function laborBudgetRead(id){if(isAdminRole()){const b=await q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle());return (b&&b.labor)||{}}
   try{const r=(await q(sb.rpc('labor_budget',{j:id},{get:true})))||{};if(!S.asUser||Object.keys(r).length)return laborNoPos(r)}catch(e){if(!S.asUser)throw e}
   const b=await q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle());const L=Object.assign({},(b&&b.labor)||{});['cost_dollars','rate','rate_note','billing'].forEach(k=>delete L[k]);return laborNoPos(L)}
@@ -3286,7 +3297,7 @@ function expCrewNames(list,me,keep){const seen={},out=[];const k=n=>String(n||''
   (list||[]).concat(keep?[{name:keep}]:[]).forEach(r=>{const n=String(r&&typeof r==='object'?r.name:r||'').trim().slice(0,60);if(!n||seen[k(n)])return;if(isOfficeName(n)&&n!==keep)return;seen[k(n)]=1;out.push(n)});
   return out.sort((a,b)=>a.localeCompare(b))}
 const expNeedsSetupOnBehalf=e=>/payee_name|entered_by/i.test(String((e&&e.message)||e||''))&&/column|schema cache|PGRST204|42703/i.test(String((e&&e.message)||e||'')+' '+((e&&e.code)||''));
-/* Cost code (optional): receipts are purchases, so they take the MATERIAL codes (the labor code minus 1: 111 framing, 121 board,
+/* Cost code (required on new saves and edits; old receipts without one still show, edit and export): receipts are purchases, so they take the MATERIAL codes (the labor code minus 1: 111 framing, 121 board,
    131 finishing, 141 misc, 161 insulation, same as lib/matorder.js), never the time card labor codes (TC_CODES). Saved in expenses.cost_code
    (docs/expenses-cost-code.sql). An older receipt saved with another code still shows that code as it is.
    A receipt with no cost code doesn't send the column, so turning in without one works before that setup is run. */
@@ -3306,15 +3317,16 @@ function expSeeCols(rows){(rows||[]).forEach(r=>{if(r&&typeof r==='object')['cos
 /* '' = OK to save; 'cost_code' / 'for' = that setup hasn't been run. Asks the database only for columns not seen yet; no signal = let it go to the outbox */
 async function expColsReady(cols){const miss=(cols||[]).filter(c=>EXP.cols[c]!==true);if(!miss.length)return '';
   try{await q(sb.from('expenses').select(miss.join(',')).limit(1));miss.forEach(c=>EXP.cols[c]=true);return ''}
-  catch(e){if(miss.includes('cost_code')&&expNeedsSetupCostCode(e))return 'cost_code';if(expNeedsSetupOnBehalf(e))return 'for';return ''}}
+  catch(e){if(miss.includes('cost_code')&&expNeedsSetupCostCode(e)){EXP.cols.cost_code='missing';return 'cost_code'}if(expNeedsSetupOnBehalf(e))return 'for';return ''}}
 const expCcSetupMsg=()=>vl('Cost code needs setup (tell Ken: docs/expenses-cost-code.sql). Nothing saved. Pick the blank cost code to turn it in without one.','El código de costo necesita configuración (avísale a Ken: docs/expenses-cost-code.sql). No se guardó. Deja el código de costo en blanco para entregarlo sin código.');
 const expForSetupMsg=()=>vl('Turning in for someone else needs setup (tell Ken: docs/expenses-on-behalf.sql). Nothing saved.','Entregar por otra persona necesita configuración (avísale a Ken: docs/expenses-on-behalf.sql). No se guardó.');
 function expFlags(r){const f=[];if(!r.receipt_path)f.push('No photo');if(!(num(r.amount)>0))f.push('No amount');return f}
 /* the form's values -> '' when OK, else what to fix */
-function expCheck(v,td){const a=expAmt(v.amount);if(!a.ok)return a.err;
+/* photo = a receipt photo is attached: then a blank amount (saved as null) and a blank store / vendor (saved as '') are OK; an amount that is typed is checked the same way */
+function expCheck(v,td,photo,o){o=o||{};const blankAmt=!String(v.amount==null?'':v.amount).trim();const a=expAmt(v.amount);if(!a.ok&&!(photo&&blankAmt))return a.err;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date||''))return 'Pick the date on the receipt.';if(td&&v.date>isoAddD(td,1))return "The date can't be in the future.";if(td&&v.date<isoAddD(td,-730))return 'That date is more than 2 years ago. Check it.';
-  if(!String(v.vendor||'').trim())return 'Enter the store or vendor.';if(!EXP_CATS.includes(v.category))return 'Pick a category.';if(!EXP_PAID.some(p=>p[0]===v.paid_with))return 'Pick how it was paid.';
-  if(!expCcOk(v.cost_code))return 'Pick a cost code from the list.';if(!String(v.name||'').trim())return 'Enter your name.';if(String(v.for||'').trim().length>60)return 'That name is too long.';return ''}
+  if(!String(v.vendor||'').trim()&&!photo)return 'Enter the store or vendor.';if(!(photo&&!v.category)&&!EXP_CATS.includes(v.category))return 'Pick a category.';if(!String(v.job_id||'').trim())return 'Pick the job.';if(!EXP_PAID.some(p=>p[0]===v.paid_with))return 'Pick how it was paid.';
+  if(!expCcOk(v.cost_code))return 'Pick a cost code from the list.';if(!o.noCc&&!String(v.cost_code||'').trim())return 'Pick a cost code.';if(!String(v.name||'').trim())return 'Enter your name.';if(String(v.for||'').trim().length>60)return 'That name is too long.';return ''}
 function expFilter(rows,f){f=f||{};return (rows||[]).filter(r=>r&&!r.deleted_at&&(!f.user||expPersonKey(r)===f.user)&&(!f.job||(f.job==='none'?!r.job_id:r.job_id===f.job))&&(!f.month||expMonth(r.date)===f.month)&&(!f.cat||r.category===f.cat)&&(!f.paid||r.paid_with===f.paid)&&(!f.flag||expFlags(r).length>0))}
 /* QuickBooks import: MM/DD/YYYY dates, plain 2-decimal amounts, and no cell that a spreadsheet would run as a formula */
 const expUs=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?m[2]+'/'+m[3]+'/'+m[1]:''};
@@ -3343,19 +3355,19 @@ async function expLoad(){if(!sb||!S.me||EXP.loading)return;EXP.loading=true;EXP.
 function expRepaint(){if(S.view!=='exp')return;if(EXP.pane==='new'&&$('#expForm')&&!EXP.done&&EXP.setup!==false){const n=$('#expNote');if(n)n.innerHTML=expNoteHtml();return}EXP.force=true;render()}
 function expNoteHtml(){return EXP.setup===false?'<div class="card" style="background:#fff8e6;border-color:#f5d48a"><b>'+vl('Expenses needs setup (tell Ken)','Gastos necesita configuración (avísale a Ken)')+'</b><div class="muted small" style="margin-top:4px">'+vl('Receipts can’t be turned in until the office runs the one-time database setup.','No se pueden entregar recibos hasta que la oficina haga la configuración de la base de datos.')+'</div></div>':EXP.err?'<div class="card small" style="background:#fff4f2">'+vl('Couldn’t load receipts: ','No se pudieron cargar los recibos: ')+esc(EXP.err)+'</div>':''}
 function expJobs(){return (S.jobs||[]).filter(j=>j&&j.stage!=='bid').slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{numeric:true}))}
-function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category||lsGet('crewplans.expCat')||'Gas',paid=d.paid_with||lsGet('crewplans.expPaid')||'card',job=d.job_id!=null?d.job_id:(r?'':(lsGet('crewplans.expJob')||'')),nm=(r&&expForOther(r)?r.entered_by_name:d.user_name)||d.name||myName()||lsGet('crewplans.expName')||'',who=d.for!=null?d.for:(r&&expForOther(r)?r.payee_name:''),cc=String(d.cost_code||'');
+function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category!=null?d.category:(lsGet('crewplans.expCat')||'Gas'),paid=d.paid_with||lsGet('crewplans.expPaid')||'card',job=r?(r.job_id||'none'):(d.job_id!=null?d.job_id:''),nm=(r&&expForOther(r)?r.entered_by_name:d.user_name)||d.name||myName()||lsGet('crewplans.expName')||'',who=d.for!=null?d.for:(r&&expForOther(r)?r.payee_name:''),cc=String(d.cost_code||'');
   const crew=expCrewNames(EXP.crew||TC.roster,myName()||nm,who),jobs=expJobs();const opt=(v,l,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(l)+'</option>';
   return '<form class="expf" novalidate>'+
     '<div class="exph"><img data-exprev alt="Receipt photo" hidden><div class="expph0" data-exp0>🧾<div data-exp0t>'+vl('Take a photo of the receipt','Toma una foto del recibo')+'</div></div></div>'+
     '<div class="expcam"><label class="btn primary"><input type="file" accept="image/*,.heic,.heif" capture="environment" data-expcam hidden>📷 <span data-expcaml>'+vl('Take photo','Tomar foto')+'</span></label><label class="btn"><input type="file" accept="image/*,.heic,.heif" data-expcam hidden>🖼 '+vl('From photos','De fotos')+'</label><button type="button" class="btn" data-exprm hidden>🗑 '+vl('Remove photo','Quitar foto')+'</button></div>'+
     (crew.length?'<label class="field"><span>'+vl('Turn in for','Entregar para')+'</span><select name="for">'+opt('',vl('Myself','Yo mismo')+(myName()||nm?' ('+(myName()||nm)+')':''),!who)+crew.map(n=>opt(n,n,n===who)).join('')+'</select></label>':'')+
-    '<div class="two"><label class="field"><span>'+vl('Amount','Cantidad')+'</span><input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" value="'+esc(d.amount!=null&&d.amount!==''?(typeof d.amount==='number'?d.amount.toFixed(2):d.amount):'')+'"></label>'+
+    '<div class="two"><label class="field"><span>'+vl('Amount','Cantidad')+'</span><input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" value="'+esc(d.amount!=null&&d.amount!==''?(typeof d.amount==='number'?d.amount.toFixed(2):d.amount):'')+'"><small class="muted exphint">'+vl('Optional with a photo','Opcional con foto')+'</small></label>'+
     '<label class="field"><span>'+vl('Date','Fecha')+'</span><input name="date" type="date" max="'+esc(isoAddD(td,1))+'" value="'+esc(d.date||td)+'"></label></div>'+
-    '<label class="field"><span>'+vl('Store / vendor','Tienda / proveedor')+'</span><input name="vendor" maxlength="80" autocomplete="off" placeholder="'+esc(vl('e.g. Maverik, Home Depot','ej. Maverik, Home Depot'))+'" value="'+esc(d.vendor||'')+'"></label>'+
+    '<label class="field"><span>'+vl('Store / vendor','Tienda / proveedor')+'</span><input name="vendor" maxlength="80" autocomplete="off" placeholder="'+esc(vl('e.g. Maverik, Home Depot','ej. Maverik, Home Depot'))+'" value="'+esc(d.vendor||'')+'"><small class="muted exphint">'+vl('Optional with a photo','Opcional con foto')+'</small></label>'+
     '<div class="field"><span>'+vl('Paid with','Pagado con')+'</span><div class="expseg" role="radiogroup">'+EXP_PAID.map(p=>'<label><input type="radio" name="paid_with" value="'+p[0]+'"'+(p[0]===paid?' checked':'')+'><span>'+esc(vl(p[1],p[2]))+'</span></label>').join('')+'</div></div>'+
-    '<div class="expjr"><label class="field"><span>'+vl('Category','Categoría')+'</span><select name="category">'+EXP_CATS.map(c=>opt(c,expCatLabel(c),c===cat)).join('')+'</select></label>'+
-    '<label class="field"><span>'+vl('Job','Trabajo')+'</span><select name="job_id">'+opt('',vl('No job / shop','Sin trabajo / taller'),!job)+jobs.map(j=>opt(j.id,j.name||'Job',j.id===job)).join('')+(r&&r.job_id&&!jobs.some(j=>j.id===r.job_id)?opt(r.job_id,r.job_name||'Job',true):'')+'</select></label>'+
-    '<label class="field expcc"><span>'+vl('Cost code','Código')+'</span><select name="cost_code" aria-label="'+esc(vl('Cost code (optional)','Código de costo (opcional)'))+'">'+opt('','–',!cc)+expCcOpts().map(o=>opt(o[0],expCcLabel(o[0]),o[0]===cc)).join('')+(cc&&!expCcOk(cc)?opt(cc,cc,true):'')+'</select></label></div>'+
+    '<div class="expjr"><label class="field"><span>'+vl('Category','Categoría')+'</span><select name="category">'+opt('',vl('– from the photo','– de la foto'),!cat)+EXP_CATS.map(c=>opt(c,expCatLabel(c),c===cat)).join('')+'</select></label>'+
+    '<label class="field"><span>'+vl('Job','Trabajo')+'</span><select name="job_id">'+opt('',vl('Pick the job','Escoge el trabajo'),!job)+opt('none',vl('No job / shop','Sin trabajo / taller'),job==='none')+jobs.map(j=>opt(j.id,j.name||'Job',j.id===job)).join('')+(r&&r.job_id&&!jobs.some(j=>j.id===r.job_id)?opt(r.job_id,r.job_name||'Job',true):'')+'</select></label>'+
+    '<label class="field expcc"><span>'+vl('Cost code','Código')+'</span><select name="cost_code" aria-label="'+esc(vl('Cost code','Código de costo'))+'">'+opt('',vl('Pick a code','Escoge el código'),!cc)+expCcOpts().map(o=>opt(o[0],expCcLabel(o[0]),o[0]===cc)).join('')+(cc&&!expCcOk(cc)?opt(cc,cc,true):'')+'</select></label></div>'+
     '<label class="field"><span>'+vl('Note (optional)','Nota (opcional)')+'</span><textarea name="note" maxlength="500" placeholder="'+esc(vl('What it was for','Para qué fue'))+'">'+esc(d.note||'')+'</textarea></label>'+
     '<label class="field"'+(myName()?' hidden':'')+'><span>'+vl('Your name','Tu nombre')+'</span><input name="name" maxlength="60" autocomplete="name" value="'+esc(nm)+'"></label>'+
     '<button class="btn primary block" type="submit" data-expgo>'+(r?vl('Save changes','Guardar cambios'):vl('Turn in receipt','Entregar recibo'))+'</button>'+(r?'':'<button type="button" class="btn block expcancel" data-expcancel>'+vl('Cancel','Cancelar')+'</button>')+'</form>'}
@@ -3400,14 +3412,14 @@ function expBindForm(root,st,old,done){const f=$('form',root);if(!f)return;
 async function expSubmit(root,st,old,done){
   if(EXP.busy)return;if(!expAccess(S).submit){toast(expRoMsg());return}
   if(EXP.setup===false){toast(vl('Expenses needs setup (tell Ken).','Gastos necesita configuración (avísale a Ken).'));return}
-  const v=expRead(root);const er=expCheck(v,today());if(er){toast(er);return}
+  const v=expRead(root);const er=expCheck(v,today(),expHasPhoto(old,st),{noCc:EXP.cols.cost_code==='missing'});if(er){toast(er);return}
   if(!expHasPhoto(old,st)&&!await confirmBox(vl('No photo of the receipt. Turn it in anyway?','No hay foto del recibo. ¿Entregarlo de todos modos?'),vl('Turn in','Entregar'),false))return;
   const nc=expNewCols(v,old);if(nc.length){const k=await expColsReady(nc);if(k){toast(k==='cost_code'?expCcSetupMsg():expForSetupMsg());return}}
   const go=$('[data-expgo]',root),lab=go?go.textContent:'';EXP.busy=true;if(go){go.disabled=true;go.textContent=vl('Saving…','Guardando…')}
   try{const id=old?old.id:uuid();let path=expReceiptPath(old,st,null);
     if(st.file){const blob=st.blob||await expShrink(st.file);path=expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id+(old?'-'+Date.now().toString(36):'')+'.jpg');await putFile(path,blob);S.urls[path]=URL.createObjectURL(blob)}
     const job=v.job_id?expJobs().find(j=>j.id===v.job_id)||(old&&old.job_id===v.job_id?{id:old.job_id,name:old.job_name}:null):null;
-    const row=Object.assign({date:v.date,amount:expAmt(v.amount).v,vendor:v.vendor,category:v.category,paid_with:v.paid_with,job_id:job?job.id:null,job_name:job?String(job.name||'').slice(0,160):'',note:v.note,receipt_path:path},expWho(v,S.me.id,myName(),old),expCcCol(v,old));
+    const row=Object.assign({date:v.date,amount:String(v.amount||'').trim()?expAmt(v.amount).v:null,vendor:String(v.vendor||'').trim(),category:v.category||'Other',paid_with:v.paid_with,job_id:job?job.id:null,job_name:job?String(job.name||'').slice(0,160):'',note:v.note,receipt_path:path},expWho(v,S.me.id,myName(),old),expCcCol(v,old));
     if(old)await q(sb.from('expenses').update(Object.assign({},row,{updated_at:new Date().toISOString()})).eq('id',old.id));
     else await q(sb.from('expenses').insert(Object.assign({id,user_id:S.me.id},row)));
     lsSet('crewplans.expCat',v.category);lsSet('crewplans.expPaid',v.paid_with);lsSet('crewplans.expJob',v.job_id||null);if(!myName())lsSet('crewplans.expName',v.name);
@@ -3433,7 +3445,7 @@ function renderExp(){const A=expAccess(S);
   h+=(pr?pageRow({id:'exp',title:vl('Expenses','Gastos'),switches:xtabs,actions:xref}):'<h2 class="exptl">🧾 '+vl('Expenses','Gastos')+'</h2>'+xtabs)+'<div id="expNote">'+expNoteHtml()+'</div>';
   if(EXP.pane==='new'){
     if(!A.submit)h+='<div class="card">'+esc(expRoMsg())+'</div>';
-    else if(EXP.done){const d=EXP.done;h+='<div class="card expdone"><div class="expok">✓</div><b style="font-size:19px">'+vl('Turned in','Entregado')+'</b><div style="margin-top:4px">'+expMoney(d.amount)+' · '+esc(d.vendor)+' · '+esc(fmtDay(d.date))+'</div><div class="muted small" style="margin-top:4px">'+esc(d.paid_with==='own'?vl('Reimburse me','Reembolso'):vl('Alpha card','Tarjeta de Alpha'))+' · '+esc(expJobLabel(d))+'</div>'+(d.off?'<div class="small" style="margin-top:8px;color:#9a3412">'+vl('Saved on this phone. It uploads when you have signal.','Guardado en este teléfono. Se sube cuando tengas señal.')+'</div>':'')+'<div style="display:grid;gap:10px;margin-top:14px"><button class="btn primary" data-exagain>'+vl('Turn in another','Entregar otro')+'</button><button class="btn" data-expp="mine">'+vl('My receipts','Mis recibos')+'</button></div></div>'}
+    else if(EXP.done){const d=EXP.done;h+='<div class="card expdone"><div class="expok">✓</div><b style="font-size:19px">'+vl('Turned in','Entregado')+'</b><div style="margin-top:4px">'+(num(d.amount)>0?expMoney(d.amount):vl('No amount yet','Sin cantidad'))+' · '+esc(d.vendor||vl('(no vendor)','(sin proveedor)'))+' · '+esc(fmtDay(d.date))+'</div><div class="muted small" style="margin-top:4px">'+esc(d.paid_with==='own'?vl('Reimburse me','Reembolso'):vl('Alpha card','Tarjeta de Alpha'))+' · '+esc(expJobLabel(d))+'</div>'+(d.off?'<div class="small" style="margin-top:8px;color:#9a3412">'+vl('Saved on this phone. It uploads when you have signal.','Guardado en este teléfono. Se sube cuando tengas señal.')+'</div>':'')+'<div style="display:grid;gap:10px;margin-top:14px"><button class="btn primary" data-exagain>'+vl('Turn in another','Entregar otro')+'</button><button class="btn" data-expp="mine">'+vl('My receipts','Mis recibos')+'</button></div></div>'}
     else if(EXP.setup===false)h+='';
     else h+='<div class="card" id="expForm">'+expFormHtml(null)+'</div>'}
   else{const all=EXP.pane==='all'&&A.all,src=all?EXP.all:EXP.rows;
@@ -3523,7 +3535,7 @@ async function expPdf(rows,pb){await loadPdfLib();const {jsPDF}=window.jspdf;con
     head();
     const th=()=>{doc.setFillColor(238,240,243);doc.rect(L,y,R-L,16,'F');doc.setFont('helvetica','bold');doc.setFontSize(8.5);let x=L;cols.forEach(c=>{doc.text(c[0],c[0]==='Amount'?x+c[1]-4:x+3,y+11,c[0]==='Amount'?{align:'right'}:undefined);x+=c[1]});y+=16;doc.setFont('helvetica','normal')};
     th();
-    g.rows.forEach(r=>{if(y>B-20){doc.addPage();y=48;head();th()}let x=L;const vals=[expUs(r.date),r.vendor,r.category,expJobLabel(r),expCcName(r.cost_code),r.paid_with==='own'?'Reimburse':'Alpha card',num(r.amount)>0?expMoney(r.amount):'(none)'];
+    g.rows.forEach(r=>{if(y>B-20){doc.addPage();y=48;head();th()}let x=L;const vals=[expUs(r.date),r.vendor||'',r.category||'Other',expJobLabel(r),expCcName(r.cost_code),r.paid_with==='own'?'Reimburse':'Alpha card',num(r.amount)>0?expMoney(r.amount):''];
       doc.setFontSize(8.5);vals.forEach((v,i)=>{const c=cols[i];if(c[0]==='Amount')doc.text(String(v),x+c[1]-4,y+11,{align:'right'});else doc.text(fit(v,c[1]),x+3,y+11);x+=c[1]});doc.setDrawColor(220);doc.line(L,y+15,R,y+15);y+=15});
     y+=8;doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Total '+expMoney(g.total),R,y+8,{align:'right'});doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Alpha card '+expMoney(g.card)+'   ·   Reimburse '+expMoney(g.own)+'   ·   '+g.n+' receipt'+(g.n===1?'':'s'),L,y+8);y+=26;
     const ph=g.rows.filter(r=>r.receipt_path);if(!ph.length)continue;
@@ -4192,6 +4204,9 @@ const TIPS={
     ['#poCopy .porow',"Only part came, or some is damaged? Tap the line, enter how many came and check Short or Damaged.","¿Llegó solo una parte o algo dañado? Toca la línea, pon cuántos llegaron y marca Faltante o Dañado."],
     ['#poPhoto',"Optional: take a photo of the delivery ticket.","Opcional: toma una foto de la boleta de entrega."],
     ['#poPhotoLib',"Or pick the ticket photo from your photos.","O escoge la foto de la boleta de tus fotos."],
+    ['#poTk',"No time to check the lines? Save ticket only keeps the ticket photo on the PO; check the lines later.","¿No hay tiempo de revisar las líneas? Guardar solo la boleta deja la foto en la orden; revisa las líneas después."],
+    ['#poTks',"Ticket photos saved on this PO. Tap one to see it big. \"needs checking\" means the lines were not checked in yet.","Fotos de boletas de esta orden. Toca una para verla grande. \"falta revisar\" quiere decir que no se han recibido las líneas."],
+    ['#poMail',"Something short? This opens an email to the vendor with what is still owed (no prices). Paste in the PO sheet, send it, then tap Log it.","¿Faltó algo? Esto abre un correo al proveedor con lo que falta (sin precios). Pega la hoja de la orden, mándalo y toca Registrar."],
     ['#poSave',"Save delivery counts right away and puts the lines on today's daily report, so you don't type them twice.","Guardar entrega cuenta de una vez y pone las líneas en el reporte diario de hoy, para no escribirlas dos veces."]],
   labor:[
     ['#labSync',"Pulls the latest hours and budget from the job cost sheet in SharePoint.","Trae las horas y el presupuesto más nuevos de la hoja de costos en SharePoint."],
@@ -7152,7 +7167,7 @@ function matCalc(M,logs,day){
   extra.forEach(r=>{if(r.short&&(!day||matDays(r.date,day)<=14))flags.unshift({lvl:'short',id:'',t:(r.item||'Material')+' short ('+(r.note||'backordered')+')'})});
   const rank={short:0,late:1,unit:2,over:3,early:4};flags.sort((a,b)=>rank[a.lvl]-rank[b.lvl]);
   return {lines,extra,flags}}
-const matRowText=x=>[num(x.qty)?matQ(x.qty)+(x.unit?' '+x.unit:''):'',x.text||''].filter(Boolean).join(' ')+(x.po?' (PO '+x.po+')':'')+(x.short?' – SHORT/BACKORDERED'+(x.note?': '+x.note:''):(x.note?' – '+x.note:''));
+const matRowText=x=>x&&!x.text&&!num(x.qty)&&!x.line&&(x.ticket||x.emailed)?(x.emailed?String(x.emailed):'Delivery ticket photo')+(x.po?' (PO '+x.po+')':''):[num(x.qty)?matQ(x.qty)+(x.unit?' '+x.unit:''):'',x.text||''].filter(Boolean).join(' ')+(x.po?' (PO '+x.po+')':'')+(x.short?' – SHORT/BACKORDERED'+(x.note?': '+x.note:''):(x.note?' – '+x.note:''));
 const matClean=m=>Object.assign({lines:Array.isArray(m&&m.lines)?m.lines.filter(l=>l&&l.item):[],updated_at:(m&&m.updated_at)||null,by:(m&&m.by)||null},m&&m.pos&&typeof m.pos==='object'&&!Array.isArray(m.pos)?{pos:m.pos}:{});
 /* PO order on the Materials tab: by PO number (the last number in it, e.g. 321-013 → 13), newest first by default; the choice is kept on this device */
 const matPoNewest=()=>{try{return localStorage.getItem('acv.matPoOrder')!=='old'}catch(e){return true}};
@@ -7163,7 +7178,7 @@ const matHere=()=>!!(S.job&&S.mat&&S.mat.job===S.job.id);
 const matNow=()=>matCalc(S.mat.M,S.mat.logs,today());
 async function loadMat(){const id=jobId();if(!id||!canLog())return;
   try{const [L,ls]=await Promise.all([laborBudgetRead(id),qAll(()=>sb.from('logs').select('id,date,name,user_id,materials,deliveries').eq('job_id',id).order('date').order('id'))]);
-    if(jobId()!==id)return;const M=matClean((L||{}).materials);if(!isAdminRole())delete M.pos;S.mat={job:id,M,logs:ls||[]}}
+    if(jobId()!==id)return;const M=matClean((L||{}).materials);if(!isAdminRole()){const P=laborNoPos({materials:M}).materials.pos;if(P)M.pos=P;else delete M.pos}S.mat={job:id,M,logs:ls||[]}}
   catch(e){if(jobId()!==id)return;if(!matHere())S.mat={job:id,M:matClean(null),logs:[],err:errMsg(e)}}
   if(S.tab==='mat')render();else matPaint();const dl=$('#matDL');if(dl)dl.innerHTML=matDLOpts()}
 function matBanner(){if(!matHere()||S.tab==='mat')return '';const f=matNow().flags.filter(x=>x.lvl==='short'||x.lvl==='late');if(!f.length)return '';
@@ -7304,7 +7319,7 @@ async function matPoSave(file,v){if(!matPdfOk())return false;const id=S.job.id;l
   const k=matPoKey(v.po),n=v.lines.length;let old='';
   const ok=await matSave(M=>{if(v.rep)M.lines=M.lines.filter(x=>matPO(x.po)!==matPO(v.po));
     v.lines.forEach(x=>{const l={id:uuid().slice(0,8),po:v.po,sup:v.sup,item:x.item,unit:x.unit||'',qty:x.qty,exp:v.exp};if(x.code)l.code=x.code;if(x.loc)l.loc=x.loc;M.lines.push(l)});
-    if(path){M.pos=Object.assign({},M.pos);old=M.pos[k]&&M.pos[k].path||'';M.pos[k]={path,name:String(file.name||'PO.pdf').slice(0,120),sup:v.sup,at:new Date().toISOString(),by:(S.me&&S.me.id)||null}}},
+    if(path){M.pos=Object.assign({},M.pos);old=M.pos[k]&&M.pos[k].path||'';M.pos[k]=Object.assign({},M.pos[k],{path,name:String(file.name||'PO.pdf').slice(0,120),sup:v.sup,at:new Date().toISOString(),by:(S.me&&S.me.id)||null})}},
     n+' line'+(n>1?'s':'')+' added to the order.'+(file&&!path?' The PDF wasn’t kept (upload failed), so there is no Open PDF link.':''));
   if(!ok){if(path)try{await sb.storage.from(BUCKET).remove([path])}catch(e){}return false}
   if(old&&old!==path)try{await sb.storage.from(BUCKET).remove([old])}catch(e){}
@@ -7353,6 +7368,77 @@ function poHist(g,logs){const ids=new Set(g.lines.map(l=>String(l.id)));const H=
   (logs||[]).forEach(lg=>(Array.isArray(lg.materials)?lg.materials:[]).forEach(r=>{if(!r||!ids.has(String(r.line)))return;const k=lg.date+'|'+(lg.user_id||lg.name||'')+'|'+(r.at||'');
     const h=H[k]=H[k]||{date:String(lg.date||''),by:lg.name||'',at:r.at||'',n:0,photo:'',rows:[]};h.n++;h.rows.push(r);if(r.photo&&!h.photo)h.photo=r.photo}));
   return Object.values(H).sort((a,b)=>(b.date+b.at).localeCompare(a.date+a.at))}
+/* ===== PO ticket photos and the vendor shortage email (Materials → a PO → the crew copy) =====
+   Ticket photos: "Save ticket only" keeps the vendor's delivery ticket (one or more pages) on the PO without checking lines.
+   Files: <job>/po/tickets/<id>.jpg (queued offline like daily report photos). Where it is recorded:
+     office (online, not practice / view as): job_budget.labor.materials.pos[matPoKey(po)].tickets = [{path,at,by,name,status:'needs check'|'checked',checked_at,checked_by}] through matSave
+       (re-read, change only materials, stamp updated_at, Undo), the same write as every office order change;
+     foremen (and office offline or in practice): a row on their own daily report for today, logs.materials {ticket:true,po,photo,at}, through the same save / outbox as
+       Save delivery (foremen can't write job_budget). It has no text, qty or line, so matCalc never counts it as received; the daily report form keeps it hidden and saves it back.
+   A photo saved with Save delivery is listed too. A ticket shows "needs checking" until it is marked checked (the Claude check-in, pos[key].tickets status) or lines on the PO
+   are checked in after it was saved.
+   Vendor email: a mailto: (vendor contact email from office_settings 'vendors'; CC the PM and the job's foremen, never the sender), plain text body with what is still owed,
+   no prices; a rich copy of the PO sheet goes on the clipboard to paste in; "Log it" records it on the PO (pos[key].emails for the office, a report row {emailed,po,at} for foremen). */
+/** a daily report Materials row that is only a ticket photo or a vendor email log line (never counted, never shown as a delivery line) */
+const poSideRow=r=>!!r&&(!!r.ticket||!!r.emailed)&&!num(r.qty)&&!r.line;
+/** every ticket photo of one PO, oldest first: [{path,at,date,name,status:'needs check'|'checked',checked_at,checked_by,src}] */
+function poTickets(po,M,logs){const k=matPO(po),pk=matPoKey(po),P=(M&&M.pos&&M.pos[pk])||{};
+  const ids=new Set(((M&&M.lines)||[]).filter(l=>l&&matPO(l.po)===k).map(l=>String(l.id)));
+  const out=new Map(),dl=[];const add=(p,o)=>{if(!p)return;const c=out.get(p)||{path:p};Object.keys(o).forEach(x=>{if(o[x]!=null&&o[x]!==''&&c[x]==null)c[x]=o[x]});out.set(p,c)};
+  (Array.isArray(P.tickets)?P.tickets:[]).forEach(t=>{if(t&&t.path)add(String(t.path),{at:t.at,name:t.name,by:t.by,status:t.status,checked_at:t.checked_at,checked_by:t.checked_by,src:t.src||'office'})});
+  (logs||[]).forEach(lg=>(Array.isArray(lg.materials)?lg.materials:[]).forEach(r=>{if(!r)return;
+    if(r.line&&ids.has(String(r.line))){dl.push(String(r.at||lg.date||''));if(r.photo)add(String(r.photo),{at:r.at,date:lg.date,name:lg.name,src:'delivery'})}
+    else if(r.ticket&&r.photo&&!r.line&&matPO(r.po)===k)add(String(r.photo),{at:r.at,date:lg.date,name:lg.name,src:'report'})}));
+  return [...out.values()].map(t=>{const at=String(t.at||t.date||'');const later=!!at&&dl.some(x=>x&&x>=at);
+    return Object.assign({},t,{status:t.status==='checked'||t.src==='delivery'||later?'checked':'needs check'})}).sort((a,b)=>String(a.at||a.date||'').localeCompare(String(b.at||b.date||'')))}
+/** vendor emails logged on one PO, oldest first: [{at,by,text}] */
+function poEmails(po,M,logs){const k=matPO(po),P=(M&&M.pos&&M.pos[matPoKey(po)])||{};const out=(Array.isArray(P.emails)?P.emails:[]).filter(e=>e&&e.text).map(e=>({at:String(e.at||''),by:e.by||'',text:String(e.text)}));
+  (logs||[]).forEach(lg=>(Array.isArray(lg.materials)?lg.materials:[]).forEach(r=>{if(r&&r.emailed&&!r.line&&matPO(r.po)===k)out.push({at:String(r.at||lg.date||''),by:lg.name||'',text:String(r.emailed)})}));
+  return out.sort((a,b)=>a.at.localeCompare(b.at))}
+/** lines still owed on a PO: not done and something left, or still flagged short */
+const poOpenLines=g=>((g&&g.lines)||[]).filter(l=>!poLineDone(l)&&(poLeft(l)>0||!!l.short));
+/** the vendor on the office vendors list (office_settings 'vendors') for a PO's supplier name: exact name, else starts with */
+function poVendor(sup,list){const k=String(sup||'').trim().toLowerCase();if(!k)return null;const L=(Array.isArray(list)?list:[]).filter(v=>v&&v.name);
+  return L.find(v=>String(v.name).trim().toLowerCase()===k)||L.find(v=>String(v.name).trim().toLowerCase().startsWith(k)||k.startsWith(String(v.name).trim().toLowerCase()))||null}
+/** The shortage email. o = {g (poGroups entry from matCalc lines), job, vendors, pm:{name,email,phone}, foremen:[{name,email}], me:{name,email}, hist (poHist), tickets:[{url}], today}.
+    Returns {href,to,cc,subj,body,text,log,warn}. No prices ever, only qty, unit, item, received and still owed. */
+function poVendorMail(o){o=o||{};const g=o.g||{lines:[]},job=o.job||{},me=o.me||{},pm=o.pm||{};const lines=poOpenLines(g);
+  const v=poVendor(g.sup,o.vendors),to=v&&/@/.test(String(v.email||''))?String(v.email).trim():'';const warn=[];
+  if(!to)warn.push(vl('No email for '+(g.sup||'this vendor')+' on the vendors list: the To line is empty, type it in.','No hay correo para '+(g.sup||'este proveedor')+' en la lista de proveedores: el Para está vacío, escríbelo.'));
+  const mine=String(me.email||'').trim().toLowerCase();const cc=[];const ccAdd=e=>{e=String(e||'').trim();if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)&&e.toLowerCase()!==mine&&e.toLowerCase()!==to.toLowerCase()&&!cc.some(x=>x.toLowerCase()===e.toLowerCase()))cc.push(e)};
+  ccAdd(pm.email);(o.foremen||[]).forEach(f=>ccAdd(f&&f.email));
+  if(pm.name&&!pm.email&&String(pm.name)!==String(me.name||''))warn.push(vl('No email for '+pm.name+' (PM) on this login: add them on CC.','No hay correo de '+pm.name+' (PM) en esta cuenta: agrégalo en CC.'));
+  (o.foremen||[]).forEach(f=>{if(f&&f.name&&!f.email)warn.push(vl('No email login for '+f.name+' (foreman): add them on CC if they should see it.','No hay correo de '+f.name+' (mayordomo): agrégalo en CC si debe verlo.'))});
+  const jn=String(job.name||'').trim(),po=String(g.po||'').trim(),u=l=>l.unit?' '+l.unit:'';
+  const subj='Short delivery and open items – '+(String(jn).replace(/^\s*\d{3,}\s*[-–]\s*/,'')||jn)+' – PO '+(po||'(no number)');
+  const W=Math.min(40,Math.max(20,...lines.map(l=>String(l.item||'').length)));const pad=(s,n)=>{s=String(s);return s.length>=n?s:s+' '.repeat(n-s.length)};
+  const row=(a,b,c,d)=>pad(a,W)+'  '+pad(b,10)+'  '+pad(c,10)+'  '+d;
+  let t=(v&&v.contact?'Hi '+String(v.contact).trim().split(/\s+/)[0]+',':'Hello,')+'\n\nThese items on our PO are still owed (short or not delivered yet):\n\n'+
+    pad('Job:',10)+jn+'\n'+pad('Ship to:',10)+(job.addr||'')+'\n'+pad('PO #:',10)+(po||'(no number)')+'\n'+pad('Vendor:',10)+(g.sup||'')+'\n\n'+
+    row('Item','Ordered','Received','Still owed')+'\n'+row('-'.repeat(W),'-'.repeat(10),'-'.repeat(10),'-'.repeat(10))+'\n';
+  lines.forEach(l=>{const it=String(l.item||''),a=matQ(l.qty)+u(l),b=matQ(l.got)+u(l),c=matQ(poLeft(l))+u(l);
+    t+=(it.length>W?it+'\n'+row('',a,b,c):row(it,a,b,c))+'\n';if(l.short){const nt=String(l.short.note||'');t+='    '+(/^damaged/i.test(nt)?nt:'Short'+(nt?': '+nt:''))+' (marked '+matDay(l.short.date)+(l.short.by?' by '+l.short.by:'')+')\n'}});
+  const H=(o.hist||[]).slice().reverse();
+  t+='\n'+(H.length?'Delivered: '+H.map(h=>matDay(h.date)+(h.by?', received by '+h.by:'')).join('; '):'Nothing has been received on this PO yet.')+'\n';
+  const tk=(o.tickets||[]).filter(x=>x&&x.url);
+  if(tk.length)t+='\nDelivery ticket photos (links expire in 7 days):\n'+tk.map((x,i)=>'  Ticket '+(i+1)+': '+x.url).join('\n')+'\n';
+  t+='\nPlease let us know when these will be delivered. Call '+(pm.name||'our PM')+(pm.phone?' at '+pm.phone:'')+' before delivery.\n\nThanks,\n'+(me.name||'')+'\nAlpha Drywall, LLC';
+  const enc=x=>encodeURIComponent(x).replace(/%40/g,'@');
+  const href='mailto:'+enc(to)+'?'+(cc.length?'cc='+enc(cc.join(','))+'&':'')+'subject='+enc(subj)+'&body='+enc(t);
+  const log='Emailed '+(g.sup||'vendor')+' about short, by '+(me.name||'')+', '+matDay(o.today||'');
+  return {href,to,cc,subj,body:t,text:'To: '+to+'\nCC: '+cc.join(', ')+'\nSubject: '+subj+'\n\n'+t,log,warn}}
+/** the PO sheet for the email (inline styles, so it pastes into Outlook / Gmail): the crew copy's header and lines, what is still owed marked, logo, no prices */
+function poMailHtml(g,job,o){o=o||{};job=job||{};const e=esc,jn=String(job.name||'').replace(/^\s*\d{3,}\s*[-–]\s*/,''),jno=((String(job.name||'').match(/^\s*(\d{3,})/)||[])[1])||'';
+  const logo=o.logo!=null?o.logo:(typeof LOGO_PNG!=='undefined'?LOGO_PNG:'');const td='border:1px solid #111;padding:4px 6px;font:13px Arial,sans-serif;vertical-align:top;';
+  const f=(l,v)=>'<td style="'+td+'"><div style="font-size:10px;font-weight:bold;color:#555">'+e(l.toUpperCase())+'</div><b>'+(v?e(v):'&nbsp;')+'</b></td>';
+  let h='<div style="font:13px Arial,sans-serif;color:#111;max-width:760px"><table style="border-collapse:collapse;width:100%;margin-bottom:6px"><tr><td style="padding:0 0 6px">'+(logo?'<img src="'+logo+'" alt="Alpha Drywall" height="48" style="height:48px;background:#000;padding:4px 10px">':'<b>ALPHA DRYWALL</b>')+'</td>'+
+    '<td style="text-align:right;padding:0 0 6px"><b style="font-size:18px">PURCHASE ORDER</b><br><b style="font-size:16px;border:2px solid #111;padding:2px 8px;display:inline-block;margin-top:4px">PO # '+e(g.po||'(no number)')+'</b></td></tr></table>'+
+    '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr>'+f('Job name',jn)+f('Job #',jno)+'</tr><tr>'+f('Ship to',job.addr||'')+f('Vendor',g.sup||'')+'</tr><tr>'+f('Date wanted on site',g.exp?matDay(g.exp):'')+f('Status',(PO_ST[g.st]||PO_ST.ordered)[0]+' – '+g.done+' of '+g.total+' line'+(g.total===1?'':'s')+' received')+'</tr></table>'+
+    '<table style="border-collapse:collapse;width:100%"><tr>'+['Qty','Unit','Description','Length','Received','Still owed'].map(x=>'<th style="'+td+'background:#eee;text-align:left">'+x+'</th>').join('')+'</tr>';
+  (g.lines||[]).forEach(l=>{const L=poLen(l.item),done=poLineDone(l),left=poLeft(l),owe=!done&&(left>0||!!l.short),bg=owe?'background:#fff1d0;':'';
+    h+='<tr><td style="'+td+bg+'text-align:right"><b>'+e(matQ(l.qty))+'</b></td><td style="'+td+bg+'">'+e(l.unit||'')+'</td><td style="'+td+bg+'">'+e(L.desc)+(l.short?'<br><span style="color:#b42318">Short'+(l.short.note?': '+e(l.short.note):'')+'</span>':'')+'</td><td style="'+td+bg+'">'+e(L.len)+'</td>'+
+      '<td style="'+td+bg+'">'+e(l.pre?'Delivered':matQ(l.got)+(l.unit?' '+l.unit:''))+'</td><td style="'+td+bg+(owe?'color:#b42318;font-weight:bold':'')+'">'+(owe?e(matQ(left)+(l.unit?' '+l.unit:'')):'✓')+'</td></tr>'});
+  return h+'</table><div style="font-size:11px;color:#555;margin-top:6px">Highlighted lines are still owed. No prices.</div></div>'}
 const poStChip=st=>{const x=PO_ST[st]||PO_ST.ordered;return '<span class="badge postc" style="background:'+x[2]+';color:'+x[3]+'">'+esc(vl(x[0],x[1]))+'</span>'};
 const poRecvTxt=g=>vl(g.done+' of '+g.total+' line'+(g.total===1?'':'s')+' received',g.done+' de '+g.total+' línea'+(g.total===1?'':'s')+' recibida'+(g.total===1?'':'s'));
 /** the crew copy: Alpha's PO layout (logo, PO #, job, ship to, vendor, date wanted, then Qty / Unit / Description / Length in PO order), never a price */
@@ -7378,35 +7464,40 @@ function poCopyHtml(g,job,picks,edit,o){o=o||{};job=job||{};picks=picks||{};cons
         '<div class="row poedb"><button type="button" class="btn" data-pclr>'+esc(vl('Clear','Borrar'))+'</button><button type="button" class="btn primary" data-pok>'+esc(vl('Done','Listo'))+'</button></div></div>'}});
   h+='</div><div class="pofoot">'+esc(vl('Crew copy for checking in deliveries. No prices.','Copia para la cuadrilla para recibir entregas. Sin precios.'))+'</div></div>';
   return h}
-const PO={el:null,key:'',job:'',picks:{},edit:'',file:null,purl:'',busy:false};
-function poOpen(key){if(!matHere())return;PO.key=key;PO.job=S.job.id;PO.picks={};PO.edit='';PO.file=null;PO.pblob=null;PO.pbusy=false;if(PO.purl){URL.revokeObjectURL(PO.purl);PO.purl=''}
+const PO={el:null,key:'',job:'',picks:{},edit:'',file:null,purl:'',files:[],busy:false};
+function poOpen(key){if(!matHere())return;PO.key=key;PO.job=S.job.id;PO.picks={};PO.edit='';poFilesClear();
   if(!PO.el){const w=document.createElement('div');w.className='pocw';w.id='poCopy';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');document.body.appendChild(w);PO.el=w;document.addEventListener('keydown',poKeyH,true)}
   poDraw();PO.el.scrollTop=0;tipsWait('poCopy')}
-/* ticket photo picked (📷 Take photo or 🖼 From photos): the thumbnail is the converted / shrunk JPEG (HEIC from an iPhone library shows nothing raw);
-   "Loading photo…" meanwhile; one that can't be read stays added with a toast (saving tries again) */
-async function poPickPhoto(f){PO.file=f;if(PO.purl){URL.revokeObjectURL(PO.purl);PO.purl=''}PO.pbusy=true;poDraw();let b=null;try{b=await photoFromFile(f)}catch(e){b=null}
-  if(PO.file!==f)return;PO.pbusy=false;if(b){PO.pblob=b;PO.purl=URL.createObjectURL(b)}else{PO.pblob=null;toast(vl("Couldn't show a preview of that photo. It is still added.",'No se pudo mostrar la foto. Sigue agregada.'))}if(PO.el)poDraw()}
-function poClose(){if(!PO.el)return;PO.el.remove();PO.el=null;PO.picks={};PO.edit='';PO.file=null;PO.pblob=null;PO.pbusy=false;document.removeEventListener('keydown',poKeyH,true);if(PO.purl){URL.revokeObjectURL(PO.purl);PO.purl=''}}
-async function poLeave(){if(Object.keys(PO.picks).length&&!await confirmBox(vl('Leave without saving this delivery?','¿Salir sin guardar esta entrega?'),vl('Leave','Salir'),true))return;poClose()}
+/* ticket photo picked (📷 Take photo or 🖼 From photos), one page at a time (another pick adds a page): the thumbnail is the newest page, converted / shrunk to JPEG
+   (HEIC from an iPhone library shows nothing raw); "Loading photo…" meanwhile; one that can't be read stays added with a toast (saving tries again).
+   PO.files = [{f,url,blob}]; PO.file / PO.pblob are the first page (the photo Save delivery puts on its rows) */
+async function poPickPhoto(f){PO.files=PO.files||[];const it={f,url:'',blob:null};PO.files.push(it);PO.file=PO.files[0].f;PO.purl='';PO.pbusy=true;poDraw();let b=null;try{b=await photoFromFile(f)}catch(e){b=null}
+  if(!PO.files||!PO.files.includes(it))return;PO.pbusy=false;if(b){it.blob=b;it.url=URL.createObjectURL(b);PO.purl=it.url}else toast(vl("Couldn't show a preview of that photo. It is still added.",'No se pudo mostrar la foto. Sigue agregada.'));PO.pblob=PO.files[0].blob;if(PO.el)poDraw()}
+function poClose(){if(!PO.el)return;PO.el.remove();PO.el=null;PO.picks={};PO.edit='';document.removeEventListener('keydown',poKeyH,true);poFilesClear()}
+async function poLeave(){if((Object.keys(PO.picks).length||(PO.files||[]).length)&&!await confirmBox(vl('Leave without saving this delivery?','¿Salir sin guardar esta entrega?'),vl('Leave','Salir'),true))return;poClose()}
 function poKeyH(e){if(e.key==='Escape'&&PO.el&&!document.querySelector('.mwrap,.photoview,.tipov')){e.preventDefault();poLeave()}}
 const poRo=()=>roView()||vwPreview()||!canLog();
 function poDraw(){const w=PO.el;if(!w)return;if(S.view!=='job'||!S.job||S.job.id!==PO.job){poClose();return}
   const g=matHere()?poGroups(matNow().lines).find(x=>x.key===PO.key):null;
   if(!g){w.innerHTML='<div class="pocbar"><button type="button" class="btn" data-pox>‹ '+esc(vl('Materials','Materiales'))+'</button></div><div class="empty">'+esc(vl('This PO is not on the order anymore.','Esta orden ya no está.'))+'</div>';$('[data-pox]',w).onclick=poClose;return}
   Object.keys(PO.picks).forEach(id=>{if(!g.lines.some(l=>String(l.id)===id))delete PO.picks[id]});
-  const ro=poRo(),n=poDelRows(g.lines,PO.picks).length,hist=poHist(g,S.mat.logs);
+  const ro=poRo(),n=poDelRows(g.lines,PO.picks).length,hist=poHist(g,S.mat.logs),nf=(PO.files||[]).length;
   w.innerHTML='<div class="pocbar"><button type="button" class="btn" data-pox>‹ '+esc(vl('Materials','Materiales'))+'</button><b class="grow">'+esc(g.po?'PO '+g.po:vl('No PO #','Sin PO #'))+(g.sup?' · '+esc(g.sup):'')+'</b>'+poStChip(g.st)+'</div>'+
     '<div class="pocin">'+(ro?'<div class="card small" style="background:#fff8e6">'+esc(roMsg()||vl('View only.','Solo lectura.'))+'</div>':'<p class="muted small pohint">'+esc(vl('Tap ✓ All here when a line came in full. Tap the line itself for a partial, short or damaged count.','Toca ✓ Llegó todo cuando una línea llegó completa. Toca la línea para una cantidad parcial, faltante o dañada.'))+'</p>')+
     poCopyHtml(g,S.job,PO.picks,PO.edit,{ro})+
-    (hist.length?'<div class="card pohist"><b>'+esc(vl('Deliveries on this PO','Entregas de esta orden'))+'</b>'+hist.map(h=>'<div class="row" style="gap:8px;margin-top:6px"><span class="grow small">'+esc(matDay(h.date))+(h.by?' · '+esc(h.by):'')+' · '+h.n+' '+esc(h.n===1?vl('line','línea'):vl('lines','líneas'))+(h.rows.some(r=>r.short)?' · <b style="color:#b42318">'+esc(vl('short','faltante'))+'</b>':'')+'</span>'+(h.photo?'<button type="button" class="btn sm" data-pph="'+esc(h.photo)+'">📷 '+esc(vl('Ticket','Boleta'))+'</button>':'')+'</div>').join('')+'</div>':'')+'</div>'+
-    (ro?'':'<div class="pobar"><div class="pobarin"><div class="pophs"><label class="btn poph'+(PO.file?' on':'')+(PO.pbusy?' busy':'')+'" id="poPhoto" title="'+esc(vl('Ticket photo','Foto de boleta'))+'">'+(PO.purl?'<img src="'+esc(PO.purl)+'" alt="">':'📷')+'<span>'+esc(PO.pbusy?vl('Loading photo…','Cargando foto…'):PO.file?vl('Photo added','Foto lista'):vl('Take photo','Tomar foto'))+'</span><input type="file" accept="image/*,.heic,.heif" capture="environment" hidden></label>'+
+    (hist.length?'<div class="card pohist"><b>'+esc(vl('Deliveries on this PO','Entregas de esta orden'))+'</b>'+hist.map(h=>'<div class="row" style="gap:8px;margin-top:6px"><span class="grow small">'+esc(matDay(h.date))+(h.by?' · '+esc(h.by):'')+' · '+h.n+' '+esc(h.n===1?vl('line','línea'):vl('lines','líneas'))+(h.rows.some(r=>r.short)?' · <b style="color:#b42318">'+esc(vl('short','faltante'))+'</b>':'')+'</span>'+(h.photo?'<button type="button" class="btn sm" data-pph="'+esc(h.photo)+'">📷 '+esc(vl('Ticket','Boleta'))+'</button>':'')+'</div>').join('')+'</div>':'')+poExtrasHtml(g,ro)+'</div>'+
+    (ro?'':'<div class="pobar"><div class="pobarin'+(nf?' tk':'')+'"><div class="pophs"><label class="btn poph'+(PO.file?' on':'')+(PO.pbusy?' busy':'')+'" id="poPhoto" title="'+esc(vl('Ticket photo','Foto de boleta'))+'">'+(PO.purl?'<img src="'+esc(PO.purl)+'" alt="">':'📷')+'<span>'+esc(PO.pbusy?vl('Loading photo…','Cargando foto…'):nf>1?vl(nf+' pages','Hojas: '+nf):PO.file?vl('Photo added','Foto lista'):vl('Take photo','Tomar foto'))+'</span><input type="file" accept="image/*,.heic,.heif" capture="environment" hidden></label>'+
       '<label class="btn poph" id="poPhotoLib" title="'+esc(vl('Pick the ticket photo from your photos','Escoge la foto de la boleta de tus fotos'))+'">🖼<span>'+esc(vl('From photos','De fotos'))+'</span><input type="file" accept="image/*,.heic,.heif" hidden></label></div>'+
       '<input id="poWho" maxlength="60" autocomplete="name" placeholder="'+esc(vl('Your name','Tu nombre'))+'" aria-label="'+esc(vl('Received by','Recibido por'))+'" value="'+esc(lsGet('crewplans.logName')||myName()||'')+'">'+
+      (nf?'<button type="button" class="btn" id="poTk"'+(PO.busy?' disabled':'')+' title="'+esc(vl('Keep the ticket on the PO now and check the lines later','Guarda la boleta en la orden ahora y revisa las líneas después'))+'">'+esc(vl('Save ticket only','Guardar solo la boleta'))+'</button>':'')+
       '<button type="button" class="btn primary" id="poSave"'+(n&&!PO.busy?'':' disabled')+'>'+esc(PO.busy?vl('Saving…','Guardando…'):vl('Save delivery','Guardar entrega')+(n?' ('+n+')':''))+'</button></div>'+
+      (nf?'<div class="muted small pobarn">'+esc(vl('Ticket photo: '+nf+' page'+(nf===1?'':'s')+'. Tap 📷 or 🖼 again for another page.','Foto de boleta: '+nf+' hoja'+(nf===1?'':'s')+'. Toca 📷 o 🖼 otra vez para otra hoja.'))+' <button type="button" class="btn sm" data-pphx>✕ '+esc(vl('Clear','Borrar'))+'</button></div>':'')+
       '<div class="muted small pobarn">'+esc(vl('Counts right away and goes on your daily report for today ('+matDay(today())+') under Materials delivered.','Cuenta de una vez y va en tu reporte diario de hoy ('+matDay(today())+') en Materiales entregados.'))+'</div></div>');
   $('[data-pox]',w).onclick=poLeave;
   $$('[data-pph]',w).forEach(b=>b.onclick=()=>showPhoto(b.dataset.pph,$$('[data-pph]',w).map(x=>x.dataset.pph)));
+  $$('[data-ptk]',w).forEach(b=>b.onclick=()=>showPhoto(b.dataset.ptk,$$('[data-ptk]',w).map(x=>x.dataset.ptk)));
   if(ro)return;
+  const pm=$('#poMail',w);if(pm)pm.onclick=()=>poMailOpen(g);
   const line=id=>g.lines.find(l=>String(l.id)===id);
   $$('[data-pall]',w).forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.pall,l=line(id);if(!l)return;if(PO.picks[id])delete PO.picks[id];else PO.picks[id]={qty:poLeft(l),all:true};if(PO.edit===id)PO.edit='';poDraw()});
   $$('[data-pl]',w).forEach(r=>{const go=()=>{PO.edit=PO.edit===r.dataset.pl?'':r.dataset.pl;poDraw();const q=$('[data-pq]',w);if(q){q.focus();q.select&&q.select()}};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
@@ -7417,20 +7508,93 @@ function poDraw(){const w=PO.el;if(!w)return;if(S.view!=='job'||!S.job||S.job.id
     const ok=()=>{const q=Math.max(0,num(qi.value)),s=sh.checked,d=$('[data-pdm]',ed).checked,nt=$('[data-pn]',ed).value.trim();
       if(!(q>0)&&!s&&!d)delete PO.picks[id];else PO.picks[id]={qty:q,all:!!l&&q===poLeft(l)&&!s&&!d&&!nt,short:s,dmg:d,note:nt};PO.edit='';poDraw()};
     $('[data-pok]',ed).onclick=ok;qi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}}}
-  $$('#poPhoto input,#poPhotoLib input',w).forEach(ph=>ph.onchange=()=>{const f=ph.files&&ph.files[0];ph.value='';if(!f||!isImgFile(f))return;poPickPhoto(f)});
+  $$('#poPhoto input,#poPhotoLib input',w).forEach(ph=>ph.onchange=()=>{const fs=Array.from(ph.files||[]).filter(isImgFile);ph.value='';fs.forEach(f=>poPickPhoto(f))});
+  const px=$('[data-pphx]',w);if(px)px.onclick=()=>{poFilesClear();poDraw()};
+  const tk=$('#poTk',w);if(tk)tk.onclick=()=>poTicketSave(g);
   const sv=$('#poSave',w);if(sv)sv.onclick=()=>poSave(g)}
+/* ticket photos picked on the crew copy (one or more pages); PO.file / PO.purl stay the first one */
+function poFilesClear(){(PO.files||[]).forEach(x=>{try{if(x.url)URL.revokeObjectURL(x.url)}catch(e){}});PO.files=[];PO.file=null;PO.purl='';PO.pblob=null;PO.pbusy=false}
+/** the ticket list, vendor emails and the Email vendor button under the crew copy */
+function poExtrasHtml(g,ro){const M=S.mat.M,L=S.mat.logs,T=poTickets(g.po,M,L),E=poEmails(g.po,M,L),open=poOpenLines(g);let h='';
+  if(T.length)h+='<div class="card potks" id="poTks"><b>'+esc(vl('Delivery tickets','Boletas de entrega'))+'</b><div class="potkl">'+T.map((t,i)=>'<button type="button" class="btn sm potk" data-ptk="'+esc(t.path)+'" title="'+esc([t.date||String(t.at||'').slice(0,10),t.name].filter(Boolean).join(' · '))+'">📷 '+esc(vl('Ticket','Boleta'))+' '+(i+1)+
+    (t.status==='checked'?'':' <span class="badge ponck">'+esc(vl('needs checking','falta revisar'))+'</span>')+'</button>').join('')+'</div></div>';
+  if((!ro&&open.length)||E.length)h+='<div class="card pomail" id="poMailBox">'+(!ro&&open.length?'<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" id="poMail">✉ '+esc(vl('Email vendor about shortage','Avisar al proveedor del faltante'))+'</button><span class="muted small grow">'+esc(vl(open.length+' line'+(open.length===1?'':'s')+' still owed','Faltan '+open.length+' línea'+(open.length===1?'':'s')))+'</span></div>':'')+
+    (E.length?'<div class="poeml"><b class="small">'+esc(vl('Vendor emails','Correos al proveedor'))+'</b>'+E.map(e=>'<div class="small">'+esc(e.text)+'</div>').join('')+'</div>':'')+'</div>';
+  return h}
+/** Save ticket only: keep the ticket photo(s) on the PO without checking lines */
+async function poTicketSave(g){if(PO.busy)return;if(poRo()){toast(roMsg()||vl('View only.','Solo lectura.'));return}
+  const files=(PO.files||[]).slice();if(!files.length){toast(vl('Take a photo of the ticket first.','Primero toma una foto de la boleta.'));return}
+  const who=$('#poWho',PO.el),nm=who?who.value.trim().slice(0,60):'';if(!nm){toast(vl('Enter your name.','Escribe tu nombre.'));if(who)who.focus();return}
+  lsSet('crewplans.logName',nm);PO.busy=true;poDraw();
+  const ok=await poTicketWrite(g,files,nm);PO.busy=false;
+  if(ok){poFilesClear();toast(isPractice()?vl('Practice: ticket saved in this browser only.','Práctica: boleta guardada solo en este navegador.'):vl('Ticket saved on the PO. It shows "needs checking" until the lines are checked in.','Boleta guardada en la orden. Dice "falta revisar" hasta que se reciban las líneas.'))}
+  if(PO.el)poDraw();return ok}
+/** upload the pages to <job>/po/tickets/ and record them: office on the PO (labor.materials.pos), everyone else on their own daily report for today */
+async function poTicketWrite(g,files,nm){if(!S.job||!S.me)return false;const jid=S.job.id,at=new Date().toISOString(),paths=[];
+  for(const x of files){try{paths.push(await putFile(jid+'/po/tickets/'+uuid()+'.jpg',x.blob||await photoFromFile(x.f)))}catch(e){toast(vl('A ticket photo didn’t save: ','Una foto de la boleta no se guardó: ')+errMsg(e));return false}}
+  if(matPdfOk()&&navigator.onLine!==false){const k=matPoKey(g.po),by=(S.me&&S.me.id)||null;
+    return matSave(M=>{M.pos=Object.assign({},M.pos);const e=Object.assign({},M.pos[k]);e.tickets=(Array.isArray(e.tickets)?e.tickets:[]).concat(paths.map(p=>({path:p,at,by,name:nm,status:'needs check'})));M.pos[k]=e},
+      vl('Ticket saved on PO ','Boleta guardada en la orden ')+(g.po||'')+(paths.length>1?' ('+paths.length+' '+vl('pages','páginas')+')':'')+'.')}
+  return poWrite(paths.map(p=>({ticket:true,po:String(g.po||'').slice(0,30),photo:p})),{name:nm})}
+/* clipboard: the PO sheet as rich HTML (plus the plain text) to paste into the email; plain text when rich isn't allowed; '' when nothing could be copied */
+function poCopyOld(t){try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return !!ok}catch(e){return false}}
+function poCopyText(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true,()=>poCopyOld(t))}catch(e){}return Promise.resolve(poCopyOld(t))}
+function poClipPut(html,text){try{const C=navigator.clipboard;if(C&&C.write&&typeof ClipboardItem!=='undefined'){const it=new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})});
+    return C.write([it]).then(()=>'html',()=>poCopyText(text).then(ok=>ok?'text':''))}}catch(e){}
+  return poCopyText(text).then(ok=>ok?'text':'')}
+/** open the person's own email app (a tap: nothing is sent from the app) */
+function poGoMail(href){location.href=href}
+/** who and what the email needs: vendors list, PM and foremen emails (office logins only can read them), signed ticket links for 7 days */
+async function poMailData(g){const off=isAdminRole()&&!S.asUser,safe=f=>Promise.resolve().then(f).catch(()=>null);
+  const T=poTickets(g.po,S.mat.M,S.mat.logs);
+  const [vs,adm,fa,sig]=await Promise.all([safe(async()=>{const r=await q(sb.from('office_settings').select('value').eq('key','vendors').maybeSingle());return r&&Array.isArray(r.value)?r.value:[]}),
+    off?safe(()=>q(sb.from('admins').select('id,name,email,user_id'))):null,off?safe(()=>q(sb.rpc('foreman_accounts'))):null,
+    T.length&&navigator.onLine!==false?safe(async()=>{const {data}=await signUrls(T.map(t=>t.path),7*24*3600);return data||[]}):null]);
+  const oe=id=>{const a=(S.office||[]).find(x=>x.id===id)||{},b=(adm||[]).find(x=>x&&x.id===id)||{};return {name:a.name||b.name||'',email:a.email||b.email||'',phone:a.phone||b.phone||''}};
+  const pm=S.job.pm?oe(S.job.pm):{};
+  const fms=(S.members||[]).filter(m=>m&&m.role==='editor').map(m=>{const f=(fa||[]).find(x=>x&&x.user_id===m.user_id);return {name:m.name||(f&&f.name)||'',email:(f&&f.email)||(S.me&&m.user_id===S.me.id?S.me.email:'')||''}});
+  const tickets=(sig||[]).map(d=>({url:(d&&d.signedUrl)||''}));
+  const who=$('#poWho',PO.el),me={name:off?meOffice():((who&&who.value.trim())||myName()),email:(S.me&&S.me.email)||''};
+  return {vendors:vs||[],pm,foremen:fms,tickets,me}}
+/** Email vendor about shortage: preview, then Open email (mailto + the PO sheet on the clipboard) or Copy email text; then Log it */
+async function poMailOpen(g){if(poRo()){toast(roMsg()||vl('View only.','Solo lectura.'));return}
+  const D=await poMailData(g);if(!PO.el)return;
+  const mm=poVendorMail({g,job:S.job,vendors:D.vendors,pm:D.pm,foremen:D.foremen,me:D.me,hist:poHist(g,S.mat.logs),tickets:D.tickets,today:today()});
+  const html=poMailHtml(g,S.job);PO.mail=mm;
+  const m=modal('<h2>'+esc(vl('Email '+(g.sup||'the vendor')+' about the shortage','Avisar a '+(g.sup||'el proveedor')+' del faltante'))+'</h2>'+
+    '<div class="small" style="margin:-4px 0 8px"><div><b>'+esc(vl('To','Para'))+':</b> '+esc(mm.to||vl('(empty)','(vacío)'))+'</div><div><b>CC:</b> '+esc(mm.cc.join(', ')||vl('(nobody)','(nadie)'))+'</div><div><b>'+esc(vl('Subject','Asunto'))+':</b> '+esc(mm.subj)+'</div></div>'+
+    (mm.warn.length?'<div class="small" data-pmw style="background:#fff8e6;border:1px solid #f2d48a;border-radius:8px;padding:6px 8px;margin-bottom:8px">'+mm.warn.map(w=>'<div>'+esc(w)+'</div>').join('')+'</div>':'')+
+    '<pre class="small" data-pmb style="white-space:pre-wrap;max-height:260px;overflow:auto;background:#f6f7f9;border:1px solid var(--line);border-radius:8px;padding:8px;font-family:ui-monospace,Consolas,monospace">'+esc(mm.body)+'</pre>'+
+    '<p class="small muted" style="margin:6px 0 10px">'+esc(vl('Opens the email on this phone or computer. Nothing is sent until you send it. No prices are in it.','Abre el correo en este teléfono o computadora. No se manda nada hasta que tú lo mandes. No lleva precios.'))+'</p>'+
+    '<div class="mbtns"><button type="button" class="btn" data-x>'+esc(vl('Cancel','Cancelar'))+'</button><button type="button" class="btn" data-pmc>'+esc(vl('Copy email text','Copiar el texto'))+'</button><button type="button" class="btn primary" data-pmo>✉ '+esc(vl('Open email','Abrir correo'))+'</button></div>');
+  $('[data-x]',m).onclick=()=>m.close();
+  $('[data-pmo]',m).onclick=()=>{const clip=poClipPut(html,mm.body);poGoMail(mm.href);m.close();
+    clip.then(k=>toast(k==='html'?vl('Email opened. Press Ctrl+V (or Paste) in the email to drop in the PO sheet.','Se abrió el correo. Presiona Ctrl+V (o Pegar) en el correo para poner la hoja de la orden.')
+      :vl('Email opened. The PO sheet couldn’t go on the clipboard here; the list of what is owed is in the email text.','Se abrió el correo. No se pudo copiar la hoja de la orden aquí; la lista de lo que falta va en el texto del correo.')));
+    setTimeout(()=>poMailLogToast(g,mm),300)};
+  $('[data-pmc]',m).onclick=()=>{poCopyText(mm.text).then(ok=>{if(ok){m.close();toast(vl('Email text copied. Paste it into a new email.','Texto copiado. Pégalo en un correo nuevo.'));setTimeout(()=>poMailLogToast(g,mm),300)}
+    else{const pre=$('[data-pmb]',m);if(pre){pre.textContent=mm.text;try{const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r)}catch(e){}}toast(vl('Couldn’t copy here. Press and hold the text to copy it.','No se pudo copiar aquí. Mantén presionado el texto para copiarlo.'))}})};
+  return mm}
+/** the "Sent it? Log it" toast (like the bid follow-up email): one tap records it on the PO; ignoring it records nothing */
+function poMailLogToast(g,mm){return toast(vl('Sent it? Log it as: ','¿Lo enviaste? Regístralo como: ')+mm.log,{label:vl('Log it','Registrar'),noUndo:true,ms:20000,fn:()=>poMailLog(g,mm)})}
+async function poMailLog(g,mm){const text=String(mm.log).slice(0,300);
+  if(matPdfOk()&&navigator.onLine!==false){const k=matPoKey(g.po);
+    return matSave(M=>{M.pos=Object.assign({},M.pos);const e=Object.assign({},M.pos[k]);e.emails=(Array.isArray(e.emails)?e.emails:[]).concat([{at:new Date().toISOString(),by:meOffice(),text}]);M.pos[k]=e},vl('Logged: ','Registrado: ')+text)}
+  if(poRo()){toast(roMsg()||vl('View only.','Solo lectura.'));return false}
+  const ok=await poWrite([{emailed:text,po:String(g.po||'').slice(0,30)}],{name:lsGet('crewplans.logName')||myName()||'Foreman'});if(ok)toast(vl('Logged: ','Registrado: ')+text);return ok}
 async function poSave(g){if(PO.busy)return;if(poRo()){toast(roMsg()||vl('View only.','Solo lectura.'));return}
   const who=$('#poWho',PO.el),nm=who?who.value.trim().slice(0,60):'';if(!nm){toast(vl('Enter your name.','Escribe tu nombre.'));if(who)who.focus();return}
   const rows=poDelRows(g.lines,PO.picks);if(!rows.length){toast(vl('Tap ✓ All here or enter what came first.','Primero toca ✓ Llegó todo o pon lo que llegó.'));return}
   lsSet('crewplans.logName',nm);PO.busy=true;poDraw();
-  const ok=await poWrite(rows,{name:nm,file:PO.file,blob:PO.pblob});PO.busy=false;
-  if(ok){PO.picks={};PO.edit='';PO.file=null;PO.pblob=null;PO.pbusy=false;if(PO.purl){URL.revokeObjectURL(PO.purl);PO.purl=''}
+  const ok=await poWrite(rows,{name:nm,file:PO.file,blob:PO.pblob,more:(PO.files||[]).slice(1)});PO.busy=false;
+  if(ok){PO.picks={};PO.edit='';poFilesClear();
     toast(isPractice()?vl('Practice: delivery saved in this browser only.','Práctica: entrega guardada solo en este navegador.'):vl('Delivery saved. It counts now and is on today’s daily report.','Entrega guardada. Ya cuenta y está en el reporte diario de hoy.'))}
   if(PO.el)poDraw()}
 /** add delivery rows to my report for today (job, me, today). Starts the report row when there isn't one (like a T&M ticket does). Same save path / outbox as the daily report. */
 async function poWrite(add,o){if(!S.job||!S.me)return false;const jid=S.job.id,uid=S.me.id,d=today();o=o||{};
   let photo='';if(o.file){try{photo=await putFile(jid+'/photos/'+uuid()+'.jpg',o.blob||await photoFromFile(o.file))}catch(e){toast(vl('The ticket photo didn’t save: ','La foto no se guardó: ')+errMsg(e))}}
-  add=add.map(r=>Object.assign({},r,photo?{photo}:{},{at:new Date().toISOString()}));
+  const at=new Date().toISOString(),more=[];for(const x of (o.more||[])){try{more.push(await putFile(jid+'/po/tickets/'+uuid()+'.jpg',x.blob||await photoFromFile(x.f)))}catch(e){toast(vl('A ticket photo didn’t save: ','Una foto de la boleta no se guardó: ')+errMsg(e))}}
+  add=add.map(r=>Object.assign({},r,photo?{photo}:{},{at})).concat(more.map(p=>({ticket:true,po:String((add[0]&&add[0].po)||'').slice(0,30),photo:p,at})));
   let rows=null;try{rows=await q(sb.from('logs').select('id,user_id,date,name,materials,deliveries').eq('job_id',jid).eq('user_id',uid).eq('date',d))}catch(e){rows=null}
   const mineIn=L=>(L||[]).find(l=>l.date===d&&l.user_id===uid)||null;
   const row=(rows&&rows[0])||mineIn(S.mat&&S.mat.job===jid?S.mat.logs:null)||mineIn(S.logs)||null;
@@ -7700,7 +7864,7 @@ function drHtml(view,j,gce,ad){const top='<div class="row drhd"><b style="font-s
 function drRead(form){const v=n=>{const e=$('[name="'+n+'"]',form);return e?String(e.value||''):''};const wf={};$$('[data-wf]',form).forEach(i=>{const x=num(i.value);if(x>0)wf[i.dataset.wf]=x});
   const g=$$('[name=gc]',form).find(r=>r.checked);
   return {date:v('date')||today(),name:v('who').trim().slice(0,60),weather:v('weather').trim().slice(0,80),work:v('work').trim().slice(0,3000),problems:v('problems').trim().slice(0,3000),
-    sub_progress:v('subs').trim().slice(0,3000),trade_damage:v('damage').trim().slice(0,3000),workforce:wf,equipment:readRows(form,'equip'),materials:readRows(form,'mat'),gc:g?g.value:''}}
+    sub_progress:v('subs').trim().slice(0,3000),trade_damage:v('damage').trim().slice(0,3000),workforce:wf,equipment:readRows(form,'equip'),materials:readRows(form,'mat').concat(form._side||[]),gc:g?g.value:''}}
 /** The logs row to save from what the form holds. x: {job_id,user_id,extra_work,signature,send,now}. */
 function drPayload(r,x){return {job_id:x.job_id,user_id:x.user_id,name:r.name,date:r.date,crew:Object.values(r.workforce).reduce((a,b)=>a+b,0),weather:r.weather,work:r.work,problems:r.problems,
   sub_progress:r.sub_progress,trade_damage:r.trade_damage,workforce:r.workforce,equipment:r.equipment,materials:r.materials,extra_work:x.extra_work,
@@ -7739,7 +7903,7 @@ function renderLogForm(keep){
   const fill=snap=>{tcRef();if(dayBox)dayBox.textContent=dayName(form.date.value||today());const e=snap||mine(form.date.value);form.who.value=(e&&e.name)||lsGet('crewplans.logName')||myName();
     form.weather.value=(e&&e.weather)||'';form.work.value=(e&&e.work)||'';form.problems.value=(e&&(e.problems||e.notes))||'';form.subs.value=(e&&e.sub_progress)||'';form.damage.value=(e&&e.trade_damage)||'';
     const wf=(e&&e.workforce)||{};$$('[data-wf]',form).forEach(i=>i.value=wf[i.dataset.wf]||'');wfTot();
-    setRows('equip',e&&e.equipment);setRows('mat',(e&&e.materials)||(e&&e.deliveries?[{text:e.deliveries}]:null));tks=JSON.parse(JSON.stringify((e&&e.extra_work)||[]));drawTk();
+    setRows('equip',e&&e.equipment);form._side=(e&&Array.isArray(e.materials)?e.materials:[]).filter(poSideRow);setRows('mat',(e&&e.materials&&e.materials.filter(r=>!poSideRow(r)))||(e&&e.deliveries?[{text:e.deliveries}]:null));tks=JSON.parse(JSON.stringify((e&&e.extra_work)||[]));drawTk();
     pad.load(e&&e.signature);const g=$$('[name=gc]',form);g.forEach(r=>r.checked=r.value===(snap&&snap.gc==='yes'?'yes':'no'))};
   form.date.onchange=()=>fill();form.addEventListener('input',e=>{if(e.target!==form.date)touched=true;if(e.target.dataset&&e.target.dataset.wf!=null)wfTot()});
   $('[data-sig]',form).addEventListener('pointerdown',()=>touched=true);

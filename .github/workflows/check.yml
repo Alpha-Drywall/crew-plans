@@ -23,6 +23,8 @@ jobs:
         run: node .github/scripts/materials-test.js
       - name: Test the PO delivery checklist (partial deliveries, All here, second delivery, Complete, daily report rows, no prices in the crew copy)
         run: node .github/scripts/podelivery-test.js
+      - name: Test PO ticket photos and the vendor shortage email (Save ticket only for office and foremen, ticket list and viewer, needs checking, mailto To / CC for foreman vs office sender, no prices, PO sheet on the clipboard and the fallback, Copy email text, Log it)
+        run: node .github/scripts/po-tickets-test.js
       - name: Test T&M tickets (numbering, time card 172, status, CSV)
         run: node .github/scripts/tm-test.js
       - name: Test the crew lookahead board

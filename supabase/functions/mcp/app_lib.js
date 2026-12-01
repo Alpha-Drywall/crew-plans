@@ -2,6 +2,7 @@
 //   node .github/scripts/build-mcp-lib.js
 // The app's own pure functions, so the connector's numbers match the app exactly.
 /* eslint-disable */
+const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
 const tcKey=n=>String(n||'').trim().toLowerCase();
 const tcOfficeCode=c=>/^\s*0*01\b|^\s*office/i.test(String(c||''));
 const TC_ANCHOR='2026-09-30',TC_OFF=[0,1,2,3,5,6,7,8,9,10,12,13];
@@ -85,6 +86,80 @@ function awardedView(rows,year,est){const inP=r=>!year||r.year===year,rs=rows.fi
   const ek=awKey(est);T.list=ek?rs.filter(r=>r.lines.some(l=>awKey(l.name)===ek)):rs;return T}
 const gcKey=n=>trkKey(String(n||'').replace(/\b(construction|constructors|contractors?|general|builders|company|co|inc|llc|corp|corporation|group)\b\.?/gi,' '))||trkKey(n);
 const trkKey=n=>String(n||'').toLowerCase().replace(/^\s*\d{2,4}\s*[-–—]\s*/,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'');
+const MAT_UNITS={sheet:'sheet',sheets:'sheet',sht:'sheet',shts:'sheet',sh:'sheet',ea:'ea',each:'ea',pc:'ea',pcs:'ea',piece:'ea',pieces:'ea',stick:'ea',sticks:'ea',length:'ea',lengths:'ea',lgth:'ea',lgths:'ea',box:'box',boxes:'box',bx:'box',bxs:'box',bundle:'bundle',bundles:'bundle',bdl:'bundle',bdls:'bundle',bucket:'bucket',buckets:'bucket',bkt:'bucket',bkts:'bucket',pail:'bucket',pails:'bucket',roll:'roll',rolls:'roll',rl:'roll',rls:'roll',bag:'bag',bags:'bag',carton:'carton',cartons:'carton',ctn:'carton',ctns:'carton',case:'carton',cases:'carton',cs:'carton',lf:'lf',sf:'sf',tube:'tube',tubes:'tube',gal:'gal',gals:'gal',pallet:'pallet',pallets:'pallet',plt:'pallet'};
+const MAT_SYN={stud:'stud',studs:'stud',trk:'track',trak:'track',scr:'screw',brd:'board',bd:'board',sheetrock:'board',gyp:'board',gypsum:'board',drywall:'board',gwb:'board',wallboard:'board',mud:'compound',jc:'compound',insul:'insulation',batts:'batt',sheet:'',sheets:'',sht:'',shts:'',pcs:'',pc:'',ea:'',lbs:'lb'};
+const MAT_STOP=['of','the','and','w','with','for','x','a','per','to','in','inch','inches','ga'];
+const matUnit=u=>{const k=String(u||'').toLowerCase().replace(/[.\s]/g,'');return MAT_UNITS[k]||k};
+const matQ=v=>String(Math.round(num(v)*100)/100);
+const matPO=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^po/,'');
+const matPOEq=(a,b)=>!!a&&!!b&&(a===b||(Math.min(a.length,b.length)>=3&&(a.endsWith(b)||b.endsWith(a))));
+const MAT_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const matDay=d=>{const [y,m,dd]=String(d||'').split('-').map(Number);return y&&m?MAT_MON[m-1]+' '+dd:String(d||'')};
+const matDays=(a,b)=>{const p=s=>{const [y,m,d]=String(s).split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((p(b)-p(a))/864e5)};
+function matTok(s){
+  s=String(s||'').toLowerCase().replace(/½/g,' 1/2').replace(/¼/g,' 1/4').replace(/¾/g,' 3/4').replace(/⅝/g,' 5/8').replace(/⅜/g,' 3/8').replace(/[“”″"]|''/g,' ').replace(/(\d)\s*(?:in|inch|inches)\b/g,'$1 ')
+    .replace(/(\d)\s*(?:'|’|′|ft\b|feet\b|foot\b)/g,'$1ft ').replace(/(\d+)\s*-\s*(\d+\/\d+)/g,'$1-$2').replace(/(\d+)\s+(\d+\/\d+)/g,'$1-$2')
+    .replace(/(\d+)\s*(?:ga|gauge|gage)\b/g,'$1ga ').replace(/\btype\s*-?\s*x\b/g,' typex ').replace(/\btype\s*-?\s*c\b/g,' typec ').replace(/#\s*(\d+)/g,' no$1 ');
+  const out=s.split(/[^a-z0-9\/\-.]+/).map(t=>t.replace(/^[-.\/]+|[-.\/]+$/g,'')).filter(Boolean)
+    .map(t=>MAT_SYN[t]!=null?MAT_SYN[t]:(t.length>3&&/[a-z]s$/.test(t)&&!/ss$/.test(t)?t.slice(0,-1):t)).filter(t=>t&&!MAT_STOP.includes(t));
+  return [...new Set(out)]}
+const matCat=t=>!/\d/.test(t)?'':/^\d+(\.\d+)?ga$/.test(t)?'ga':/ft$/.test(t)?'ft':/^no\d+$/.test(t)?'no':/^[\d\-\/.]+$/.test(t)?'size':'dim';
+function matScore(d,l){if(!d.length||!l.length)return 0;const cats={};
+  const add=(t,w)=>{const c=matCat(t);if(c)(cats[c]=cats[c]||[[],[]])[w].push(t)};d.forEach(t=>add(t,0));l.forEach(t=>add(t,1));
+  for(const c in cats){const [a,b]=cats[c];if(a.length&&b.length&&!a.some(t=>b.includes(t)))return 0}
+  const L=new Set(l);const common=d.filter(t=>L.has(t)).length;return common?(common/d.length+common/l.length)/2:0}
+function matParseText(s){s=String(s||'').trim();let m=s.match(/^(\d[\d,]*(?:\.\d+)?)\s+(?:([a-z.]+)\s+)?(?:of\s+)?(.+)$/i);
+  if(m){const u=m[2]&&MAT_UNITS[m[2].toLowerCase().replace(/\./g,'')]?m[2]:'';return {item:(m[2]&&!u?m[2]+' ':'')+m[3],qty:num(m[1].replace(/,/g,'')),unit:u}}
+  m=s.match(/^(.+?)[\s\-–:(]+(\d[\d,]*(?:\.\d+)?)\s*([a-z.]+)\)?$/i);
+  if(m&&MAT_UNITS[m[3].toLowerCase().replace(/\./g,'')])return {item:m[1].trim(),qty:num(m[2].replace(/,/g,'')),unit:m[3]};
+  return {item:s,qty:0,unit:''}}
+function matCalc(M,logs,day){
+  const lines=((M&&M.lines)||[]).filter(l=>l&&l.item).map(l=>Object.assign({},l,{tok:matTok(l.item),got:0,last:'',short:null,unitDiff:''}));
+  const rows=[];(logs||[]).forEach(lg=>{const ms=Array.isArray(lg.materials)&&lg.materials.length?lg.materials:(lg.deliveries?[{text:lg.deliveries}]:[]);
+    ms.forEach(x=>{if(!x||!(x.text||x.qty))return;const p=num(x.qty)>0||x.line?{item:String(x.text||''),qty:num(x.qty),unit:String(x.unit||'')}:matParseText(x.text);rows.push(Object.assign({},x,p,{date:String(lg.date||''),by:lg.name||''}))})});
+  rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const extra=[];
+  rows.forEach(r=>{let ln=r.line?lines.find(l=>l.id===r.line):null;
+    if(!ln){const tk=matTok(r.item);let c=lines.map(l=>({l,s:matScore(tk,l.tok)})).filter(x=>x.s>=0.5);
+      const po=matPO(r.po);if(po){const c2=c.filter(x=>matPOEq(matPO(x.l.po),po));if(c2.length)c=c2}
+      if(c.length){const best=Math.max(...c.map(x=>x.s));c=c.filter(x=>best-x.s<1e-6).sort((a,b)=>(num(b.l.qty)-b.l.got)-(num(a.l.qty)-a.l.got));ln=c[0].l}}
+    if(!ln){extra.push(r);return}
+    ln.got+=num(r.qty);if(num(r.qty)>0)ln.last=r.date;
+    if(r.unit&&ln.unit&&matUnit(r.unit)!==matUnit(ln.unit))ln.unitDiff=r.unit;
+    if(r.short&&(!ln.short_ok||r.date>ln.short_ok))ln.short={date:r.date,note:r.note||'',by:r.by}});
+  const flags=[];
+  lines.forEach(l=>{if(l.pre){const pq=num(l.qty);if(l.got<pq)l.got=pq;if(!l.last||(l.pre.date&&l.pre.date>l.last))l.last=String(l.pre.date||'');l.short=null}});
+  lines.forEach(l=>{const q=num(l.qty),g=Math.round(l.got*100)/100;l.got=g;
+    l.st=!g?'none':!q?'got':g<q-1e-9?'partial':g>q+1e-9?'over':'complete';l.pct=q?Math.min(100,Math.round(g/q*100)):(g?100:0);
+    const done=l.st==='complete'||l.st==='over';if(done)l.short=null;
+    l.late=!!(l.exp&&day&&l.exp<day&&!g);l.early=!!(!l.pre&&l.exp&&done&&l.last&&l.last<l.exp);const u=l.unit?' '+l.unit:'';
+    if(l.short)flags.push({lvl:'short',id:l.id,t:l.item+(q?' short '+matQ(q-g)+u:' short')+' ('+(l.short.note||'backordered')+')'});
+    if(l.late)flags.push({lvl:'late',id:l.id,t:l.item+': nothing delivered, expected '+matDay(l.exp)});
+    if(l.st==='over')flags.push({lvl:'over',id:l.id,t:l.item+': '+matQ(g)+' delivered, '+matQ(q)+' ordered'});
+    if(l.unitDiff)flags.push({lvl:'unit',id:l.id,t:l.item+': logged in '+l.unitDiff+', ordered in '+l.unit+'. Check the count.'});
+    if(l.early)flags.push({lvl:'early',id:l.id,t:l.item+': all here '+matDay(l.last)+', ahead of '+matDay(l.exp)})});
+  extra.forEach(r=>{if(r.short&&(!day||matDays(r.date,day)<=14))flags.unshift({lvl:'short',id:'',t:(r.item||'Material')+' short ('+(r.note||'backordered')+')'})});
+  const rank={short:0,late:1,unit:2,over:3,early:4};flags.sort((a,b)=>rank[a.lvl]-rank[b.lvl]);
+  return {lines,extra,flags}}
+const matClean=m=>Object.assign({lines:Array.isArray(m&&m.lines)?m.lines.filter(l=>l&&l.item):[],updated_at:(m&&m.updated_at)||null,by:(m&&m.by)||null},m&&m.pos&&typeof m.pos==='object'&&!Array.isArray(m.pos)?{pos:m.pos}:{});
+const matPoKey=po=>matPO(po)||'nopo';
+const poKey=l=>(l.po||'')+'|'+(l.sup||'');
+const poLeft=l=>Math.max(0,Math.round((num(l.qty)-num(l.got))*100)/100);
+const poLineDone=l=>l.st==='complete'||l.st==='over'||!!l.pre||(!!l.short_ok&&!l.short);
+function poGroups(lines){const G=new Map();(lines||[]).forEach(l=>{const k=poKey(l);if(!G.has(k))G.set(k,[]);G.get(k).push(l)});
+  return [...G.entries()].map(([key,ls])=>{const done=ls.filter(poLineDone).length,any=ls.some(l=>num(l.got)>0);const ex=ls.map(l=>l.exp).filter(Boolean).sort();
+    return {key,po:ls[0].po||'',sup:ls[0].sup||'',exp:ex[0]||'',lines:ls,done,total:ls.length,st:done===ls.length?'complete':any?'partial':'ordered',flag:ls.some(l=>l.short||l.late)}})}
+const poSideRow=r=>!!r&&(!!r.ticket||!!r.emailed)&&!num(r.qty)&&!r.line;
+function poTickets(po,M,logs){const k=matPO(po),pk=matPoKey(po),P=(M&&M.pos&&M.pos[pk])||{};
+  const ids=new Set(((M&&M.lines)||[]).filter(l=>l&&matPO(l.po)===k).map(l=>String(l.id)));
+  const out=new Map(),dl=[];const add=(p,o)=>{if(!p)return;const c=out.get(p)||{path:p};Object.keys(o).forEach(x=>{if(o[x]!=null&&o[x]!==''&&c[x]==null)c[x]=o[x]});out.set(p,c)};
+  (Array.isArray(P.tickets)?P.tickets:[]).forEach(t=>{if(t&&t.path)add(String(t.path),{at:t.at,name:t.name,by:t.by,status:t.status,checked_at:t.checked_at,checked_by:t.checked_by,src:t.src||'office'})});
+  (logs||[]).forEach(lg=>(Array.isArray(lg.materials)?lg.materials:[]).forEach(r=>{if(!r)return;
+    if(r.line&&ids.has(String(r.line))){dl.push(String(r.at||lg.date||''));if(r.photo)add(String(r.photo),{at:r.at,date:lg.date,name:lg.name,src:'delivery'})}
+    else if(r.ticket&&r.photo&&!r.line&&matPO(r.po)===k)add(String(r.photo),{at:r.at,date:lg.date,name:lg.name,src:'report'})}));
+  return [...out.values()].map(t=>{const at=String(t.at||t.date||'');const later=!!at&&dl.some(x=>x&&x>=at);
+    return Object.assign({},t,{status:t.status==='checked'||t.src==='delivery'||later?'checked':'needs check'})}).sort((a,b)=>String(a.at||a.date||'').localeCompare(String(b.at||b.date||'')))}
+const poOpenLines=g=>((g&&g.lines)||[]).filter(l=>!poLineDone(l)&&(poLeft(l)>0||!!l.short));
 const TK_SECS=['INTERIOR','EXTERIOR','CEILINGS','HMDFS','ALTERNATES'];
 function tkArcGeo(a,m,b){
   const bx=b.x-a.x,by=b.y-a.y,mx=m.x-a.x,my=m.y-a.y,ch=Math.hypot(bx,by),d=2*(bx*my-by*mx);
@@ -365,4 +440,4 @@ function tkFrItem(data,sheets,it){
   return {sum,cnt,un,marks};
 }
 
-export { tkApply, tkRows, tkTotals, TK_SECS, tkScaleTag, BID_ST, bidStat, bidDeleted, bidClaude, bidGcs, bidPlainNotes, bidLink, creditLines, awardAmt, awardedAll, awardedView, bidDay, tcHrs, tcPeriodOf, isoAddD, TC_OFF, tcLineNo, tcJobNo, tcJobShort, tcIsJob, tcLabCode, tcKey, tcOfficeCode };
+export { tkApply, tkRows, tkTotals, TK_SECS, tkScaleTag, BID_ST, bidStat, bidDeleted, bidClaude, bidGcs, bidPlainNotes, bidLink, creditLines, awardAmt, awardedAll, awardedView, bidDay, tcHrs, tcPeriodOf, isoAddD, TC_OFF, tcLineNo, tcJobNo, tcJobShort, tcIsJob, tcLabCode, tcKey, tcOfficeCode, matClean, matCalc, matPO, matPoKey, matQ, poGroups, poLeft, poLineDone, poOpenLines, poTickets, poSideRow };

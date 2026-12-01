@@ -13,13 +13,17 @@
 --         - add to a takeoff                (takeoffs: insert, or update data / rev / updated_at / updated_by,
 --                                            never fewer items, marks or scales than before)
 --         - add a daily report as yourself  (logs: insert, own user_id, never "send to GC")
+--         - check in a delivery ticket      (logs: on your own report, only ADD rows at the end of materials, never "send to GC";
+--                                            job_budget: change only labor.materials.pos (the ticket marked checked) and its updated_at / by)
 --         - add an expense                  (expenses: insert, only if that table exists)
+--         - fill a receipt from its photo   (expenses: only a blank amount, a blank store / vendor, a category left as Other with no amount,
+--                                            and the note starting "Filled by Claude – check"; never the job, cost code, date, who, photo or delete)
 --         - save a DRAFT material order     (material_orders: insert or edit a row only while status = 'draft', only if that
 --                                            table exists; see docs/material-orders.sql. Never marks one sent, never deletes)
 --       Anything else (time cards, pins, members, office users, sheets edits, ...) is refused for Claude tokens.
 --     * Normal app sign-ins (no client_id) are NOT affected at all: every rule below is "allowed unless it is a Claude token".
 --
---   It only ADDS "restrictive" policies and two small triggers. It does not change or remove any existing policy.
+--   It only ADDS "restrictive" policies and five small triggers. It does not change or remove any existing policy.
 --   Restrictive policies are ANDed with the existing ones, so they can only take access away, and only from Claude tokens.
 --   Run it again any time (it drops and re-creates its own pieces). To undo it, run the ROLLBACK section at the bottom.
 --
@@ -48,7 +52,7 @@ comment on function public.is_connector_session() is 'Alpha Operations connector
 -- 2. Every public table: Claude tokens can never DELETE; and, except the tables handled in step 3, never INSERT or UPDATE.
 do $$
 declare t record;
-  allow_write constant text[] := array['jobs','sheets','takeoffs','logs','expenses','material_orders'];
+  allow_write constant text[] := array['jobs','sheets','takeoffs','logs','expenses','material_orders','job_budget'];
 begin
   for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
            where n.nspname = 'public' and c.relkind in ('r','p') loop
@@ -86,18 +90,20 @@ begin
   -- takeoffs: insert / update allowed; the trigger keeps the columns and "never fewer items, marks or scales"
   -- (nothing to add here: no restrictive insert / update policy means the existing ones decide)
 
-  -- logs (daily reports): only your own report, never marked to email the GC; never update
+  -- logs (daily reports): only your own report, never marked to email the GC; an update only adds materials rows at the end (trigger below)
   if to_regclass('public.logs') is not null then
     create policy connector_guard_insert on public.logs as restrictive for insert to public
       with check (not public.is_connector_session() or (user_id = auth.uid() and coalesce(send_gc, false) = false));
-    create policy connector_guard_no_update on public.logs as restrictive for update to public
-      using (not public.is_connector_session()) with check (not public.is_connector_session());
+    create policy connector_guard_update on public.logs as restrictive for update to public
+      using (not public.is_connector_session() or user_id = auth.uid())
+      with check (not public.is_connector_session() or (user_id = auth.uid() and coalesce(send_gc, false) = false));
   end if;
 
-  -- expenses (when the Expenses feature exists): insert only; never update
-  if to_regclass('public.expenses') is not null then
-    create policy connector_guard_no_update on public.expenses as restrictive for update to public
-      using (not public.is_connector_session()) with check (not public.is_connector_session());
+  -- expenses (when the Expenses feature exists): insert; an update may only fill blanks (trigger below)
+  -- job_budget: never insert; an update may only change labor.materials.pos (trigger below)
+  if to_regclass('public.job_budget') is not null then
+    create policy connector_guard_no_insert on public.job_budget as restrictive for insert to public
+      with check (not public.is_connector_session());
   end if;
 
   -- material_orders (when docs/material-orders.sql has been run): drafts only. Same two policies that file makes, re-made here so
@@ -154,8 +160,76 @@ begin
   return new;
 end $$;
 
+-- logs: a Claude token may only add rows at the END of materials (check_in_po_ticket); every other column stays as it was
+create or replace function public.connector_guard_logs_update() returns trigger
+  language plpgsql
+  set search_path = ''
+as $$
+declare oldm jsonb; newm jsonb; n int;
+begin
+  if not public.is_connector_session() then return new; end if;
+  if (to_jsonb(new) - 'materials' - 'updated_at') is distinct from (to_jsonb(old) - 'materials' - 'updated_at') then
+    raise exception 'Claude connector may only add delivery rows to a daily report' using errcode = '42501';
+  end if;
+  oldm := coalesce(to_jsonb(old) -> 'materials', '[]'::jsonb); newm := coalesce(to_jsonb(new) -> 'materials', '[]'::jsonb);
+  if jsonb_typeof(oldm) <> 'array' then oldm := '[]'::jsonb; end if;
+  n := jsonb_array_length(oldm);
+  if jsonb_typeof(newm) <> 'array' or jsonb_array_length(newm) < n
+     or (select coalesce(jsonb_agg(x.e order by x.i), '[]'::jsonb) from jsonb_array_elements(newm) with ordinality as x(e, i) where x.i <= n) <> oldm then
+    raise exception 'Claude connector may only add delivery rows at the end, never change or remove them' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+-- job_budget: a Claude token may only change labor -> materials -> pos (the ticket checked mark) and materials updated_at / by
+create or replace function public.connector_guard_job_budget_update() returns trigger
+  language plpgsql
+  set search_path = ''
+as $$
+declare o jsonb := coalesce(to_jsonb(old) -> 'labor', '{}'::jsonb); n jsonb := coalesce(to_jsonb(new) -> 'labor', '{}'::jsonb);
+begin
+  if not public.is_connector_session() then return new; end if;
+  if (to_jsonb(new) - 'labor' - 'updated_at') is distinct from (to_jsonb(old) - 'labor' - 'updated_at')
+     or (n - 'materials') is distinct from (o - 'materials')
+     or (coalesce(n -> 'materials', '{}'::jsonb) - 'pos' - 'updated_at' - 'by') is distinct from (coalesce(o -> 'materials', '{}'::jsonb) - 'pos' - 'updated_at' - 'by') then
+    raise exception 'Claude connector may only mark PO delivery tickets checked' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+-- expenses: a Claude token may only fill blanks of a receipt (fill_receipt): amount when empty, store / vendor when empty,
+-- category only when it was left as Other with no amount, and the note only by putting "Filled by Claude – check" in front
+create or replace function public.connector_guard_expenses_update() returns trigger
+  language plpgsql
+  set search_path = ''
+as $$
+declare keep constant text[] := array['amount','vendor','category','note','updated_at'];
+begin
+  if not public.is_connector_session() then return new; end if;
+  if (to_jsonb(new) - keep) is distinct from (to_jsonb(old) - keep)
+     or (new.amount is distinct from old.amount and coalesce(old.amount, 0) > 0)
+     or (new.vendor is distinct from old.vendor and coalesce(btrim(old.vendor), '') <> '')
+     or (new.category is distinct from old.category and not (coalesce(old.category, 'Other') = 'Other' and coalesce(old.amount, 0) = 0))
+     or (new.note is distinct from old.note and not (new.note like 'Filled by Claude – check%' and (coalesce(old.note, '') = '' or new.note like '%' || old.note))) then
+    raise exception 'Claude connector may only fill a receipt''s blank amount, store or category' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
 do $$
 begin
+  if to_regclass('public.logs') is not null then
+    drop trigger if exists connector_guard_logs_update on public.logs;
+    create trigger connector_guard_logs_update before update on public.logs for each row execute function public.connector_guard_logs_update();
+  end if;
+  if to_regclass('public.job_budget') is not null then
+    drop trigger if exists connector_guard_job_budget_update on public.job_budget;
+    create trigger connector_guard_job_budget_update before update on public.job_budget for each row execute function public.connector_guard_job_budget_update();
+  end if;
+  if to_regclass('public.expenses') is not null then
+    drop trigger if exists connector_guard_expenses_update on public.expenses;
+    create trigger connector_guard_expenses_update before update on public.expenses for each row execute function public.connector_guard_expenses_update();
+  end if;
   if to_regclass('public.jobs') is not null then
     drop trigger if exists connector_guard_jobs_update on public.jobs;
     create trigger connector_guard_jobs_update before update on public.jobs for each row execute function public.connector_guard_jobs_update();
@@ -204,6 +278,12 @@ commit;
 -- end $$;
 -- drop trigger if exists connector_guard_jobs_update on public.jobs;
 -- drop trigger if exists connector_guard_takeoffs_update on public.takeoffs;
+-- drop trigger if exists connector_guard_logs_update on public.logs;
+-- drop trigger if exists connector_guard_job_budget_update on public.job_budget;
+-- drop trigger if exists connector_guard_expenses_update on public.expenses;
+-- drop function if exists public.connector_guard_logs_update();
+-- drop function if exists public.connector_guard_job_budget_update();
+-- drop function if exists public.connector_guard_expenses_update();
 -- drop function if exists public.connector_guard_jobs_update();
 -- drop function if exists public.connector_guard_takeoffs_update();
 -- drop function if exists public.is_connector_session();

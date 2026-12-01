@@ -24,14 +24,15 @@ create table public.admins (id text primary key, name text, user_id uuid);
 create table public.jobs (id uuid primary key default gen_random_uuid(), name text, stage text default 'job', pm text, bid_amount numeric, bid_notes jsonb, updated_at timestamptz);
 create table public.sheets (id uuid primary key default gen_random_uuid(), job_id uuid, name text, is_current boolean default true, sort int);
 create table public.takeoffs (job_id uuid primary key, data jsonb, rev int, updated_at timestamptz, updated_by text);
-create table public.logs (id uuid primary key default gen_random_uuid(), job_id uuid, user_id uuid, date date, work text, send_gc boolean default false);
+create table public.logs (id uuid primary key default gen_random_uuid(), job_id uuid, user_id uuid, date date, work text, send_gc boolean default false, materials jsonb, updated_at timestamptz);
+create table public.job_budget (job_id uuid primary key, labor jsonb, amounts jsonb, updated_at timestamptz);
 create table public.pins (id uuid primary key default gen_random_uuid(), job_id uuid, text text);
 create table public.timecards (id uuid primary key default gen_random_uuid(), owner uuid, workers jsonb);
 create table public.members (job_id uuid, user_id uuid, role text);
 create table public.no_rls_table (id int);   -- RLS off: the check query must list it
 create function public.is_office() returns boolean language sql stable security definer as $$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
 do $$ declare t text; begin
-  foreach t in array array['admins','jobs','sheets','takeoffs','logs','pins','timecards','members'] loop
+  foreach t in array array['admins','jobs','sheets','takeoffs','logs','pins','timecards','members','job_budget'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy office_all on public.%I for all to authenticated using (public.is_office()) with check (public.is_office())', t);
     execute format('grant all on public.%I to authenticated', t);
@@ -50,12 +51,21 @@ insert into public.admins values ('o1', 'Ken', '00000000-0000-4000-8000-00000000
 -- material orders (office-only table, connector drafts only); loaded twice to prove it re-runs
 \ir ../../docs/material-orders.sql
 \ir ../../docs/material-orders.sql
+-- office logins may fill the blanks of anyone's receipt (fill_receipt); loaded twice to prove it re-runs
+\ir ../../docs/expenses-office-fill.sql
+\ir ../../docs/expenses-office-fill.sql
 grant all on public.material_orders to authenticated;
 insert into public.jobs (id, name, stage, bid_notes) values ('11111111-1111-4111-8111-111111111111', '330 - U OF U OR5', 'job', '[{"text":"Night work only"}]'),
   ('22222222-2222-4222-8222-222222222222', 'Spare job', 'job', null);
 insert into public.sheets (id, job_id, name, sort) values ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'A101', 1);
 insert into public.takeoffs values ('11111111-1111-4111-8111-111111111111', '{"items":[{"id":"i1"}],"shapes":[{"id":"a"}],"scales":{"s":{"fpp":0.1}},"sent":{}}', 1, now(), 'ken');
 insert into public.pins (job_id, text) values ('11111111-1111-4111-8111-111111111111', 'question');
+insert into public.job_budget values ('11111111-1111-4111-8111-111111111111', '{"rate":40,"materials":{"lines":[{"id":"a1","po":"330-001","item":"Studs","qty":400}],"pos":{"330001":{"tickets":[{"path":"t1.jpg","status":"needs check"}]}}}}', '{"total":1}', now());
+insert into public.logs (id, job_id, user_id, date, work, materials) values ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000a', '2026-11-20', 'w', '[{"text":"Studs","qty":100,"line":"a1"}]'),
+  ('66666666-6666-4666-8666-666666666666', '11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000b', '2026-11-20', 'fm', '[]');
+insert into public.expenses (id, user_id, user_name, date, amount, vendor, category, note, receipt_path, job_id, cost_code) values
+  ('77777777-7777-4777-8777-777777777777', '00000000-0000-4000-8000-00000000000b', 'Fred', '2026-11-25', null, '', 'Other', 'screws', 'expenses/00000000-0000-4000-8000-00000000000b/r.jpg', '11111111-1111-4111-8111-111111111111', '161'),
+  ('88888888-8888-4888-8888-888888888888', '00000000-0000-4000-8000-00000000000b', 'Fred', '2026-11-25', 40, 'Maverik', 'Gas', '', 'expenses/00000000-0000-4000-8000-00000000000b/g.jpg', null, '171');
 insert into public.timecards (owner, workers) values ('00000000-0000-4000-8000-00000000000a', '[]');
 insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/33333333-3333-4333-8333-333333333333.jpg');
 
@@ -106,6 +116,11 @@ select public.chk('app: turn an entered-for expense back into my own', $q$update
 select public.chk('app: save a material order draft', $q$insert into public.material_orders (job_id, po_no, status, vendor) values ('11111111-1111-4111-8111-111111111111', '330-001', 'draft', 'LKL')$q$, 'ok');
 select public.chk('app: mark a material order sent', $q$update public.material_orders set status = 'sent', sent_at = now() where po_no = '330-001'$q$, 'ok');
 select public.chk('app: no one deletes a material order', $q$delete from public.material_orders$q$, 'blocked');
+select public.chk('app: office edits any job_budget', $q$update public.job_budget set labor = '{}' , amounts = '{}'$q$, 'ok');
+select public.chk('app: office fills a blank amount on a crew receipt', $q$update public.expenses set amount = 12.5, vendor = 'Fastenal', category = 'Materials', note = 'read' where id = '77777777-7777-4777-8777-777777777777'$q$, 'ok');
+select public.chk('app: office cannot change a typed amount on a crew receipt', $q$update public.expenses set amount = 41 where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
+select public.chk('app: office cannot change the job / cost code on a crew receipt', $q$update public.expenses set cost_code = '151' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
+select public.chk('app: office cannot delete a crew receipt (app delete)', $q$update public.expenses set deleted_at = now() where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
 select public.chk('app: delete pin', $q$delete from public.pins where text = 'x'$q$, 'ok');
 select public.chk('app: delete job', $q$delete from public.jobs where id = '22222222-2222-4222-8222-222222222222'$q$, 'ok');
 select public.chk('app: upload anywhere in files', $q$insert into storage.objects (bucket_id, name) values ('files', 'x/reports/r.pdf')$q$, 'ok');
@@ -133,6 +148,23 @@ select public.chk('claude: draft_material_order (draft row)', $q$insert into pub
 select public.chk('claude: edit a draft order, still a draft', $q$update public.material_orders set note = 'Ken (Claude) - revised' where po_no = '330-002'$q$, 'ok');
 select public.chk('claude: upload sheet image', $q$insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/44444444-4444-4444-8444-444444444444.jpg')$q$, 'ok');
 select public.chk('claude: upload thumbnail', $q$insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/44444444-4444-4444-8444-444444444444_t.jpg')$q$, 'ok');
+select public.chk('claude: check_in_po_ticket adds rows to own report', $q$update public.logs set materials = materials || '[{"text":"Studs","qty":300,"line":"a1","photo":"t1.jpg"}]'::jsonb, updated_at = now() where id = '55555555-5555-4555-8555-555555555555'$q$, 'ok');
+select public.chk('claude: check_in_po_ticket marks the ticket checked', $q$update public.job_budget set labor = jsonb_set(jsonb_set(labor, '{materials,pos,330001,tickets,0,status}', '"checked"'), '{materials,updated_at}', '"2026-11-30"') where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'ok');
+select public.chk('claude: fill_receipt fills blanks with the marker', $q$update public.expenses set amount = 12.5, vendor = 'Fastenal', category = 'Materials', note = 'Filled by Claude – check: screws' where id = '77777777-7777-4777-8777-777777777777'$q$, 'ok');
+select public.chk('claude: change a report''s rows', $q$update public.logs set materials = '[]' where id = '55555555-5555-4555-8555-555555555555'$q$, 'blocked');
+select public.chk('claude: rewrite a delivery row', $q$update public.logs set materials = '[{"text":"Studs","qty":400,"line":"a1"}]' where id = '55555555-5555-4555-8555-555555555555'$q$, 'blocked');
+select public.chk('claude: add rows to someone else''s report', $q$update public.logs set materials = '[{"text":"x","qty":1}]' where id = '66666666-6666-4666-8666-666666666666'$q$, 'blocked');
+select public.chk('claude: report turned to email the GC', $q$update public.logs set send_gc = true where id = '55555555-5555-4555-8555-555555555555'$q$, 'blocked');
+select public.chk('claude: change PO order lines', $q$update public.job_budget set labor = jsonb_set(labor, '{materials,lines}', '[]') where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
+select public.chk('claude: change other labor keys', $q$update public.job_budget set labor = jsonb_set(labor, '{rate}', '1') where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
+select public.chk('claude: change budget amounts', $q$update public.job_budget set amounts = '{}' where job_id = '11111111-1111-4111-8111-111111111111'$q$, 'blocked');
+select public.chk('claude: insert a job_budget row', $q$insert into public.job_budget (job_id, labor) values ('22222222-2222-4222-8222-222222222222', '{}')$q$, 'blocked');
+select public.chk('claude: fill_receipt over a typed amount', $q$update public.expenses set amount = 41, note = 'Filled by Claude – check' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
+select public.chk('claude: fill_receipt over a typed store', $q$update public.expenses set vendor = 'Chevron', note = 'Filled by Claude – check' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
+select public.chk('claude: fill_receipt changes the cost code', $q$update public.expenses set cost_code = '151' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
+select public.chk('claude: fill_receipt changes the job', $q$update public.expenses set job_id = '11111111-1111-4111-8111-111111111111' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
+select public.chk('claude: fill_receipt changes the date', $q$update public.expenses set date = '2026-11-01' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
+select public.chk('claude: note without the marker', $q$update public.expenses set note = 'hi' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
 -- never deletes
 select public.chk('claude: delete job', $q$delete from public.jobs$q$, 'blocked');
 select public.chk('claude: delete sheet', $q$delete from public.sheets$q$, 'blocked');
@@ -162,7 +194,7 @@ select public.chk('claude: superseded sheet', $q$insert into public.sheets (job_
 select public.chk('claude: report for someone else', $q$insert into public.logs (job_id, user_id, date, work) values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000b', '2026-11-27', 'w')$q$, 'blocked');
 select public.chk('claude: report emailed to GC', $q$insert into public.logs (job_id, user_id, date, work, send_gc) values ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000a', '2026-11-26', 'w', true)$q$, 'blocked');
 select public.chk('claude: edit a report', $q$update public.logs set work = 'changed'$q$, 'blocked');
-select public.chk('claude: edit an expense', $q$update public.expenses set amount = 1$q$, 'blocked');
+select public.chk('claude: edit an expense', $q$update public.expenses set amount = 1 where amount > 0$q$, 'blocked');
 select public.chk('claude: app-style delete of an expense', $q$update public.expenses set deleted_at = now()$q$, 'blocked');
 select public.chk('claude: upload a receipt photo', $q$insert into storage.objects (bucket_id, name) values ('files', 'expenses/00000000-0000-4000-8000-00000000000a/r1.jpg')$q$, 'blocked');
 select public.chk('claude: insert pin', $q$insert into public.pins (job_id, text) values ('11111111-1111-4111-8111-111111111111', 'x')$q$, 'blocked');
@@ -182,8 +214,14 @@ do $$ declare p record; begin
   end loop; end $$;
 drop trigger if exists connector_guard_jobs_update on public.jobs;
 drop trigger if exists connector_guard_takeoffs_update on public.takeoffs;
+drop trigger if exists connector_guard_logs_update on public.logs;
+drop trigger if exists connector_guard_job_budget_update on public.job_budget;
+drop trigger if exists connector_guard_expenses_update on public.expenses;
 drop function if exists public.connector_guard_jobs_update();
 drop function if exists public.connector_guard_takeoffs_update();
+drop function if exists public.connector_guard_logs_update();
+drop function if exists public.connector_guard_job_budget_update();
+drop function if exists public.connector_guard_expenses_update();
 drop function if exists public.is_connector_session();
 insert into public.results select 'rollback: no guard policies left', 'ok', case when (select count(*) from pg_policies where policyname like 'connector_guard%') = 0 then 'ok' else 'blocked' end;
 set role authenticated;
