@@ -545,7 +545,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .exptl{margin:4px 2px 10px;font-size:20px}
 .expf [hidden],.exph [hidden]{display:none!important}
 .exph{border:2px dashed var(--line);border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8f9fb;margin-bottom:10px}
-.exph img{max-width:100%;max-height:320px;display:block;cursor:default}
+.exph img{max-width:100%;max-height:320px;display:block;cursor:zoom-in}.expph0.busy{animation:exppulse 1s ease-in-out infinite alternate}@keyframes exppulse{to{opacity:.45}}
 .expph0{text-align:center;color:var(--muted);font-size:34px;padding:18px}.expph0 div{font-size:14px;font-weight:600;margin-top:4px}
 .expcam{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.expcam .btn{cursor:pointer}.expcam [hidden]{display:none!important}.expcam [data-exprm]{grid-column:1/-1}.expcancel{margin-top:10px}
 .expseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -559,7 +559,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .expl{padding:2px 12px}
 .exprow{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 0;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:64px}
 .exprow:last-child{border-bottom:0}
-.exprow img,.expnoimg{width:44px;height:54px;object-fit:cover;border-radius:6px;flex:none;background:#eef0f3}
+.exprow img,.expnoimg{width:44px;height:54px;object-fit:cover;border-radius:6px;flex:none;background:#eef0f3}.exprow img{cursor:zoom-in}
 .expnoimg{display:flex;align-items:center;justify-content:center;font-size:20px}
 .exprow .grow{min-width:0;display:flex;flex-direction:column;gap:2px}
 .exprow .grow>b,.exprow .grow>.muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -581,8 +581,8 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .addph b{font-size:22px;line-height:1}
 .tkwp{margin:-4px 0 10px;gap:6px}.tkwp .chip{padding:4px 10px}
 .ihelp{margin:8px 0 10px;padding-left:22px;line-height:1.55}.ihelp li{margin:4px 0}
-.photoview{position:fixed;inset:0;z-index:400;background:#000e;display:flex;align-items:center;justify-content:center}
-.photoview img{max-width:100%;max-height:100%;user-select:none;-webkit-user-drag:none}
+.photoview{position:fixed;inset:0;z-index:400;background:#000e;display:flex;align-items:center;justify-content:center;touch-action:none;overflow:hidden;overscroll-behavior:contain}
+.photoview img{max-width:100%;max-height:100%;user-select:none;-webkit-user-drag:none;transform-origin:center;cursor:zoom-in;touch-action:none}.photoview.zoomed img{cursor:grab}
 .photoview .pvb,.photoview .pvx{position:absolute;border:0;background:#0009;color:#fff;border-radius:999px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .photoview .pvb{top:50%;transform:translateY(-50%);width:52px;height:52px;font-size:34px;line-height:1}.photoview .pvp{left:10px}.photoview .pvn{right:10px}
 .photoview .pvx{top:calc(10px + env(safe-area-inset-top));right:10px;width:44px;height:44px;font-size:20px}
@@ -659,7 +659,7 @@ details.mpo>summary{list-style:none;cursor:pointer;align-items:center;flex-wrap:
 .pobar{position:fixed;left:0;right:0;bottom:0;z-index:3;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 14px #0001;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
 .pobarin{max-width:860px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
 .pobarin #poWho{min-height:48px;min-width:0;box-sizing:border-box}.pobarin #poSave{min-height:52px;font-size:16px;padding:8px 16px}.pobarin #poSave[disabled]{opacity:.5}
-.poph{min-height:52px;cursor:pointer;gap:6px;padding:6px 10px}.poph img{width:34px;height:34px;object-fit:cover;border-radius:6px}.poph.on{border-color:#2e7d32;color:#1b5e20}
+.pophs{display:flex;gap:6px;min-width:0}.poph{min-height:52px;cursor:pointer;gap:6px;padding:6px 10px}.poph.busy{opacity:.7}.poph img{width:34px;height:34px;object-fit:cover;border-radius:6px}.poph.on{border-color:#2e7d32;color:#1b5e20}
 .pobarn{max-width:860px;margin:4px auto 0;text-align:center}
 @media(max-width:520px){.pobarin,.pobarin.tk{grid-template-columns:auto minmax(0,1fr)}.pobarin #poSave,.pobarin #poTk{grid-column:1/-1}.poph span{display:none}.pocin{padding-bottom:190px}.pohd img{height:44px}.potit>b{font-size:15px}.pono{font-size:15px}}
 @media(min-width:700px){.poth{display:grid;grid-template-columns:64px 64px minmax(0,1fr) 72px 140px;border-bottom:2px solid #111;background:#f2f3f5;font-size:12px;font-weight:800;text-transform:uppercase}.poth span{padding:6px 8px;border-left:1px solid #111}.poth span:first-child{border-left:0}
@@ -1790,14 +1790,14 @@ const HELP_TOPICS=[
     ['Open a sheet, tap 📍 Pin, then tap the spot on the sheet.','Abre una hoja, toca 📍 Pin y luego toca el lugar en la hoja.'],
     ['Pick Issue, Question, Extra work or Note, and type what is going on.','Escoge Issue, Question, Extra work o Note y escribe lo que pasa.'],
     ['Tap + Photo to take a picture or pick one from your phone. You can add several. Then tap Save.','Toca + Photo para tomar una foto o escoger una del teléfono. Puedes poner varias. Luego toca Save.'],
-    ['Tap a pin to see it again. Tap a photo to see it full screen; swipe or use the arrows for the next one.','Toca un pin para verlo otra vez. Toca una foto para verla en pantalla completa; desliza o usa las flechas para la siguiente.'],
+    ['Tap a pin to see it again. Tap a photo to see it full screen; pinch or double-tap to zoom in, swipe or use the arrows for the next one.','Toca un pin para verlo otra vez. Toca una foto para verla en pantalla completa; pellizca o toca dos veces para hacer zoom, desliza o usa las flechas para la siguiente.'],
     ['Receipt photos go in Expenses (see Turn in a receipt).','Las fotos de recibos van en Gastos (mira Entregar un recibo).']]},
   {id:'receipt',aud:'field',noViewOnly:true,t:['Turn in a receipt','Entregar un recibo'],s:[
     ['On Home tap 🧾 Expenses: turn in a receipt (or ☰ → Turn in a receipt / my receipts).','En Inicio toca 🧾 Expenses (Gastos) (o ☰ → Entregar un recibo / mis recibos).'],
-    ['Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture.','Toca 📷 Take photo (o 🖼 From photos) y que salga todo el recibo en la foto.'],
+    ['Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture. Tap the photo to see it big and zoom in.','Toca 📷 Take photo (o 🖼 From photos) y que salga todo el recibo en la foto. Toca la foto para verla grande y hacer zoom.'],
     ['Fill in the Date. Amount and Store / vendor are optional when there is a photo (the office fills them in from it); without a photo they are needed.','Llena Date (fecha). Amount (cantidad) y Store / vendor (tienda) son opcionales si hay foto (la oficina los llena con la foto); sin foto se necesitan.'],
     ['Paid with: Alpha card, or My own money (reimburse me) if you paid and need it back.','Paid with: Alpha card (tarjeta de Alpha), o My own money (reimburse me) si pagaste tú y te lo deben regresar.'],
-    ['Always pick the Job (or No job / shop) and the Cost code (001 Office when it is not for a job). Category is optional when there is a photo.','Siempre escoge el Job (trabajo) (o No job / shop) y el código de costo (001 Office si no es para un trabajo). La Category (categoría) es opcional si hay foto.'],
+    ['Always pick the Job (or No job / shop) and the Cost code (001 Office when it is not for a job). Receipts use the material codes (111 Framing, 121 Board, 131 Finishing, 141 Misc, 161 Insulation), not the time card codes. Category is optional when there is a photo.','Siempre escoge el Job (trabajo) (o No job / shop) y el código de costo (001 Oficina si no es para un trabajo). Los recibos usan los códigos de material (111 Estructura, 121 Panel, 131 Acabado, 141 Varios, 161 Aislamiento), no los de la tarjeta de tiempo. La Category (categoría) es opcional si hay foto.'],
     ['Tap Turn in receipt. You can change or delete it for 7 days; after that it is locked.','Toca Turn in receipt. Puedes cambiarlo o borrarlo durante 7 días; después se bloquea.']]},
   {id:'offline',aud:'field',t:['No signal and save problems','Sin señal y problemas al guardar'],s:[
     ['No signal? Keep working on jobs you already opened. Changes are saved on the phone.','¿Sin señal? Sigue trabajando en los trabajos que ya abriste. Los cambios se guardan en el teléfono.'],
@@ -1837,7 +1837,7 @@ const HELP_TOPICS=[
     ['Open the job, tap Materials, then tap the PO that came (or 📋 Check in delivery). It opens a copy of the PO with no prices.','Abre el trabajo, toca Materials y luego la orden que llegó (o 📋 Check in delivery). Se abre una copia de la orden sin precios.'],
     ['Tap ✓ All here on each line that came in full. ✓ Everything left came does every open line at once.','Toca ✓ All here en cada línea que llegó completa. ✓ Everything left came marca todas las líneas abiertas a la vez.'],
     ['Only part came, or some is damaged? Tap the line, enter how many came, check Short / backordered or Damaged and add a note.','¿Llegó solo una parte o algo dañado? Toca la línea, pon cuántos llegaron, marca Short / backordered o Damaged y agrega una nota.'],
-    ['Optional: 📷 take a photo of the delivery ticket. Check your name, then tap Save delivery.','Opcional: 📷 toma una foto de la boleta de entrega. Revisa tu nombre y toca Save delivery.'],
+    ['Optional: 📷 Take photo of the delivery ticket, or 🖼 From photos to pick one you already took. Tap a photo to zoom in. Check your name, then tap Save delivery.','Opcional: 📷 Take photo (tomar foto) de la boleta de entrega, o 🖼 From photos (de fotos) para escoger una que ya tomaste. Toca una foto para hacer zoom. Revisa tu nombre y toca Save delivery.'],
     ['It counts right away and goes on your daily report for today under Materials delivered, so you don\'t enter it twice. Finish the rest of the report as usual.','Cuenta de una vez y va en tu reporte diario de hoy en Materials delivered, para no escribirlo dos veces. Termina el resto del reporte como siempre.'],
     ['The next delivery on the same PO starts where the last one left off. The PO shows Partly delivered until every line is here, then Complete.','La siguiente entrega de la misma orden sigue donde se quedó la anterior. La orden dice Partly delivered hasta que llegue cada línea, y luego Complete.'],
     ['No signal? Save it anyway; it goes out when you\'re back online, like the daily report.','¿Sin señal? Guárdala de todos modos; se manda cuando vuelva la señal, como el reporte diario.']]},
@@ -2121,16 +2121,46 @@ function formBox(title,fields,okLabel='Save',note,extra){
   });
 }
 function progressBox(text){const m=modal('<h2>Working…</h2><p class="muted" data-t>'+esc(text)+'</p><p class="small muted">Keep this screen open until it finishes.</p>');m.set=t=>{$('[data-t]',m).textContent=t};return m}
-/* full-screen photo viewer; list = the other photos on the same screen so you can step through them (arrows, keys, swipe) */
-async function showPhoto(path,list){const L=(Array.isArray(list)&&list.length?list:[path]).filter(Boolean);let i=Math.max(0,L.indexOf(path));const us=await urlsFor(L);if(!us[i]){toast("Couldn't load that photo.");return}
-  const many=L.length>1,v=document.createElement('div');v.className='photoview';v.tabIndex=-1;v.setAttribute('role','dialog');v.setAttribute('aria-label','Photo');
-  v.innerHTML='<img alt="">'+(many?'<button type="button" class="pvb pvp" aria-label="Previous photo">‹</button><button type="button" class="pvb pvn" aria-label="Next photo">›</button><div class="pvc"></div>':'')+'<button type="button" class="pvx" aria-label="Close">✕</button>';
-  const img=$('img',v),show=k=>{i=(k+L.length)%L.length;img.src=us[i]||'';if(many)$('.pvc',v).textContent=(i+1)+' / '+L.length},close=()=>{document.removeEventListener('keydown',key,true);v.remove()};
-  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}else if(many&&e.key==='ArrowRight'){e.preventDefault();show(i+1)}else if(many&&e.key==='ArrowLeft'){e.preventDefault();show(i-1)}};
-  v.onclick=e=>{if(e.target===v||e.target.closest('.pvx'))close();else if(e.target.closest('.pvp'))show(i-1);else if(e.target.closest('.pvn'))show(i+1)};
-  let sx=null,sy=0;v.addEventListener('touchstart',e=>{if(e.touches.length===1){sx=e.touches[0].clientX;sy=e.touches[0].clientY}else sx=null},{passive:true});
-  v.addEventListener('touchend',e=>{if(sx==null||!many)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)show(dx<0?i+1:i-1)},{passive:true});
-  document.addEventListener('keydown',key,true);show(i);document.body.appendChild(v);v.focus()}
+/* full-screen photo viewer; list = the other photos on the same screen so you can step through them (arrows, keys, swipe).
+   Zoom so a receipt total or a ticket can be read: pinch and drag on a phone / iPad, wheel and drag on a computer, double-tap / double-click,
+   + / - / 0 keys. The page's viewport meta turns off browser pinch (the plan viewer has its own), so the viewer does its own pinch here. */
+async function showPhoto(path,list){const L=(Array.isArray(list)&&list.length?list:[path]).filter(Boolean);const i=Math.max(0,L.indexOf(path));const us=await urlsFor(L);if(!us[i]){toast("Couldn't load that photo.");return}
+  return photoViewer(us,i)}
+/* the same viewer for a photo that isn't saved yet (a picked receipt photo): url = blob or signed link */
+function showPhotoUrl(url){if(!url){toast("Couldn't load that photo.");return}return photoViewer([url],0)}
+const PV_MAX=6;
+/* zoom about a point: q = point from the viewer center, t = pan, z -> z2 keeps the photo spot under q in place */
+function pvZoomAt(t,z,z2,q){return {x:q.x-(q.x-t.x)*z2/z,y:q.y-(q.y-t.y)*z2/z}}
+/* keep a zoomed photo from sliding off: pan up to half the overflow each way; none at 1x */
+function pvClamp(t,z,iw,ih,vw,vh){const mx=Math.max(0,(iw*z-vw)/2),my=Math.max(0,(ih*z-vh)/2);return {x:Math.max(-mx,Math.min(mx,t.x)),y:Math.max(-my,Math.min(my,t.y))}}
+function photoViewer(us,i0){let i=i0||0;const L=us,many=L.length>1,v=document.createElement('div');v.className='photoview';v.tabIndex=-1;v.setAttribute('role','dialog');v.setAttribute('aria-label','Photo');
+  v.innerHTML='<img alt="" draggable="false">'+(many?'<button type="button" class="pvb pvp" aria-label="Previous photo">‹</button><button type="button" class="pvb pvn" aria-label="Next photo">›</button><div class="pvc"></div>':'')+'<button type="button" class="pvx" aria-label="Close">✕</button>';
+  const img=$('img',v);let z=1,t={x:0,y:0};
+  const apply=()=>{if(z<=1.001){z=1;t={x:0,y:0}}else{const r=v.getBoundingClientRect();t=pvClamp(t,z,img.offsetWidth,img.offsetHeight,r.width,r.height)}img.style.transform='translate('+t.x+'px,'+t.y+'px) scale('+z+')';v.classList.toggle('zoomed',z>1)};
+  const rel=(cx,cy)=>{const r=v.getBoundingClientRect();return {x:cx-(r.left+r.width/2),y:cy-(r.top+r.height/2)}};
+  const zoomTo=(z2,q)=>{z2=Math.max(1,Math.min(PV_MAX,z2));t=pvZoomAt(t,z,z2,q||{x:0,y:0});z=z2;apply()};
+  const show=k=>{i=(k+L.length)%L.length;z=1;apply();img.src=L[i]||'';if(many)$('.pvc',v).textContent=(i+1)+' / '+L.length},close=()=>{document.removeEventListener('keydown',key,true);v.remove()};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}else if(many&&z===1&&e.key==='ArrowRight'){e.preventDefault();show(i+1)}else if(many&&z===1&&e.key==='ArrowLeft'){e.preventDefault();show(i-1)}
+    else if(e.key==='+'||e.key==='='){e.preventDefault();zoomTo(z*1.5)}else if(e.key==='-'){e.preventDefault();zoomTo(z/1.5)}else if(e.key==='0'){e.preventDefault();zoomTo(1)}};
+  let moved=false;
+  v.onclick=e=>{if(moved){moved=false;return}if(e.target.closest('.pvx'))close();else if(e.target.closest('.pvp'))show(i-1);else if(e.target.closest('.pvn'))show(i+1);else if(e.target===v&&z===1)close()};
+  v.addEventListener('dblclick',e=>{if(e.target!==img||lastType==='touch')return;e.preventDefault();const q=rel(e.clientX,e.clientY);zoomTo(z>1?1:2.5,q)});
+  v.addEventListener('wheel',e=>{e.preventDefault();zoomTo(z*Math.exp(-(e.deltaMode===1?e.deltaY*16:e.deltaY)*0.0015),rel(e.clientX,e.clientY))},{passive:false});
+  /* pointers: one finger / mouse drags a zoomed photo, two fingers pinch; a quick second tap zooms like a double-click; a swipe at 1x steps photos */
+  const P=new Map();let pinch=null,drag=null,sw=null,lastTap=0,lastType='';
+  v.addEventListener('pointerdown',e=>{lastType=e.pointerType;if(e.target.closest('button'))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});try{v.setPointerCapture(e.pointerId)}catch(_){}
+    if(P.size===2){const [a,b]=[...P.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z,t:{...t},m:rel((a.x+b.x)/2,(a.y+b.y)/2)};drag=null;sw=null}
+    else if(P.size===1){drag={x:e.clientX,y:e.clientY,t:{...t}};sw=z===1?{x:e.clientX,y:e.clientY}:null;
+      if(e.pointerType==='touch'&&e.target===img){const now=Date.now();if(now-lastTap<300){lastTap=0;zoomTo(z>1?1:2.5,rel(e.clientX,e.clientY));drag=null;sw=null;moved=true}else lastTap=now}}});
+  v.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch&&P.size>=2){const [a,b]=[...P.values()];const z2=Math.max(1,Math.min(PV_MAX,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d)),m=rel((a.x+b.x)/2,(a.y+b.y)/2);
+      const loc={x:(pinch.m.x-pinch.t.x)/pinch.z,y:(pinch.m.y-pinch.t.y)/pinch.z};z=z2;t={x:m.x-z2*loc.x,y:m.y-z2*loc.y};moved=true;apply()}
+    else if(drag&&z>1){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;t={x:drag.t.x+dx,y:drag.t.y+dy};apply()}});
+  const up=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);
+    if(sw&&many&&z===1&&!pinch){const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){moved=true;show(dx<0?i+1:i-1)}}
+    if(P.size<2)pinch=null;if(P.size===1){const [a]=[...P.values()];drag={x:a.x,y:a.y,t:{...t}}}else drag=null;sw=null;if(!P.size&&moved)setTimeout(()=>{moved=false},0)};
+  v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
+  document.addEventListener('keydown',key,true);show(i);document.body.appendChild(v);v.focus();return v}
 
 /* ===== files ===== */
 /* signed download links for stored files (sheet images, photos); urlsFor and the offline saver share it */
@@ -3267,15 +3297,19 @@ function expCrewNames(list,me,keep){const seen={},out=[];const k=n=>String(n||''
   (list||[]).concat(keep?[{name:keep}]:[]).forEach(r=>{const n=String(r&&typeof r==='object'?r.name:r||'').trim().slice(0,60);if(!n||seen[k(n)])return;if(isOfficeName(n)&&n!==keep)return;seen[k(n)]=1;out.push(n)});
   return out.sort((a,b)=>a.localeCompare(b))}
 const expNeedsSetupOnBehalf=e=>/payee_name|entered_by/i.test(String((e&&e.message)||e||''))&&/column|schema cache|PGRST204|42703/i.test(String((e&&e.message)||e||'')+' '+((e&&e.code)||''));
-/* Cost code (required on new saves and edits; old receipts without one still show and export): the time card codes (TC_CODES); 142 says Misc so it's easy to find. Saved in expenses.cost_code (docs/expenses-cost-code.sql).
+/* Cost code (required on new saves and edits; old receipts without one still show, edit and export): receipts are purchases, so they take the MATERIAL codes (the labor code minus 1: 111 framing, 121 board,
+   131 finishing, 141 misc, 161 insulation, same as lib/matorder.js), never the time card labor codes (TC_CODES). Saved in expenses.cost_code
+   (docs/expenses-cost-code.sql). An older receipt saved with another code still shows that code as it is.
    A receipt with no cost code doesn't send the column, so turning in without one works before that setup is run. */
-const EXP_CC_ES={'001':'001 Oficina','112':'112 Estructura','122':'122 Colgar panel','132':'132 Acabado','142':'142 Varios / Limpieza / Sup','152':'152 Acústico','162':'162 Aislamiento','172':'172 Trabajo extra'};
-const expCcOpts=()=>TC_CODES.map(o=>[o[0],o[0]==='142'?'142 Misc / Clean / Sup':o[1]]);
-const expCcName=c=>{c=String(c==null?'':c).trim();if(!c)return '';const o=expCcOpts().find(x=>x[0]===c);return o?o[1]:c};
+const EXP_CC=[['001','001 Office'],['111','111 Framing'],['121','121 Hanging / Board'],['131','131 Finishing'],['141','141 Misc / Clean / Sup'],['151','151 Acoustical'],['161','161 Insulation'],['171','171 Extra work']];
+const EXP_CC_ES={'001':'001 Oficina','111':'111 Estructura','121':'121 Colgar panel','131':'131 Acabado','141':'141 Varios / Limpieza / Sup','151':'151 Acústico','161':'161 Aislamiento','171':'171 Trabajo extra'};
+const expCcOpts=()=>EXP_CC.map(o=>[o[0],o[1]]);
+const expCcName=c=>{c=String(c==null?'':c).trim();if(!c)return '';const o=EXP_CC.find(x=>x[0]===c);return o?o[1]:c};
 const expCcLabel=c=>{const n=expCcName(c);return n?vl(n,EXP_CC_ES[String(c).trim()]||n):''};
-const expCcOk=c=>!String(c==null?'':c).trim()||TC_CODES.some(o=>o[0]===String(c).trim());
+const expCcOk=c=>!String(c==null?'':c).trim()||EXP_CC.some(o=>o[0]===String(c).trim());
 const expCcCol=(v,old)=>{const c=String(v&&v.cost_code||'').trim();return c?{cost_code:c}:(old&&old.cost_code?{cost_code:null}:{})};
-const expNeedsSetupCostCode=e=>/cost_code/i.test(String((e&&e.message)||e||''))&&/column|schema cache|PGRST204|42703/i.test(String((e&&e.message)||e||'')+' '+((e&&e.code)||''));
+/* also the old check (labor codes only) turning down a material code until docs/expenses-cost-code.sql is run again */
+const expNeedsSetupCostCode=e=>/expenses_cost_code_ok/i.test(String((e&&e.message)||e||''))||/cost_code/i.test(String((e&&e.message)||e||''))&&/column|schema cache|PGRST204|42703/i.test(String((e&&e.message)||e||'')+' '+((e&&e.code)||''));
 /* the newer columns a save needs: cost_code, and the three Turn in for columns. Saves go through the offline outbox (no error comes back), so they are checked first */
 const expNewCols=(v,old)=>(String(v&&v.cost_code||'').trim()&&!(old&&old.cost_code!=null)?['cost_code']:[]).concat(String(v&&v.for||'').trim()&&!(old&&old.entered_by)?['payee_name','entered_by','entered_by_name']:[]);
 /* columns seen on a loaded receipt are there; a receipt waiting in the outbox may not show them, so a missing key never means missing */
@@ -3324,8 +3358,8 @@ function expJobs(){return (S.jobs||[]).filter(j=>j&&j.stage!=='bid').slice().sor
 function expFormHtml(r){const d=r||EXP.draftV||{},td=today(),cat=d.category!=null?d.category:(lsGet('crewplans.expCat')||'Gas'),paid=d.paid_with||lsGet('crewplans.expPaid')||'card',job=r?(r.job_id||'none'):(d.job_id!=null?d.job_id:''),nm=(r&&expForOther(r)?r.entered_by_name:d.user_name)||d.name||myName()||lsGet('crewplans.expName')||'',who=d.for!=null?d.for:(r&&expForOther(r)?r.payee_name:''),cc=String(d.cost_code||'');
   const crew=expCrewNames(EXP.crew||TC.roster,myName()||nm,who),jobs=expJobs();const opt=(v,l,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(l)+'</option>';
   return '<form class="expf" novalidate>'+
-    '<div class="exph"><img data-exprev alt="Receipt photo" hidden><div class="expph0" data-exp0>🧾<div>'+vl('Take a photo of the receipt','Toma una foto del recibo')+'</div></div></div>'+
-    '<div class="expcam"><label class="btn primary"><input type="file" accept="image/*" capture="environment" data-expcam hidden>📷 <span data-expcaml>'+vl('Take photo','Tomar foto')+'</span></label><label class="btn"><input type="file" accept="image/*" data-expcam hidden>🖼 '+vl('From photos','De fotos')+'</label><button type="button" class="btn" data-exprm hidden>🗑 '+vl('Remove photo','Quitar foto')+'</button></div>'+
+    '<div class="exph"><img data-exprev alt="Receipt photo" hidden><div class="expph0" data-exp0>🧾<div data-exp0t>'+vl('Take a photo of the receipt','Toma una foto del recibo')+'</div></div></div>'+
+    '<div class="expcam"><label class="btn primary"><input type="file" accept="image/*,.heic,.heif" capture="environment" data-expcam hidden>📷 <span data-expcaml>'+vl('Take photo','Tomar foto')+'</span></label><label class="btn"><input type="file" accept="image/*,.heic,.heif" data-expcam hidden>🖼 '+vl('From photos','De fotos')+'</label><button type="button" class="btn" data-exprm hidden>🗑 '+vl('Remove photo','Quitar foto')+'</button></div>'+
     (crew.length?'<label class="field"><span>'+vl('Turn in for','Entregar para')+'</span><select name="for">'+opt('',vl('Myself','Yo mismo')+(myName()||nm?' ('+(myName()||nm)+')':''),!who)+crew.map(n=>opt(n,n,n===who)).join('')+'</select></label>':'')+
     '<div class="two"><label class="field"><span>'+vl('Amount','Cantidad')+'</span><input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" value="'+esc(d.amount!=null&&d.amount!==''?(typeof d.amount==='number'?d.amount.toFixed(2):d.amount):'')+'"><small class="muted exphint">'+vl('Optional with a photo','Opcional con foto')+'</small></label>'+
     '<label class="field"><span>'+vl('Date','Fecha')+'</span><input name="date" type="date" max="'+esc(isoAddD(td,1))+'" value="'+esc(d.date||td)+'"></label></div>'+
@@ -3345,21 +3379,33 @@ async function expShrink(file){const img=await loadImageFile(file);const c=scale
 function expPhotoState(st,old,urls){const rm=!!(st&&st.rm),saved=!!(old&&old.receipt_path&&!rm),u=(st&&st.url)||(saved?(urls&&urls[old.receipt_path])||'':'');
   const has=!!(st&&(st.file||st.url))||saved;return {url:u,has,label:has?vl('Retake','Tomar otra'):vl('Take photo','Tomar foto')}}
 /* Remove photo: a picked photo is dropped first (back to the saved one, if any); otherwise the saved one is marked removed. Returns 'picked', 'saved' or '' */
-function expRemovePhoto(st,old){if(st.file||st.url){if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';return 'picked'}
+function expRemovePhoto(st,old){if(st.file||st.url){if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';delete st.blob;delete st.busy;delete st.tok;return 'picked'}
   if(old&&old.receipt_path&&!st.rm){st.rm=true;return 'saved'}return ''}
 /* the receipt_path to save: a new upload, else the saved one, else null when it was removed */
 function expReceiptPath(old,st,newPath){if(st&&st.file&&newPath)return newPath;if(old&&st&&st.rm)return null;return old?old.receipt_path||null:null}
 function expHasPhoto(old,st){return !!(st&&st.file)||!!(old&&old.receipt_path&&!(st&&st.rm))}
 /* anything worth a "Throw away?" question: a picked photo, or an amount / store / note typed in (date, category, paid with, job are just defaults) */
 function expHasDraft(v,st){return !!(st&&(st.file||st.url))||!!(v&&(String(v.amount||'').trim()||String(v.vendor||'').trim()||String(v.note||'').trim()))}
-function expClearDraft(st){if(st){if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';st.rm=false}EXP.draftV=null}
+function expClearDraft(st){if(st){if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';st.rm=false;delete st.blob;delete st.busy;delete st.tok}EXP.draftV=null}
+/* the picked photo shown in the box: converted (HEIC / HEIF from an iPhone library or Windows) and shrunk first, since the raw file often shows nothing.
+   st.busy = "Loading photo…" while it converts; st.blob = the shrunk JPEG, uploaded as is; a photo that can't be read stays added (toast) and is tried again on save.
+   st.tok drops a slow conversion when another photo was picked or the photo removed meanwhile */
+async function expPickPhoto(st,fl,shrink,redraw){if(st.url)URL.revokeObjectURL(st.url);const tok=st.tok=(st.tok||0)+1;st.file=fl;st.url='';delete st.blob;st.busy=true;redraw();
+  let b=null;try{b=await shrink(fl)}catch(e){b=null}
+  if(st.tok!==tok||st.file!==fl)return false;delete st.busy;
+  if(b){st.blob=b;st.url=URL.createObjectURL(b)}else toast(vl("Couldn't show a preview of that photo. It is still added; check it after you turn it in.",'No se pudo mostrar la foto. Sigue agregada; revísala después de entregarla.'));
+  redraw();return !!b}
 function expBindForm(root,st,old,done){const f=$('form',root);if(!f)return;
   const prev=$('[data-exprev]',root),ph0=$('[data-exp0]',root),camL=$('[data-expcaml]',root),rmb=$('[data-exprm]',root);
-  const show=()=>{const ps=expPhotoState(st,old,S.urls),u=ps.url;prev.hidden=!u;ph0.hidden=!!u;if(u)prev.src=u;if(camL)camL.textContent=ps.label;if(rmb)rmb.hidden=!ps.has};
+  const ph0t=$('[data-exp0t]',root);
+  const show=()=>{const ps=expPhotoState(st,old,S.urls),u=ps.url;prev.hidden=!u;ph0.hidden=!!u;if(u)prev.src=u;
+    if(ph0t)ph0t.textContent=st.busy?vl('Loading photo…','Cargando foto…'):st.file&&!u?vl('Photo added (no preview)','Foto agregada (sin vista previa)'):vl('Take a photo of the receipt','Toma una foto del recibo');ph0.classList.toggle('busy',!!st.busy);
+    if(camL)camL.textContent=ps.label;if(rmb)rmb.hidden=!ps.has};
+  Object.defineProperty(st,'show',{value:show,configurable:true,writable:true});/* the form on screen now: a photo still converting updates it even after a re-draw */
   if(!st.url&&old&&old.receipt_path)urlsFor([old.receipt_path]).then(show);show();
-  prev.onclick=()=>{if(!st.url&&old&&old.receipt_path&&!st.rm)showPhoto(old.receipt_path)};
+  prev.onclick=()=>{if(st.url)showPhotoUrl(st.url);else if(old&&old.receipt_path&&!st.rm)showPhoto(old.receipt_path)};
   $$('[data-expcam]',root).forEach(inp=>inp.onchange=()=>{const fl=inp.files&&inp.files[0];inp.value='';if(!fl)return;const er=expFileErr(fl);if(er){toast(er);return}
-    if(st.url)URL.revokeObjectURL(st.url);st.file=fl;st.url=URL.createObjectURL(fl);show()});
+    expPickPhoto(st,fl,expShrink,()=>(st.show||show)())});
   if(rmb)rmb.onclick=()=>{const k=expRemovePhoto(st,old);show();if(k==='saved')toast(vl('Photo removed.','Foto quitada.'),{fn:()=>{if(!st.rm)return;st.rm=false;if(root.isConnected)show()}})};
   const cb=$('[data-expcancel]',root);if(cb)cb.onclick=()=>expLeave(false);
   f.onsubmit=e=>{e.preventDefault();expSubmit(root,st,old,done)}}
@@ -3371,7 +3417,7 @@ async function expSubmit(root,st,old,done){
   const nc=expNewCols(v,old);if(nc.length){const k=await expColsReady(nc);if(k){toast(k==='cost_code'?expCcSetupMsg():expForSetupMsg());return}}
   const go=$('[data-expgo]',root),lab=go?go.textContent:'';EXP.busy=true;if(go){go.disabled=true;go.textContent=vl('Saving…','Guardando…')}
   try{const id=old?old.id:uuid();let path=expReceiptPath(old,st,null);
-    if(st.file){const blob=await expShrink(st.file);path=expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id+(old?'-'+Date.now().toString(36):'')+'.jpg');await putFile(path,blob);S.urls[path]=URL.createObjectURL(blob)}
+    if(st.file){const blob=st.blob||await expShrink(st.file);path=expReceiptPath(old,st,'expenses/'+S.me.id+'/'+id+(old?'-'+Date.now().toString(36):'')+'.jpg');await putFile(path,blob);S.urls[path]=URL.createObjectURL(blob)}
     const job=v.job_id?expJobs().find(j=>j.id===v.job_id)||(old&&old.job_id===v.job_id?{id:old.job_id,name:old.job_name}:null):null;
     const row=Object.assign({date:v.date,amount:String(v.amount||'').trim()?expAmt(v.amount).v:null,vendor:String(v.vendor||'').trim(),category:v.category||'Other',paid_with:v.paid_with,job_id:job?job.id:null,job_name:job?String(job.name||'').slice(0,160):'',note:v.note,receipt_path:path},expWho(v,S.me.id,myName(),old),expCcCol(v,old));
     if(old)await q(sb.from('expenses').update(Object.assign({},row,{updated_at:new Date().toISOString()})).eq('id',old.id));
@@ -3440,7 +3486,8 @@ function bindExp(){
   $$('[data-exf]').forEach(s=>s.onchange=()=>{EXP.f[s.dataset.exf]=s.value;EXP.force=true;render()});
   const fl=$('[data-exflag]');if(fl)fl.onchange=()=>{EXP.f.flag=fl.checked;EXP.force=true;render()};
   $$('[data-exx]').forEach(b=>b.onclick=()=>expExport(b.dataset.exx,expFilter(EXP.all,EXP.f)));
-  $$('[data-exo]').forEach(b=>b.onclick=()=>{const r=(EXP.pane==='all'?EXP.all:EXP.rows||[]).find(x=>x.id===b.dataset.exo)||(EXP.rows||[]).find(x=>x.id===b.dataset.exo);if(r)expView(r)});
+  $$('[data-exo]').forEach(b=>b.onclick=e=>{const im=e&&e.target&&e.target.closest&&e.target.closest('img[data-path]');if(im){showPhoto(im.dataset.path);return}/* the photo opens the zoom viewer; the rest of the row opens the receipt */
+    const r=(EXP.pane==='all'?EXP.all:EXP.rows||[]).find(x=>x.id===b.dataset.exo)||(EXP.rows||[]).find(x=>x.id===b.dataset.exo);if(r)expView(r)});
   fillImgs($('#expView'))}
 /* one receipt: photo + details; your own within 7 days: Edit / Delete */
 function expView(r){const A=expAccess(S),ed=A.submit&&expEditable(r,S.me&&S.me.id),mine=S.me&&r.user_id===S.me.id,fl=expFlags(r);
@@ -4156,6 +4203,7 @@ const TIPS={
     ['#poCopy .poall',"✓ All here: tap it when a line came in full. Tap it again to undo.","✓ Llegó todo: tócalo cuando una línea llegó completa. Tócalo otra vez para deshacer."],
     ['#poCopy .porow',"Only part came, or some is damaged? Tap the line, enter how many came and check Short or Damaged.","¿Llegó solo una parte o algo dañado? Toca la línea, pon cuántos llegaron y marca Faltante o Dañado."],
     ['#poPhoto',"Optional: take a photo of the delivery ticket.","Opcional: toma una foto de la boleta de entrega."],
+    ['#poPhotoLib',"Or pick the ticket photo from your photos.","O escoge la foto de la boleta de tus fotos."],
     ['#poTk',"No time to check the lines? Save ticket only keeps the ticket photo on the PO; check the lines later.","¿No hay tiempo de revisar las líneas? Guardar solo la boleta deja la foto en la orden; revisa las líneas después."],
     ['#poTks',"Ticket photos saved on this PO. Tap one to see it big. \"needs checking\" means the lines were not checked in yet.","Fotos de boletas de esta orden. Toca una para verla grande. \"falta revisar\" quiere decir que no se han recibido las líneas."],
     ['#poMail',"Something short? This opens an email to the vendor with what is still owed (no prices). Paste in the PO sheet, send it, then tap Log it.","¿Faltó algo? Esto abre un correo al proveedor con lo que falta (sin precios). Pega la hoja de la orden, mándalo y toca Registrar."],
@@ -7420,6 +7468,11 @@ const PO={el:null,key:'',job:'',picks:{},edit:'',file:null,purl:'',files:[],busy
 function poOpen(key){if(!matHere())return;PO.key=key;PO.job=S.job.id;PO.picks={};PO.edit='';poFilesClear();
   if(!PO.el){const w=document.createElement('div');w.className='pocw';w.id='poCopy';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');document.body.appendChild(w);PO.el=w;document.addEventListener('keydown',poKeyH,true)}
   poDraw();PO.el.scrollTop=0;tipsWait('poCopy')}
+/* ticket photo picked (📷 Take photo or 🖼 From photos), one page at a time (another pick adds a page): the thumbnail is the newest page, converted / shrunk to JPEG
+   (HEIC from an iPhone library shows nothing raw); "Loading photo…" meanwhile; one that can't be read stays added with a toast (saving tries again).
+   PO.files = [{f,url,blob}]; PO.file / PO.pblob are the first page (the photo Save delivery puts on its rows) */
+async function poPickPhoto(f){PO.files=PO.files||[];const it={f,url:'',blob:null};PO.files.push(it);PO.file=PO.files[0].f;PO.purl='';PO.pbusy=true;poDraw();let b=null;try{b=await photoFromFile(f)}catch(e){b=null}
+  if(!PO.files||!PO.files.includes(it))return;PO.pbusy=false;if(b){it.blob=b;it.url=URL.createObjectURL(b);PO.purl=it.url}else toast(vl("Couldn't show a preview of that photo. It is still added.",'No se pudo mostrar la foto. Sigue agregada.'));PO.pblob=PO.files[0].blob;if(PO.el)poDraw()}
 function poClose(){if(!PO.el)return;PO.el.remove();PO.el=null;PO.picks={};PO.edit='';document.removeEventListener('keydown',poKeyH,true);poFilesClear()}
 async function poLeave(){if((Object.keys(PO.picks).length||(PO.files||[]).length)&&!await confirmBox(vl('Leave without saving this delivery?','¿Salir sin guardar esta entrega?'),vl('Leave','Salir'),true))return;poClose()}
 function poKeyH(e){if(e.key==='Escape'&&PO.el&&!document.querySelector('.mwrap,.photoview,.tipov')){e.preventDefault();poLeave()}}
@@ -7433,11 +7486,12 @@ function poDraw(){const w=PO.el;if(!w)return;if(S.view!=='job'||!S.job||S.job.id
     '<div class="pocin">'+(ro?'<div class="card small" style="background:#fff8e6">'+esc(roMsg()||vl('View only.','Solo lectura.'))+'</div>':'<p class="muted small pohint">'+esc(vl('Tap ✓ All here when a line came in full. Tap the line itself for a partial, short or damaged count.','Toca ✓ Llegó todo cuando una línea llegó completa. Toca la línea para una cantidad parcial, faltante o dañada.'))+'</p>')+
     poCopyHtml(g,S.job,PO.picks,PO.edit,{ro})+
     (hist.length?'<div class="card pohist"><b>'+esc(vl('Deliveries on this PO','Entregas de esta orden'))+'</b>'+hist.map(h=>'<div class="row" style="gap:8px;margin-top:6px"><span class="grow small">'+esc(matDay(h.date))+(h.by?' · '+esc(h.by):'')+' · '+h.n+' '+esc(h.n===1?vl('line','línea'):vl('lines','líneas'))+(h.rows.some(r=>r.short)?' · <b style="color:#b42318">'+esc(vl('short','faltante'))+'</b>':'')+'</span>'+(h.photo?'<button type="button" class="btn sm" data-pph="'+esc(h.photo)+'">📷 '+esc(vl('Ticket','Boleta'))+'</button>':'')+'</div>').join('')+'</div>':'')+poExtrasHtml(g,ro)+'</div>'+
-    (ro?'':'<div class="pobar"><div class="pobarin'+(nf?' tk':'')+'"><label class="btn poph'+(PO.file?' on':'')+'" id="poPhoto">'+(PO.purl?'<img src="'+esc(PO.purl)+'" alt="">':'📷')+'<span>'+esc(nf>1?vl(nf+' pages','Hojas: '+nf):PO.file?vl('Photo added','Foto lista'):vl('Ticket photo','Foto de boleta'))+'</span><input type="file" accept="image/*,.heic,.heif" capture="environment" multiple hidden></label>'+
+    (ro?'':'<div class="pobar"><div class="pobarin'+(nf?' tk':'')+'"><div class="pophs"><label class="btn poph'+(PO.file?' on':'')+(PO.pbusy?' busy':'')+'" id="poPhoto" title="'+esc(vl('Ticket photo','Foto de boleta'))+'">'+(PO.purl?'<img src="'+esc(PO.purl)+'" alt="">':'📷')+'<span>'+esc(PO.pbusy?vl('Loading photo…','Cargando foto…'):nf>1?vl(nf+' pages','Hojas: '+nf):PO.file?vl('Photo added','Foto lista'):vl('Take photo','Tomar foto'))+'</span><input type="file" accept="image/*,.heic,.heif" capture="environment" hidden></label>'+
+      '<label class="btn poph" id="poPhotoLib" title="'+esc(vl('Pick the ticket photo from your photos','Escoge la foto de la boleta de tus fotos'))+'">🖼<span>'+esc(vl('From photos','De fotos'))+'</span><input type="file" accept="image/*,.heic,.heif" hidden></label></div>'+
       '<input id="poWho" maxlength="60" autocomplete="name" placeholder="'+esc(vl('Your name','Tu nombre'))+'" aria-label="'+esc(vl('Received by','Recibido por'))+'" value="'+esc(lsGet('crewplans.logName')||myName()||'')+'">'+
       (nf?'<button type="button" class="btn" id="poTk"'+(PO.busy?' disabled':'')+' title="'+esc(vl('Keep the ticket on the PO now and check the lines later','Guarda la boleta en la orden ahora y revisa las líneas después'))+'">'+esc(vl('Save ticket only','Guardar solo la boleta'))+'</button>':'')+
       '<button type="button" class="btn primary" id="poSave"'+(n&&!PO.busy?'':' disabled')+'>'+esc(PO.busy?vl('Saving…','Guardando…'):vl('Save delivery','Guardar entrega')+(n?' ('+n+')':''))+'</button></div>'+
-      (nf?'<div class="muted small pobarn">'+esc(vl('Ticket photo: '+nf+' page'+(nf===1?'':'s')+'. Tap 📷 again for another page.','Foto de boleta: '+nf+' hoja'+(nf===1?'':'s')+'. Toca 📷 otra vez para otra hoja.'))+' <button type="button" class="btn sm" data-pphx>✕ '+esc(vl('Clear','Borrar'))+'</button></div>':'')+
+      (nf?'<div class="muted small pobarn">'+esc(vl('Ticket photo: '+nf+' page'+(nf===1?'':'s')+'. Tap 📷 or 🖼 again for another page.','Foto de boleta: '+nf+' hoja'+(nf===1?'':'s')+'. Toca 📷 o 🖼 otra vez para otra hoja.'))+' <button type="button" class="btn sm" data-pphx>✕ '+esc(vl('Clear','Borrar'))+'</button></div>':'')+
       '<div class="muted small pobarn">'+esc(vl('Counts right away and goes on your daily report for today ('+matDay(today())+') under Materials delivered.','Cuenta de una vez y va en tu reporte diario de hoy ('+matDay(today())+') en Materiales entregados.'))+'</div></div>');
   $('[data-pox]',w).onclick=poLeave;
   $$('[data-pph]',w).forEach(b=>b.onclick=()=>showPhoto(b.dataset.pph,$$('[data-pph]',w).map(x=>x.dataset.pph)));
@@ -7454,13 +7508,12 @@ function poDraw(){const w=PO.el;if(!w)return;if(S.view!=='job'||!S.job||S.job.id
     const ok=()=>{const q=Math.max(0,num(qi.value)),s=sh.checked,d=$('[data-pdm]',ed).checked,nt=$('[data-pn]',ed).value.trim();
       if(!(q>0)&&!s&&!d)delete PO.picks[id];else PO.picks[id]={qty:q,all:!!l&&q===poLeft(l)&&!s&&!d&&!nt,short:s,dmg:d,note:nt};PO.edit='';poDraw()};
     $('[data-pok]',ed).onclick=ok;qi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}}}
-  const ph=$('#poPhoto input',w);if(ph)ph.onchange=()=>{const fs=Array.from(ph.files||[]).filter(isImgFile);ph.value='';if(!fs.length)return;poFilesAdd(fs);poDraw()};
+  $$('#poPhoto input,#poPhotoLib input',w).forEach(ph=>ph.onchange=()=>{const fs=Array.from(ph.files||[]).filter(isImgFile);ph.value='';fs.forEach(f=>poPickPhoto(f))});
   const px=$('[data-pphx]',w);if(px)px.onclick=()=>{poFilesClear();poDraw()};
   const tk=$('#poTk',w);if(tk)tk.onclick=()=>poTicketSave(g);
   const sv=$('#poSave',w);if(sv)sv.onclick=()=>poSave(g)}
 /* ticket photos picked on the crew copy (one or more pages); PO.file / PO.purl stay the first one */
-function poFilesClear(){(PO.files||[]).forEach(x=>{try{if(x.url)URL.revokeObjectURL(x.url)}catch(e){}});PO.files=[];PO.file=null;PO.purl=''}
-function poFilesAdd(list){PO.files=PO.files||[];(list||[]).forEach(f=>{if(!f||!isImgFile(f))return;let url='';try{url=URL.createObjectURL(f)}catch(e){url=''}PO.files.push({f,url})});PO.file=PO.files[0]?PO.files[0].f:null;PO.purl=PO.files[0]?PO.files[0].url:''}
+function poFilesClear(){(PO.files||[]).forEach(x=>{try{if(x.url)URL.revokeObjectURL(x.url)}catch(e){}});PO.files=[];PO.file=null;PO.purl='';PO.pblob=null;PO.pbusy=false}
 /** the ticket list, vendor emails and the Email vendor button under the crew copy */
 function poExtrasHtml(g,ro){const M=S.mat.M,L=S.mat.logs,T=poTickets(g.po,M,L),E=poEmails(g.po,M,L),open=poOpenLines(g);let h='';
   if(T.length)h+='<div class="card potks" id="poTks"><b>'+esc(vl('Delivery tickets','Boletas de entrega'))+'</b><div class="potkl">'+T.map((t,i)=>'<button type="button" class="btn sm potk" data-ptk="'+esc(t.path)+'" title="'+esc([t.date||String(t.at||'').slice(0,10),t.name].filter(Boolean).join(' · '))+'">📷 '+esc(vl('Ticket','Boleta'))+' '+(i+1)+
@@ -7470,7 +7523,7 @@ function poExtrasHtml(g,ro){const M=S.mat.M,L=S.mat.logs,T=poTickets(g.po,M,L),E
   return h}
 /** Save ticket only: keep the ticket photo(s) on the PO without checking lines */
 async function poTicketSave(g){if(PO.busy)return;if(poRo()){toast(roMsg()||vl('View only.','Solo lectura.'));return}
-  const files=(PO.files||[]).map(x=>x.f);if(!files.length){toast(vl('Take a photo of the ticket first.','Primero toma una foto de la boleta.'));return}
+  const files=(PO.files||[]).slice();if(!files.length){toast(vl('Take a photo of the ticket first.','Primero toma una foto de la boleta.'));return}
   const who=$('#poWho',PO.el),nm=who?who.value.trim().slice(0,60):'';if(!nm){toast(vl('Enter your name.','Escribe tu nombre.'));if(who)who.focus();return}
   lsSet('crewplans.logName',nm);PO.busy=true;poDraw();
   const ok=await poTicketWrite(g,files,nm);PO.busy=false;
@@ -7478,7 +7531,7 @@ async function poTicketSave(g){if(PO.busy)return;if(poRo()){toast(roMsg()||vl('V
   if(PO.el)poDraw();return ok}
 /** upload the pages to <job>/po/tickets/ and record them: office on the PO (labor.materials.pos), everyone else on their own daily report for today */
 async function poTicketWrite(g,files,nm){if(!S.job||!S.me)return false;const jid=S.job.id,at=new Date().toISOString(),paths=[];
-  for(const f of files){try{paths.push(await putFile(jid+'/po/tickets/'+uuid()+'.jpg',await photoFromFile(f)))}catch(e){toast(vl('A ticket photo didn’t save: ','Una foto de la boleta no se guardó: ')+errMsg(e));return false}}
+  for(const x of files){try{paths.push(await putFile(jid+'/po/tickets/'+uuid()+'.jpg',x.blob||await photoFromFile(x.f)))}catch(e){toast(vl('A ticket photo didn’t save: ','Una foto de la boleta no se guardó: ')+errMsg(e));return false}}
   if(matPdfOk()&&navigator.onLine!==false){const k=matPoKey(g.po),by=(S.me&&S.me.id)||null;
     return matSave(M=>{M.pos=Object.assign({},M.pos);const e=Object.assign({},M.pos[k]);e.tickets=(Array.isArray(e.tickets)?e.tickets:[]).concat(paths.map(p=>({path:p,at,by,name:nm,status:'needs check'})));M.pos[k]=e},
       vl('Ticket saved on PO ','Boleta guardada en la orden ')+(g.po||'')+(paths.length>1?' ('+paths.length+' '+vl('pages','páginas')+')':'')+'.')}
@@ -7533,14 +7586,14 @@ async function poSave(g){if(PO.busy)return;if(poRo()){toast(roMsg()||vl('View on
   const who=$('#poWho',PO.el),nm=who?who.value.trim().slice(0,60):'';if(!nm){toast(vl('Enter your name.','Escribe tu nombre.'));if(who)who.focus();return}
   const rows=poDelRows(g.lines,PO.picks);if(!rows.length){toast(vl('Tap ✓ All here or enter what came first.','Primero toca ✓ Llegó todo o pon lo que llegó.'));return}
   lsSet('crewplans.logName',nm);PO.busy=true;poDraw();
-  const ok=await poWrite(rows,{name:nm,file:PO.file,more:(PO.files||[]).slice(1).map(x=>x.f)});PO.busy=false;
+  const ok=await poWrite(rows,{name:nm,file:PO.file,blob:PO.pblob,more:(PO.files||[]).slice(1)});PO.busy=false;
   if(ok){PO.picks={};PO.edit='';poFilesClear();
     toast(isPractice()?vl('Practice: delivery saved in this browser only.','Práctica: entrega guardada solo en este navegador.'):vl('Delivery saved. It counts now and is on today’s daily report.','Entrega guardada. Ya cuenta y está en el reporte diario de hoy.'))}
   if(PO.el)poDraw()}
 /** add delivery rows to my report for today (job, me, today). Starts the report row when there isn't one (like a T&M ticket does). Same save path / outbox as the daily report. */
 async function poWrite(add,o){if(!S.job||!S.me)return false;const jid=S.job.id,uid=S.me.id,d=today();o=o||{};
-  let photo='';if(o.file){try{photo=await putFile(jid+'/photos/'+uuid()+'.jpg',await photoFromFile(o.file))}catch(e){toast(vl('The ticket photo didn’t save: ','La foto no se guardó: ')+errMsg(e))}}
-  const at=new Date().toISOString(),more=[];for(const f of (o.more||[])){try{more.push(await putFile(jid+'/po/tickets/'+uuid()+'.jpg',await photoFromFile(f)))}catch(e){toast(vl('A ticket photo didn’t save: ','Una foto de la boleta no se guardó: ')+errMsg(e))}}
+  let photo='';if(o.file){try{photo=await putFile(jid+'/photos/'+uuid()+'.jpg',o.blob||await photoFromFile(o.file))}catch(e){toast(vl('The ticket photo didn’t save: ','La foto no se guardó: ')+errMsg(e))}}
+  const at=new Date().toISOString(),more=[];for(const x of (o.more||[])){try{more.push(await putFile(jid+'/po/tickets/'+uuid()+'.jpg',x.blob||await photoFromFile(x.f)))}catch(e){toast(vl('A ticket photo didn’t save: ','Una foto de la boleta no se guardó: ')+errMsg(e))}}
   add=add.map(r=>Object.assign({},r,photo?{photo}:{},{at})).concat(more.map(p=>({ticket:true,po:String((add[0]&&add[0].po)||'').slice(0,30),photo:p,at})));
   let rows=null;try{rows=await q(sb.from('logs').select('id,user_id,date,name,materials,deliveries').eq('job_id',jid).eq('user_id',uid).eq('date',d))}catch(e){rows=null}
   const mineIn=L=>(L||[]).find(l=>l.date===d&&l.user_id===uid)||null;

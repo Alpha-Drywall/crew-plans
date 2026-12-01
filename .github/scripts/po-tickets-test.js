@@ -138,7 +138,7 @@ t('the PO sheet for the clipboard: crew-copy header and lines, what is still owe
 });
 
 t('wiring: tickets to <job>/po/tickets (queued offline and allowed in practice like photos), office on the PO via matSave, foremen on their report via poWrite; Log it like the bid follow-up', () => {
-  assert.ok(src.includes("paths.push(await putFile(jid+'/po/tickets/'+uuid()+'.jpg',await photoFromFile(f)))"));
+  assert.ok(src.includes("paths.push(await putFile(jid+'/po/tickets/'+uuid()+'.jpg',x.blob||await photoFromFile(x.f)))"), 'the converted photo uploads');
   assert.ok(src.includes("/\\/(photos|reports|po\\/tickets)\\//.test(objPath)") && src.includes("/\\/(photos|reports|po\\/tickets)\\//.test(p)?'practice':'block'"));
   const w = src.slice(src.indexOf('async function poTicketWrite('), src.indexOf('/* clipboard:'));
   assert.ok(/if\(matPdfOk\(\)&&navigator\.onLine!==false\)\{[\s\S]*return matSave\(M=>/.test(w) && /status:'needs check'/.test(w), 'office: on the PO');
@@ -146,7 +146,7 @@ t('wiring: tickets to <job>/po/tickets (queued offline and allowed in practice l
   assert.ok(src.includes("label:vl('Log it','Registrar'),noUndo:true,ms:20000,fn:()=>poMailLog(g,mm)"));
   assert.ok(src.includes("e.emails=(Array.isArray(e.emails)?e.emails:[]).concat([{at:new Date().toISOString(),by:meOffice(),text}])"));
   assert.ok(src.includes("navigator.clipboard;if(C&&C.write&&typeof ClipboardItem!=='undefined'){const it=new ClipboardItem({'text/html':"), 'rich HTML and plain text on the clipboard');
-  assert.ok(src.includes("const ok=await poWrite(rows,{name:nm,file:PO.file,more:(PO.files||[]).slice(1).map(x=>x.f)})"), 'Save delivery still saves its ticket photo (extra pages listed as tickets)');
+  assert.ok(src.includes("const ok=await poWrite(rows,{name:nm,file:PO.file,blob:PO.pblob,more:(PO.files||[]).slice(1)})"), 'Save delivery still saves its ticket photo (extra pages listed as tickets)');
   const ui = src.slice(src.indexOf('/* ===== PO ticket photos'), src.indexOf('/* daily log tab */'));
   assert.ok(!/bank/i.test(ui), 'nothing about banked hours');
 });
@@ -187,7 +187,7 @@ const ADD_PHOTOS = k => `(async()=>{const c=document.createElement('canvas');c.w
     const office = await withApp(B, 'office', async pg => {
       const o = {};
       o.noTk = await pg.eval("!document.querySelector('#poTk')");
-      o.files = await pg.eval(ADD_PHOTOS(2));
+      o.files = await pg.eval(ADD_PHOTOS(2)); await pg.wait("!PO.pbusy&&PO.files.every(x=>x.blob)");
       o.label = await pg.eval("document.querySelector('#poPhoto').innerText.trim()");
       o.tkBtn = await pg.eval("!!document.querySelector('#poTk')");
       await pg.eval("document.querySelector('#poTk').click()");
@@ -252,7 +252,7 @@ const ADD_PHOTOS = k => `(async()=>{const c=document.createElement('canvas');c.w
     const fm = await withApp(B, 'foreman', async pg => {
       const o = {};
       o.isAdmin = await pg.eval('isAdminRole()');
-      await pg.eval(ADD_PHOTOS(1));
+      await pg.eval(ADD_PHOTOS(1)); await pg.wait("!PO.pbusy&&PO.files.every(x=>x.blob)");
       await pg.eval("document.querySelector('#poTk').click()");
       await pg.wait("window.__db.logs.some(l=>l.user_id==='u-office'&&(l.materials||[]).some(r=>r.ticket))", 8000);
       o.row = await pg.eval("JSON.stringify(window.__db.logs.find(l=>l.user_id==='u-office').materials.map(r=>Object.keys(r).sort().join(',')+'|'+r.po))");

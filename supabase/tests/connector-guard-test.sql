@@ -64,8 +64,8 @@ insert into public.job_budget values ('11111111-1111-4111-8111-111111111111', '{
 insert into public.logs (id, job_id, user_id, date, work, materials) values ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000a', '2026-11-20', 'w', '[{"text":"Studs","qty":100,"line":"a1"}]'),
   ('66666666-6666-4666-8666-666666666666', '11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-00000000000b', '2026-11-20', 'fm', '[]');
 insert into public.expenses (id, user_id, user_name, date, amount, vendor, category, note, receipt_path, job_id, cost_code) values
-  ('77777777-7777-4777-8777-777777777777', '00000000-0000-4000-8000-00000000000b', 'Fred', '2026-11-25', null, '', 'Other', 'screws', 'expenses/00000000-0000-4000-8000-00000000000b/r.jpg', '11111111-1111-4111-8111-111111111111', '162'),
-  ('88888888-8888-4888-8888-888888888888', '00000000-0000-4000-8000-00000000000b', 'Fred', '2026-11-25', 40, 'Maverik', 'Gas', '', 'expenses/00000000-0000-4000-8000-00000000000b/g.jpg', null, '172');
+  ('77777777-7777-4777-8777-777777777777', '00000000-0000-4000-8000-00000000000b', 'Fred', '2026-11-25', null, '', 'Other', 'screws', 'expenses/00000000-0000-4000-8000-00000000000b/r.jpg', '11111111-1111-4111-8111-111111111111', '161'),
+  ('88888888-8888-4888-8888-888888888888', '00000000-0000-4000-8000-00000000000b', 'Fred', '2026-11-25', 40, 'Maverik', 'Gas', '', 'expenses/00000000-0000-4000-8000-00000000000b/g.jpg', null, '171');
 insert into public.timecards (owner, workers) values ('00000000-0000-4000-8000-00000000000a', '[]');
 insert into storage.objects (bucket_id, name) values ('files', '11111111-1111-4111-8111-111111111111/sheets/33333333-3333-4333-8333-333333333333.jpg');
 
@@ -107,10 +107,11 @@ select public.chk('app: cannot enter an expense as someone else''s login', $q$in
 select public.chk('app: a payee needs entered_by', $q$insert into public.expenses (date, amount, vendor, category, user_name, payee_name) values ('2026-11-28', 20, 'Maverik', 'Gas', 'Mike', 'Mike')$q$, 'blocked');
 select public.chk('app: change the entered-for expense', $q$update public.expenses set note = 'fuel', payee_name = 'Dan', user_name = 'Dan' where payee_name = 'Mike'$q$, 'ok');
 select public.chk('app: cannot switch entered_by to another login', $q$update public.expenses set entered_by = '00000000-0000-4000-8000-00000000000b' where payee_name = 'Dan'$q$, 'blocked');
-select public.chk('app: expense with a cost code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '142')$q$, 'ok');
-select public.chk('app: change the cost code', $q$update public.expenses set cost_code = '112' where cost_code = '142'$q$, 'ok');
-select public.chk('app: clear the cost code', $q$update public.expenses set cost_code = null where cost_code = '112'$q$, 'ok');
+select public.chk('app: expense with a cost code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '141')$q$, 'ok');
+select public.chk('app: change the cost code', $q$update public.expenses set cost_code = '111' where cost_code = '141'$q$, 'ok');
+select public.chk('app: clear the cost code', $q$update public.expenses set cost_code = null where cost_code = '111'$q$, 'ok');
 select public.chk('app: only a listed cost code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '999')$q$, 'blocked');
+select public.chk('app: a labor code is not a receipt code', $q$insert into public.expenses (date, amount, vendor, category, cost_code) values ('2026-11-28', 9.5, 'Home Depot', 'Materials', '112')$q$, 'blocked');
 select public.chk('app: turn an entered-for expense back into my own', $q$update public.expenses set payee_name = null, entered_by = null, entered_by_name = null where payee_name = 'Dan'$q$, 'ok');
 select public.chk('app: save a material order draft', $q$insert into public.material_orders (job_id, po_no, status, vendor) values ('11111111-1111-4111-8111-111111111111', '330-001', 'draft', 'LKL')$q$, 'ok');
 select public.chk('app: mark a material order sent', $q$update public.material_orders set status = 'sent', sent_at = now() where po_no = '330-001'$q$, 'ok');
@@ -118,7 +119,7 @@ select public.chk('app: no one deletes a material order', $q$delete from public.
 select public.chk('app: office edits any job_budget', $q$update public.job_budget set labor = '{}' , amounts = '{}'$q$, 'ok');
 select public.chk('app: office fills a blank amount on a crew receipt', $q$update public.expenses set amount = 12.5, vendor = 'Fastenal', category = 'Materials', note = 'read' where id = '77777777-7777-4777-8777-777777777777'$q$, 'ok');
 select public.chk('app: office cannot change a typed amount on a crew receipt', $q$update public.expenses set amount = 41 where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
-select public.chk('app: office cannot change the job / cost code on a crew receipt', $q$update public.expenses set cost_code = '152' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
+select public.chk('app: office cannot change the job / cost code on a crew receipt', $q$update public.expenses set cost_code = '151' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
 select public.chk('app: office cannot delete a crew receipt (app delete)', $q$update public.expenses set deleted_at = now() where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
 select public.chk('app: delete pin', $q$delete from public.pins where text = 'x'$q$, 'ok');
 select public.chk('app: delete job', $q$delete from public.jobs where id = '22222222-2222-4222-8222-222222222222'$q$, 'ok');
@@ -160,7 +161,7 @@ select public.chk('claude: change budget amounts', $q$update public.job_budget s
 select public.chk('claude: insert a job_budget row', $q$insert into public.job_budget (job_id, labor) values ('22222222-2222-4222-8222-222222222222', '{}')$q$, 'blocked');
 select public.chk('claude: fill_receipt over a typed amount', $q$update public.expenses set amount = 41, note = 'Filled by Claude – check' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
 select public.chk('claude: fill_receipt over a typed store', $q$update public.expenses set vendor = 'Chevron', note = 'Filled by Claude – check' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
-select public.chk('claude: fill_receipt changes the cost code', $q$update public.expenses set cost_code = '152' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
+select public.chk('claude: fill_receipt changes the cost code', $q$update public.expenses set cost_code = '151' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
 select public.chk('claude: fill_receipt changes the job', $q$update public.expenses set job_id = '11111111-1111-4111-8111-111111111111' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
 select public.chk('claude: fill_receipt changes the date', $q$update public.expenses set date = '2026-11-01' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
 select public.chk('claude: note without the marker', $q$update public.expenses set note = 'hi' where id = '88888888-8888-4888-8888-888888888888'$q$, 'blocked');
