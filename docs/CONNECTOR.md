@@ -46,6 +46,8 @@ Read tools: `list_jobs`, `get_job`, `list_bids`, `get_bid`, `get_takeoff_rows`, 
 
 Phase 2 tools (see "Phase 2" below): `create_bid`, `add_sheets`, `set_takeoff`, `draft_rfi_from_pin` (text only, saves nothing), `add_daily_report`, `add_change_order_note`, `add_expense`, `draft_material_order`.
 
+Delivery tickets and receipts (see "Delivery tickets and receipts" below): `get_po_tickets` and `get_receipts_to_fill` (read), `check_in_po_ticket` and `fill_receipt` (preview unless `confirm=true`).
+
 ## One-time setup (Ken or whoever has the Supabase dashboard)
 
 Nothing here is done yet. These change the live project, so do them on purpose.
@@ -141,6 +143,23 @@ The server tells Claude to show the preview and get the user's OK first. The too
 
 Not included on purpose: Send to bid sheet (Ken presses it), any delete, and anything that emails or sends.
 
+### Delivery tickets and receipts
+
+What a fresh Claude chat does with "check off the 328 ticket": `get_po_tickets` → opens each ticket image → `check_in_po_ticket` preview → shows you → `confirm=true`. With "fill in the receipts": `get_receipts_to_fill` → reads each photo → `fill_receipt` preview → `confirm=true`, and tells you any flags.
+
+| Tool | What it does | What it never does |
+| - | - | - |
+| `get_po_tickets` (read) | The ticket photos saved on a job's POs (the app's Save ticket only, or a photo saved with Save delivery) that still need checking, each with a 1-hour signed image link, and each PO's open lines: `line_id`, item, ordered, unit, received, still owed, short note. `all=true` lists checked ones too. | Show prices (PO lines carry none). |
+| `check_in_po_ticket` | Writes what the ticket shows as received **the same way the app's Save delivery does**: `logs.materials` rows `{text, qty, unit, po, line, short?, note?, photo: <ticket>, at}` on **your own** daily report for `delivered_on` (added at the end of that report's materials when you have one that day, else a new report with `send_gc: false`). Then marks the ticket checked in `job_budget.labor.materials.pos[<po key>].tickets` (`status: 'checked'`, `checked_at`, `checked_by: "<Name> (Claude)"`) with a re-read right before the write, changing nothing else. Returns what is still owed. | Change order lines, use the "delivered before the app" (`pre`) mark, delete, or email. |
+| `get_receipts_to_fill` (read) | Receipts with a photo but no amount (or no store / vendor), not deleted, with a 1-hour photo link and whether your login can change it. | |
+| `fill_receipt` | Fills **only empty** fields: amount (blank), store / vendor (blank), category (only when it was left blank, which the app saves as Other, and the amount is blank too). The note gets `Filled by Claude – check` in front. A typed amount, store, date or category that differs from the photo comes back as a flag and is not changed. | Change the job, cost code, date, who paid, the photo, or delete. |
+
+**Why the logs path and not the `pre` mark:** received totals, Partly delivered, short flags and the "still owed" math all come from `logs.materials` rows linked to a line (`matCalc`). `pre` counts the whole line as delivered, so it cannot record a partial or a short. Writing a report for a past date as yourself is allowed (it is your own report, not sent to the GC); when you already have one that day, the rows are appended, which the updated guard allows (append only).
+
+**Who can fill a receipt:** the app lets a person change their own receipt for 7 days (`docs/expenses.sql`). For an office login to fill blanks on someone else's receipt, run `docs/expenses-office-fill.sql` (one extra update rule for office logins, limited by a trigger to a blank amount, a blank store, a category left as Other with no amount, and the note). Until then `fill_receipt` says so and changes nothing.
+
+**Data:** ticket photos are files at `<job>/po/tickets/<id>.jpg`; the office's are listed on the PO (`pos[key].tickets = [{path, at, by, name, status: 'needs check' | 'checked', checked_at, checked_by}]`), a foreman's are rows `{ticket: true, po, photo, at}` on his own daily report (foremen can't write `job_budget`). A ticket reads "needs checking" until it is marked checked or lines on that PO are checked in after it was saved.
+
 ### Phase 2: what Ken / Supabase must allow
 
 - **RLS for office users** must already allow these, the same as in the app: insert into `jobs`, `sheets`, `logs` (with `user_id` = the caller), `expenses`; update `takeoffs` and `jobs.bid_notes`; insert into storage bucket `files` under `<job id>/sheets/` (signed upload URLs need storage insert permission for the caller).
@@ -151,7 +170,9 @@ Not included on purpose: Send to bid sheet (Ken presses it), any delete, and any
     - `sheets`: insert current sheets only.
     - `takeoffs`: insert, or update `data`, `rev`, `updated_at` and `updated_by`. Never fewer items, marks or scales, and never Send to bid sheet.
     - `logs`: insert your own report only, with `send_gc` off.
-    - `expenses`: insert only (no edits, and so no app-style "Delete", which sets `deleted_at`).
+    - `expenses`: insert; an update may only fill a blank amount, a blank store / vendor, a category left as Other with no amount, and put `Filled by Claude – check` in front of the note (trigger `connector_guard_expenses_update`). No app-style "Delete" (`deleted_at`), never the job or cost code.
+    - `logs` update: only your own report, never `send_gc`, and only adding rows at the end of `materials` (trigger `connector_guard_logs_update`).
+    - `job_budget`: never insert; an update may only change `labor.materials.pos` and `labor.materials.updated_at` / `by` (trigger `connector_guard_job_budget_update`), which is the ticket checked mark.
     - `material_orders` (once `docs/material-orders.sql` is run): insert or edit only while `status = 'draft'`. Never sent, never deleted.
     - Storage bucket `files`: upload `<job>/sheets/<id>.jpg` or `_t.jpg`. Never overwrite or delete.
   - Every other public table refuses inserts and updates from these tokens.
@@ -169,7 +190,7 @@ Not included on purpose: Send to bid sheet (Ken presses it), any delete, and any
   5. Re-run the file after adding new tables, so they get the no-delete and no-write rules too.
   6. To undo: run the ROLLBACK section at the bottom of the file.
 
-  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 62 checks (with the real `docs/expenses.sql` loaded; the 8 `material_orders` checks added with `draft_material_order` have not been run yet) covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
+  Tested on a local Postgres 16 with stand-ins for `auth.jwt()`, `auth.uid()`, the roles and `storage.objects`, and simple office policies: `supabase/tests/connector-guard-test.sql`, 69 checks (run again with this PR on a local Postgres 16, all passing, including the new ticket / receipt rules and `docs/expenses-office-fill.sql`), originally 62 checks (with the real `docs/expenses.sql` loaded; the 8 `material_orders` checks added with `draft_material_order` have not been run yet) covering app login unchanged, Claude allowed writes, Claude deletes and other writes blocked, rerun and rollback.
   **Not verified against the live project:**
   - the real existing policies, triggers and column types (assumed: `bid_notes` and `takeoffs.data` are jsonb; `logs` has `user_id` and `send_gc`);
   - that Supabase OAuth tokens carry `client_id` and normal sessions don't;

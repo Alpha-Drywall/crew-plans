@@ -80,7 +80,7 @@ function builder(table, user) {
       }
       if (op === 'update') {
         if (!isOffice) return out({ data: [], error: null });
-        const L = DB[table].filter(r => f.every(x => x(r))); L.forEach(r => Object.assign(r, JSON.parse(JSON.stringify(pay))));
+        const L = DB[table].filter(r => f.every(x => x(r)) && (table !== 'expenses' || r.user_id === user.id)); /* expenses: own receipts only, like the app's RLS */ L.forEach(r => Object.assign(r, JSON.parse(JSON.stringify(pay))));
         writes.push({ table, op, set: JSON.parse(JSON.stringify(pay)), n: L.length });
         return out({ data: L.map(r => JSON.parse(JSON.stringify(r))), error: null });
       }
@@ -95,6 +95,7 @@ function builder(table, user) {
 let seq = 0;
 const STORE = new Set(); // storage object names under files/
 const storage = { from: bucket => { assert.strictEqual(bucket, 'files'); return {
+  createSignedUrls: async (ps, secs) => ({ data: ps.map(p => ({ path: p, signedUrl: 'https://proj.supabase.co/storage/v1/object/sign/files/' + p + '?token=r&e=' + secs })), error: null }),
   createSignedUploadUrl: async p => { writes.push({ table: 'storage', op: 'sign', path: p }); return { data: { signedUrl: 'https://proj.supabase.co/storage/v1/object/upload/sign/files/' + p + '?token=t', path: p, token: 't' }, error: null }; },
   list: async (dir) => ({ data: [...STORE].filter(x => x.startsWith(dir + '/')).map(x => ({ name: x.slice(dir.length + 1), metadata: { mimetype: 'image/jpeg', size: 1000 } })), error: null }),
   remove: () => { writes.push({ table: 'storage', op: 'remove', forbidden: true }); throw new Error('remove attempted'); } }; } };
@@ -175,12 +176,13 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     const nt = await req({ jsonrpc: '2.0', method: 'notifications/initialized' }, 'tok-office'); assert.strictEqual(nt.status, 202);
     const pg = await rpc('ping', {}); assert.deepStrictEqual(pg.body.result, {});
   });
-  await t('tools/list: ten read tools and eight Phase 2 tools, write tools marked as writes, schemas complete', async () => {
+  await t('tools/list: ten read tools, eight Phase 2 tools and the ticket / receipt tools, write tools marked as writes, schemas complete', async () => {
     const r = await rpc('tools/list', {});
     const tools = r.body.result.tools;
     assert.deepStrictEqual(tools.map(x => x.name), ['list_jobs', 'get_job', 'list_bids', 'get_bid', 'get_takeoff_rows', 'list_sheets', 'get_daily_reports', 'time_card_summary', 'awarded_jobs_scoreboard', 'get_material_orders',
-      'create_bid', 'add_sheets', 'set_takeoff', 'draft_rfi_from_pin', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order']);
-    const writers = ['create_bid', 'add_sheets', 'set_takeoff', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order'];
+      'create_bid', 'add_sheets', 'set_takeoff', 'draft_rfi_from_pin', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order',
+      'get_po_tickets', 'check_in_po_ticket', 'get_receipts_to_fill', 'fill_receipt']);
+    const writers = ['create_bid', 'add_sheets', 'set_takeoff', 'add_daily_report', 'add_change_order_note', 'add_expense', 'draft_material_order', 'check_in_po_ticket', 'fill_receipt'];
     for (const x of tools) {
       assert(x.description.length > 60, x.name + ' description'); assert.strictEqual(x.inputSchema.type, 'object'); assert.strictEqual(x.inputSchema.additionalProperties, false);
       const w = writers.includes(x.name);
@@ -460,6 +462,85 @@ let n = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { n++; 
     finally { b.bid_notes = keep; }
     const src = fs.readFileSync(path.join(fnDir, 'writes.js'), 'utf8');
     assert(!/fetch\(|sendMail|send_mail|smtp|outlook|graph\.microsoft/i.test(src), 'no email or outside calls in the write tools');
+  });
+
+  /* ---------------- PO delivery tickets and receipts ---------------- */
+  await t('get_po_tickets / check_in_po_ticket: tickets needing a check with 1-hour image links and open lines; check-in writes delivery rows like Save delivery and marks the ticket checked', async () => {
+    const tp = J330 + '/po/tickets/t1.jpg', op = J330 + '/po/tickets/o1.jpg';
+    DB.job_budget.push({ job_id: J330, labor: { rate: 40, lookahead: { x: 1 }, materials: { updated_at: '2026-11-20T00:00:00Z', lines: [
+      { id: 'a1', po: '330-001', sup: 'FBM', item: '362S162-43 STUD 10\'', unit: 'PCS', qty: 400 }, { id: 'a3', po: '330-001', sup: 'FBM', item: '5/8" DRYWALL 4x12 12\'', unit: 'SHT', qty: 240, price: 14.25 }],
+      pos: { '330001': { path: J330 + '/po/x-PO.pdf', name: 'PO.pdf', tickets: [{ path: op, at: '2026-11-27T15:00:00Z', name: 'Ken', status: 'needs check' }] } } } } });
+    DB.logs.push({ id: 'l9', job_id: J330, user_id: 'u-fm', date: '2026-11-28', name: 'Fred Foreman', materials: [{ ticket: true, po: '330-001', photo: tp, at: '2026-11-28T16:00:00Z' }] });
+    try {
+      const g = (await call('get_po_tickets', { job: '330' })).out;
+      assert.strictEqual(g.pos.length, 1); const P = g.pos[0];
+      assert.deepStrictEqual(P.tickets.map(x => [x.ticket_path, x.status, x.by]), [[op, 'needs check', 'Ken'], [tp, 'needs check', 'Fred Foreman']]);
+      assert(P.tickets.every(x => /token=r&e=3600$/.test(x.image_url) && x.link_expires_in === '1 hour'), 'short-lived links');
+      assert.deepStrictEqual(P.open_lines.map(l => [l.line_id, l.ordered, l.received, l.still_owed]), [['a1', 400, 0, 400], ['a3', 240, 0, 240]]);
+      assert(!/14\.25|price/i.test(JSON.stringify(g)), 'no prices');
+      const args = { job: '330', po: '330-001', ticket_path: tp, delivered_on: '2026-11-27', received: [{ line_id: 'a1', qty: 400 }, { line_id: 'a3', qty: 160, short: true, note: '80 coming Tue' }] };
+      const p = await pv('check_in_po_ticket', args);
+      assert.deepStrictEqual(p.still_owed_after.map(l => [l.line_id, l.still_owed]), [['a3', 80]]); assert.strictEqual(p.po_status_after, 'partial');
+      assert.match(p.would, /a new daily report of yours for that day \(not sent to the GC\)/);
+      for (const bad of [{ received: [{ line_id: 'zz', qty: 1 }] }, { ticket_path: 'nope.jpg' }, { received: [{ line_id: 'a1', qty: 0 }] }, { delivered_on: '2026-12-25' }, { received: [{ line_id: 'a1', qty: 1 }, { line_id: 'a1', qty: 2 }] }]) {
+        const r = await call('check_in_po_ticket', Object.assign({}, args, bad)); assert(r.res.isError, JSON.stringify(bad));
+      }
+      const n0 = W0(); await go('check_in_po_ticket', args);
+      const w = writes.slice(n0);
+      assert.deepStrictEqual(w.map(x => x.table + ':' + x.op), ['logs:insert', 'job_budget:update']);
+      const rowsIn = w[0].rows[0];
+      assert.strictEqual(rowsIn.user_id, 'u-ken'); assert.strictEqual(rowsIn.date, '2026-11-27'); assert.strictEqual(rowsIn.send_gc, false);
+      assert.deepStrictEqual(rowsIn.materials.map(r => [r.line, r.qty, r.unit, r.po, !!r.short, r.note || '', r.photo]), [['a1', 400, 'PCS', '330-001', false, '', tp], ['a3', 160, 'SHT', '330-001', true, '80 coming Tue', tp]]);
+      const lab = DB.job_budget.find(b => b.job_id === J330).labor;
+      assert.strictEqual(lab.rate, 40); assert.deepStrictEqual(lab.lookahead, { x: 1 }, 'other labor keys kept'); assert.strictEqual(lab.materials.lines.length, 2, 'order lines unchanged');
+      const ts = lab.materials.pos['330001'].tickets; assert.strictEqual(lab.materials.pos['330001'].path, J330 + '/po/x-PO.pdf', 'the PO PDF entry is kept');
+      assert.deepStrictEqual(ts.map(x => [x.path, x.status, x.checked_by]), [[op, 'needs check', undefined], [tp, 'checked', 'Ken (Claude)']]);
+      assert.match((await call('get_po_tickets', { job: '330' })).out.none, /No ticket photos waiting to be checked/);
+      const g2 = (await call('get_po_tickets', { job: '330', all: true })).out;
+      assert.deepStrictEqual(g2.pos[0].tickets.map(x => x.status), ['checked', 'checked'], 'the office ticket counts as checked too: lines were checked in after it was saved');
+      assert.deepStrictEqual(g2.pos[0].open_lines.map(l => [l.line_id, l.received, l.still_owed, !!l.short]), [['a3', 160, 80, true]]);
+      // a second ticket the same day: appended to that report (append only)
+      lab.materials.pos['330001'].tickets.push({ path: J330 + '/po/tickets/t2.jpg', at: '2026-11-29T15:00:00Z', status: 'needs check' });
+      const n1 = W0(); await go('check_in_po_ticket', { job: '330', po: '330-001', ticket_path: J330 + '/po/tickets/t2.jpg', delivered_on: '2026-11-27', received: [{ line_id: 'a3', qty: 80 }] });
+      assert.deepStrictEqual(writes.slice(n1).map(x => x.table + ':' + x.op), ['logs:update', 'job_budget:update']);
+      assert.strictEqual(writes[n1].set.materials.length, 3, 'old rows kept, new one added at the end');
+      for (const tok of ['tok-foreman', 'tok-crew']) assert.strictEqual((await rpc('tools/call', { name: 'get_po_tickets', arguments: { job: '330' } }, tok)).status, 403);
+    } finally { DB.job_budget = DB.job_budget.filter(b => b.job_id !== J330); DB.logs = DB.logs.filter(l => l.job_id !== J330 || /^l[12]$/.test(l.id)); }
+  });
+  await t('get_receipts_to_fill / fill_receipt: photo receipts with no amount, signed photo links; fills only blanks, flags a different typed amount / store / date, never the job or cost code', async () => {
+    DB.expenses = [
+      { id: 'e1', user_id: 'u-ken', user_name: 'Ken', date: '2026-11-27', amount: null, vendor: '', category: 'Other', paid_with: 'card', job_id: J330, job_name: '330 - U OF U OR5', cost_code: '112', note: 'screws', receipt_path: 'expenses/u-ken/e1.jpg', created_at: '2026-11-27T15:00:00Z' },
+      { id: 'e2', user_id: 'u-ken', user_name: 'Ken', date: '2026-11-26', amount: 40, vendor: 'Maverik', category: 'Gas', paid_with: 'card', job_id: null, cost_code: '001', note: '', receipt_path: 'expenses/u-ken/e2.jpg', created_at: '2026-11-26T15:00:00Z' },
+      { id: 'e3', user_id: 'u-fm', user_name: 'Fred', date: '2026-11-25', amount: null, vendor: 'Home Depot', category: 'Tools', paid_with: 'own', job_id: J330, cost_code: '142', note: '', receipt_path: 'expenses/u-fm/e3.jpg', created_at: '2026-11-25T15:00:00Z' },
+      { id: 'e4', user_id: 'u-ken', user_name: 'Ken', date: '2026-11-24', amount: null, vendor: '', category: 'Other', paid_with: 'card', receipt_path: null, created_at: '2026-11-24T15:00:00Z' },
+      { id: 'e5', user_id: 'u-ken', user_name: 'Ken', date: '2026-11-23', amount: null, vendor: '', category: 'Other', paid_with: 'card', receipt_path: 'expenses/u-ken/e5.jpg', deleted_at: '2026-11-24T00:00:00Z', created_at: '2026-11-23T15:00:00Z' }];
+    try {
+      const g = (await call('get_receipts_to_fill', {})).out;
+      assert.deepStrictEqual(g.receipts.map(r => r.id), ['e3', 'e1'], 'photo + no amount, not deleted, oldest first');
+      assert(g.receipts.every(r => /^https:\/\/proj\.supabase\.co\/storage\/v1\/object\/sign\/files\/expenses\//.test(r.photo_url)));
+      assert.strictEqual(g.receipts[1].yours_to_change, true); assert.strictEqual(g.receipts[0].yours_to_change, undefined);
+      const p = await pv('fill_receipt', { id: 'e1', amount: 23.5, vendor: 'Fastenal', category: 'Materials', date: '2026-11-27' });
+      assert.deepStrictEqual(p.will_set, { amount: 23.5, vendor: 'Fastenal', category: 'Materials', note: 'Filled by Claude – check: screws' });
+      assert.deepStrictEqual(p.matches, ['date']);
+      const n0 = W0(); await go('fill_receipt', { id: 'e1', amount: 23.5, vendor: 'Fastenal', category: 'Materials', date: '2026-11-27' });
+      assert.deepStrictEqual(writes[n0].set, p.will_set, 'only the blanks and the note'); 
+      const e1 = DB.expenses.find(r => r.id === 'e1'); assert.strictEqual(e1.job_id, J330); assert.strictEqual(e1.cost_code, '112');
+      const f = await pv('fill_receipt', { id: 'e2', amount: 41.25, vendor: 'Chevron', date: '2026-11-25', category: 'Meals' });
+      assert.strictEqual(f.nothing_to_fill, true); assert.strictEqual(f.will_set, undefined);
+      assert.strictEqual(f.flags.length, 4, 'typed amount, store, date and category differ: flagged, not changed');
+      const n1 = W0(); const r2 = await call('fill_receipt', { id: 'e2', amount: 41.25, confirm: true }); assert.strictEqual(W0(), n1, 'nothing written'); assert.strictEqual(r2.out.nothing_to_fill, true);
+      const r3 = await call('fill_receipt', { id: 'e3', amount: 12, confirm: true }); assert(r3.res.isError); assert.match(r3.out, /can't change this receipt[\s\S]*expenses-office-fill\.sql/);
+      for (const bad of [{ id: 'e1', amount: 0 }, { id: 'nope', amount: 5 }, { id: 'e5', amount: 5 }, { id: 'e1', job: '330' }, { id: 'e1', cost_code: '112' }]) { const r = await call('fill_receipt', bad); assert(r.res.isError, JSON.stringify(bad)); }
+      const sch = (await rpc('tools/list', {})).body.result.tools.find(x => x.name === 'fill_receipt').inputSchema.properties;
+      assert(!sch.job && !sch.job_id && !sch.cost_code, 'no way to change the job or cost code');
+    } finally { delete DB.expenses; }
+    const r = (await call('get_receipts_to_fill', {})).out; assert.strictEqual(r.set_up, false);
+  });
+  await t('ticket / receipt tool descriptions lead a fresh chat ("check off the <job> ticket", "fill in the receipts"), nothing about banked hours', async () => {
+    const tools = (await rpc('tools/list', {})).body.result.tools, d = n => tools.find(x => x.name === n).description;
+    assert.match(d('get_po_tickets'), /check off the <job> ticket/); assert.match(d('check_in_po_ticket'), /Step 2 for "check off the <job> ticket"/);
+    assert.match(d('get_receipts_to_fill'), /fill in the receipts/); assert.match(d('fill_receipt'), /never overwrites what a person typed/);
+    for (const f of ['writes.js', 'tools.js', 'handler.js']) assert(!/bank/i.test(fs.readFileSync(path.join(fnDir, f), 'utf8')), f);
   });
   await t('no delete, upsert or storage remove was ever attempted', () => {
     assert.deepStrictEqual(writes.filter(w => w.forbidden), []);
