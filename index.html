@@ -5496,8 +5496,8 @@ const claudeLocalGet=id=>{try{return (JSON.parse(lsGet('crewplans.claudeReq')||'
 const claudeLocalAdd=(id,en)=>{let m={};try{m=JSON.parse(lsGet('crewplans.claudeReq')||'{}')||{}}catch(e){}(m[id]=m[id]||[]).push(en);lsSet('crewplans.claudeReq',JSON.stringify(m))};
 const claudeOf=j=>j?bidClaude((Array.isArray(j.bid_notes)?j.bid_notes:[]).concat(claudeLocalGet(j.id))):null;
 /* three dots in the Claude tag for Plans split → Takeoff done → Bid sheet ready: finished steps filled, the step Claude is on pulses, steps still to come hollow; all three solid at Bid sheet ready */
-const claudeDots=c=>{const at=CLAUDE_PROG.indexOf(c&&c.state);if(at<0)return '';const end=at===CLAUDE_PROG.length-1;
-  return '<i class="bcdots'+(end?' fin':'')+'" aria-hidden="true">'+CLAUDE_PROG.map((k,i)=>'<b class="'+(i<at||end?'d':i===at?'d cur':'')+'"></b>').join('')+'</i>'};
+function claudeDots(c){const at=CLAUDE_PROG.indexOf(c&&c.state);if(at<0)return '';const end=at===CLAUDE_PROG.length-1;
+  return '<i class="bcdots'+(end?' fin':'')+'" aria-hidden="true">'+CLAUDE_PROG.map((k,i)=>'<b class="'+(i<at||end?'d':i===at?'d cur':'')+'"></b>').join('')+'</i>'}
 const claudeChip=c=>c?'<span class="bclaude s-'+c.state+'" title="'+esc('Claude: '+c.label+(c.by&&c.state!=='waiting'?' · '+c.by:'')+(c.ts?' · '+fmtWhen(c.ts):c.at?' · '+shortDay(c.at):'')+(c.note?' · '+c.note:'')+'. Nothing is sent to a GC by Claude.')+'">'+claudeDots(c)+'Claude: '+esc(c.label)+'</span>':'';
 /* append a claude entry to a bid; if the database has no bid_notes column the entry is kept on this device instead */
 async function claudeAdd(j,en){const arr=(Array.isArray(j.bid_notes)?j.bid_notes:[]).concat([en]);

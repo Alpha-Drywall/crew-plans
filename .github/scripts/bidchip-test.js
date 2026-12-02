@@ -10,7 +10,7 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' 
     assert.ok(html.includes('.brevl .bclaude{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}'));
   });
   await t('source: progress dots and the Set up the bid tip', () => {
-    assert.ok(html.includes('const claudeDots=c=>') && html.includes("'\">'+claudeDots(c)+'Claude: '"));
+    assert.ok(html.includes('function claudeDots(c){') && html.includes("'\">'+claudeDots(c)+'Claude: '"));
     assert.ok(html.includes("vl('Set up the bid for <i>[job name]</i>'"));
     assert.ok(/@media \(prefers-reduced-motion:reduce\)\{\.bcdots b\.cur\{animation:none\}\}/.test(html));
   });
