@@ -5140,11 +5140,11 @@ function tkvGripBind(g){
     const d=e.key==='ArrowLeft'?(o.side==='left'?-20:20):e.key==='ArrowRight'?(o.side==='left'?20:-20):0;if(!d)return;e.preventDefault();tkvwSet({width:clamp(Math.min(o.width,tkvwMaxW())+d,200,tkvwMaxW())})});
 }
 /* ---- takeoff drawing: cursor, end marks, magnifier, snapping, readout (localStorage 'acv.view.tkdraw'; snap on/off stays in 'acv.tkSnap') ---- */
-const TKDR_DEF={cur:'gap',ends:'none',mag:'auto',zoom:3,snapD:'M',ortho:false,diag:false,read:true,xc:'auto',endSz:'M',xSz:'M',xW:'M',op:'def',side:'C',ol:'M',edge:'none'};
+const TKDR_DEF={cur:'gap',ends:'none',mag:'auto',zoom:3,snapD:'M',ortho:false,diag:false,read:true,xc:'auto',endSz:'M',xSz:'M',xW:'M',op:'def',side:'C',ol:'M',edge:'none',lyTag:'off'};
 /* size steps for line-end marks, crosshair arm length / center gap, and crosshair line weight */
 const TK_ENDSZ={XS:.35,S:.6,M:1,L:1.6,XL:2.4},TK_XSZ={S:[12,4],M:[20,5],L:[34,7],XL:[56,9]},TK_XW={S:.75,M:1,L:2};
 const TK_SNAPPX={S:6,M:10,L:16};
-function tkdrGet(){const o=viewGet('tkdraw',TKDR_DEF);return {cur:vpick(o.cur,['gap','full','arrow'],'gap'),ends:vpick(o.ends,['none','ticks','dots','arrows','squares'],'none'),mag:vpick(o.mag,['auto','always','off'],'auto'),zoom:vpick(+o.zoom,[2,3,4],3),snapD:vpick(o.snapD,['S','M','L'],'M'),ortho:o.ortho===true,diag:o.diag===true,read:o.read!==false,xc:vpick(o.xc,['auto','red','blue','black'],'auto'),endSz:vpick(o.endSz,['XS','S','M','L','XL'],'M'),xSz:vpick(o.xSz,['S','M','L','XL'],'M'),xW:vpick(o.xW,['S','M','L'],'M'),op:vpick(o.op,['def','60','80','100'],'def'),side:vpick(o.side,['C','L','R'],'C'),ol:vpick(o.ol,['S','M','L'],'M'),edge:vpick(o.edge,['none','dark'],'none')}}
+function tkdrGet(){const o=viewGet('tkdraw',TKDR_DEF);return {cur:vpick(o.cur,['gap','full','arrow'],'gap'),ends:vpick(o.ends,['none','ticks','dots','arrows','squares'],'none'),mag:vpick(o.mag,['auto','always','off'],'auto'),zoom:vpick(+o.zoom,[2,3,4],3),snapD:vpick(o.snapD,['S','M','L'],'M'),ortho:o.ortho===true,diag:o.diag===true,read:o.read!==false,xc:vpick(o.xc,['auto','red','blue','black'],'auto'),endSz:vpick(o.endSz,['XS','S','M','L','XL'],'M'),xSz:vpick(o.xSz,['S','M','L','XL'],'M'),xW:vpick(o.xW,['S','M','L'],'M'),op:vpick(o.op,['def','60','80','100'],'def'),side:vpick(o.side,['C','L','R'],'C'),ol:vpick(o.ol,['S','M','L'],'M'),edge:vpick(o.edge,['none','dark'],'none'),lyTag:vpick(o.lyTag,['off','on'],'off')}}
 /* mark opacity: Default = see-through (50%, the item you're drawing 75%) so the plan shows; or a fixed 60 / 80 / 100% for crisper, solid lines */
 /* wall side: a line's p is where you clicked; al 'L' = you clicked its left edge (band drawn to the right of travel), 'R' = right edge. Offsets p (0-1) by d image px; +d = right of travel (y down). */
 function tkOffsetLine(p,W,H,d){const q=(p||[]).map(Number),n=Math.floor(q.length/2);if(n<2||!d)return q.slice();const P=[];for(let i=0;i<n;i++)P.push([q[2*i]*W,q[2*i+1]*H]);
@@ -5177,6 +5177,7 @@ function tkdrRows(){const d=tkdrGet(),sn=lsGet('acv.tkSnap')!=='off';return [{he
   {label:'Crosshair size',v:d.xSz,opts:[['S','Small'],['M','Medium'],['L','Large'],['XL','X-large']],set:v=>tkdrSet({xSz:v})},
   {label:'Crosshair weight',v:d.xW,opts:[['S','Thin'],['M','Normal'],['L','Bold']],set:v=>tkdrSet({xW:v})},
   {label:'Drawing outline',v:d.ol,opts:[['S','Thin'],['M','Normal'],['L','Bold']],set:v=>tkdrSet({ol:v}),note:'Dashed outline while drawing an area or rectangle, and the select box / lasso'},
+  {label:'Layout labels',v:d.lyTag,opts:[['off','Off'],['on','On']],set:v=>tkdrSet({lyTag:v}),note:'The count label on each layout (e.g. "ACT 2x2 · 284 tiles", "@16\" OC · 24 pcs") on the sheet and in the Markup PDF. The counts are always in the item list either way'},
   {label:'Mark edge',v:d.edge,opts:[['none','None'],['dark','Thin dark edge']],set:v=>tkdrSet({edge:v}),note:'A thin black edge (1 screen pixel) around takeoff lines and areas so they stay crisp and visible on the plan, at every zoom'},
   {label:'Magnifier',v:d.mag,opts:[['auto','Auto'],['always','Always'],['off','Off']],set:v=>tkdrSet({mag:v}),note:'Auto = on iPad / phone while your finger is down (hold, slide, lift to place)'},
   d.mag==='off'?null:{label:'Magnifier zoom',v:d.zoom,opts:[[2,'2x'],[3,'3x'],[4,'4x']],set:v=>tkdrSet({zoom:+v})},
@@ -10389,7 +10390,7 @@ function tkvFrameSvg(s,it,p,sel,dim,op,sw,tags){
       h+='<path data-fr="'+k+'" d="'+d[k]+'" fill="none" stroke-linecap="butt"'+(tw?' data-w="'+f2(tw)+'" data-wm="'+f2(w*hc)+'" stroke-width="'+f2(Math.max(tw,w*hc/TKV.t.s))+'"':' vector-effect="non-scaling-stroke" stroke-width="'+f2(w*hc)+'"')+' stroke="'+(hi?'#ffab00':c)+'"'+(a<1?' stroke-opacity="'+a+'"':'')+(ds===1?' stroke-dasharray="7 4"':ds===2?' stroke-dasharray="2 2"':'')+'/>'}})}
   if(r&&r.org&&sel&&!TKV.frOff){const fpp=+sc.fpp,x=r.org[0]/fpp,y=r.org[1]/fpp,k=6/TKV.t.s;h+='<path data-org="1" d="M'+f(x-k)+' '+f(y)+'H'+f(x+k)+'M'+f(x)+' '+f(y-k)+'V'+f(y+k)+'" stroke="#ffab00" stroke-width="'+f2(2*hc)+'" vector-effect="non-scaling-stroke" fill="none"/><circle data-org="1" cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(k*.6)+'" fill="none" stroke="#ffab00" stroke-width="'+f2(1.5*hc)+'" vector-effect="non-scaling-stroke"/>'}
   h+='</g>';
-  const lp=tkFrLabelAt(p,W,H,M*.009);tags.push([tkLayTag(it,r),lp[0],lp[1],c,dim]);
+  if(tkdrGet().lyTag==='on'){const lp=tkFrLabelAt(p,W,H,M*.009);tags.push([tkLayTag(it,r),lp[0],lp[1],c,dim])}
   return h;
 }
 /* the dashed outline while drawing an area / rectangle / selection box: screen-constant width (⚙ View → Drawing → Drawing outline), thicker in high contrast; image units */
@@ -11184,7 +11185,7 @@ function tkPdfFrame(g,s,it,sh,scl,W,H,M,labels,lab){
   if(r){const fpp=+scl.fpp,u=M*.0006;g.lineCap='butt';
     TK_LAY_ST[r.pre].forEach(([k,w,a,ds,hi])=>{const l=r.segs.filter(x=>x.r===k);if(!l.length)return;g.beginPath();l.forEach(x=>{g.moveTo(x.a[0]/fpp,x.a[1]/fpp);g.lineTo(x.b[0]/fpp,x.b[1]/fpp)});
       g.strokeStyle=hi?'#ffab00':it.color;g.globalAlpha=hi?.6:Math.min(.95,a);g.lineWidth=Math.max(w*1.1*u,1);g.setLineDash(ds===1?[M*.004,M*.0025]:ds===2?[M*.0015,M*.0015]:[]);g.stroke();g.setLineDash([])});
-    g.lineCap='round';{const lp=tkFrLabelAt(p,W,H,Math.round(M*.011));lx=lp[0];ly=lp[1]}lab+=' '+tkLayTag(it,r)}
+    g.lineCap='round';{const lp=tkFrLabelAt(p,W,H,Math.round(M*.011));lx=lp[0];ly=lp[1]}if(tkdrGet().lyTag==='on')lab+=' '+tkLayTag(it,r)}
   g.strokeStyle=g.fillStyle=it.color;g.globalAlpha=1;labels.push([lab,lx,ly]);
 }
 /* markup PDF: a legend page, then every sheet that has takeoff marks, colored and labeled with the item number */

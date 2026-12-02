@@ -593,6 +593,13 @@ t('layout: grid positions (balanced ACT borders, centered CRC / furring)', () =>
   assert.strictEqual(T.tkLayPos(0, 20.02, 16 / 12, 0).length, 15); assert.strictEqual(T.tkLayWires(20.02, 4), 6);
   const big = T.tkLayAct([0, 0, 30.02, 0, 30.02, 20.02, 0, 20.02], [], { ang: Math.PI / 2 }); assert.strictEqual(T.tkFrSum(big.segs).t4.n, 72); assert.strictEqual(big.cnt.wire, 42);
 });
+t('layout count labels on the sheet / Markup PDF are off by default, with a Layout labels setting to turn them on', () => {
+  const h = require('fs').readFileSync(require('path').join(__dirname, '../../index.html'), 'utf8');
+  assert.ok(h.includes("lyTag:'off'};") && h.includes("lyTag:vpick(o.lyTag,['off','on'],'off')"));
+  assert.ok(h.includes("if(tkdrGet().lyTag==='on'){const lp=tkFrLabelAt(p,W,H,M*.009);tags.push([tkLayTag(it,r)"));
+  assert.ok(h.includes("if(tkdrGet().lyTag==='on')lab+=' '+tkLayTag(it,r)"));
+  assert.ok(h.includes("{label:'Layout labels',v:d.lyTag,"));
+});
 t('layout ACT 2x4: 20\' x 30\' room -> mains, 4\' tees, wire, wall angle, tiles', () => {
   const L = T.tkLayAct(RECT, [], { tile: '2x4', ang: T.tkFrAuto(RECT), mainLen: 12, waLen: 12, wireSp: 4 }), r = laySum(L);
   assert.deepStrictEqual(r.main, { n: 7, lf: 140, st: 14 }, 'mains run the 20\' way, 4\' OC');
