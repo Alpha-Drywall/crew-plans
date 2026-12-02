@@ -329,6 +329,8 @@ html.hc .hdiv button{color:#e3e7ec}html.hc .hdiv button.on{color:#000}
 .bctip .bctt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bctip q{quotes:'“' '”';font-weight:700;color:#3f2f73}.bctip q i{font-style:italic;font-weight:600;color:#6b5ca5}
 .pgrow .bctip-pr{flex:0 1 auto;margin-left:4px}
+.bctip-blk{width:fit-content;max-width:100%;border-radius:10px;margin:8px 0}.bctip-blk .bctt{white-space:normal}.bctip-blk q{overflow-wrap:anywhere}
+.bctip-pay{margin-bottom:4px}
 .bctip-ln{display:none;margin:0 0 10px;border-radius:10px;width:fit-content;max-width:100%}
 @media (max-width:1099px){.pgrow .bctip-pr{display:none}.bctip-ln{display:flex}}
 @media (max-width:699px){.bctip-ln .bctt{white-space:normal}.bctip-ln q{white-space:nowrap}}
@@ -5698,6 +5700,16 @@ const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=
 /* the Bid list / Takeoff list page row: My bids / All bids on the left; Compact, Select, + New bid (Bid list only) and the tracker export on the right */
 /* the "ask Claude" tip on the Bid list: in the page row between My / All bids and Select on wide screens, a slim line above the filters on narrower ones (CSS picks one) */
 function bidClaudeTip(w){return '<span class="bctip bctip-'+w+'" title="'+esc(vl('In any Claude chat (a new one is fine), type this with the job’s name. Claude splits the plans, does the takeoff, builds the bid sheet and the material quote request, and fills in the bid here.','En cualquier chat de Claude, escribe esto con el nombre del trabajo. Claude separa los planos, hace el takeoff, arma la hoja de licitación y la solicitud de cotización, y llena la licitación aquí.'))+'"><b class="bctk" aria-hidden="true">✦</b><span class="bctt">'+vl('Tip: in any Claude chat, say ','Consejo: en cualquier chat de Claude, di ')+'<q>'+vl('Set up the bid for <i>[job name]</i>','Set up the bid for <i>[nombre del trabajo]</i>')+'</q></span></span>'}
+/* a "say this to Claude" line for one job of work (office only; callers check). say = the words to type, with the job's real name in it; what = what Claude then does (hover / long-press) */
+function claudeSay(say,what,cls,lead){return '<div class="bctip bctip-blk'+(cls?' '+cls:'')+'" title="'+esc(what||'')+'"><b class="bctk" aria-hidden="true">✦</b><span class="bctt">'+(lead||vl('In any Claude chat, say ','En cualquier chat de Claude, di '))+'<q>'+esc(say)+'</q></span></div>'}
+/* the bid panel's tip changes with where the bid is: bid sheet ready and not sent yet → Pull vendor quotes; submitted / waiting → "When you win this one… We got it"; won → We got it. No Set up tip here: the bid is already in the app (that tip is on the Bid list) */
+function bidSayTip(j,s,cl){if(!S.isAdmin||j.stage!=='bid')return '';const n=String(j.name||'').trim()||'[job name]';
+  const aw='Claude makes the numbered job folder, Job Start Form, QuickBooks job setup and Schedule of Values from X START UP FOLDER.';
+  if(s==='won')return claudeSay('We got '+n,aw);
+  if(s==='submitted'||s==='noword')return claudeSay('We got '+n,aw,'',vl('When you win this one, in any Claude chat say ','Cuando la ganes, en cualquier chat de Claude di '));
+  if(s!=='open')return '';
+  if(cl&&cl.state==='sheet')return claudeSay('Pull vendor quotes for '+n,'Claude finds the vendor quote emails for this job, saves them in its BID TRANSFER folder and puts the prices on MASTER QUOTES (cheapest in column D).');
+  return ''}
 function bidScopeBar(min){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
   return pageRow({id:min?'tk':'list',title:min?vl('Takeoff','Takeoff'):vl('Bids','Licitaciones'),switches:'<div class="chips bscope"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">'+vl('My bids','Mis licitaciones')+'</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">'+vl('All bids','Todas las licitaciones')+'</button></div>'+(min?'':bidClaudeTip('pr')),
     actions:(min?'':densChip('home')+'<button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button>'+listRefHtml())+trkBtnHtml()})}
@@ -5854,6 +5866,7 @@ function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Arr
   h+=bidLinkHtml(j,rwhen);
   if(revOk&&CLAUDE_UI)h+=claudePanelHtml(cl,rwhen);
   else if(S.isAdmin&&claudeDone(cl))h+='<div class="bclbar" role="status"><div class="grow">'+claudeChip(cl)+claudeProgHtml(cl)+(cl.note?'<div class="small" style="margin-top:4px">'+esc(cl.note)+'</div>':'')+'<div class="muted small">'+esc(cl.by||'Claude')+(cl.ts?' · '+esc(fmtWhen(cl.ts)):cl.at?' · '+esc(shortDay(cl.at)):'')+' · Claude stops at Bid sheet ready; Ready for review is yours</div></div><div class="row"><button class="btn sm" data-cldone title="Take the Claude tag off this bid">Clear</button></div></div>';
+  h+=bidSayTip(j,s,cl);
   if(revOk&&rv&&rv.on)h+='<div class="brevbar" role="status"><div class="grow"><span class="brev">In for review</span><div class="muted small">'+esc([rv.by?'Sent by '+rv.by:'',rwhen(rv)].filter(Boolean).join(' · '))+'</div></div><button class="btn sm primary" data-revdone>✓ Mark reviewed</button><button class="btn sm" data-revcan>Cancel review</button></div>';
   else if(revOk&&rv&&rv.state==='done')h+='<div class="muted small brevdone">✓ Reviewed'+esc((rv.by?' by '+rv.by:'')+(rwhen(rv)?' · '+rwhen(rv):''))+'</div>';
   h+='<div class="bpnum"><label class="field"><span>Bid amount</span><div class="bmoney"><b>$</b><input data-f="amt" inputmode="decimal" placeholder="0" value="'+(j.bid_amount!=null&&j.bid_amount!==''?esc(Math.round(num(j.bid_amount)).toLocaleString()):'')+'"></div></label>'+
@@ -7471,7 +7484,7 @@ function payFormSheet(X,i,upd){if(!X.ed)return;const old=$('.mwrap.pfsh');if(old
 function renderBilling(){
   if(!billTabOk())return '<div class="empty">Office only.</div>';
   if(!S.loaded.billing&&!S.billLoading){S.billLoading=true;loadBilling().finally(()=>{S.billLoading=false})}
-  return '<div class="row" style="margin:0 2px 10px;gap:8px;flex-wrap:wrap"><span class="grow muted small">Pay app lines and this month’s billing. Office only.</span><label class="btn sm primary" id="payAppLoad" title="Read the GC pay app workbook: its Continuation Sheet lines and the Payment sheet’s application # and period.">📄 Load pay app (.xlsx)<input type="file" id="payAppFile" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>'+billingCard()}
+  return '<div class="row" style="margin:0 2px 10px;gap:8px;flex-wrap:wrap"><span class="grow muted small">Pay app lines and this month’s billing. Office only.</span><label class="btn sm primary" id="payAppLoad" title="Read the GC pay app workbook: its Continuation Sheet lines and the Payment sheet’s application # and period.">📄 Load pay app (.xlsx)<input type="file" id="payAppFile" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>'+(typeof claudeSay==='function'?claudeSay('Do this month’s pay app for '+(String((S.job&&S.job.name)||'').trim()||'[job name]'),'Claude takes the % you confirmed on this Billing tab, rolls the job’s pay app workbook forward, fills the GC’s form and lien waivers, and makes the PDF. No confirmed month = it stops and tells you.','bctip-pay'):'')+billingCard()}
 function bindBillingTab(){const f=$('#payAppFile');if(f)f.onchange=()=>{const x=f.files&&f.files[0];f.value='';if(x)billLoadPayApp(x)};bindBilling()}
 
 /* ===== Load pay app (.xlsx, office): Continuation Sheet (G703) lines + Payment sheet (G702) application #, period and contract sum. Cached values only (no formulas are run). ===== */
@@ -7786,6 +7799,7 @@ function renderMat(){if(!matHere())return '<div class="empty">Loading materials�
   let h='<div class="card"><b style="font-size:17px">Materials vs. the order</b><div class="muted small">Ordered from the PO'+(ad?'':' (entered by the office)')+'. Received = what foremen log under Materials delivered on the daily report'+(ad?'':', or check in from a PO below')+'.'+(M.updated_at?' Order updated '+esc(fmtWhen(M.updated_at))+'.':'')+'</div>'+
     (S.mat.err?'<div class="small" style="color:#b42318;margin-top:6px">Couldn’t load the order: '+esc(S.mat.err)+'</div>':'')+
     (ad?'<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm primary" id="matPaste">📋 Paste PO from Excel</button><label class="btn sm primary" id="matPdf" title="Load the PO PDF you sent the supplier. The PDF is kept for the office only.">📄 Upload PO PDF<input type="file" id="poPdfFile" accept="application/pdf,.pdf" hidden></label><button class="btn sm" id="matAdd">+ Add line</button></div>':'')+'</div>';
+  if(ad)h+=(typeof claudeSay==='function'?claudeSay('Material order for '+(String((S.job&&S.job.name)||'').trim()||'[job name]'),'Claude takes off the plans, checks the contract scope and alternates, and fills out the Alpha Drywall PO.','bctip-mat'):'');
   h+=matSumHtml(C);
   if(!C.lines.length)h+='<div class="empty"><b>No order yet</b>'+(ad?'Tap <b>Upload PO PDF</b> to load the PO you sent the supplier, or <b>Paste PO from Excel</b> and paste the item, qty and unit columns from the PO, or add lines one at a time. Foremen then pick these items on the daily report.':'The office hasn’t entered the material order for this job yet. Keep logging deliveries on the daily report.')+'</div>';
   else{const G={};C.lines.forEach(l=>{const k=(l.po||'')+'|'+(l.sup||'');(G[k]=G[k]||[]).push(l)});S.matOpen=S.matOpen||{};
