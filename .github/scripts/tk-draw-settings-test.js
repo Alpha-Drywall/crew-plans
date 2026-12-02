@@ -15,4 +15,8 @@ t('Selected outline: Thin by default (light, narrow dark edge), Bold (the old lo
   assert.strictEqual((h.match(/return \(CS\?a\+CS:''\)\+a\+' data-hi="red"/g) || []).length, 2, 'lines and arcs both use it');
   assert.ok(h.includes("{label:'Selected outline',v:d.selEdge,opts:[['thin','Thin'],['bold','Bold'],['none','None']]"));
 });
+t('a selected area keeps its own color on a thin edge (no black edge sized to the sheet that gets fat when zoomed in); the red and white line shows it is selected', () => {
+  assert.ok(h.includes(`fill-opacity="'+(op*.4).toFixed(2)+'" stroke="'+c+'" stroke-width="'+(sw*.2).toFixed(1)+'" data-selnoblk="1"`));
+  assert.ok(!h.includes(`stroke="'+(sel?'#000':c)+'" stroke-width="'+(sw*(sel?.8:.5))`));
+});
 console.log(n + ' tests passed');
