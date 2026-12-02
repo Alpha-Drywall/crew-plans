@@ -175,6 +175,11 @@ async function viewerRun(B, w, role) {
       } else assert.ok(!o.findBtn && !o.linkTool, 'field: no 🔗 Find links or Link details by hand');
       ok(who + ': tap a bubble -> detail sheet zoomed to the detail; ‹ Back / phone back return to the same spot; ‹ Sheets closes' + (role === 'office' ? '; Link tool adds a link' : '; no office tools'));
     }
+    /* office on a phone: 🔗 Find links (pick a whole plan set PDF) stays off the phone row so the Plans tools never scroll sideways */
+    const ph = await withApp(B, 360, 'office', async pg => { await pg.eval("S.tab='plans';render()"); await pg.sleep(300);
+      return pg.eval("({there:!!document.querySelector('#lnkFind'),shown:document.querySelector('#lnkFind').getClientRects().length,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth})"); });
+    assert.ok(ph.there && !ph.shown && ph.sw <= ph.cw, 'office at 360 px: Find links hidden, no sideways scroll: ' + JSON.stringify(ph));
+    ok('office at 360 px: Find links is computer-only, the Plans tools fit');
   } finally { await B.close(); }
   console.log(n + ' passed');
 })().catch(e => { console.error(e); process.exit(1); });
