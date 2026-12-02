@@ -5140,11 +5140,11 @@ function tkvGripBind(g){
     const d=e.key==='ArrowLeft'?(o.side==='left'?-20:20):e.key==='ArrowRight'?(o.side==='left'?20:-20):0;if(!d)return;e.preventDefault();tkvwSet({width:clamp(Math.min(o.width,tkvwMaxW())+d,200,tkvwMaxW())})});
 }
 /* ---- takeoff drawing: cursor, end marks, magnifier, snapping, readout (localStorage 'acv.view.tkdraw'; snap on/off stays in 'acv.tkSnap') ---- */
-const TKDR_DEF={cur:'gap',ends:'none',mag:'auto',zoom:3,snapD:'M',ortho:false,diag:false,read:true,xc:'auto',endSz:'M',xSz:'M',xW:'M',op:'def',side:'C',ol:'M',edge:'none',lyTag:'off'};
+const TKDR_DEF={cur:'gap',ends:'none',mag:'auto',zoom:3,snapD:'M',ortho:false,diag:false,read:true,xc:'auto',endSz:'M',xSz:'M',xW:'M',op:'def',side:'C',ol:'M',edge:'none',lyTag:'off',selEdge:'thin'};
 /* size steps for line-end marks, crosshair arm length / center gap, and crosshair line weight */
 const TK_ENDSZ={XS:.35,S:.6,M:1,L:1.6,XL:2.4},TK_XSZ={S:[12,4],M:[20,5],L:[34,7],XL:[56,9]},TK_XW={S:.75,M:1,L:2};
 const TK_SNAPPX={S:6,M:10,L:16};
-function tkdrGet(){const o=viewGet('tkdraw',TKDR_DEF);return {cur:vpick(o.cur,['gap','full','arrow'],'gap'),ends:vpick(o.ends,['none','ticks','dots','arrows','squares'],'none'),mag:vpick(o.mag,['auto','always','off'],'auto'),zoom:vpick(+o.zoom,[2,3,4],3),snapD:vpick(o.snapD,['S','M','L'],'M'),ortho:o.ortho===true,diag:o.diag===true,read:o.read!==false,xc:vpick(o.xc,['auto','red','blue','black'],'auto'),endSz:vpick(o.endSz,['XS','S','M','L','XL'],'M'),xSz:vpick(o.xSz,['S','M','L','XL'],'M'),xW:vpick(o.xW,['S','M','L'],'M'),op:vpick(o.op,['def','60','80','100'],'def'),side:vpick(o.side,['C','L','R'],'C'),ol:vpick(o.ol,['S','M','L'],'M'),edge:vpick(o.edge,['none','dark'],'none'),lyTag:vpick(o.lyTag,['off','on'],'off')}}
+function tkdrGet(){const o=viewGet('tkdraw',TKDR_DEF);return {cur:vpick(o.cur,['gap','full','arrow'],'gap'),ends:vpick(o.ends,['none','ticks','dots','arrows','squares'],'none'),mag:vpick(o.mag,['auto','always','off'],'auto'),zoom:vpick(+o.zoom,[2,3,4],3),snapD:vpick(o.snapD,['S','M','L'],'M'),ortho:o.ortho===true,diag:o.diag===true,read:o.read!==false,xc:vpick(o.xc,['auto','red','blue','black'],'auto'),endSz:vpick(o.endSz,['XS','S','M','L','XL'],'M'),xSz:vpick(o.xSz,['S','M','L','XL'],'M'),xW:vpick(o.xW,['S','M','L'],'M'),op:vpick(o.op,['def','60','80','100'],'def'),side:vpick(o.side,['C','L','R'],'C'),ol:vpick(o.ol,['S','M','L'],'M'),edge:vpick(o.edge,['none','dark'],'none'),lyTag:vpick(o.lyTag,['off','on'],'off'),selEdge:vpick(o.selEdge,['thin','bold','none'],'thin')}}
 /* mark opacity: Default = see-through (50%, the item you're drawing 75%) so the plan shows; or a fixed 60 / 80 / 100% for crisper, solid lines */
 /* wall side: a line's p is where you clicked; al 'L' = you clicked its left edge (band drawn to the right of travel), 'R' = right edge. Offsets p (0-1) by d image px; +d = right of travel (y down). */
 function tkOffsetLine(p,W,H,d){const q=(p||[]).map(Number),n=Math.floor(q.length/2);if(n<2||!d)return q.slice();const P=[];for(let i=0;i<n;i++)P.push([q[2*i]*W,q[2*i+1]*H]);
@@ -5177,6 +5177,7 @@ function tkdrRows(){const d=tkdrGet(),sn=lsGet('acv.tkSnap')!=='off';return [{he
   {label:'Crosshair size',v:d.xSz,opts:[['S','Small'],['M','Medium'],['L','Large'],['XL','X-large']],set:v=>tkdrSet({xSz:v})},
   {label:'Crosshair weight',v:d.xW,opts:[['S','Thin'],['M','Normal'],['L','Bold']],set:v=>tkdrSet({xW:v})},
   {label:'Drawing outline',v:d.ol,opts:[['S','Thin'],['M','Normal'],['L','Bold']],set:v=>tkdrSet({ol:v}),note:'Dashed outline while drawing an area or rectangle, and the select box / lasso'},
+  {label:'Selected outline',v:d.selEdge,opts:[['thin','Thin'],['bold','Bold'],['none','None']],set:v=>tkdrSet({selEdge:v}),note:'The dark edge under the red and white dashed line around a selected item. Thin is a hairline; Bold is darker and wider; None is just the red and white line'},
   {label:'Layout labels',v:d.lyTag,opts:[['off','Off'],['on','On']],set:v=>tkdrSet({lyTag:v}),note:'The count label on each layout (e.g. "ACT 2x2 · 284 tiles", "@16\" OC · 24 pcs") on the sheet and in the Markup PDF. The counts are always in the item list either way'},
   {label:'Mark edge',v:d.edge,opts:[['none','None'],['dark','Thin dark edge']],set:v=>tkdrSet({edge:v}),note:'A thin black edge (1 screen pixel) around takeoff lines and areas so they stay crisp and visible on the plan, at every zoom'},
   {label:'Magnifier',v:d.mag,opts:[['auto','Auto'],['always','Always'],['off','Off']],set:v=>tkdrSet({mag:v}),note:'Auto = on iPad / phone while your finger is down (hold, slide, lift to place)'},
@@ -10408,17 +10409,17 @@ function tkvHovSvg(q,closed,arc){
 }
 function tkvMarkHi(q,closed,hv,arc){
   /* drawn in screen px in the #tkSel layer above the sheet (not inside the zoomed, multiply-blended board): vector, crisp and the same width at every zoom and DPR.
-     A dark casing under the red and the white dashes keeps it visible on red items; handle squares scale with the Line end size setting.
+     A thin dark casing under the red and the white dashes keeps it visible on red items (kept thin and light so it doesn't darken the room); handle squares scale with the Line end size setting.
      arc = the mark's arcs: the line follows them, and each arc gets a round handle (data-hm = its segment) on its arc point */
-  const t=TKV.t,W=TKV.W,H=TKV.H,ez=TK_ENDSZ[tkdrGet().endSz]||1,r=Math.max(2.5,4*ez),f=v=>v.toFixed(1),K=tkEndCol(tkdrGet().xc),pts=[],sp=[];let h='';
+  const t=TKV.t,W=TKV.W,H=TKV.H,ez=TK_ENDSZ[tkdrGet().endSz]||1,CS={thin:' data-hi="case" stroke="#111" stroke-opacity=".4" stroke-width="3.8"/>',bold:' data-hi="case" stroke="#111" stroke-opacity=".85" stroke-width="5.6"/>'}[tkdrGet().selEdge]||'',r=Math.max(2.5,4*ez),f=v=>v.toFixed(1),K=tkEndCol(tkdrGet().xc),pts=[],sp=[];let h='';
   for(let i=0;i+1<q.length;i+=2){const x=t.x+q[i]*W*t.s,y=t.y+q[i+1]*H*t.s;pts.push(f(x)+','+f(y));sp.push({x,y});h+='<rect'+(hv?' data-hv="'+(i/2)+'"':'')+' data-end="sq" x="'+f(x-r)+'" y="'+f(y-r)+'" width="'+f(2*r)+'" height="'+f(2*r)+'" fill="#fff" stroke="'+K.c+'" stroke-width="1.4"/>'}
   const A=arc&&arc.some(Boolean)?arc.map(m=>m?{x:t.x+m[0]*W*t.s,y:t.y+m[1]*H*t.s}:null):null;
   if(A)A.forEach((m,i)=>{if(m&&(closed||i<sp.length-1))h+='<circle'+(hv?' data-hm="'+i+'"':'')+' data-end="arc" cx="'+f(m.x)+'" cy="'+f(m.y)+'" r="'+f(r*1.05)+'" fill="#ffd54f" stroke="'+K.c+'" stroke-width="1.4"/>'});
   if(pts.length<2)return h;
   if(A){const d=tkArcD(sp,A,closed,f),a='<path d="'+d+'" fill="none" stroke-linejoin="round" stroke-linecap="butt"';
-    return a+' data-hi="case" stroke="#111" stroke-opacity=".85" stroke-width="5.6"/>'+a+' data-hi="red" stroke="#e53935" stroke-width="3.2"/>'+a+' data-hi="dash" stroke="#fff" stroke-width="1.3" stroke-dasharray="6 4"/>'+h}
+    return (CS?a+CS:'')+a+' data-hi="red" stroke="#e53935" stroke-width="3.2"/>'+a+' data-hi="dash" stroke="#fff" stroke-width="1.3" stroke-dasharray="6 4"/>'+h}
   const tg=closed?'polygon':'polyline',a='<'+tg+' points="'+pts.join(' ')+'" fill="none" stroke-linejoin="round" stroke-linecap="butt"';
-  return a+' data-hi="case" stroke="#111" stroke-opacity=".85" stroke-width="5.6"/>'+a+' data-hi="red" stroke="#e53935" stroke-width="3.2"/>'+a+' data-hi="dash" stroke="#fff" stroke-width="1.3" stroke-dasharray="6 4"/>'+h;
+  return (CS?a+CS:'')+a+' data-hi="red" stroke="#e53935" stroke-width="3.2"/>'+a+' data-hi="dash" stroke="#fff" stroke-width="1.3" stroke-dasharray="6 4"/>'+h;
 }
 /* a mark's points as drawn now (mid-drag included) */
 /* a mark's arcs as drawn now (an arc point being dragged, or marks being moved, included) */

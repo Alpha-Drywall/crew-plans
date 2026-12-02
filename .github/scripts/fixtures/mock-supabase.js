@@ -1,3 +1,4 @@
+var _bd=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}; /* open bids stay upcoming whatever day the tests run */
 // In-memory stand-in for supabase-js v2 (layout tests): boots Alpha Operations as the office login. window.__seed* (from seed-office.js) adds job_budget, time cards, crew list and expenses.
 (function(){
   const JOB='11111111-1111-4111-8111-111111111111', BID='22222222-2222-4222-8222-222222222222';
@@ -9,7 +10,7 @@
 {id:'j322',name:'322 - RIVERTON HIGH SCHOOL ADDITION',addr:'Riverton, UT',stage:'job',pm:'o2',created_at:'2026-09-02'},
 {id:'j325',name:'325 - POCATELLO MEDICAL OFFICE BUILDING',addr:'Pocatello, ID',stage:'job',pm:'o3',created_at:'2026-10-02'},
 {id:'j327',name:'327 - TOWNEPLACE SUITES IDAHO FALLS',addr:'Idaho Falls, ID',stage:'job',pm:'o1',created_at:'2026-10-12'},
-{id:BID,name:'POSTINOS',stage:'bid',pm:'o1',gc_name:'Okland',bid_date:'2026-12-01',bid_folder:'POSTINO\'S',created_at:'2026-11-20'},{id:'33333333-3333-4333-8333-333333333333',name:'RIVERTON CLINIC',stage:'bid',pm:'o2',gc_name:'Layton',bid_date:'2026-12-10',created_at:'2026-11-21'},{id:'44444444-4444-4444-8444-444444444444',name:'OLD SCHOOL REMODEL',stage:'bid',pm:'o2',bid_date:'2026-10-02',created_at:'2026-09-21'},{id:'55555555-5555-4555-8555-555555555555',name:'MYSTERY TI',stage:'bid',pm:null,created_at:'2026-11-22'}].concat(window.__seedWon||[],window.__seedBig||[]),
+{id:BID,name:'POSTINOS',stage:'bid',pm:'o1',gc_name:'Okland',bid_date:_bd(1),bid_folder:'POSTINO\'S',created_at:'2026-11-20'},{id:'33333333-3333-4333-8333-333333333333',name:'RIVERTON CLINIC',stage:'bid',pm:'o2',gc_name:'Layton',bid_date:_bd(9),created_at:'2026-11-21'},{id:'44444444-4444-4444-8444-444444444444',name:'OLD SCHOOL REMODEL',stage:'bid',pm:'o2',bid_date:'2026-10-02',created_at:'2026-09-21'},{id:'55555555-5555-4555-8555-555555555555',name:'MYSTERY TI',stage:'bid',pm:null,created_at:'2026-11-22'}].concat(window.__seedWon||[],window.__seedBig||[]),
     sheets:[{id:'s1',job_id:BID,name:'A1.01 - FLOOR PLAN',path:BID+'/sheets/s1.jpg',thumb_path:BID+'/sheets/s1_t.jpg',w:3600,h:2400,sort:1,is_current:true,pw:36,ph:24},
             {id:'s2',job_id:BID,name:'A1.02 - SECOND FLOOR PLAN',path:BID+'/sheets/s2.jpg',thumb_path:BID+'/sheets/s2_t.jpg',w:3600,h:2400,sort:2,is_current:true}].concat(window.__seedSheets||[]),
     takeoffs:[],marks:[],pins:[],areas:[],logs:window.__seedLogs||[],members:[],invites:[],job_budget:window.__seedBudget||[],timecards:window.__seedCards||[],crew_roster:window.__seedRoster||[],expenses:(window.__seedExp||[]).concat(window.__seedExtraExp||[]),admins:[]

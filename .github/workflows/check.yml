@@ -41,6 +41,8 @@ jobs:
         run: node .github/scripts/payapp-test.js
       - name: Test the takeoff math (feet parsing, LF/SF, scale, totals, bid sheet rows, saving edits)
         run: node .github/scripts/takeoff-test.js
+      - name: Test the takeoff drawing settings (Layout labels, Selected outline)
+        run: node .github/scripts/tk-draw-settings-test.js
       - name: Test the takeoff Estimate view (item rows, per-sheet breakdown, filter, sort, section subtotals, Excel table)
         run: node .github/scripts/estimate-test.js
       - name: Test reading plan scales off sheets (formats, floor plan scale, NTS, auto scale from paper size, dimension check)
