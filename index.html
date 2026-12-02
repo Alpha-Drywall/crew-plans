@@ -324,6 +324,14 @@ html.hc .hdiv button{color:#e3e7ec}html.hc .hdiv button.on{color:#000}
 .hseg.sm button{padding:5px 11px;font-size:13px;min-height:32px}
 .hbar>.hseg{margin-right:auto}
 .bfil{display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.bctip{display:flex;align-items:center;gap:7px;color:#5b4a8b;background:#f6f3ff;border:1px solid #e2dcf7;border-radius:999px;font-size:13px;line-height:1.3;padding:5px 12px;min-width:0;box-sizing:border-box}
+.bctip .bctk{color:#7c5cd6;font-size:13px;flex:none}
+.bctip .bctt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bctip q{quotes:'“' '”';font-weight:700;color:#3f2f73}.bctip q i{font-style:italic;font-weight:600;color:#6b5ca5}
+.pgrow .bctip-pr{flex:0 1 auto;margin-left:4px}
+.bctip-ln{display:none;margin:0 0 10px;border-radius:10px;width:fit-content;max-width:100%}
+@media (max-width:1099px){.pgrow .bctip-pr{display:none}.bctip-ln{display:flex}}
+@media (max-width:699px){.bctip-ln .bctt{white-space:normal}.bctip-ln q{white-space:nowrap}}
 .bfil select{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff;font-size:14px;color:inherit}
 .bfil input{flex:1;min-width:170px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:#fff;font-size:15px}
 .bsum{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -412,6 +420,13 @@ html.hc .best,html.hc .bwk-s,html.hc .bwk-l,html.hc .bwk-c,html.hc .bwsh .bwrow{
 .bidr .amt .muted{font-weight:500;font-size:13px}
 .brev{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap;background:#f1e8ff;color:#5b21b6;border:1px solid #c4b5fd;line-height:1.45}
 .bclaude{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap;background:#e6f4f1;color:#0f5c52;border:1px solid #9fd5cb;line-height:1.45}
+.bcdots{display:inline-flex;align-items:center;gap:3px;margin-right:6px;vertical-align:-1px}
+.bcdots b{width:7px;height:7px;border-radius:50%;box-sizing:border-box;border:1.5px solid #7cc4b7;background:#fff;flex:none}
+.bcdots b.d{background:#0f8a7a;border-color:#0f8a7a}
+.bcdots b.cur{animation:bcpulse 1.6s ease-in-out infinite}
+.bcdots.fin b{background:#0f8a7a;border-color:#0f8a7a}
+@keyframes bcpulse{0%,100%{box-shadow:0 0 0 0 #0f8a7a66}50%{box-shadow:0 0 0 3px #0f8a7a00;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.bcdots b.cur{animation:none}}
 .bclaude.s-review{background:#e8f5e9;color:#1b5e20;border-color:#a5d6a7}.bclaude.s-cancelled{background:#f1f3f5;color:#5f6b76;border-color:#d3d9df}
 .bclsub{margin-top:3px}
 .bfu{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap;background:#fff4e5;color:#9a3412;border:1px solid #fdba74;line-height:1.45}
@@ -5480,7 +5495,10 @@ const claudeColErr=e=>/bid_notes|PGRST204|42703|column/i.test(String((e&&e.messa
 const claudeLocalGet=id=>{try{return (JSON.parse(lsGet('crewplans.claudeReq')||'{}')[id])||[]}catch(e){return []}};
 const claudeLocalAdd=(id,en)=>{let m={};try{m=JSON.parse(lsGet('crewplans.claudeReq')||'{}')||{}}catch(e){}(m[id]=m[id]||[]).push(en);lsSet('crewplans.claudeReq',JSON.stringify(m))};
 const claudeOf=j=>j?bidClaude((Array.isArray(j.bid_notes)?j.bid_notes:[]).concat(claudeLocalGet(j.id))):null;
-const claudeChip=c=>c?'<span class="bclaude s-'+c.state+'" title="'+esc('Claude: '+c.label+(c.by&&c.state!=='waiting'?' · '+c.by:'')+(c.ts?' · '+fmtWhen(c.ts):c.at?' · '+shortDay(c.at):'')+(c.note?' · '+c.note:'')+'. Nothing is sent to a GC by Claude.')+'">Claude: '+esc(c.label)+'</span>':'';
+/* three dots in the Claude tag for Plans split → Takeoff done → Bid sheet ready: finished steps filled, the step Claude is on pulses, steps still to come hollow; all three solid at Bid sheet ready */
+function claudeDots(c){const at=CLAUDE_PROG.indexOf(c&&c.state);if(at<0)return '';const end=at===CLAUDE_PROG.length-1;
+  return '<i class="bcdots'+(end?' fin':'')+'" aria-hidden="true">'+CLAUDE_PROG.map((k,i)=>'<b class="'+(i<at||end?'d':i===at?'d cur':'')+'"></b>').join('')+'</i>'}
+const claudeChip=c=>c?'<span class="bclaude s-'+c.state+'" title="'+esc('Claude: '+c.label+(c.by&&c.state!=='waiting'?' · '+c.by:'')+(c.ts?' · '+fmtWhen(c.ts):c.at?' · '+shortDay(c.at):'')+(c.note?' · '+c.note:'')+'. Nothing is sent to a GC by Claude.')+'">'+claudeDots(c)+'Claude: '+esc(c.label)+'</span>':'';
 /* append a claude entry to a bid; if the database has no bid_notes column the entry is kept on this device instead */
 async function claudeAdd(j,en){const arr=(Array.isArray(j.bid_notes)?j.bid_notes:[]).concat([en]);
   try{await q(sb.from('jobs').update({bid_notes:arr}).eq('id',j.id));j.bid_notes=arr;return true}
@@ -5680,11 +5698,13 @@ function tkPickBind(){const t=$('#tkPick');if(!t)return;
     (ids.length?tkRowsRead(ids,'job_id'):Promise.resolve([])).then(r=>{S.tkRows=r||[];S.tkHas=new Set((r||[]).map(x=>x.job_id))}).catch(()=>{S.tkHas=new Set()}).finally(()=>{S.tkHasLoading=false;S.tkHasAt=Date.now();const t2=$('#tkPick');if(t2){t2.innerHTML=tkPickRows();tkPickBind()}})}}
 const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=='mine'||j.pm===S.myOfficeId)).length;
 /* the Bid list / Takeoff list page row: My bids / All bids on the left; Compact, Select, + New bid (Bid list only) and the tracker export on the right */
+/* the "ask Claude" tip on the Bid list: in the page row between My / All bids and Select on wide screens, a slim line above the filters on narrower ones (CSS picks one) */
+function bidClaudeTip(w){return '<span class="bctip bctip-'+w+'" title="'+esc(vl('In any Claude chat (a new one is fine), type this with the job’s name. Claude splits the plans, does the takeoff, builds the bid sheet and the material quote request, and fills in the bid here.','En cualquier chat de Claude, escribe esto con el nombre del trabajo. Claude separa los planos, hace el takeoff, arma la hoja de licitación y la solicitud de cotización, y llena la licitación aquí.'))+'"><b class="bctk" aria-hidden="true">✦</b><span class="bctt">'+vl('Tip: in any Claude chat, say ','Consejo: en cualquier chat de Claude, di ')+'<q>'+vl('Set up the bid for <i>[job name]</i>','Set up the bid for <i>[nombre del trabajo]</i>')+'</q></span></span>'}
 function bidScopeBar(min){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
-  return pageRow({id:min?'tk':'list',title:min?vl('Takeoff','Takeoff'):vl('Bids','Licitaciones'),switches:'<div class="chips bscope"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">'+vl('My bids','Mis licitaciones')+'</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">'+vl('All bids','Todas las licitaciones')+'</button></div>',
+  return pageRow({id:min?'tk':'list',title:min?vl('Takeoff','Takeoff'):vl('Bids','Licitaciones'),switches:'<div class="chips bscope"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">'+vl('My bids','Mis licitaciones')+'</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">'+vl('All bids','Todas las licitaciones')+'</button></div>'+(min?'':bidClaudeTip('pr')),
     actions:(min?'':densChip('home')+'<button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button>'+listRefHtml())+trkBtnHtml()})}
 function renderBidList(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open';
-  let h='';
+  let h=bidClaudeTip('ln');
   h+='<div class="bfil"><div class="hseg sm">'+[['open','Open'],['rev','In review'],['res','Results'],['all','All']].map(x=>{const n=x[0]==='rev'?bidRevCount(bv):0;return '<button data-bfilt="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+(n?' <i class="brevn">'+n+'</i>':'')+'</button>'}).join('')+'</div><input type="search" id="bidQ" placeholder="Search bids" aria-label="Search bids" value="'+esc(S.bidQ||'')+'" autocomplete="off"></div>';
   return h+'<div id="bidList">'+bidListHtml()+'</div>'}
 function bidListHtml(){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open',nm=j=>pmName(j.pm);

@@ -9,6 +9,11 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' 
   await t('source: the tag is capped to its column', () => {
     assert.ok(html.includes('.brevl .bclaude{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}'));
   });
+  await t('source: progress dots and the Set up the bid tip', () => {
+    assert.ok(html.includes('function claudeDots(c){') && html.includes("'\">'+claudeDots(c)+'Claude: '"));
+    assert.ok(html.includes("vl('Set up the bid for <i>[job name]</i>'"));
+    assert.ok(/@media \(prefers-reduced-motion:reduce\)\{\.bcdots b\.cur\{animation:none\}\}/.test(html));
+  });
   const { launch, openApp, BASE_INIT } = require('./browser.js');
   const B = await launch();
   if (!B) { if (process.env.CI) throw new Error('Chrome not found (set CHROME=...)'); console.log('skip - no Chrome here'); console.log(n + ' tests passed'); return; }
@@ -25,6 +30,11 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' 
           const bad = await pg.eval(`(()=>{const R=e=>e.getBoundingClientRect();const out=[];document.querySelectorAll('.bidc').forEach(c=>{const ch=c.querySelector('.bclaude');if(!ch||!ch.getClientRects().length)return;const g=c.querySelector(':scope>.grow');const r=R(ch),rg=R(g);if(r.right>rg.right+1)out.push('past column: '+c.getAttribute('aria-label'));
             [...c.children].filter(e=>e!==g&&e.getClientRects().length).forEach(e=>{const q=R(e);if(q.width&&r.left<q.right-1&&r.right>q.left+1&&r.top<q.bottom-1&&r.bottom>q.top+1)out.push('overlaps '+e.className)})});return out.slice(0,5)})()`);
           assert.deepStrictEqual(bad, [], 'at ' + w + ' px');
+          const dots = await pg.eval("[...document.querySelectorAll('.bidc .bcdots')].slice(0,1).map(d=>d.classList.contains('fin')+':'+d.querySelectorAll('b.d').length+':'+d.querySelectorAll('b.cur').length)[0]");
+          assert.strictEqual(dots, 'true:3:0', 'Bid sheet ready shows three solid dots, none pulsing, at ' + w + ' px');
+          const tips = await pg.eval("[...document.querySelectorAll('.bctip')].filter(e=>e.getClientRects().length).map(e=>e.classList.contains('bctip-pr')?'row':'line')");
+          assert.deepStrictEqual(tips, [w >= 1100 ? 'row' : 'line'], 'exactly one Set up the bid tip shows at ' + w + ' px');
+          if (w >= 1100) assert.ok(await pg.eval("(()=>{const t=document.querySelector('.pgrow .bctip-pr').getBoundingClientRect(),a=document.querySelector('.pgrow [data-bview=\"all\"]').getBoundingClientRect(),b=document.querySelector('#bidSelBtn').getBoundingClientRect();return t.left>=a.right&&t.right<=b.left&&t.top>=a.top-8&&t.bottom<=a.bottom+8})()"), 'the tip sits between All bids and Select');
           assert.deepStrictEqual(pg.errors, [], 'no page errors');
         } finally { await pg.close(); }
       }

@@ -14,7 +14,7 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['CLAUDE_ST', 'claudeKey', 'claudeLabel', 'claudeNote', 'bidClaude', 'claudeColErr', 'claudeLocalGet', 'claudeLocalAdd', 'claudeOf', 'claudeChip', 'claudeAdd', 'bidPlainNotes', 'claudePanelHtml', 'CLAUDE_PROG', 'claudeDone', 'claudeProgHtml'];
+const names = ['CLAUDE_ST', 'claudeKey', 'claudeLabel', 'claudeNote', 'bidClaude', 'claudeColErr', 'claudeLocalGet', 'claudeLocalAdd', 'claudeOf', 'claudeChip', 'claudeAdd', 'bidPlainNotes', 'claudePanelHtml', 'CLAUDE_PROG', 'claudeDone', 'claudeProgHtml', 'claudeDots'];
 const store = {};
 const toasts = [];
 let dbErr = null, saved = null;
