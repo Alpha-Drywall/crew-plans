@@ -18,7 +18,7 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' 
     assert.ok(html.includes('function bidSayTip(j,s,cl){if(!S.isAdmin||j.stage!==\'bid\')return \'\';'));
     assert.ok(html.includes("claudeSay('Pull vendor quotes for '+n") && html.includes("claudeSay('We got '+n,aw)") && html.includes("vl('When you win this one, in any Claude chat say '"));
     assert.ok(!html.includes("claudeSay('Set up the bid for '"), 'no Set up tip on the bid itself (it is on the Bid list)');
-    assert.ok(html.includes("claudeSay('Do this month’s pay app for '") && html.includes("if(ad)h+=claudeSay('Material order for '"));
+    assert.ok(html.includes("claudeSay('Do this month’s pay app for '") && html.includes("if(ad)h+=(typeof claudeSay==='function'?claudeSay('Material order for '"));
     assert.ok(!html.includes('Draft a change order for ') && !html.includes('Draft bid follow-ups'));
   });
   const { launch, openApp, BASE_INIT } = require('./browser.js');
