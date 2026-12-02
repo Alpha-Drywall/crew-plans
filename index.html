@@ -642,6 +642,16 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 #board img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
 #ink{position:absolute;left:0;top:0;width:100%;height:100%;mix-blend-mode:multiply;pointer-events:none}
 #pinLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#lnkLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lnk{position:absolute;left:0;top:0;border-radius:50%;border:2px solid #1e88e5cc;background:#1e88e51f;pointer-events:auto;padding:0;cursor:pointer}
+.lnk:hover{background:#1e88e544}
+#lnkLayer.lkoff .lnk{pointer-events:none}
+#lnkLayer.lked .lnk{border-style:dashed;border-color:#ea580c}
+#lnkLayer.lked .lnk.none{border-color:#9ca3af}
+#lnkLayer.lked .lnk.self{border-color:#2e7d32}
+.lnkback{position:absolute;left:8px;top:8px;z-index:7;border:0;border-radius:12px;background:#1e88e5;color:#fff;font-weight:700;font-size:15px;padding:10px 14px;box-shadow:0 2px 8px #0005;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lnkfl{position:absolute;z-index:5;border:4px solid #1e88e5;border-radius:50%;pointer-events:none;animation:lnkfl 2.2s ease-out forwards}
+@keyframes lnkfl{0%{opacity:1;transform:scale(1.6)}40%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
 .pin{position:absolute;left:0;top:0;width:34px;height:34px;margin:-40px 0 0 -17px;border-radius:50%;border:2px solid #fff;color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;pointer-events:auto;box-shadow:0 2px 6px #0006;padding:0}
 .pin::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-6px;border:6px solid transparent;border-top:8px solid #fff}
 .pin.issue{background:#d32f2f}.pin.question{background:#f59e0b;color:#1d232b}.pin.extra{background:#0f766e}.pin.note{background:#475569}
@@ -6840,6 +6850,7 @@ function renderPlans(){
   const addB0=admin?'<label class="btn sm primary" title="Add a plan set or photos. Revised sheets are found automatically; old versions are kept.">+ Add plans<input type="file" id="planFile" accept="application/pdf,image/*,.heic,.heif" multiple hidden></label>':'';
   const addB=addB0+(pfOk()?'<button class="btn sm" id="planFolder" title="'+esc(vl('Pick plan PDFs from this job\'s SharePoint folder. They go through the same steps as Upload plans.','Escoge PDF de planos de la carpeta de SharePoint de este trabajo. Pasan por los mismos pasos que Subir planos.'))+'" aria-label="'+esc(vl('Add plans from job folder','Agregar planos de la carpeta'))+'">📁<span class="dsk"> '+vl('Add plans from job folder','Agregar planos de la carpeta')+'</span></button>':'');
   const nameB=admin&&S.sheets.length?'<button class="btn sm" id="autoName" title="Reads every sheet title block and suggests names, revisions, duplicates and RFI / PR / ASI links. Nothing changes until you tap Save.">Scan &amp; fix<span class="dsk">sheets</span></button>':'';
+  const lnkB=admin&&S.sheets.length?'<label class="btn sm" id="lnkFind" title="'+esc(vl('Pick the plan set PDF again to find the detail bubbles (12/A501) on sheets uploaded before detail links existed. New uploads find them by themselves.','Escoge otra vez el PDF del juego de planos para encontrar las burbujas de detalle (12/A501) en hojas subidas antes. Las hojas nuevas las encuentran solas.'))+'">🔗<span class="dsk"> '+vl('Find links','Buscar enlaces')+'</span><input type="file" id="lnkFile" accept="application/pdf" multiple hidden></label>':'';
   if(!S.loaded.sheets)return h+(addB?'<div class="pbar">'+addB+'</div>':'')+'<div class="empty">Loading sheets…</div>';
   const cs=curSheets();
   if(!cs.length)return h+(addB?'<div class="pbar">'+addB+'</div>':'')+'<div class="empty"><b>No sheets yet</b>'+(admin?'Tap + Add plans and pick the plan set PDF.':'The office hasn\'t uploaded plans for this job yet.')+'</div>';
@@ -6853,7 +6864,7 @@ function renderPlans(){
   const spec=['__revised','__changed','__docs','__all'];
   {if(f.rev&&!spec.includes(f.rev)&&!ro.some(r=>r.k===f.rev))f.rev='';
     const so=(v,l,n)=>'<option value="'+v+'"'+(f.rev===v?' selected':'')+'>'+l+' ('+n+')</option>';
-    h+='<div class="ptools"><div class="pbar">'+addB+nameB+'<select id="revFilt" aria-label="Show revisions"><option value="">Current sheets</option>'+(nOld?so('__all','All sheets incl. old versions',S.sheets.length):'')+so('__revised','Revised sheets',nRev)+(nChg||nDoc?so('__changed','Sheets changed by RFI / PR / ASI',nChg)+so('__docs','RFI / PR / ASI pages',nDoc):'')+ro.map(r=>'<option value="'+esc(r.k)+'"'+(f.rev===r.k?' selected':'')+'>'+esc(r.k)+' ('+r.n+' sheet'+(r.n>1?'s':'')+')</option>').join('')+'</select>'+
+    h+='<div class="ptools"><div class="pbar">'+addB+nameB+lnkB+'<select id="revFilt" aria-label="Show revisions"><option value="">Current sheets</option>'+(nOld?so('__all','All sheets incl. old versions',S.sheets.length):'')+so('__revised','Revised sheets',nRev)+(nChg||nDoc?so('__changed','Sheets changed by RFI / PR / ASI',nChg)+so('__docs','RFI / PR / ASI pages',nDoc):'')+ro.map(r=>'<option value="'+esc(r.k)+'"'+(f.rev===r.k?' selected':'')+'>'+esc(r.k)+' ('+r.n+' sheet'+(r.n>1?'s':'')+')</option>').join('')+'</select>'+
       '</div><div class="pbar2"><span class="muted grow">'+cs.length+' sheets · '+(nRev||nChg?nRev+' revised'+(nChg?' · '+nChg+' RFI/PR':''):'no revisions')+(nOld?' · '+nOld+' old version'+(nOld>1?'s':'')+(f.rev==='__all'?' shown':' hidden'):'')+'</span>'+offH+'<button class="btn sm" id="plView" title="Grid or list, thumbnail size, sort (this device)" aria-haspopup="dialog" aria-expanded="false">⚙ View</button></div></div>';}
   const list=plOrder(shownSheets()),pv=plvGet(),lst=pv.layout==='list';
   if(!list.length)return h+'<div class="empty">No sheets match this filter.</div>';
@@ -6868,6 +6879,7 @@ function bindPlans(){
   const ho=$('#hideOld');if(ho)ho.onchange=()=>{const x=sheetFilter();x.old=!ho.checked;setSheetFilter(x);render()};
   const f=$('#planFile');if(f)f.onchange=()=>{const files=[...f.files];f.value='';if(files.length)addPlans(files)};
   const pfb=$('#planFolder');if(pfb)pfb.onclick=plansFromFolder;
+  const lf=$('#lnkFile');if(lf)lf.onchange=()=>{const files=[...lf.files];lf.value='';if(files.length)lnkFindPdfs(files)};
   const tb=$('#tabBody');if(f&&tb&&!tb._drop){tb._drop=1;tb.addEventListener('dragover',e=>{if(S.tab!=='plans'||!$('#planFile'))return;e.preventDefault();tb.classList.add('dropon')});tb.addEventListener('dragleave',e=>{if(!tb.contains(e.relatedTarget))tb.classList.remove('dropon')});
     tb.addEventListener('drop',e=>{if(S.tab!=='plans'||!$('#planFile'))return;e.preventDefault();tb.classList.remove('dropon');const files=[...(e.dataTransfer&&e.dataTransfer.files||[])].filter(x=>/pdf/.test(x.type)||isImgFile(x));if(files.length)addPlans(files);else toast('Drop PDF plan sets or images here.')})}
   $$('.sheet').forEach(el=>{el.onclick=e=>{if(e.target.closest('[data-edit]'))return;openSheet(el.dataset.id)};if(el.tabIndex===0)el.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===el){e.preventDefault();openSheet(el.dataset.id)}};const b=$('[data-edit]',el);if(b)b.onclick=()=>editSheet(el.dataset.id)});
@@ -6898,7 +6910,7 @@ async function saveJobOffline(){
     const list=curSheets();const photos=[];let bad=0;
     for(let i=0;i<list.length;i++){const s=list[i];pb.set('Saving sheet '+(i+1)+' of '+list.length+'…');
       try{const ls=s.on_progress?['plans','progress']:['plans'];const rs=await Promise.all(ls.flatMap(l=>[qAll(()=>marksQ(s.id,l)),qAll(()=>pinsQ(s.id,l))]));rs.filter((_,k)=>k%2).map(x=>x||[]).flat().forEach(p=>(Array.isArray(p.photos)?p.photos:[]).forEach(x=>photos.push(x)))}catch(e){bad++}
-      const us=await urlsFor([s.path,s.thumb_path].filter(Boolean),true);if(!us[0]||!us[0].startsWith('blob:'))bad++}
+      const us=await urlsFor([s.path,s.thumb_path].filter(Boolean),true);if(!us[0]||!us[0].startsWith('blob:'))bad++;try{await lnkGet(s,true)}catch(e){}}
     if(photos.length){pb.set('Saving '+photos.length+' pin photo'+(photos.length>1?'s':'')+'…');await urlsFor(photos,true)}
     pb.close();
     if(bad){toast("Some sheets didn't save. Check your signal and tap Save for offline again.");return}
@@ -7065,7 +7077,8 @@ async function addPlans(files,opt){
           /* no sheet number found: a one-page PDF already named "<sheet #> - <TITLE>" (Ken's split files) keeps that name, anything else is "Page n – CHECK TITLE" */
           if(!nm.num&&pdf.numPages===1){const fm=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\s+-\s+(.+?)(?:\s+\(\d+\))?\s*$/i.exec(base);if(fm){nm={num:fm[1].toUpperCase(),title:fm[2]}}}
           const name=nm.num?sheetLabel(nm.num,nm.title):checkTitleName(i);const fp=fpOf(c);
-          const sid=await storeSheet(jid,c,name,++order,pending,{rev:rv.ord||1,rev_label:rv.label||null,rev_date:rv.date,pw:Math.round(vp1.width/72*100)/100,ph:Math.round(vp1.height/72*100)/100,...(stx?{scale_text:stx}:{})});added++;page.cleanup();c.width=c.height=0;
+          const sid=await storeSheet(jid,c,name,++order,pending,{rev:rv.ord||1,rev_label:rv.label||null,rev_date:rv.date,pw:Math.round(vp1.width/72*100)/100,ph:Math.round(vp1.height/72*100)/100,...(stx?{scale_text:stx}:{})});added++;
+          if(!slow)try{const lk=await withTimeout(lnkFromPage(page,vp1),15000);if(lk.refs.length||lk.anc.length)await lnkSave({id:sid,job_id:jid},lk)}catch(e){}page.cleanup();c.width=c.height=0;
           const rec={id:sid,num:nm.num,title:nm.title,ocrTitle:!!nm.ocrTitle,cands:nm.cands,name,rev:rv,fp,file:file.name,page:i,check:!nm.num};made.push(rec);allMade.push(rec);
         }
         const before=made.map(x=>x.name);harmonizeNums(made);trimRepeatedTitleWords(made);
@@ -7178,7 +7191,8 @@ window.alphaPlans={
     return {folder:d.folder,files:pick.map(f=>f.path),missing,pages:r.added,sheets:kept.length,names:kept.map(s=>s.name),current:kept.filter(s=>s.is_current!==false).length};
   },
 };
-async function discardPending(list){for(const x of list){try{await q(sb.from('sheets').delete().eq('id',x.id))}catch(e){}try{await sb.storage.from(BUCKET).remove([S.job.id+'/sheets/'+x.id+'.jpg',S.job.id+'/sheets/'+x.id+'_t.jpg'])}catch(e){}}}
+const rmFiles=paths=>sb.storage.from(BUCKET).remove(paths);
+async function discardPending(list){for(const x of list){try{await q(sb.from('sheets').delete().eq('id',x.id))}catch(e){}try{await rmFiles([S.job.id+'/sheets/'+x.id+'.jpg',S.job.id+'/sheets/'+x.id+'_t.jpg',S.job.id+'/sheets/'+x.id+'_links.json'])}catch(e){}}}
 /* % of thumbnail pixels that differ: up to this, two pages are the same drawing (revisions measured ~1-1.5, different sheets 3.4+) */
 const SAME_DRAWING_DIFF=3;
 /* Sort each uploaded page into: new sheet, revision of an existing sheet, older version, or duplicate. */
@@ -11308,13 +11322,13 @@ async function openSheet(id,layer){
   const el=$('#viewer');el.hidden=false;document.body.classList.add('noscroll');
   el.innerHTML='<div class="vbar"><button id="vBack">‹ '+(layer==='progress'?'Progress':'Sheets')+'</button><button id="vHome" aria-label="Home: all jobs" title="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg></button><div class="vt">'+(layer==='progress'?'Progress · ':'')+esc(sh.name||'Sheet')+(ni>=0&&nl.length>1?' <span style="font-weight:400;opacity:.7">('+(ni+1)+'/'+nl.length+')</span>':'')+'</div>'+(vers.length>1?'<select id="vVer" aria-label="Revision">'+vers.map(v=>'<option value="'+esc(v.id)+'"'+(v.id===sh.id?' selected':'')+'>'+esc(revText(v))+(v.is_current!==false?' (current)':' (old)')+'</option>').join('')+'</select>':'')+(function(){const cd=sup?[]:changeDocs(sh),ti=Array.isArray(sh.changes)?curSheets().filter(x=>sh.changes.some(c=>normNo(c)===normNo(sheetNo(x)))):[];const all=cd.concat(ti);return all.length?'<select id="vChg" aria-label="Related changes"><option value="">'+(cd.length?'Changes ('+cd.length+')':'Changes these')+'</option>'+(cd.length?'<optgroup label="RFI / PR pages for this sheet">'+cd.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>').join('')+'</optgroup>':'')+(ti.length?'<optgroup label="Sheets this changes">'+ti.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>').join('')+'</optgroup>':'')+'</select>':''})()+'<button id="vLayers">Layers</button></div>'+
     (sup?'<div class="supbar" id="vSup">SUPERSEDED · '+esc(revText(sh))+(curV?' — tap to open current ('+esc(revText(curV))+')':'')+'</div>':'')+
-    '<div id="stage"><div id="board"><img id="planImg" alt="" draggable="false"><svg id="ink" xmlns="http://www.w3.org/2000/svg"><g id="marksG"></g><g id="liveG"></g></svg></div><div id="pinLayer"></div><div class="hint" id="hint">Loading sheet…</div>'+(ni>=0&&nl.length>1?'<button class="snav" id="snPrev" aria-label="Previous sheet"'+(ni===0?' disabled':'')+'>‹</button><button class="snav" id="snNext" aria-label="Next sheet"'+(ni===nl.length-1?' disabled':'')+'>›</button>':'')+'</div>'+
+    '<div id="stage"><div id="board"><img id="planImg" alt="" draggable="false"><svg id="ink" xmlns="http://www.w3.org/2000/svg"><g id="marksG"></g><g id="liveG"></g></svg></div><div id="pinLayer"></div><div id="lnkLayer"></div><div class="hint" id="hint">Loading sheet…</div>'+(ni>=0&&nl.length>1?'<button class="snav" id="snPrev" aria-label="Previous sheet"'+(ni===0?' disabled':'')+'>‹</button><button class="snav" id="snNext" aria-label="Next sheet"'+(ni===nl.length-1?' disabled':'')+'>›</button>':'')+'</div>'+
     '<div class="vtools">'+(cw?'<div class="trow" id="phaseRow">'+PHASES.map(p=>'<button class="pc" data-ph="'+p.k+'" style="background:'+p.c+'">'+p.n+'</button>').join('')+'<button class="tb" id="penBtn">Pen: Thin</button></div>':'')+
     '<div class="trow" id="modeRow"><button class="tb" data-mode="pan">✋ Move</button>'+(!cw&&!sup&&canPin()?'<button class="tb" data-mode="pin">📍 Pin</button>':'')+(cw?'<button class="tb" data-mode="select">☝ Select</button><button class="tb" data-mode="straight">📏 Straight</button><button class="tb" data-mode="line">🖍 Highlight</button><button class="tb" data-mode="box">▭ Area</button><button class="tb" data-mode="pin">📍 Pin</button><button class="tb" data-mode="erase">⌫ Erase</button><button class="tb" id="undoBtn">↶ Undo</button>':'')+
     '<button class="tb" id="mkHide" aria-pressed="false" title="Hide markups and pins for a clean look at the sheet">👁 Markups</button><button class="tb" id="fitBtn">⤢ Fit</button></div></div>';
   el.classList.remove('nomk');vwApply();$('#mkHide').onclick=()=>mkHideSet(!el.classList.contains('nomk'));
   V.stage=$('#stage');V.board=$('#board');V.img=$('#planImg');
-  $('#vBack').onclick=()=>{const v=V;if(location.hash==='#sheet'&&sheetHashPushed){history.back();setTimeout(()=>{if(V&&V===v)closeSheet()},400)}else closeSheet()};
+  $('#vBack').onclick=()=>{const v=V;if(location.hash==='#sheet'&&sheetHashPushed){const k=LNK.st.filter(x=>x.pushed).length;LNK.st=[];history.go(-1-k);setTimeout(()=>{if(V&&V===v)closeSheet()},400)}else closeSheet()};
   $('#vHome').onclick=()=>{$$('.mwrap').forEach(m=>m.close());goHome()};$('#vLayers').onclick=layersPanel;$('#fitBtn').onclick=fit;
   setTimeout(()=>{if(V&&V.id===id)tipsFor(cw?(layer==='progress'?'markupProg':'markup'):'viewsheet')},1400);
   tipsExtras();
@@ -11328,13 +11342,13 @@ async function openSheet(id,layer){
   if($('#penBtn'))$('#penBtn').onclick=()=>{V.pen=V.pen==='thin'?'thick':'thin';syncTools()};
   if($('#undoBtn'))$('#undoBtn').onclick=undo;
   syncTools();
-  V.img.onload=()=>{if(!V)return;V.W=V.img.naturalWidth;V.H=V.img.naturalHeight;V.board.style.width=V.W+'px';V.board.style.height=V.H+'px';$('#ink').setAttribute('viewBox','0 0 '+V.W+' '+V.H);fit();drawMarks();buildPins();hint()};
+  V.img.onload=()=>{if(!V)return;V.W=V.img.naturalWidth;V.H=V.img.naturalHeight;V.board.style.width=V.W+'px';V.board.style.height=V.H+'px';$('#ink').setAttribute('viewBox','0 0 '+V.W+' '+V.H);fit();drawMarks();buildPins();hint();lnkBuild();lnkAfterLoad()};
   V.img.onerror=()=>{const h=$('#hint');if(h)h.textContent="Couldn't load this sheet. Check your signal."};
   bindStage();
   try{if(location.hash!=='#sheet'){location.hash='sheet';sheetHashPushed=true}}catch(e){}
   window.addEventListener('resize',onResize);
   const [u]=await urlsFor([sh.path]);if(V&&V.id===id){if(u)V.img.src=u;else V.img.onerror()}
-  loadSheetData();
+  loadSheetData();lnkLoad();
 }
 const marksQ=(id,layer)=>sb.from('marks').select('*').eq('sheet_id',id).eq('layer',layer||'plans').order('created_at').order('id');
 const pinsQ=(id,layer)=>sb.from('pins').select('*').eq('sheet_id',id).eq('layer',layer||'plans').order('created_at').order('id');
@@ -11362,12 +11376,12 @@ function carryNote(){
   d.onclick=()=>{lsSet('acv.carryok.'+V.id,'1');d.remove()};const st=$('#stage');if(st)st.appendChild(d);
 }
 function closeSheet(keep){
-  V=null;window.removeEventListener('resize',onResize);
+  V=null;if(!keep){LNK.st=[];LNK.pend=null}window.removeEventListener('resize',onResize);
   if(!keep){if(location.hash==='#sheet')try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}sheetHashPushed=false}
   const el=$('#viewer');el.hidden=true;el.innerHTML='';document.body.classList.remove('noscroll');queueMicrotask(fnPaint);
 }
 window.addEventListener('hashchange',()=>{if(V&&location.hash!=='#sheet'){$$('.mwrap').forEach(m=>m.close());closeSheet()}});
-function setMode(m){V.mode=m;if(m!=='pan'){const vw=$('#viewer');if(vw&&vw.classList.contains('nomk'))mkHideSet(false)}syncTools();hint()}
+function setMode(m){V.mode=m;lnkBuild();if(m!=='pan'){const vw=$('#viewer');if(vw&&vw.classList.contains('nomk'))mkHideSet(false)}syncTools();hint()}
 function syncTools(){
   $$('#modeRow [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===V.mode));
   $$('#phaseRow [data-ph]').forEach(b=>b.classList.toggle('on',b.dataset.ph===V.phase));
@@ -11376,7 +11390,7 @@ function syncTools(){
   pcBar();
 }
 function hint(){const h=$('#hint');if(!h||!V.W)return;const p=phase(V.phase).n;
-  h.textContent={pan:'Drag to move · pinch to zoom · tap a pin to open it',straight:'Drag along a wall for a straight '+p+' line (snaps level/plumb) · two fingers to move',line:'Draw along walls to mark them '+p+' · two fingers to move',box:'Drag a box over a finished area ('+p+') · two fingers to move',pin:'Tap the plan where you want a pin',erase:'Tap a highlight or area to erase it',select:'Tap markups or pins to select them, then copy or move them to '+pcName(pcOther(V.layer))+' · right-click a markup for the same'}[V.mode];h.style.display='block'}
+  h.textContent={pan:'Drag to move · pinch to zoom · tap a pin to open it',straight:'Drag along a wall for a straight '+p+' line (snaps level/plumb) · two fingers to move',line:'Draw along walls to mark them '+p+' · two fingers to move',box:'Drag a box over a finished area ('+p+') · two fingers to move',pin:'Tap the plan where you want a pin',erase:'Tap a highlight or area to erase it',link:vl('Tap a detail bubble to link it to its sheet · tap a blue link to remove it','Toca una burbuja de detalle para enlazarla a su hoja · toca un enlace azul para quitarlo'),select:'Tap markups or pins to select them, then copy or move them to '+pcName(pcOther(V.layer))+' · right-click a markup for the same'}[V.mode];h.style.display='block'}
 function fit(){if(!V||!V.W)return;const r=V.stage.getBoundingClientRect();const s=Math.min(r.width/V.W,r.height/V.H)*.97;V.minS=s*.6;V.t={s,x:(r.width-V.W*s)/2,y:(r.height-V.H*s)/2};applyT()}
 function applyT(){V.board.style.transform='translate('+V.t.x+'px,'+V.t.y+'px) scale('+V.t.s+')';placePins()}
 function toImg(cx,cy){const r=V.stage.getBoundingClientRect();return {x:(cx-r.left-V.t.x)/V.t.s,y:(cy-r.top-V.t.y)/V.t.s}}
@@ -11492,6 +11506,7 @@ function nearestMark(pt){
 }
 async function tap(cx,cy){
   const p=toImg(cx,cy);if(p.x<0||p.y<0||p.x>V.W||p.y>V.H)return;
+  if(V.mode==='link'&&isAdminRole()){lnkAdd({x:r4(p.x/V.W),y:r4(p.y/V.H)});return}
   if(V.mode==='pin'&&canPin())pinDialog(null,{x:r4(p.x/V.W),y:r4(p.y/V.H)});
   else if(V.mode==='select'&&canWrite()){const m=nearestMark(p);if(!m){pcSelClear();return}pcSelToggle('m',m.id)}
   else if(V.mode==='erase'&&canWrite()){const m=nearestMark(p);if(!m){toast('No markup there. Zoom in and tap right on it.');return}
@@ -11505,7 +11520,119 @@ function buildPins(){
   L.innerHTML=visiblePins().map(p=>{const k=pinKind(p.kind);return '<button class="pin '+k.k+(p.status==='done'?' done':'')+'" data-id="'+esc(p.id)+'" aria-label="'+esc(k.n)+'"'+(p.from_rev?' style="outline:2px dashed #ea580c;outline-offset:2px" title="From Rev '+num(p.from_rev,1)+'"':'')+'>'+(p.status==='done'?'✓':k.i)+'</button>'}).join('');
   $$('.pin',L).forEach(b=>{b.classList.toggle('sel',!!(V.sel&&V.sel.p.includes(b.dataset.id)));b.onclick=()=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;if(V.mode==='select'&&canWrite()){pcSelToggle('p',p.id);return}pinDialog(p)}});placePins();
 }
-function placePins(){if(!V||!V.W)return;$$('#pinLayer .pin').forEach(b=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;const x=clamp(num(p.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(p.y),0,1)*V.H*V.t.s+V.t.y;b.style.transform='translate('+x+'px,'+y+'px)'})}
+function placePins(){if(!V||!V.W)return;lnkPlace();$$('#pinLayer .pin').forEach(b=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;const x=clamp(num(p.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(p.y),0,1)*V.H*V.t.s+V.t.y;b.style.transform='translate('+x+'px,'+y+'px)'})}
+/* ===== detail links (PlanGrid-style hyperlinks): tap a callout bubble like 12 over A501 and the app opens A501 zoomed to detail 12; ‹ Back returns to where you tapped.
+   Found from the PDF's text when a plan set is uploaded (or later with 🔗 Find links + the same PDF); office can add or remove a link by hand (🔗 Link tool).
+   Each sheet's links are a small JSON file next to its picture (<job>/sheets/<sheet id>_links.json), so no new table: {v:1,refs:[{d,s,x,y,r,m?}],anc:[{d,x,y}]}
+   refs = bubbles (d = detail, s = sheet number; x, y, r = fraction of the sheet); a ref to the sheet's own number is a detail title and only marks where that detail is.
+   anc = detail titles found by a number next to a SCALE line. Targets are found by sheet number at tap time, so new revisions and later uploads link up by themselves. */
+const LNK={c:{},st:[],pend:null};
+const LNK_DET=/^(\d{1,3}[A-Z]?|[A-Z]\d{0,2})$/;
+const lnkKey=x=>String(x||'').toUpperCase().replace(/[\s.\-]+/g,'');
+const lnkSheetTok=t=>{t=String(t||'').toUpperCase().replace(/\s+/g,'');return SHEET_NO.test(t)&&!NOT_SHEET_NO.test(t)&&/[A-Z]/.test(t)&&/\d/.test(t)?t:null};
+const lnkPath=s=>s.job_id+'/sheets/'+s.id+'_links.json';
+const lnkR4=v=>Math.round(clamp(v,0,1)*10000)/10000;
+/* text items (pageTextItems) -> {refs,anc}; W, H = the displayed page size */
+function lnkFind(items,W,H){
+  const M=Math.max(W,H)||1,L=textLines(items||[]).map(l=>({...l,u:l.s.toUpperCase().replace(/\s+/g,' ').trim(),c:(l.a0+l.a1)/2}));
+  const refs=[],anc=[],used=new Set(),out=(l)=>tbZone(l.cx,l.cy,W,H)===3;
+  const add=(d,s,x,y,r)=>{if(refs.some(o=>o.d===d&&o.s===s&&Math.hypot(o.x*W-x,o.y*H-y)<r))return;refs.push({d,s,x:lnkR4(x/W),y:lnkR4(y/H),r:Math.round(clamp(r/M,.001,.05)*100000)/100000})};
+  /* one line: 12/A501 */
+  L.forEach(l=>{const m=/^([A-Z]?\d{1,3}[A-Z]?)\s*\/\s*(\S+)$/.exec(l.u);const s=m&&lnkSheetTok(m[2]);if(s&&!out(l)){used.add(l);add(m[1],s,l.cx,l.cy,Math.max(l.size*1.4,(l.a1-l.a0)*.6))}});
+  /* a bubble: the detail number right above the sheet number, same direction, about the same size, centred on each other */
+  const dets=L.filter(l=>LNK_DET.test(l.u.replace(/\s+/g,''))&&!used.has(l)),shs=L.filter(l=>lnkSheetTok(l.u)&&!used.has(l));
+  shs.forEach(b=>{if(out(b))return;let best=null,bd=Infinity;
+    dets.forEach(a=>{if(a.k!==b.k||used.has(a))return;const sz=Math.max(a.size,b.size),gap=b.p-a.p;
+      if(Math.min(a.size,b.size)<sz*.5||gap<sz*.55||gap>sz*3.2||Math.abs(a.c-b.c)>sz*1.6)return;const d=gap+Math.abs(a.c-b.c);if(d<bd){bd=d;best=a}});
+    if(!best)return;used.add(best);used.add(b);const sz=Math.max(best.size,b.size);
+    add(best.u.replace(/\s+/g,''),lnkSheetTok(b.u),(best.cx+b.cx)/2,(best.cy+b.cy)/2,Math.max((b.p-best.p+sz)*.8,(b.a1-b.a0)*.65))});
+  /* a detail title with only the number in the bubble: the number with a SCALE line beside it */
+  const scales=L.filter(l=>/\bSCALE\b/.test(l.u));
+  dets.forEach(a=>{if(used.has(a)||out(a))return;const ok=scales.some(s=>{const dx=s.cx-a.cx,dy=s.cy-a.cy;return dx>a.size*.8&&dx<a.size*45&&dy>-a.size*1.5&&dy<a.size*4});
+    if(ok&&!anc.some(o=>o.d===a.u&&Math.hypot(o.x*W-a.cx,o.y*H-a.cy)<a.size*3))anc.push({d:a.u.replace(/\s+/g,''),x:lnkR4(a.cx/W),y:lnkR4(a.cy/H)})});
+  return {v:1,refs:refs.slice(0,600),anc:anc.slice(0,300)};
+}
+async function lnkFromPage(page,vp){const tc=await page.getTextContent();return lnkFind(pageTextItems(tc,vp),vp.width,vp.height)}
+/* read a sheet's links: memory, then the server (online), then this device's offline copy */
+async function lnkGet(s,fresh){
+  if(!s||!s.id||!s.job_id)return null;if(!fresh&&LNK.c[s.id]!==undefined)return LNK.c[s.id];const p=lnkPath(s);let d=null,got=false;
+  if(navigator.onLine!==false){try{const {data}=await signUrls([p],600);const u=data&&data[0]&&data[0].signedUrl;got=true;
+    if(u){const r=await netFetch(u,{cache:'no-store'},30000);if(r.ok){const b=await r.blob();d=JSON.parse(await b.text());await idbPut('img',b,p)}}}catch(e){d=null;got=false}}
+  if(!d&&!got){try{const b=await idbGet('img',p);if(b)d=JSON.parse(await b.text())}catch(e){d=null}}
+  if(!d||!Array.isArray(d.refs))d=d&&Array.isArray(d.anc)?{...d,refs:[]}:null;if(d&&!Array.isArray(d.anc))d.anc=[];
+  if(d||got)LNK.c[s.id]=d;return d;
+}
+/* the files bucket takes JPEG, PNG and PDF only and has no overwrite rule: a links file goes up as JSON if the bucket allows it, else labelled PDF (it is read as text either way);
+   changing one (office only, who may delete files) removes the old file first */
+async function lnkPut(p,b){let err=null;for(const ty of ['application/json','application/pdf']){try{await putFile(p,b,ty);return}catch(e){err=e}}throw err}
+async function lnkSave(s,d){
+  const p=lnkPath(s),b=new Blob([JSON.stringify(d)],{type:'application/json'});
+  try{await lnkPut(p,b)}catch(e){if(!/exist|duplicate|409/i.test(String((e&&(e.message||e.error||e.statusCode))||'')))throw e;const r=await rmFiles([p]);if(r&&r.error)throw r.error;await lnkPut(p,b)}
+  LNK.c[s.id]=d;try{await idbPut('img',b,p)}catch(e){}return true;
+}
+/* the sheet a ref points to: the current sheet with that number (the newest revision) */
+function lnkTarget(key){key=lnkKey(key);if(!key)return null;return curSheets().find(s=>lnkKey(sheetNo(s))===key)||null}
+const lnkOwn=s=>lnkKey(sheetNo(s));
+/* where detail d is on sheet s (fractions), or null */
+function lnkAnchor(s,d,data){if(!d||!data)return null;const D=lnkKey(d),own=lnkOwn(s);
+  const a=(data.anc||[]).find(x=>lnkKey(x.d)===D);
+  const self=(data.refs||[]).filter(x=>lnkKey(x.d)===D&&lnkKey(x.s)===own).sort((u,v)=>(v.m?1:0)-(u.m?1:0)||num(v.r)-num(u.r))[0];
+  return self&&self.m?self:a||self||null}
+/* the bubbles shown on the open sheet: refs to another sheet that is in this job */
+function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(V.sh),ed=V.mode==='link';
+  return (V.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>ed||(r.t&&lnkKey(r.s)!==own))}
+function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
+  L.innerHTML=sh.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
+  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const r=V.lnk.refs[+b.dataset.i];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
+function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(26,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
+  b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
+async function lnkLoad(){if(!V||V.layer!=='plans')return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
+/* go to the detail; the ‹ Back button (and the phone's back) come back here at the same zoom */
+async function lnkJump(r){if(!V)return;const t=lnkTarget(r.s);if(!t){toast(vl('Sheet ','La hoja ')+r.s+vl(' is not in this job\'s plans.',' no está en los planos de este trabajo.'));return}
+  const here={id:V.id,t:Object.assign({},V.t),name:sheetNo(V.sh)||V.sh.name,pushed:false};
+  try{if(location.hash==='#sheet'&&sheetHashPushed){history.pushState({lnk:1},'','#sheet');here.pushed=true}}catch(e){}
+  LNK.st.push(here);if(LNK.st.length>30)LNK.st.shift();
+  const data=await lnkGet(t);const a=r.d?lnkAnchor(t,r.d,data):null;LNK.pend={go:a,d:r.d,s:r.s};
+  if(t.id===V.id){lnkAfterLoad();return}switchSheet(t.id)}
+function lnkAfterLoad(){const p=LNK.pend;if(!V||!V.W||!p)return;LNK.pend=null;
+  if(p.t){V.t=Object.assign({},p.t);applyT()}
+  else if(p.go){const r=V.stage.getBoundingClientRect(),M=Math.max(V.W,V.H),s=clamp(Math.min(r.width,r.height)/(M*.28),V.minS,4),x=num(p.go.x)*V.W,y=num(p.go.y)*V.H;
+    V.t={s,x:r.width*.35-x*s,y:r.height*.62-y*s};applyT();lnkFlash(p.go)}
+  else if(p.d)toast(vl('Opened ','Se abrió ')+p.s+'. '+vl('Detail ','No se encontró el detalle ')+p.d+vl(' wasn\'t found on it, so look for its title on the sheet.',' en la hoja; busca su título.'));
+  lnkBackBtn()}
+function lnkFlash(a){const st=$('#stage');if(!st||!V)return;const f=document.createElement('div');f.className='lnkfl';const M=Math.max(V.W,V.H),d=Math.max(60,num(a.r||.006)*M*V.t.s*5);
+  f.style.width=f.style.height=d+'px';f.style.left=(num(a.x)*V.W*V.t.s+V.t.x-d/2)+'px';f.style.top=(num(a.y)*V.H*V.t.s+V.t.y-d/2)+'px';st.appendChild(f);setTimeout(()=>f.remove(),2200)}
+function lnkBackBtn(){const st=$('#stage');if(!st||!V)return;let b=$('#lnkBack');const top=LNK.st[LNK.st.length-1];
+  if(!top){if(b)b.remove();return}
+  if(!b){b=document.createElement('button');b.id='lnkBack';b.className='lnkback';b.addEventListener('pointerdown',e=>e.stopPropagation());b.onclick=()=>lnkBack(true);st.appendChild(b)}
+  b.textContent='‹ '+vl('Back to ','Volver a ')+top.name}
+function lnkBack(btn){const top=LNK.st[LNK.st.length-1];if(!top)return;if(btn&&top.pushed){history.back();return}LNK.st.pop();LNK.pend={t:top.t};
+  if(V&&V.id===top.id){lnkAfterLoad();return}if(S.sheets.some(s=>s.id===top.id))switchSheet(top.id);else{LNK.pend=null;lnkBackBtn()}}
+window.addEventListener('popstate',()=>{if(V&&LNK.st.length&&location.hash==='#sheet'&&LNK.st[LNK.st.length-1].pushed)lnkBack(false)});
+/* office: the 🔗 Link tool. Tap a bubble to link it (12/A501, or A501 to just open the sheet; the sheet's own number marks where a detail is); tap a link to remove it */
+function lnkParse(v){const m=/^\s*(?:([A-Z]?\d{1,3}[A-Z]?|[A-Z]\d{0,2})\s*\/\s*)?(\S+)\s*$/i.exec(String(v||''));const s=m&&lnkSheetTok(m[2]);return s?{d:(m[1]||'').toUpperCase(),s}:null}
+async function lnkAdd(p){if(!V||!isAdminRole())return;const sh=V.sh,v=V;const f=await formBox(vl('Link this spot','Enlazar este lugar'),[{k:'to',label:vl('Detail / sheet, e.g. 12/A501 (or A501 to open the sheet)','Detalle / hoja, ej. 12/A501 (o A501 para abrir la hoja)'),req:true,ph:'12/A501'}],vl('Save link','Guardar enlace'),vl('Type the sheet\'s own number (e.g. 12/','Escribe el número de esta misma hoja (ej. 12/')+(sheetNo(sh)||'A501')+vl(') on a detail title to show the app where detail 12 is.',') en el título de un detalle para indicar dónde está el detalle 12.'));
+  if(!f)return;const o=lnkParse(f.to);if(!o){toast(vl('Type it like 12/A501.','Escríbelo como 12/A501.'));return}
+  if(!lnkTarget(o.s)&&lnkKey(o.s)!==lnkOwn(sh))toast(vl('No sheet ','Aún no hay hoja ')+o.s+vl(' in this job yet. The link will work once it is uploaded.',' en este trabajo. El enlace funcionará cuando se suba.'));
+  const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([{d:o.d,s:o.s,x:p.x,y:p.y,r:.008,m:1}])};
+  try{await lnkSave(sh,nx)}catch(e){toast(errMsg(e));return}if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link saved.','Enlace guardado.'),{fn:async()=>{try{await lnkSave(sh,cur)}catch(e){toast(errMsg(e));return}if(V&&V.id===sh.id){V.lnk=cur;lnkBuild()}}})}
+async function lnkEdit(r){if(!V||!isAdminRole())return;const sh=V.sh,v=V;if(!await confirmBox(vl('Remove the link ','¿Quitar el enlace ')+(r.d?r.d+'/':'')+r.s+'?',vl('Remove','Quitar')))return;
+  const cur=await lnkGet(sh);if(!cur)return;const nx={...cur,refs:(cur.refs||[]).filter(x=>!(x.d===r.d&&x.s===r.s&&x.x===r.x&&x.y===r.y))};
+  try{await lnkSave(sh,nx)}catch(e){toast(errMsg(e));return}if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link removed.','Enlace quitado.'),{fn:async()=>{try{await lnkSave(sh,cur)}catch(e){toast(errMsg(e));return}if(V&&V.id===sh.id){V.lnk=cur;lnkBuild()}}})}
+/* office: 🔗 Find links on sheets uploaded before this existed. Pick the plan set PDF(s) again; each page is matched to the current sheet with the same number. */
+async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0;
+  try{const lib=await loadPdfJs();
+    for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
+      for(let i=1;i<=pdf.numPages;i++){pb.set(vl('Reading page ','Leyendo página ')+i+' / '+pdf.numPages+' ('+file.name+')…');
+        try{const page=await pdf.getPage(i),vp=page.getViewport({scale:1}),nm=await withTimeout(nameFromText(page,vp),15000);const s=nm&&nm.num&&jobId()===jid?lnkTarget(nm.num):null;
+          if(!s){nomatch++;page.cleanup();continue}
+          const d=await withTimeout(lnkFromPage(page,vp),15000);page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
+          if(!d.refs.length&&!d.anc.length&&!man.length){nolinks++;continue}
+          await lnkSave(s,{...d,refs:d.refs.concat(man)});sheets++;links+=d.refs.filter(x=>lnkKey(x.s)!==lnkKey(nm.num)).length}catch(e){nomatch++}}
+      try{pdf.destroy()}catch(e){}}
+  }catch(e){toast(errMsg(e))}finally{pb.close()}
+  toast(vl('Found ','Se encontraron ')+links+vl(' detail links on ',' enlaces de detalle en ')+sheets+vl(' sheets.',' hojas.')+(nolinks?' '+nolinks+vl(' sheets had none (scanned or flattened PDFs have no text; use the 🔗 Link tool).',' hojas sin enlaces (los PDF escaneados no tienen texto; usa la herramienta 🔗 Enlace).'):'')+(nomatch?' '+nomatch+vl(' pages didn\'t match a sheet in this job.',' páginas no coinciden con una hoja de este trabajo.'):''));
+}
 /* selection on the sheet viewer (Select tool): marks and pins, copy / move to the other layer */
 function pcHalo(kind,p,sw){let s='';if(kind==='box'){if(p.length>=4)s='<rect x="'+p[0]*V.W+'" y="'+p[1]*V.H+'" width="'+Math.max(0,(p[2]-p[0])*V.W)+'" height="'+Math.max(0,(p[3]-p[1])*V.H)+'" fill="none" stroke="#1e88e5" stroke-width="'+sw*1.4+'" stroke-dasharray="'+sw*2+' '+sw+'"/>'}
   else{for(let i=0;i+1<p.length;i+=2)s+=(p[i]*V.W).toFixed(1)+','+(p[i+1]*V.H).toFixed(1)+' ';s='<polyline points="'+s+'" fill="none" stroke="#1e88e5" stroke-opacity=".55" stroke-width="'+sw*2.2+'" stroke-linecap="round" stroke-linejoin="round"/>'}return s}
@@ -11538,12 +11665,14 @@ function layersPanel(){
     '<div style="margin-top:14px"><b>Pins</b> <span class="muted small">('+open+' open of '+V.pins.length+')</span></div><div class="chips" style="margin-top:8px">'+[['all','All'],['open','Open only'],['none','Hide']].map(([k,n])=>'<button class="chip'+(S.pinFilter===k?' on':'')+'" data-pf="'+k+'">'+n+'</button>').join('')+'</div>'+
     '<div class="legend"><span><span class="dot" style="background:#d32f2f"></span>Issue</span><span><span class="dot" style="background:#f59e0b"></span>Question</span><span><span class="dot" style="background:#0f766e"></span>Extra work</span><span><span class="dot" style="background:#475569"></span>Note</span><span><span class="dot" style="background:#2e7d32"></span>Done</span></div>'+
     (innerWidth>=900?'<div class="vprow" style="margin-top:12px"><div class="vplab">Tool bar<span>Where the drawing tools sit on wide screens (this device)</span></div><div class="hseg sm">'+[['bottom','Bottom'],['right','Right']].map(x=>'<button type="button" data-vtp="'+x[0]+'"'+(vwTools()===x[0]?' class="on"':'')+'>'+x[1]+'</button>').join('')+'</div></div>':'')+
+    (isAdminRole()&&V.layer==='plans'&&V.sh.is_current!==false?'<div style="margin-top:14px"><b>'+vl('Detail links','Enlaces de detalle')+'</b> <span class="muted small">('+lnkShown().length+')</span><div class="mnote">'+vl('Bubbles like 12/A501 link to their detail. Missing or wrong? Link them by hand (✋ Move when done).','Las burbujas como 12/A501 llevan a su detalle. ¿Falta o está mal? Enlázalas a mano (✋ Mover al terminar).')+'</div><button class="btn sm" data-lnked style="margin-top:6px">🔗 '+vl('Link details by hand','Enlazar detalles a mano')+'</button></div>':'')+
     '<div class="mbtns"><button class="btn primary" data-x>Done</button></div>',()=>{layersM=null;document.removeEventListener('keydown',esc1)});
   $$('[data-vtp]',m).forEach(b=>b.onclick=()=>{viewSet('viewer',{tools:b.dataset.vtp},{tools:'bottom'});vwApply();$$('[data-vtp]',m).forEach(x=>x.classList.toggle('on',x===b));fit()});
   const esc1=e=>{if(e.key==='Escape')m.close()};document.addEventListener('keydown',esc1);layersM=m;
   $$('[data-ph]',m).forEach(c=>c.onchange=()=>{c.checked?S.hidden.delete(c.dataset.ph):S.hidden.add(c.dataset.ph);drawMarks()});
   $$('[data-pf]',m).forEach(b=>b.onclick=()=>{S.pinFilter=b.dataset.pf;$$('[data-pf]',m).forEach(x=>x.classList.toggle('on',x===b));buildPins()});
   $('[data-x]',m).onclick=()=>m.close();$('[data-close]',m).onclick=()=>m.close();
+  const le=$('[data-lnked]',m);if(le)le.onclick=()=>{m.close();setMode('link')};
 }
 function pinDialog(pin,at){
   const isNew=!pin;const jid=S.job.id,sheetId=V.id,lay=V.layer;const ro=V.sh.is_current===false||!(canWrite()||(S.role==='viewer'&&(isNew||pin.created_by===S.me.id)));
