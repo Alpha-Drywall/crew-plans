@@ -6852,7 +6852,8 @@ function renderPlans(){
   const addB0=admin?'<label class="btn sm primary" title="Add a plan set or photos. Revised sheets are found automatically; old versions are kept.">+ Add plans<input type="file" id="planFile" accept="application/pdf,image/*,.heic,.heif" multiple hidden></label>':'';
   const addB=addB0+(pfOk()?'<button class="btn sm" id="planFolder" title="'+esc(vl('Pick plan PDFs from this job\'s SharePoint folder. They go through the same steps as Upload plans.','Escoge PDF de planos de la carpeta de SharePoint de este trabajo. Pasan por los mismos pasos que Subir planos.'))+'" aria-label="'+esc(vl('Add plans from job folder','Agregar planos de la carpeta'))+'">📁<span class="dsk"> '+vl('Add plans from job folder','Agregar planos de la carpeta')+'</span></button>':'');
   const nameB=admin&&S.sheets.length?'<button class="btn sm" id="autoName" title="Reads every sheet title block and suggests names, revisions, duplicates and RFI / PR / ASI links. Nothing changes until you tap Save.">Scan &amp; fix<span class="dsk">sheets</span></button>':'';
-  const lnkB=admin&&S.sheets.length?'<label class="btn sm" id="lnkFind" title="'+esc(vl('Pick the plan set PDF again to find the detail bubbles (12/A501) on sheets uploaded before detail links existed. New uploads find them by themselves.','Escoge otra vez el PDF del juego de planos para encontrar las burbujas de detalle (12/A501) en hojas subidas antes. Las hojas nuevas las encuentran solas.'))+'">🔗<span class="dsk"> '+vl('Find links','Buscar enlaces')+'</span><input type="file" id="lnkFile" accept="application/pdf" multiple hidden></label>':'';
+  const lnkF=pfOk()&&S.sheets.length?'<button class="btn sm" id="lnkFolder" title="'+esc(vl('Read the detail bubbles from the plan PDFs in this job\'s SharePoint folder. Nothing is saved except the links.','Lee las burbujas de detalle de los PDF de la carpeta de SharePoint de este trabajo. Solo se guardan los enlaces.'))+'">🔗<span class="dsk"> '+vl('Links from job folder','Enlaces de la carpeta')+'</span></button>':'';
+  const lnkB=(admin&&S.sheets.length?'<label class="btn sm" id="lnkFind" title="'+esc(vl('Pick the plan set PDF again to find the detail bubbles (12/A501) on sheets uploaded before detail links existed. New uploads find them by themselves.','Escoge otra vez el PDF del juego de planos para encontrar las burbujas de detalle (12/A501) en hojas subidas antes. Las hojas nuevas las encuentran solas.'))+'">🔗<span class="dsk"> '+vl('Find links','Buscar enlaces')+'</span><input type="file" id="lnkFile" accept="application/pdf" multiple hidden></label>':'')+lnkF;
   if(!S.loaded.sheets)return h+(addB?'<div class="pbar">'+addB+'</div>':'')+'<div class="empty">Loading sheets…</div>';
   const cs=curSheets();
   if(!cs.length)return h+(addB?'<div class="pbar">'+addB+'</div>':'')+'<div class="empty"><b>No sheets yet</b>'+(admin?'Tap + Add plans and pick the plan set PDF.':'The office hasn\'t uploaded plans for this job yet.')+'</div>';
@@ -6882,6 +6883,7 @@ function bindPlans(){
   const f=$('#planFile');if(f)f.onchange=()=>{const files=[...f.files];f.value='';if(files.length)addPlans(files)};
   const pfb=$('#planFolder');if(pfb)pfb.onclick=plansFromFolder;
   const lf=$('#lnkFile');if(lf)lf.onchange=()=>{const files=[...lf.files];lf.value='';if(files.length)lnkFindPdfs(files)};
+  const lfo=$('#lnkFolder');if(lfo)lfo.onclick=lnkFromFolder;
   const tb=$('#tabBody');if(f&&tb&&!tb._drop){tb._drop=1;tb.addEventListener('dragover',e=>{if(S.tab!=='plans'||!$('#planFile'))return;e.preventDefault();tb.classList.add('dropon')});tb.addEventListener('dragleave',e=>{if(!tb.contains(e.relatedTarget))tb.classList.remove('dropon')});
     tb.addEventListener('drop',e=>{if(S.tab!=='plans'||!$('#planFile'))return;e.preventDefault();tb.classList.remove('dropon');const files=[...(e.dataTransfer&&e.dataTransfer.files||[])].filter(x=>/pdf/.test(x.type)||isImgFile(x));if(files.length)addPlans(files);else toast('Drop PDF plan sets or images here.')})}
   $$('.sheet').forEach(el=>{el.onclick=e=>{if(e.target.closest('[data-edit]'))return;openSheet(el.dataset.id)};if(el.tabIndex===0)el.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===el){e.preventDefault();openSheet(el.dataset.id)}};const b=$('[data-edit]',el);if(b)b.onclick=()=>editSheet(el.dataset.id)});
@@ -11622,6 +11624,25 @@ async function lnkEdit(r){if(!V||!isAdminRole())return;const sh=V.sh,v=V;if(!awa
   const cur=await lnkGet(sh);if(!cur)return;const nx={...cur,refs:(cur.refs||[]).filter(x=>!(x.d===r.d&&x.s===r.s&&x.x===r.x&&x.y===r.y))};
   try{await lnkSave(sh,nx)}catch(e){toast(errMsg(e));return}if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link removed.','Enlace quitado.'),{fn:async()=>{try{await lnkSave(sh,cur)}catch(e){toast(errMsg(e));return}if(V&&V.id===sh.id){V.lnk=cur;lnkBuild()}}})}
 /* office: 🔗 Find links on sheets uploaded before this existed. Pick the plan set PDF(s) again; each page is matched to the current sheet with the same number. */
+/* office: read the detail bubbles straight from the plan PDFs in the job's SharePoint folder (same listing and download as Add plans from job folder).
+   The PDFs are read in the browser and never kept; only the links file is saved, the same as the other ways. */
+async function lnkFromFolder(){
+  if(!pfOk()||!S.job)return;const jid=S.job.id;
+  const m=modal('<h2>'+vl('Links from job folder','Enlaces de la carpeta')+'</h2><div data-b><p class="muted">'+vl('Looking in the job folder…','Buscando en la carpeta del trabajo…')+'</p></div><div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" data-ok disabled>'+vl('Read links','Leer enlaces')+'</button></div>');
+  const b=$('[data-b]',m),ok=$('[data-ok]',m);$('[data-x]',m).onclick=()=>m.close();
+  let d;try{d=await pfCall({action:'plan_files',job_id:jid})}catch(e){b.innerHTML='<p>'+esc(pfErr(e))+'</p>';return}
+  const files=d.files||[];
+  if(!files.length){b.innerHTML='<p>'+esc(vl('No PDF files in ','No hay archivos PDF en ')+(d.folder||''))+'</p>';return}
+  b.innerHTML='<p class="muted small" style="margin-top:0">'+esc(d.folder||'')+'</p><p class="muted small">'+vl('Pick the plan set(s). Pages that match a sheet in this job are read; the rest are skipped.','Escoge los planos. Las páginas que coinciden con una hoja de este trabajo se leen; el resto se omite.')+'</p>'+
+    '<div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">'+files.map((f,i)=>'<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line)"><input type="checkbox" data-i="'+i+'" style="margin-top:3px"><span style="min-width:0;flex:1"><b style="word-break:break-word">'+esc(f.name)+'</b></span></label>').join('')+'</div>';
+  const sel=()=>$$('input[data-i]',m).filter(x=>x.checked).map(x=>files[+x.dataset.i]);
+  $$('input[data-i]',m).forEach(x=>x.onchange=()=>{ok.disabled=!sel().length});
+  ok.onclick=async()=>{const pick=sel();if(!pick.length)return;m.close();
+    let got;try{got=await pfFetchAll(jid,pick)}catch(e){toast(pfErr(e));return}
+    if(jobId()!==jid||!got.length)return;
+    await lnkFindPdfs(got);
+  };
+}
 async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0;
   try{const lib=await loadPdfJs();
     for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;

@@ -175,6 +175,18 @@ async function viewerRun(B, w, role) {
       } else assert.ok(!o.findBtn && !o.linkTool, 'field: no 🔗 Find links or Link details by hand');
       ok(who + ': tap a bubble -> detail sheet zoomed to the detail; ‹ Back / phone back return to the same spot; ‹ Sheets closes' + (role === 'office' ? '; Link tool adds a link' : '; no office tools'));
     }
+    /* office at 1440 px: Links from job folder lists the job folder's plan PDFs (the list comes from the same crew-sync call Add plans from job folder uses) */
+    const fl = await withApp(B, 1440, 'office', async pg => {
+      await pg.eval("S.tab='plans';render()"); await pg.sleep(200);
+      await pg.eval("sb.functions.invoke=async(n,o)=>({data:{folder:'BID TRANSFER/JOB',files:[{id:'f1',name:'A - PLANS.pdf',path:'x/A.pdf',size:1000}],truncated:false},error:null})");
+      const had = await pg.eval("!!document.querySelector('#lnkFolder')");
+      await clickEl(pg, '#lnkFolder'); await pg.wait("!!document.querySelector('.mwrap [data-i]')", 5000);
+      const listed = await pg.eval("document.querySelector('.mwrap').textContent.includes('A - PLANS.pdf')");
+      await pg.eval("document.querySelectorAll('.mwrap').forEach(m=>m.close())");
+      return { had, listed };
+    });
+    assert.ok(fl.had && fl.listed, 'office: Links from job folder lists the job folder PDFs: ' + JSON.stringify(fl));
+    ok('office at 1440 px: Links from job folder lists the plan PDFs in the job folder');
     /* office on a phone: 🔗 Find links (pick a whole plan set PDF) stays off the phone row so the Plans tools never scroll sideways */
     const ph = await withApp(B, 360, 'office', async pg => { await pg.eval("S.tab='plans';render()"); await pg.sleep(300);
       return pg.eval("({there:!!document.querySelector('#lnkFind'),shown:document.querySelector('#lnkFind').getClientRects().length,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth})"); });
