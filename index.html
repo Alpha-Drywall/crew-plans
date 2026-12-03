@@ -8526,7 +8526,7 @@ const DR_VIEW_K='acv.drView';
 function drView(){return lsGet(DR_VIEW_K)==='form'?'form':'app'}
 function drSetView(v){v=v==='form'?'form':'app';lsSet(DR_VIEW_K,v);return v}
 function drToggleHtml(v){return '<div class="drvw" role="group" aria-label="'+esc(vl('Report layout','Diseño del reporte'))+'">'+[['form',vl('Form view','Vista de formulario')],['app',vl('App view','Vista de la app')]].map(([k,l])=>'<button type="button" data-drv="'+k+'" aria-pressed="'+(v===k)+'"'+(v===k?' class="on"':'')+'>'+esc(l)+'</button>').join('')+'</div>'}
-function drGcHtml(gce,ad){return '<div class="field gcq"><span>Send to general contractor?</span>'+(gce.length?'<div class="seg"><label><input type="radio" name="gc" value="yes"> Yes</label><label><input type="radio" name="gc" value="no" checked> No</label></div><div class="muted small">'+esc(gce.join(', '))+'</div>'
+function drGcHtml(gce,ad){return '<div class="field gcq"><span>Send to general contractor?</span>'+(gce.length?'<div class="seg"><label><input type="radio" name="gc" value="yes" checked> Yes</label><label><input type="radio" name="gc" value="no"> No</label></div><div class="muted small">'+esc(gce.join(', '))+'</div>'
       :'<div class="muted small">No GC email on this job yet. '+(ad?'Add it under ⋯ → Edit job.':'Ask the office to add it.')+'</div>')+'</div>'}
 function drSubmitHtml(){return '<button class="btn primary block" type="submit">Save daily report</button><div class="muted small" data-st style="text-align:center;margin-top:6px">A PDF is saved to the job\'s Daily Reports folder.</div>'}
 /** App view: the phone form (unchanged). */
@@ -8610,7 +8610,7 @@ function renderLogForm(keep){
     form.weather.value=(e&&e.weather)||'';form.work.value=(e&&e.work)||'';form.problems.value=(e&&(e.problems||e.notes))||'';form.subs.value=(e&&e.sub_progress)||'';form.damage.value=(e&&e.trade_damage)||'';
     const wf=(e&&e.workforce)||{};$$('[data-wf]',form).forEach(i=>i.value=wf[i.dataset.wf]||'');wfTot();
     setRows('equip',e&&e.equipment);form._side=(e&&Array.isArray(e.materials)?e.materials:[]).filter(poSideRow);setRows('mat',(e&&e.materials&&e.materials.filter(r=>!poSideRow(r)))||(e&&e.deliveries?[{text:e.deliveries}]:null));tks=JSON.parse(JSON.stringify((e&&e.extra_work)||[]));drawTk();
-    pad.load(e&&e.signature);const g=$$('[name=gc]',form);g.forEach(r=>r.checked=r.value===(snap&&snap.gc==='yes'?'yes':'no'))};
+    pad.load(e&&e.signature);const g=$$('[name=gc]',form);g.forEach(r=>r.checked=r.value===(snap&&snap.gc==='no'?'no':'yes'))};
   form.date.onchange=()=>fill();form.addEventListener('input',e=>{if(e.target!==form.date)touched=true;if(e.target.dataset&&e.target.dataset.wf!=null)wfTot()});
   $('[data-sig]',form).addEventListener('pointerdown',()=>touched=true);
   if(keep&&keep.snap){form.date.value=keep.snap.date;fill(keep.snap);touched=!!keep.touched}else fill();
