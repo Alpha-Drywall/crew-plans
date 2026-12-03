@@ -1645,7 +1645,9 @@ const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const phase=k=>PHASES.find(p=>p.k===k)||{k:String(k||'other'),n:String(k||'Other'),c:'#64748b'};
+/* 'prev' = progress done before the job went into the app (imported from the field markups): gray dashed, locked (no select / move / erase), and new highlights can't be drawn on top of it */
+const PREV={k:'prev',n:'Previous (before the app)',c:'#6b7280'};const isPrev=m=>!!m&&m.phase==='prev';
+const phase=k=>k==='prev'?PREV:PHASES.find(p=>p.k===k)||{k:String(k||'other'),n:String(k||'Other'),c:'#64748b'};
 const areaPct=(a,k)=>clamp(num(a&&a.pct&&a.pct[k]!=null?a.pct[k]:a&&a[k]),0,100);
 const pinKind=k=>PIN_KINDS.find(p=>p.k===k)||PIN_KINDS[3];
 const uuid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)}));
@@ -11443,6 +11445,7 @@ async function commitDraw(g){
   else if(V.mode==='line'){if(g.pts.length<2)return;pts=[];g.pts.forEach(p=>pts.push(r4(p.x/V.W),r4(p.y/V.H)))}
   else{const a=g.start,b=g.end;if(Math.abs(a.x-b.x)<4/V.t.s||Math.abs(a.y-b.y)<4/V.t.s)return;pts=[r4(Math.min(a.x,b.x)/V.W),r4(Math.min(a.y,b.y)/V.H),r4(Math.max(a.x,b.x)/V.W),r4(Math.max(a.y,b.y)/V.H)]}
   if(pts.length>3000)pts=pts.slice(0,3000);
+  if(V.layer==='progress'&&V.mode!=='box'&&onPrev(pts)){toast('That part was already done before the app (gray dashed = Previous). Nothing drawn.');return}
   const row={id:uuid(),job_id:S.job.id,sheet_id:V.id,layer:V.layer,kind:V.mode==='box'?'box':'line',phase:V.phase,pts,w:penW(),created_at:new Date().toISOString()};
   V.marks.push(row);drawMarks();V.mine.push(row.id);syncTools();
   const sheetId=V.id;const ok=await run(sb.from('marks').insert(row));if(ok&&row.layer==='progress'&&S.nudges&&S.nudges[row.job_id]){delete S.nudges[row.job_id]}
@@ -11490,8 +11493,9 @@ async function undo(){const id=V.mine.pop();syncTools();if(!id)return;const row=
 function markGeom(m){return {kind:m.kind==='box'?'box':'line',p:Array.isArray(m.pts)?m.pts.map(v=>num(v)):[]}}
 function drawMarks(){
   const g=$('#marksG');if(!g||!V.W)return;const M=Math.max(V.W,V.H);
-  g.innerHTML=V.marks.filter(m=>!S.hidden.has(phase(m.phase).k)).map(m=>{
+  g.innerHTML=V.marks.filter(m=>!S.hidden.has(phase(m.phase).k)).sort((a,b)=>isPrev(b)-isPrev(a)).map(m=>{
     const c=phase(m.phase).c;const sw=clamp(num(m.w,.006),.001,.03)*M;const {kind,p}=markGeom(m);
+    if(isPrev(m)){if(p.length<4)return '';let s='';for(let i=0;i+1<p.length;i+=2)s+=(p[i]*V.W).toFixed(1)+','+(p[i+1]*V.H).toFixed(1)+' ';return '<polyline points="'+s+'" fill="none" stroke="'+c+'" stroke-opacity=".55" stroke-width="'+sw+'" stroke-linecap="butt" stroke-dasharray="'+(sw*1.6).toFixed(1)+' '+(sw*1.1).toFixed(1)+'"/>'}
     const dash=m.from_rev?' stroke-dasharray="'+(sw*2.2).toFixed(1)+' '+(sw*1.6).toFixed(1)+'"':'';
     const halo=V.sel&&V.sel.m.includes(m.id)?pcHalo(kind,p,sw):'';
     if(kind==='box'){if(p.length<4)return '';return halo+'<rect x="'+p[0]*V.W+'" y="'+p[1]*V.H+'" width="'+Math.max(0,(p[2]-p[0])*V.W)+'" height="'+Math.max(0,(p[3]-p[1])*V.H)+'" fill="'+c+'" fill-opacity="'+(m.from_rev?'.14':'.28')+'" stroke="'+c+'" stroke-opacity=".85" stroke-width="'+(sw/2)+'"'+dash+'/>'}
@@ -11499,10 +11503,14 @@ function drawMarks(){
     return halo+'<polyline points="'+s+'" fill="none" stroke="'+c+'" stroke-opacity="'+(m.from_rev?'.45':'.6')+'" stroke-width="'+sw+'" stroke-linecap="'+(m.from_rev?'butt':'round')+'" stroke-linejoin="round"'+dash+'/>';
   }).join('');
 }
+/* true when every point of a new line sits on a Previous (locked) mark: within the previous line's width plus the new pen's width */
+function onPrev(pts){const pv=V.marks.filter(m=>isPrev(m)&&m.kind!=='box');if(!pv.length||pts.length<4)return false;const M=Math.max(V.W,V.H),tol=(.012+penW())*M/2+8/V.t.s;
+  const near=(x,y)=>pv.some(m=>{const p=markGeom(m).p;for(let i=0;i+3<p.length;i+=2)if(segDist(x,y,p[i]*V.W,p[i+1]*V.H,p[i+2]*V.W,p[i+3]*V.H)<=tol)return true;return false});
+  for(let i=0;i+3<pts.length;i+=2){const ax=pts[i]*V.W,ay=pts[i+1]*V.H,bx=pts[i+2]*V.W,by=pts[i+3]*V.H;for(let t=0;t<=1.0001;t+=.25)if(!near(ax+(bx-ax)*t,ay+(by-ay)*t))return false}return true}
 function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay;const l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=clamp(t,0,1);return Math.hypot(px-(ax+t*dx),py-(ay+t*dy))}
 function nearestMark(pt){
   const tol=22/V.t.s;let best=null,bd=Infinity;const M=Math.max(V.W,V.H);
-  for(const m of V.marks){if(S.hidden.has(phase(m.phase).k))continue;const {kind,p}=markGeom(m);let d=Infinity;
+  for(const m of V.marks){if(isPrev(m)||S.hidden.has(phase(m.phase).k))continue;const {kind,p}=markGeom(m);let d=Infinity;
     if(kind==='box'&&p.length>=4){const x1=p[0]*V.W,y1=p[1]*V.H,x2=p[2]*V.W,y2=p[3]*V.H;if(pt.x>=x1&&pt.x<=x2&&pt.y>=y1&&pt.y<=y2)d=0;else d=Math.min(segDist(pt.x,pt.y,x1,y1,x2,y1),segDist(pt.x,pt.y,x2,y1,x2,y2),segDist(pt.x,pt.y,x2,y2,x1,y2),segDist(pt.x,pt.y,x1,y2,x1,y1))}
     else{for(let i=0;i+3<p.length;i+=2)d=Math.min(d,segDist(pt.x,pt.y,p[i]*V.W,p[i+1]*V.H,p[i+2]*V.W,p[i+3]*V.H));d-=clamp(num(m.w,.006),.001,.03)*M/2}
     if(d<bd){bd=d;best=m}}
@@ -11684,7 +11692,7 @@ let layersM=null;
 function layersPanel(){
   if(layersM){layersM.close();return}
   const counts={};V.marks.forEach(m=>{const k=phase(m.phase).k;counts[k]=(counts[k]||0)+1});const open=V.pins.filter(p=>p.status!=='done').length;
-  const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">Layers</span><button class="ico" data-close aria-label="Close">✕</button></h2>'+PHASES.map(p=>'<label class="lrow"><input type="checkbox" data-ph="'+p.k+'" '+(S.hidden.has(p.k)?'':'checked')+'><span class="dot" style="background:'+p.c+'"></span><span class="grow">'+p.n+'</span><span class="muted">'+(counts[p.k]||0)+' marks</span></label>').join('')+
+  const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">Layers</span><button class="ico" data-close aria-label="Close">✕</button></h2>'+PHASES.map(p=>'<label class="lrow"><input type="checkbox" data-ph="'+p.k+'" '+(S.hidden.has(p.k)?'':'checked')+'><span class="dot" style="background:'+p.c+'"></span><span class="grow">'+p.n+'</span><span class="muted">'+(counts[p.k]||0)+' marks</span></label>').join('')+(counts.prev?'<label class="lrow"><input type="checkbox" data-ph="prev" '+(S.hidden.has('prev')?'':'checked')+'><span class="dot" style="background:'+PREV.c+'"></span><span class="grow">'+PREV.n+' 🔒</span><span class="muted">'+counts.prev+' marks</span></label>':'')+
     '<div style="margin-top:14px"><b>Pins</b> <span class="muted small">('+open+' open of '+V.pins.length+')</span></div><div class="chips" style="margin-top:8px">'+[['all','All'],['open','Open only'],['none','Hide']].map(([k,n])=>'<button class="chip'+(S.pinFilter===k?' on':'')+'" data-pf="'+k+'">'+n+'</button>').join('')+'</div>'+
     '<div class="legend"><span><span class="dot" style="background:#d32f2f"></span>Issue</span><span><span class="dot" style="background:#f59e0b"></span>Question</span><span><span class="dot" style="background:#0f766e"></span>Extra work</span><span><span class="dot" style="background:#475569"></span>Note</span><span><span class="dot" style="background:#2e7d32"></span>Done</span></div>'+
     (innerWidth>=900?'<div class="vprow" style="margin-top:12px"><div class="vplab">Tool bar<span>Where the drawing tools sit on wide screens (this device)</span></div><div class="hseg sm">'+[['bottom','Bottom'],['right','Right']].map(x=>'<button type="button" data-vtp="'+x[0]+'"'+(vwTools()===x[0]?' class="on"':'')+'>'+x[1]+'</button>').join('')+'</div></div>':'')+
