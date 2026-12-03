@@ -907,6 +907,7 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .pcmenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;font-size:14px;min-height:40px}
 .pcmenu button:hover{background:#f1f3f6}
 .pin.sel{outline:3px solid #1e88e5;outline-offset:2px}
+.prevlg{position:absolute;left:10px;bottom:10px;z-index:6;max-width:min(330px,calc(100% - 20px));background:#fffffff2;border:1px solid #d0d5dd;border-radius:10px;padding:6px 10px;font-size:12px;line-height:1.35;color:#101828;box-shadow:0 2px 8px #0002;cursor:pointer}.prevlg .plhd{display:flex;align-items:center;gap:8px}.prevlg .plcu{font-weight:700;color:#b42318}.prevlg.min .plbd{display:none}.prevlg.min .pltg{transform:rotate(-90deg)}.prevlg .plrow{display:flex;align-items:center;gap:6px;margin-top:4px}.prevlg .pldash{flex:none;width:26px;height:0;border-top:4px dashed #6b7280}.prevlg .plpin{flex:none;width:16px;height:16px;border-radius:50%;background:#6b7280;color:#fff;font-style:normal;font-weight:700;font-size:11px;display:inline-flex;align-items:center;justify-content:center}.prevlg .plsw{display:inline-flex;align-items:center;gap:3px;margin-right:8px}.prevlg .plsw i{width:14px;height:6px;border-radius:2px;display:inline-block}#viewer.nomk .prevlg{display:none}.pin.prev{background:#6b7280!important}
 .hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#1d232bdd;color:#fff;font-size:13px;padding:6px 12px;border-radius:999px;pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
 .lrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .lrow:last-child{border-bottom:0}
@@ -1649,7 +1650,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const PREV={k:'prev',n:'Previous (before the app)',c:'#6b7280'};const isPrev=m=>!!m&&m.phase==='prev';
 const phase=k=>k==='prev'?PREV:PHASES.find(p=>p.k===k)||{k:String(k||'other'),n:String(k||'Other'),c:'#64748b'};
 const areaPct=(a,k)=>clamp(num(a&&a.pct&&a.pct[k]!=null?a.pct[k]:a&&a[k]),0,100);
-const pinKind=k=>PIN_KINDS.find(p=>p.k===k)||PIN_KINDS[3];
+const PREV_PIN={k:'prev',n:'Previous (before the app)',i:'i'};
+const pinKind=k=>k==='prev'?PREV_PIN:PIN_KINDS.find(p=>p.k===k)||PIN_KINDS[3];
 const uuid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)}));
 /* Time card days: show days up to today (and any day that already has entries); later days are added on purpose with + Add <day>. */
 function tcShowUpTo(c,start){const td=today();let n=-1;for(let d=0;d<12;d++){if(isoAddD(start,TC_OFF[d])<=td)n=d;if((c.workers||[]).some(w=>((w.days&&w.days[d])||[]).length))n=Math.max(n,d)}return Math.max(n,TC.addUpTo!=null&&TC.addUpTo.start===start?TC.addUpTo.d:-1)}
@@ -11336,6 +11338,7 @@ async function openSheet(id,layer){
   V.stage=$('#stage');V.board=$('#board');V.img=$('#planImg');
   $('#vBack').onclick=()=>{const v=V;if(location.hash==='#sheet'&&sheetHashPushed){const k=LNK.st.filter(x=>x.pushed).length;LNK.st=[];history.go(-1-k);setTimeout(()=>{if(V&&V===v)closeSheet()},400)}else closeSheet()};
   $('#vHome').onclick=()=>{$$('.mwrap').forEach(m=>m.close());goHome()};$('#vLayers').onclick=layersPanel;$('#fitBtn').onclick=fit;
+  if(layer==='progress')prevLegend(id);
   setTimeout(()=>{if(V&&V.id===id)tipsFor(cw?(layer==='progress'?'markupProg':'markup'):'viewsheet')},1400);
   tipsExtras();
   const sp=$('#snPrev'),sn=$('#snNext');if(sp)sp.onclick=e=>{e.stopPropagation();stepSheet(-1)};if(sn)sn.onclick=e=>{e.stopPropagation();stepSheet(1)};
@@ -11527,10 +11530,25 @@ async function tap(cx,cy){
       else if(V===v){V.marks.push(row);drawMarks()}}}
 }
 function visiblePins(){return V.pins.filter(p=>S.pinFilter==='all'||(S.pinFilter==='open'&&p.status!=='done'))}
+/* Progress legend: shown on every progress sheet of a job that has progress from before the app (marks phase 'prev' = walls done, pins kind 'prev' = % notes).
+   Dates come from those rows' created_at (set to the date of the field markup they came from); 'caught up to' = the latest. Tap to fold; folded state is per device. */
+async function prevLegend(sid){const jid=S.job&&S.job.id;if(!jid)return;
+  if(!S.prevInfo||S.prevInfo.job!==jid){try{const [m,p]=await Promise.all([q(sb.from('marks').select('created_at').eq('job_id',jid).eq('phase','prev').order('created_at',{ascending:false}).limit(1)),q(sb.from('pins').select('created_at').eq('job_id',jid).eq('kind','prev').order('created_at',{ascending:false}).limit(1))]);
+    S.prevInfo={job:jid,m:m[0]&&m[0].created_at,p:p[0]&&p[0].created_at}}catch(e){return}}
+  const I=S.prevInfo;if(!V||V.id!==sid||(!I.m&&!I.p))return;const st=$('#stage');if(!st)return;const old=$('#prevLg');if(old)old.remove();
+  const d=x=>new Date(x).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});const thru=[I.m,I.p].filter(Boolean).sort().pop();
+  const sw=PHASES.map(p=>'<span class="plsw"><i style="background:'+p.c+'"></i>'+esc(p.n)+'</span>').join('');
+  const el=document.createElement('div');el.id='prevLg';el.className='prevlg'+(lsGet('crewplans.prevLgMin')==='1'?' min':'');
+  el.innerHTML='<div class="plhd"><b>Legend</b><span class="grow"></span><span class="plcu">Caught up to '+d(thru)+'</span><span class="pltg">▾</span></div><div class="plbd">'+
+    (I.m?'<div class="plrow"><i class="pldash"></i><span>Previous – done before the app, per Pepe ('+d(I.m)+') 🔒</span></div>':'')+
+    (I.p?'<div class="plrow"><i class="plpin">i</i><span>% complete per Pepe ('+d(I.p)+') 🔒</span></div>':'')+
+    '<div class="plrow"><span>'+sw+'</span></div><div class="muted" style="margin-top:2px">Colors = work done after '+d(thru)+'</div></div>';
+  ['pointerdown','touchstart','wheel'].forEach(t=>el.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
+  el.onclick=()=>{el.classList.toggle('min');lsSet('crewplans.prevLgMin',el.classList.contains('min')?'1':'0')};st.appendChild(el)}
 function buildPins(){
   const L=$('#pinLayer');if(!L||!V||!V.W)return;
   L.innerHTML=visiblePins().map(p=>{const k=pinKind(p.kind);return '<button class="pin '+k.k+(p.status==='done'?' done':'')+'" data-id="'+esc(p.id)+'" aria-label="'+esc(k.n)+'"'+(p.from_rev?' style="outline:2px dashed #ea580c;outline-offset:2px" title="From Rev '+num(p.from_rev,1)+'"':'')+'>'+(p.status==='done'?'✓':k.i)+'</button>'}).join('');
-  $$('.pin',L).forEach(b=>{b.classList.toggle('sel',!!(V.sel&&V.sel.p.includes(b.dataset.id)));b.onclick=()=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;if(V.mode==='select'&&canWrite()){pcSelToggle('p',p.id);return}pinDialog(p)}});placePins();
+  $$('.pin',L).forEach(b=>{b.classList.toggle('sel',!!(V.sel&&V.sel.p.includes(b.dataset.id)));b.onclick=()=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;if(V.mode==='select'&&canWrite()&&p.kind!=='prev'){pcSelToggle('p',p.id);return}pinDialog(p)}});placePins();
 }
 function placePins(){if(!V||!V.W)return;lnkPlace();$$('#pinLayer .pin').forEach(b=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;const x=clamp(num(p.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(p.y),0,1)*V.H*V.t.s+V.t.y;b.style.transform='translate('+x+'px,'+y+'px)'})}
 /* ===== detail links (PlanGrid-style hyperlinks): tap a callout bubble like 12 over A501 and the app opens A501 zoomed to detail 12; ‹ Back returns to where you tapped.
@@ -11706,9 +11724,9 @@ function layersPanel(){
   const le=$('[data-lnked]',m);if(le)le.onclick=()=>{m.close();setMode('link')};
 }
 function pinDialog(pin,at){
-  const isNew=!pin;const jid=S.job.id,sheetId=V.id,lay=V.layer;const ro=V.sh.is_current===false||!(canWrite()||(S.role==='viewer'&&(isNew||pin.created_by===S.me.id)));
+  const isNew=!pin;const jid=S.job.id,sheetId=V.id,lay=V.layer;const ro=V.sh.is_current===false||(!isNew&&pin.kind==='prev')||!(canWrite()||(S.role==='viewer'&&(isNew||pin.created_by===S.me.id)));
   let kind=isNew?'issue':pinKind(pin.kind).k;let photos=isNew?[]:(Array.isArray(pin.photos)?pin.photos.filter(p=>typeof p==='string'):[]);
-  const m=modal('<h2>'+(isNew?'New pin':esc(pinKind(pin.kind).n))+'</h2><div class="chips">'+PIN_KINDS.map(k=>'<button class="chip" data-k="'+k.k+'" '+(ro?'disabled':'')+'>'+k.n+'</button>').join('')+'</div>'+
+  const m=modal('<h2>'+(isNew?'New pin':esc(pinKind(pin.kind).n))+'</h2>'+(!isNew&&pin.kind==='prev'?'<div class="muted small" style="margin:-4px 0 8px">🔒 Progress from before the app. Locked.</div>':'<div class="chips">'+PIN_KINDS.map(k=>'<button class="chip" data-k="'+k.k+'" '+(ro?'disabled':'')+'>'+k.n+'</button>').join('')+'</div>')+
     '<label class="field"><span>Note</span><textarea data-text '+(ro?'readonly':'')+' placeholder="What\'s going on here?">'+esc(isNew?'':pin.text||'')+'</textarea></label>'+
     '<div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted)">Photos</span><div class="photos" data-ph></div></div>'+
     (isNew?'':'<div class="muted small">Added by '+esc(who(pin.created_by))+' · '+esc(fmtWhen(pin.created_at))+(pin.status==='done'?'<br>Marked done by '+esc(who(pin.done_by))+' · '+esc(fmtWhen(pin.done_at)):'')+'</div>')+
