@@ -74,8 +74,8 @@ const CLEAN = "document.querySelectorAll('.mwrap:not(.tcshw),.tipb,.tipw,.tip,.p
     // Job file: download content and load back
     const f = await pg.eval("tkJobFile(TK.data,'')");
     assert.strictEqual(f.kind, 'takeoff'); assert.strictEqual(f.job.id, BID); assert.strictEqual(f.data.items.length, 2); assert.ok(f.sheets.some(s => s.name === 'A1.01 - FLOOR PLAN'));
-    const dl = await pg.eval("(()=>{let name=null;const o=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){name=this.download};tkJobFileDl(TK.data,'');HTMLAnchorElement.prototype.click=o;return name})()");
-    assert.ok(/^POSTINOS TAKEOFF \d{4}-\d\d-\d\d\.json$/.test(dl), 'file name: ' + dl);
+    const dl = await pg.eval("(()=>{let name=null;const o=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){name=this.download};tkJobFileLocal(tkJobFile(TK.data,''));HTMLAnchorElement.prototype.click=o;return name})()");
+    assert.ok(/^POSTINOS TAKEOFF \d{4}-\d\d-\d\d \d{4}\.json$/.test(dl), 'file name: ' + dl);
     // another job's file: marks follow the sheet number, missing sheets left out
     const other = { ...f, job: { id: 'other', name: 'OLD JOB' }, sheets: [{ id: 'x1', name: 'A1.01 - FLOOR PLAN' }, { id: 'x9', name: 'A9.99 - GONE' }],
       data: { v: 1, items: [{ id: 'b1', code: 'B1', unit: 'LF', sec: 'INTERIOR' }], shapes: [{ id: 'q1', item: 'b1', sheet: 'x1', k: 'line', p: [0, 0, .2, 0] }, { id: 'q2', item: 'b1', sheet: 'x9', k: 'line', p: [0, 0, .2, 0] }], scales: { x1: { fpp: .03, label: 'y' } }, sent: {} } };
