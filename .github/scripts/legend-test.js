@@ -63,3 +63,20 @@ const cat = JSON.parse(fs.readFileSync('lib/symbols.json', 'utf8')).entries;
 }
 
 console.log(n + ' legend checks passed');
+
+// exterior elevation markers: a sheet number with N / E / S / W under it, found only when the kinds name exterior_elevation
+{
+  const names = ['clamp', 'SHEET_NO', 'NOT_SHEET_NO', 'tbZone', 'textLines', 'LNK_DET', 'lnkKey', 'lnkSheetTok', 'lnkR4', 'lnkFind'];
+  const c2 = {}; c2.globalThis = c2;
+  vm.runInNewContext(names.map(grab).join('\n') + '\n;globalThis.f={lnkFind}', c2);
+  const it = (s, x, y, size) => ({ s, x, y, dx: 1, dy: 0, w: s.length * size * 0.55, size });
+  const W = 2592, H = 1728;
+  const marker = [it('10A301', 900, 600, 12), it('N', 904, 640, 12), it('10A302', 1100, 600, 12), it('E', 1104, 640, 12)];
+  const withKinds = c2.f.lnkFind(marker, W, H, ['exterior_elevation']);
+  assert.strictEqual(withKinds.refs.length, 2, 'two elevation markers');
+  assert.ok(withKinds.refs.every(r => r.d === '' && /^10A30[12]$/.test(r.s)), 'marker links to its sheet, no detail');
+  const without = c2.f.lnkFind(marker, W, H, ['detail']);
+  assert.strictEqual(without.refs.length, 0, 'no elevation markers when the kinds do not name them');
+  ok('elevation markers link to their sheet only when the legend names them');
+}
+console.log('compass checks passed');

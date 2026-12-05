@@ -10884,6 +10884,7 @@ function tkvGridNudge(s,dx,dy){
   tkDo({t:'shape',v:{id:s.id,org:[r6((o[0]+dx/12)/r.kx),r6((o[1]+dy/12)/r.ky)]}});tkvPaint();
 }
 function tkvTap(cx,cy,alt,shift){
+  if(TKV.lnkHit&&Date.now()-TKV.lnkHit<700)return;/* the tap that ended on a detail link: the link handles it */
   const M=tkvEM(),p0=tkvImg(cx,cy);if(p0.x<0||p0.y<0||p0.x>TKV.W||p0.y>TKV.H)return;
   if(TKV.gpick){tkvGridPick(p0);return}
   if(M==='pan'){/* Move: a plain click on a mark selects and highlights it (nothing is drawn); a click on empty plan unselects (a tap, never a drag / pan / pinch) */
@@ -11846,11 +11847,12 @@ function placePins(){if(!V||!V.W)return;lnkPlace();$$('#pinLayer .pin').forEach(
 const LNK={c:{},st:[],pend:null};
 const LNK_DET=/^(\d{1,3}[A-Z]?|[A-Z]\d{0,2})$/;
 const lnkKey=x=>String(x||'').toUpperCase().replace(/[\s.\-]+/g,'');
-const lnkSheetTok=t=>{t=String(t||'').toUpperCase().replace(/\s+/g,'');return SHEET_NO.test(t)&&!NOT_SHEET_NO.test(t)&&/[A-Z]/.test(t)&&/\d/.test(t)?t:null};
+/* sheet numbers for links: also the digit-first ones (Nordic: 10S202, 10A301), which SHEET_NO does not accept */
+const lnkSheetTok=t=>{t=String(t||'').toUpperCase().replace(/\s+/g,'');return (SHEET_NO.test(t)||/^\d{1,2}[A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4}$/.test(t))&&!NOT_SHEET_NO.test(t)&&/[A-Z]/.test(t)&&/\d/.test(t)?t:null};
 const lnkPath=s=>s.job_id+'/sheets/'+s.id+'_links.json';
 const lnkR4=v=>Math.round(clamp(v,0,1)*10000)/10000;
 /* text items (pageTextItems) -> {refs,anc}; W, H = the displayed page size */
-function lnkFind(items,W,H){
+function lnkFind(items,W,H,kinds){
   const M=Math.max(W,H)||1,L=textLines(items||[]).map(l=>({...l,u:l.s.toUpperCase().replace(/\s+/g,' ').trim(),c:(l.a0+l.a1)/2}));
   const refs=[],anc=[],used=new Set(),out=(l)=>tbZone(l.cx,l.cy,W,H)===3;
   const add=(d,s,x,y,r)=>{if(refs.some(o=>o.d===d&&o.s===s&&Math.hypot(o.x*W-x,o.y*H-y)<r))return;refs.push({d,s,x:lnkR4(x/W),y:lnkR4(y/H),r:Math.round(clamp(r/M,.001,.05)*100000)/100000})};
@@ -11865,6 +11867,13 @@ function lnkFind(items,W,H){
       if(Math.min(a.size,b.size)<sz*.5||gap<sz*.55||gap>sz*3.2||Math.abs(a.c-b.c)>sz*1.6)return;const d=gap+Math.abs(a.c-b.c);if(d<bd){bd=d;best=a}});
     if(!best)return;used.add(best);used.add(b);const sz=Math.max(best.size,b.size);
     add(best.u.replace(/\s+/g,''),lnkSheetTok(b.u),(best.cx+b.cx)/2,(best.cy+b.cy)/2,Math.max((b.p-best.p+sz)*.8,(b.a1-b.a0)*.65))});
+  /* exterior elevation markers (only when the job's legend, or the catalog, names them): a sheet number with a compass mark (N E S W) under it.
+     The marker links to that sheet, so it has no detail (d is empty) and tapping it opens the sheet. */
+  if(kinds&&kinds.includes('exterior_elevation')){
+    L.forEach(b=>{if(used.has(b)||out(b)||!lnkSheetTok(b.u))return;
+      const comp=L.filter(c=>!used.has(c)&&/^(N|E|S|W|NORTH|EAST|SOUTH|WEST)$/.test(c.u)&&Math.abs(c.cx-b.cx)<b.size*1.5&&c.cy-b.cy>0&&c.cy-b.cy<b.size*4);
+      if(!comp.length)return;used.add(b);comp.forEach(c=>used.add(c));
+      add('',lnkSheetTok(b.u),b.cx,b.cy,Math.max(b.size*1.2,(b.a1-b.a0)*.6))})}
   /* a detail title with only the number in the bubble: the number with a SCALE line beside it */
   const scales=L.filter(l=>/\bSCALE\b/.test(l.u));
   dets.forEach(a=>{if(used.has(a)||out(a))return;const ok=scales.some(s=>{const dx=s.cx-a.cx,dy=s.cy-a.cy;return dx>a.size*.8&&dx<a.size*45&&dy>-a.size*1.5&&dy<a.size*4});
@@ -11936,7 +11945,7 @@ async function lnkVector(page,vp){
   const ops=await page.getOperatorList();const tc=await page.getTextContent();
   return lnkVecFind(ops.fnArray,ops.argsArray,lib.OPS,vp.transform,pageTextItems(tc,vp),vp.width,vp.height)}
 
-async function lnkFromPage(page,vp,vec){const tc=await page.getTextContent();const d=lnkFind(pageTextItems(tc,vp),vp.width,vp.height);if(vec){let b=[];try{b=await lnkVector(page,vp)}catch(e){}b.forEach(x=>{if(!d.refs.some(o=>o.d===x.d&&o.s===x.s&&Math.hypot(o.x-x.x,o.y-x.y)<Math.max(o.r,x.r)*2))d.refs.push(x)})}return d}
+async function lnkFromPage(page,vp,vec,kinds){const tc=await page.getTextContent();const d=lnkFind(pageTextItems(tc,vp),vp.width,vp.height,kinds);if(vec){let b=[];try{b=await lnkVector(page,vp)}catch(e){}b.forEach(x=>{if(!d.refs.some(o=>o.d===x.d&&o.s===x.s&&Math.hypot(o.x-x.x,o.y-x.y)<Math.max(o.r,x.r)*2))d.refs.push(x)})}return d}
 /* read a sheet's links: memory, then the server (online), then this device's offline copy */
 async function lnkGet(s,fresh){
   if(!s||!s.id||!s.job_id)return null;if(!fresh&&LNK.c[s.id]!==undefined)return LNK.c[s.id];const p=lnkPath(s);let d=null,got=false;
@@ -11973,10 +11982,20 @@ function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#ln
 async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
 /* the takeoff viewer shows the same bubbles on its sheet; drawn in sheet units inside the zoomed board, so they move with it */
 async function tkLnkLoad(){if(!TKV||!TKV.sh)return;const id=TKV.id,d=await lnkGet(TKV.sh);if(!TKV||TKV.id!==id)return;TKV.lnk=d||{v:1,refs:[],anc:[]};tkLnkBuild()}
-function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.lnk)return;const own=lnkOwn(TKV.sh);L.classList.toggle('lkoff',TKV.mode!=='pan');
+function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.lnk)return;const own=lnkOwn(TKV.sh);L.classList.remove('lkoff');
   const M=Math.max(TKV.W,TKV.H);const rows=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>r.t&&lnkKey(r.s)!==own);
   L.innerHTML=rows.map(r=>'<button class="lnk" data-i="'+r.i+'" aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
-  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const r=TKV.lnk.refs[+b.dataset.i];if(r)tkLnkJump(r)});tkLnkPlace()}
+  /* a tap jumps to the detail; a long-press or right-click offers to remove the link (office). Links stay tappable in every tool,
+     except while a shape is being drawn: then the tap adds a point as usual. The board ignores the tap that ends on a link (TKV.lnkHit). */
+  $$('.lnk',L).forEach(b=>{let lp=0,held=false;const get=()=>TKV.lnk&&TKV.lnk.refs[+b.dataset.i];
+    b.addEventListener('pointerdown',e=>{if(TKV.draft&&TKV.draft.length)return;e.stopPropagation();TKV.lnkHit=Date.now();held=false;clearTimeout(lp);lp=setTimeout(()=>{held=true;const r=get();if(r)tkLnkDelete(r)},650)});
+    ['pointerup','pointercancel','pointerleave'].forEach(k=>b.addEventListener(k,()=>clearTimeout(lp)));
+    b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const r=get();if(r)tkLnkDelete(r)});
+    b.onclick=e=>{e.stopPropagation();if(held)return;const r=get();if(r)tkLnkJump(r)}});tkLnkPlace()}
+/* remove one link from this sheet's links file (office only), same save path as the plans viewer */
+async function tkLnkDelete(r){if(!TKV||!TKV.sh)return;if(!isAdminRole())return toast(vl('Only the office can remove links.','Solo la oficina puede quitar enlaces.'));
+  const sh=TKV.sh,v=TKV;if(!await confirmBox(vl('Remove the link '+(r.d?r.d+'/':'')+r.s+'?','¿Quitar el enlace '+(r.d?r.d+'/':'')+r.s+'?'),vl('Remove','Quitar')))return;
+  try{const cur=await lnkGet(sh,true);if(!cur)return;const nx={...cur,refs:(cur.refs||[]).filter(x=>!(x.d===r.d&&x.s===r.s&&x.x===r.x&&x.y===r.y))};await lnkSave(sh,nx);toast(vl('Link removed.','Enlace quitado.'));if(TKV&&TKV===v)await tkLnkLoad()}catch(e){toast(errMsg(e))}}
 /* each highlight is the detected bubble's own size on the sheet, so it sits over the bubble at any zoom; a small minimum keeps it tappable */
 function tkLnkPlace(){if(!TKV||!TKV.W||!TKV.lnk)return;const L=$('#tkBoard #lnkLayer');if(!L)return;const s=TKV.t.s,M=Math.max(TKV.W,TKV.H);
   $$('.lnk',L).forEach(b=>{const r=TKV.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(num(r.r)*M*2,18/s),x=clamp(num(r.x),0,1)*TKV.W,y=clamp(num(r.y),0,1)*TKV.H;
@@ -12042,13 +12061,13 @@ async function lnkFromFolder(){
   };
 }
 async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;const todo=[];let legRec=null,legSheet=null;
-  try{const lib=await loadPdfJs(),cat=await lnkCatalog();
+  try{const lib=await loadPdfJs(),cat=await lnkCatalog(),kd=await lnkKinds(jid);
     for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
       for(let i=1;i<=pdf.numPages;i++){pb.set(vl('Reading page ','Leyendo página ')+i+' / '+pdf.numPages+' ('+file.name+')…');
         try{const page=await pdf.getPage(i),vp=page.getViewport({scale:1}),nm=await withTimeout(nameFromText(page,vp),15000);const s=nm&&nm.num&&jobId()===jid?lnkTarget(nm.num):null;
           if(!s){nomatch++;page.cleanup();continue}
           if(!legRec){const lg=lnkLegend(pageTextItems(await page.getTextContent(),vp),cat);if(lg){legRec=lg;legSheet=s}}
-          const d=await withTimeout(lnkFromPage(page,vp,true),15000);page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
+          const d=await withTimeout(lnkFromPage(page,vp,true,kd.kinds),15000);page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
           if(!d.refs.length&&!d.anc.length&&!man.length){nolinks++;continue}
           todo.push({s,d,man,num:nm.num});}catch(e){nomatch++}}
       try{pdf.destroy()}catch(e){}}
