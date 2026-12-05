@@ -93,6 +93,8 @@ jobs:
         run: node .github/scripts/planswift-test.js
       - name: Test the PlanSwift match (sheet click turns to it, F3 / F8 / F7 / Page Up-Down / 1-4 / R keys, green active item and sheet)
         run: node .github/scripts/psmatch-test.js
+      - name: Test the PlanSwift status bar (Snap / Ortho / Freehand), Freehand tracing, hover tip and the small scale marker
+        run: node .github/scripts/psbar-test.js
       - name: Test copy / move markups between Plans and Progress (no duplicates, sheet turned on with Undo, pins keep notes and photos, never takeoff shapes, editors only)
         run: node .github/scripts/progcopy-test.js
       - name: Test box select with the Take off tool armed (mouse drag on empty plan, Shift / Ctrl adds, Esc cancels, recording and Move unchanged)
