@@ -23,6 +23,7 @@ async function run(B, w) {
     await pg.sleep(1500); await pg.eval(CLEAN);
     const lbl = await pg.eval("document.querySelector('#tkv [data-tkv=\"est\"]').textContent.trim()");
     assert.strictEqual(lbl, 'Quantities', 'the switch says Quantities');
+    assert.strictEqual(await pg.eval("document.querySelector('#tkv [data-tkv=\"plans\"]').textContent.trim()"), 'Takeoff', 'the other side says Takeoff, not Plans (Ken, Dec 5: Plans read like a link to the job plans)');
     if (SHOTS) await pg.shotV(path.join(SHOTS, 'w' + w + '-1-plans.png'));
     await clickEl(pg, '#tkv [data-tkv="est"]');
     await pg.wait("TKE.on&&!document.querySelector('#tkEst').hidden&&!!document.querySelector('#tkEsT th.c-name')"); await pg.sleep(800); await pg.eval(CLEAN);
@@ -34,7 +35,7 @@ async function run(B, w) {
     const p = await pg.eval(`({on:!!TKE.on,est:document.querySelector('#tkEst').hidden,cls:document.querySelector('#tkv').classList.contains('tkesto'),plans:document.querySelector('#tkv [data-tkv="plans"]').classList.contains('on'),stage:!!document.querySelector('#tkStage').getBoundingClientRect().width})`);
     assert.deepStrictEqual(p, { on: false, est: true, cls: false, plans: true, stage: true }, 'Back to takeoff shows the plans again');
     if (SHOTS) await pg.shotV(path.join(SHOTS, 'w' + w + '-3-back.png'));
-    ok((w < 700 ? 'phone' : 'computer') + ': Plans | Quantities switch, ‹ Back to takeoff first in the bar, it returns to the plans');
+    ok((w < 700 ? 'phone' : 'computer') + ': Takeoff | Quantities switch, ‹ Back to takeoff first in the bar, it returns to the plans');
   } finally { await pg.close(); }
 }
 (async () => {
