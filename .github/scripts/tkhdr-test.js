@@ -1,6 +1,7 @@
 // Tests for the takeoff page's new header and toolbar (Ken approved the mock-up, Nov 30): one dark bar with ‹ sheet › together, Plans | Estimate,
 // Items, View and the Takeoff menu last; the bottom tools in working order (Scale, Take off + Linear/Segments/Area/Count, Finish, Undo point,
 // Snap/Ortho, Select/Move/Measure, then Undo/Redo and More with Line width, Copy to sheet and Fit); phones put Plans | Estimate on a second line.
+// On a computer those tools are worked from the one-row ribbon across the top (Ken picked mock-up B, Dec 5) and the bottom toolbar is hidden.
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -55,15 +56,11 @@ const W = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});r
         const tw=document.querySelector('#tkv .tkvtw');const tools=[...document.querySelectorAll('#tkv .vtools .trow [data-tm],#tkv .vtools .trow [data-lm],#tkv .vtools .trow > .tb,#tkv .vtools .trow .undobar .tb,#tkv .vtools .trow .tkmorew > .tb')].map(b=>b.dataset.tm||b.dataset.lm||b.id);
         const top=Math.round(document.querySelector('#tkViews').getBoundingClientRect().top),bar=Math.round(document.querySelector('#tkv .vbar').getBoundingClientRect().top);
         return {ids,tw:[...tw.children].map(e=>e.id||e.className),tools,sameRow:Math.abs(top-bar)<12,moreHidden:document.querySelector('#tkMoreP').hidden}})()`);
-      await pg.eval("document.querySelector('#tkMore').click()"); await pg.sleep(150);
-      r.open = await pg.eval("(()=>{const p=document.querySelector('#tkMoreP');return !p.hidden&&!!p.querySelector('#tkFit')&&!!p.querySelector('#tkCopy')&&!!p.querySelector('#tkWm')&&p.getBoundingClientRect().height>40})()");
-      await pg.eval("document.querySelector('#tkFit').click()"); await pg.sleep(150);
-      r.closedAfterPick = await pg.eval("document.querySelector('#tkMoreP').hidden");
-      await pg.eval("document.querySelector('#tkMore').click()"); await pg.sleep(100);
-      await pg.eval("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"); await pg.sleep(100);
-      r.closedEsc = await pg.eval("document.querySelector('#tkMoreP').hidden");
-      r.overflow = await pg.eval("(()=>{const t=document.querySelector('#tkv .vtools .trow');return t.scrollWidth-t.clientWidth})()");
-      r.slack = await pg.eval("Math.round(document.querySelector('#tkv .vtools .tkgrow').getBoundingClientRect().width)");
+      r.rb = await pg.eval(`(()=>{const rb=document.querySelector('#tkRb'),vt=document.querySelector('#tkv .vtools');
+        return {shown:!!rb&&rb.getBoundingClientRect().height>40,bottomHidden:getComputedStyle(vt).display==='none',groups:[...rb.querySelectorAll('.rbGn')].map(e=>e.textContent),
+          over:rb.scrollWidth-rb.clientWidth,above:rb.getBoundingClientRect().bottom<=document.querySelector('#tkStage').getBoundingClientRect().top+1}})()`);
+      await pg.eval("document.querySelector('#tkRb [data-rp=\"[data-tm=select]\"]').click()"); await pg.sleep(100);
+      r.rbSel = await pg.eval("TKV.mode==='select'&&document.querySelector('#tkRb [data-rp=\"[data-tm=select]\"]').classList.contains('on')");
       return r;
     });
     assert.deepStrictEqual(d.ids, ['tkBackJ', 'tkHomeB', 'tkvtw', 'tkViews', 'tkPanT', 'tkViewB', 'tkBack'], 'bar order: ' + d.ids);
@@ -72,10 +69,12 @@ const W = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});r
     ok('computer: one bar - ‹ Takeoff list, Home, ‹ sheet ›, Plans | Estimate, Items, View, Takeoff menu last');
     const want = ['scale', 'draw', 'run', 'seg', 'area', 'count', 'tkDone', 'tkUndo', 'tkSnap', 'tkOrtho', 'select', 'pan', 'measure', 'tkHU', 'tkHR', 'tkMore'];
     assert.deepStrictEqual(d.tools.filter(x => want.includes(x)), want, 'tools in working order: ' + d.tools);
-    assert.ok(d.moreHidden && d.open && d.closedAfterPick && d.closedEsc, 'More opens with Line width, Copy to sheet and Fit; closes after a pick and on Esc');
-    assert.ok(d.overflow <= 1, 'the tools fit on one row at 1440 (' + d.overflow + 'px over)');
-    assert.ok(d.slack >= 40, 'room to spare for wider Windows / Linux fonts (' + d.slack + 'px free)');
-    ok('bottom tools in working order, fit on one row; More holds Line width, Copy to sheet and Fit');
+    assert.ok(d.moreHidden, 'More starts closed');
+    assert.ok(d.rb.shown && d.rb.bottomHidden && d.rb.above, 'computer: the ribbon is across the top, the bottom toolbar is hidden: ' + JSON.stringify(d.rb));
+    assert.deepStrictEqual(d.rb.groups, ['Take off', 'Tools', 'Edit', 'Scale', 'Layout', 'View', 'Output'], 'ribbon groups (Ken picked mock-up B, Dec 5)');
+    assert.ok(d.rb.over <= 1, 'the ribbon fits on one row at 1440 (' + d.rb.over + 'px over)');
+    assert.ok(d.rbSel, 'a ribbon button works its tool and lights up');
+    ok('computer: tools in working order (same controls); one-row ribbon on top with Take off, Tools, Edit, Scale, Layout, View, Output; bottom toolbar hidden');
     const p = await openEst(B, 390, async pg => {
       await pg.eval('tkEstSet(false)'); await pg.sleep(800);
       return pg.eval(`(()=>{const R=s=>document.querySelector(s).getBoundingClientRect();const v=R('#tkViews'),b=R('#tkBackJ'),it=R('#tkPanT'),m=R('#tkBack'),t=R('#tkv .tkvtw');
@@ -86,6 +85,20 @@ const W = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});r
           home:getComputedStyle(document.querySelector('#tkHomeB')).display,dots:document.querySelector('#tkBack .tkdots').offsetWidth>0,
           seg:seg.width>330&&seg.bottom<=draw.top+2,big:draw.height>=48&&Math.abs(more.top-draw.top)<4,inMore,noScroll:row.scrollWidth<=row.clientWidth+1}})()`);
     });
+    const pm = await openEst(B, 390, async pg => {
+      await pg.eval('tkEstSet(false)'); await pg.sleep(500); const r = {};
+      await pg.eval("document.querySelector('#tkMore').click()"); await pg.sleep(150);
+      r.open = await pg.eval("(()=>{const p=document.querySelector('#tkMoreP');return !p.hidden&&!!p.querySelector('#tkFit')&&!!p.querySelector('#tkCopy')&&!!p.querySelector('#tkWm')&&p.getBoundingClientRect().height>40})()");
+      await pg.eval("document.querySelector('#tkFit').click()"); await pg.sleep(150);
+      r.closedAfterPick = await pg.eval("document.querySelector('#tkMoreP').hidden");
+      await pg.eval("document.querySelector('#tkMore').click()"); await pg.sleep(100);
+      await pg.eval("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"); await pg.sleep(100);
+      r.closedEsc = await pg.eval("document.querySelector('#tkMoreP').hidden");
+      r.noRibbon = await pg.eval("getComputedStyle(document.querySelector('#tkRb')).display==='none'");
+      return r;
+    });
+    assert.deepStrictEqual(pm, { open: true, closedAfterPick: true, closedEsc: true, noRibbon: true }, JSON.stringify(pm));
+    ok('phone: no ribbon; More opens with Line width, Copy to sheet and Fit; closes after a pick and on Esc');
     assert.deepStrictEqual(p, { line2: true, line1: true, home: 'none', dots: true, seg: true, big: true, inMore: true, noScroll: true }, JSON.stringify(p));
     ok('phone (the approved mock-up): ‹ List, ‹ sheet ›, ⋯ on top; Plans | Estimate with Items and ⚙ under it; Linear/Segments/Area/Count row; big Take off, Select, Move, Undo, More; the rest in More; no sideways scrolling');
 
