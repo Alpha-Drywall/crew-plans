@@ -187,11 +187,11 @@ async function viewerRun(B, w, role) {
     });
     assert.ok(fl.had && fl.listed, 'office: Links from job folder lists the job folder PDFs: ' + JSON.stringify(fl));
     ok('office at 1440 px: Links from job folder lists the plan PDFs in the job folder');
-    /* office on a phone: 🔗 Find links (pick a whole plan set PDF) stays off the phone row so the Plans tools never scroll sideways */
+    /* office on a phone: 🔗 Find links (pick a whole plan set PDF) is on the phone row as an icon; the Plans tools never scroll sideways */
     const ph = await withApp(B, 360, 'office', async pg => { await pg.eval("S.tab='plans';render()"); await pg.sleep(300);
       return pg.eval("({there:!!document.querySelector('#lnkFind'),shown:document.querySelector('#lnkFind').getClientRects().length,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth})"); });
-    assert.ok(ph.there && !ph.shown && ph.sw <= ph.cw, 'office at 360 px: Find links hidden, no sideways scroll: ' + JSON.stringify(ph));
-    ok('office at 360 px: Find links is computer-only, the Plans tools fit');
+    assert.ok(ph.there && ph.shown && ph.sw <= ph.cw, 'office at 360 px: Find links shown (icon), no sideways scroll: ' + JSON.stringify(ph));
+    ok('office at 360 px: Find links is on the phone too (icon), the Plans tools fit');
   } finally { await B.close(); }
   console.log(n + ' passed');
 })().catch(e => { console.error(e); process.exit(1); });
