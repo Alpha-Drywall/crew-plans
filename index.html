@@ -646,6 +646,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .lnk{position:absolute;left:0;top:0;border-radius:50%;border:2px solid #1e88e5cc;background:#1e88e51f;pointer-events:auto;padding:0;cursor:pointer}
 .lnk:hover{background:#1e88e544}
 #lnkLayer.lkoff .lnk{pointer-events:none}
+.lnk.auto{border-style:dashed}
 @media (max-width:699px){#lnkFind{display:none}}@media (max-width:1099px){#lnkFind .dsk{display:none}}
 .ptools .pbar{flex-wrap:wrap}/* picking a whole plan set PDF is a computer job; the phone row has no room */
 #lnkLayer.lked .lnk{border-style:dashed;border-color:#ea580c}
@@ -11698,7 +11699,58 @@ function lnkFind(items,W,H){
     if(ok&&!anc.some(o=>o.d===a.u&&Math.hypot(o.x*W-a.cx,o.y*H-a.cy)<a.size*3))anc.push({d:a.u.replace(/\s+/g,''),x:lnkR4(a.cx/W),y:lnkR4(a.cy/H)})});
   return {v:1,refs:refs.slice(0,600),anc:anc.slice(0,300)};
 }
-async function lnkFromPage(page,vp){const tc=await page.getTextContent();return lnkFind(pageTextItems(tc,vp),vp.width,vp.height)}
+/* vector bubbles: a detail bubble in a CAD sheet is a circle drawn as open arcs with a short horizontal line through its middle; the number and sheet are the text inside it.
+   Works on the sheet's drawing operators (no picture reading), so it finds bubbles whose text layer is fine but missed by the text reader. Coordinates in points at scale 1. */
+function lnkVecFind(fns,args,OPS,tf,items,W,H){
+  const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
+  const tp=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+  let ctm=[1,0,0,1,0,0];const stk=[],subs=[];let cur=null,pen=null;
+  for(let i=0;i<fns.length;i++){const f=fns[i],a=args[i];
+    if(f===OPS.save)stk.push(ctm.slice());
+    else if(f===OPS.restore)ctm=stk.pop()||[1,0,0,1,0,0];
+    else if(f===OPS.transform)ctm=mul(ctm,a);
+    else if(f===OPS.constructPath){const pops=a[0],co=a[1];let c=0;
+      for(const p of pops){
+        if(p===OPS.moveTo){cur={pts:[],closed:false};subs.push(cur);pen=tp(ctm,co[c],co[c+1]);cur.pts.push(pen);c+=2}
+        else if(p===OPS.lineTo){const q=tp(ctm,co[c],co[c+1]);if(cur)cur.pts.push(q);pen=q;c+=2}
+        else if(p===OPS.curveTo||p===OPS.curveTo2||p===OPS.curveTo3){let p1,p2,p3;
+          if(p===OPS.curveTo){p1=tp(ctm,co[c],co[c+1]);p2=tp(ctm,co[c+2],co[c+3]);p3=tp(ctm,co[c+4],co[c+5]);c+=6}
+          else if(p===OPS.curveTo2){p1=pen;p2=tp(ctm,co[c],co[c+1]);p3=tp(ctm,co[c+2],co[c+3]);c+=4}
+          else {p1=tp(ctm,co[c],co[c+1]);p2=p1;p3=tp(ctm,co[c+2],co[c+3]);c+=4}
+          if(cur&&pen)for(let t=1;t<=8;t++){const s=t/8,u=1-s;cur.pts.push([u*u*u*pen[0]+3*u*u*s*p1[0]+3*u*s*s*p2[0]+s*s*s*p3[0],u*u*u*pen[1]+3*u*u*s*p1[1]+3*u*s*s*p2[1]+s*s*s*p3[1]])}
+          pen=p3}
+        else if(p===OPS.closePath){if(cur)cur.closed=true}
+        else if(p===OPS.rectangle){const x=co[c],y=co[c+1],w=co[c+2],h=co[c+3];c+=4;cur={pts:[tp(ctm,x,y),tp(ctm,x+w,y),tp(ctm,x+w,y+h),tp(ctm,x,y+h)],closed:true};subs.push(cur)}
+      }}
+  }
+  /* to page-view points (scale 1), flat list for the circle test */
+  const P=[];for(const s of subs)for(const q of s.pts)P.push(tp(tf,q[0],q[1]));
+  const segs=[];for(const s of subs)if(s.pts.length===2){const a=tp(tf,s.pts[0][0],s.pts[0][1]),b=tp(tf,s.pts[1][0],s.pts[1][1]);segs.push([a[0],a[1],b[0],b[1]])}
+  const M=Math.max(W,H)||1,found=[];
+  for(const [x0,y0,x1,y1] of segs){
+    if(Math.abs(y0-y1)>0.05)continue;const L=Math.abs(x1-x0);if(L<28||L>60)continue;
+    const cx=(x0+x1)/2,cy=y0,r=L/2;
+    const bins=new Uint8Array(36);let n=0;
+    for(const q of P){const dx=q[0]-cx,dy=q[1]-cy;if(Math.abs(Math.hypot(dx,dy)-r)>=0.9)continue;n++;bins[Math.floor(((Math.atan2(dy,dx)*180/Math.PI+360)%360)/10)]=1}
+    if(n<10)continue;const cover=bins.reduce((a,b)=>a+b,0)/36;
+    if(cover<0.85)continue;
+    if(found.some(o=>Math.abs(o.cx-cx)<3&&Math.abs(o.cy-cy)<3))continue;
+    found.push({cx,cy,r})}
+  const refs=[];
+  for(const b of found){
+    const near=(items||[]).filter(it=>Math.hypot(it.x-b.cx,it.y-b.cy)<b.r*1.15).sort((p,q)=>p.y-q.y||p.x-q.x);
+    const txt=near.map(it=>it.s).join(' ').toUpperCase().replace(/\s+/g,' ').trim();
+    const m=/^([A-Z]?\d{1,3}[A-Z]?|[A-Z]\d{0,2})\s+(\S+)$/.exec(txt);
+    const s=m&&lnkSheetTok(m[2]);if(!s)continue;
+    refs.push({d:m[1],s,x:lnkR4(b.cx/W),y:lnkR4(b.cy/H),r:Math.round(clamp(b.r/M,.001,.05)*100000)/100000,a:1})}
+  return refs;
+}
+async function lnkVector(page,vp){
+  const lib=window.pdfjsLib;if(!lib||!page.getOperatorList)return [];
+  const ops=await page.getOperatorList();const tc=await page.getTextContent();
+  return lnkVecFind(ops.fnArray,ops.argsArray,lib.OPS,vp.transform,pageTextItems(tc,vp),vp.width,vp.height)}
+
+async function lnkFromPage(page,vp,vec){const tc=await page.getTextContent();const d=lnkFind(pageTextItems(tc,vp),vp.width,vp.height);if(vec){let b=[];try{b=await lnkVector(page,vp)}catch(e){}b.forEach(x=>{if(!d.refs.some(o=>o.d===x.d&&o.s===x.s&&Math.hypot(o.x-x.x,o.y-x.y)<Math.max(o.r,x.r)*2))d.refs.push(x)})}return d}
 /* read a sheet's links: memory, then the server (online), then this device's offline copy */
 async function lnkGet(s,fresh){
   if(!s||!s.id||!s.job_id)return null;if(!fresh&&LNK.c[s.id]!==undefined)return LNK.c[s.id];const p=lnkPath(s);let d=null,got=false;
@@ -11728,7 +11780,7 @@ function lnkAnchor(s,d,data){if(!d||!data)return null;const D=lnkKey(d),own=lnkO
 function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(V.sh),ed=V.mode==='link';
   return (V.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>ed||(r.t&&lnkKey(r.s)!==own))}
 function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
-  L.innerHTML=sh.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
+  L.innerHTML=sh.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
   $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const r=V.lnk.refs[+b.dataset.i];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
 function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(26,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
   b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
@@ -11785,17 +11837,20 @@ async function lnkFromFolder(){
     await lnkFindPdfs(got);
   };
 }
-async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0;
+async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0;const todo=[];
   try{const lib=await loadPdfJs();
     for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
       for(let i=1;i<=pdf.numPages;i++){pb.set(vl('Reading page ','Leyendo página ')+i+' / '+pdf.numPages+' ('+file.name+')…');
         try{const page=await pdf.getPage(i),vp=page.getViewport({scale:1}),nm=await withTimeout(nameFromText(page,vp),15000);const s=nm&&nm.num&&jobId()===jid?lnkTarget(nm.num):null;
           if(!s){nomatch++;page.cleanup();continue}
-          const d=await withTimeout(lnkFromPage(page,vp),15000);page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
+          const d=await withTimeout(lnkFromPage(page,vp,true),15000);page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
           if(!d.refs.length&&!d.anc.length&&!man.length){nolinks++;continue}
-          await lnkSave(s,{...d,refs:d.refs.concat(man)});sheets++;links+=d.refs.filter(x=>lnkKey(x.s)!==lnkKey(nm.num)).length}catch(e){nomatch++}}
+          todo.push({s,d,man,num:nm.num});}catch(e){nomatch++}}
       try{pdf.destroy()}catch(e){}}
   }catch(e){toast(errMsg(e))}finally{pb.close()}
+  /* nothing is saved until the office confirms the whole list */
+  if(todo.length){const nl=todo.reduce((a,t)=>a+t.d.refs.length,0);if(!(await confirmBox(vl('Save '+nl+' detail links on '+todo.length+' sheets? Check them on the sheet afterwards; you can remove any with 🔗 Link.','Guardar '+nl+' enlaces de detalle en '+todo.length+' hojas? Revísalos en la hoja después; puedes quitar cualquiera con 🔗 Enlace.'),vl('Save links','Guardar enlaces'),false)))return toast(vl('No links saved.','No se guardaron enlaces.'));
+    for(const t of todo){try{await lnkSave(t.s,{...t.d,refs:t.d.refs.concat(t.man)});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){nomatch++}}}
   toast(vl('Found ','Se encontraron ')+links+vl(' detail links on ',' enlaces de detalle en ')+sheets+vl(' sheets.',' hojas.')+(nolinks?' '+nolinks+vl(' sheets had none (scanned or flattened PDFs have no text; use the 🔗 Link tool).',' hojas sin enlaces (los PDF escaneados no tienen texto; usa la herramienta 🔗 Enlace).'):'')+(nomatch?' '+nomatch+vl(' pages didn\'t match a sheet in this job.',' páginas no coinciden con una hoja de este trabajo.'):''));
 }
 /* selection on the sheet viewer (Select tool): marks and pins, copy / move to the other layer */
