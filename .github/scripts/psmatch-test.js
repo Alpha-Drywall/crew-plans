@@ -37,4 +37,13 @@ t('PlanSwift-style status lights on items: grey idle, green loaded, red recordin
   assert.ok(/\.tkit\.on\{border-color:var\(--head\);background:#f6f7f9\}/.test(html) && /\.tksh\.cur\{background:#fdf3dc/.test(html), 'rows keep their old highlight');
   assert.ok(/\.tkeye:not\(\.off\):not\(\.ph\)\{filter:drop-shadow\(0 0 3px #ffd54a\)\}/.test(html));
 });
+t('item groups look like PlanSwift folders: open / shut folder icon, items indented on a tree line', () => {
+  const src = grab(/const TK_FOLDER=[^\n]*\n/) + grab(/function tkGroupHd\(key,title,right,cls\)\{[^\n]*\n/);
+  const ctx = { coll: {}, tkIsColl: k => !!ctx.coll[k], esc: x => String(x) }; vm.createContext(ctx); vm.runInContext(src + ';this.g=tkGroupHd', ctx);
+  const open = ctx.g('v:INTERIOR', 'Interior', '2', 'tksec'); ctx.coll['v:INTERIOR'] = 1; const shut = ctx.g('v:INTERIOR', 'Interior', '2', 'tksec');
+  assert.ok(/tkfold/.test(open) && /#ffd970/.test(open) && /▾/.test(open), 'open folder');
+  assert.ok(/tkfold/.test(shut) && !/#ffd970/.test(shut) && /▸/.test(shut) && / shut/.test(shut), 'shut folder');
+  assert.ok(!/tkfold/.test(ctx.g('x', 'X', '', 'logday')), 'other group headers unchanged');
+  assert.ok(/\.tksec~\.tkit\{margin-left:14px;position:relative\}/.test(html) && /\.tksec~\.tkit::before\{content:'';position:absolute;left:-9px/.test(html));
+});
 console.log(n + ' tests passed');
