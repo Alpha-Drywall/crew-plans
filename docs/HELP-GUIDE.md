@@ -201,15 +201,16 @@ Foremen and office only: view-only crew don't see this topic.
 4. Scrambled PDFs and missed bubbles are linked by hand: open the sheet from the job's Plans tab, tap Layers, then Link details by hand.
 5. Tap the bubble, type where it goes (like 12/A501) and tap Save link. Tap a wrong link to remove it. Tap ✋ Move when you are done.
 6. To show where detail 12 is on its own sheet, tap the detail's title in that mode and type its number with this sheet (like 12/A501).
+7. On a phone it all works too: the 🔗 button on the job's Plans tab finds links (pick the plan PDF), and Link details by hand works the same way.
 
 ### Takeoff drawing, editing and sheets {#tkdraw}
 
-1. Measure: Segment (2 clicks) is the default; Linear is the other choice in the status bar. Measurements stay on the plan.
+1. Measure: Segment (2 clicks) is the default; Linear is the other choice in the status bar. A measurement stays on the plan until you Undo it or right-click it and pick Delete this measurement (or Delete all measurements on this sheet).
 2. Status bar along the bottom: Snap, Ortho and Freehand (hold and drag to trace).
 3. Item lights: grey = not in use, green = picked, red = recording. Items sit in folders that open and close. Up and Down arrows move through the list.
 4. Areas: drag a corner or a whole side. With Ortho on, sides stay level and plumb.
 5. Overlapping items: right-click the item, in the list or on the drawing, and pick Bring to front or Send to back.
-6. Sheets: A to Z sorts by sheet number (A107 before A207). Press and hold a sheet, then drag it up or down to reorder. Add sheets uploads more plans right from the takeoff.
+6. Sheets start in order G, then A, then S, then the rest, each by number (A107 before A207). Press and hold a sheet and drag it to reorder; ↺ Default puts the normal order back. Add sheets uploads more plans right from the takeoff.
 
 ### Claude connector {#claude}
 
