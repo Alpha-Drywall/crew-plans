@@ -2419,6 +2419,8 @@ const isThumbFile=f=>/[_\-. ](t|thumb|thumbs|thumbnail)\.(jpe?g|png|webp|gif)$/i
    - sheet number = discipline prefix + number in any format (A101, A-101, A1.01, G-001, A2.01FXA): biggest in the title block, a line holding only the number, next to a SHEET NO. label
    - title = the line(s) under a SHEET TITLE label or with drawing words; titles that wrap onto 2-4 lines of the same size are joined; never the project, owner, firm, address, stamp or issue text */
 const SHEET_NO=/^[A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4}$/;
+/* digit-first sheet numbers (Nordic: 10S202, 10A301) for the title block */
+const SHEET_NO_DIG=/^\d{1,2}[A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4}$/;
 const NOT_SHEET_NO=/^(REV|NO|NTS|TYP|EQ|MIN|MAX|EL|SEE|REF|DET)[-.]?\d/;
 const NUM_LABEL=/^(SHEET|SHT|DWG|DRAWING)\.?\s*(NO|NUMBER|NUM|#)?\.?\s*:?$/;
 const TITLE_LABEL=/^(SHEET|DRAWING|DWG)\.?\s*(TITLE|NAME)\s*:?/;
@@ -2458,7 +2460,7 @@ function sheetNameFromItems(items,W,H){
   let num=null,ns=0,numLine=null;
   for(const l of inTb){
     let t=l.u.replace(/\s+/g,''),lab=false;const m=l.u.match(/^(?:SHEET|SHT|DWG|DRAWING)\.?\s*(?:NO|NUMBER|NUM|#)\.?\s*:?\s*(\S+)$/);if(m){t=m[1];lab=true}
-    if(!SHEET_NO.test(t)||NOT_SHEET_NO.test(t))continue;
+    if(!(SHEET_NO.test(t)||SHEET_NO_DIG.test(t))||NOT_SHEET_NO.test(t))continue;
     const sc=l.size*l.z*(lab||numLabels.some(x=>near(x,l,l.size*6))?1.5:1);if(sc>ns){ns=sc;num=t;numLine=l}
   }
   let title=null,ts=0;
@@ -11899,6 +11901,9 @@ function lnkFind(items,W,H,kinds){
       const comp=L.filter(c=>!used.has(c)&&/^(N|E|S|W|NORTH|EAST|SOUTH|WEST)$/.test(c.u)&&Math.abs(c.cx-b.cx)<b.size*1.5&&c.cy-b.cy>0&&c.cy-b.cy<b.size*4);
       if(!comp.length)return;used.add(b);comp.forEach(c=>used.add(c));
       add('',lnkSheetTok(b.u),b.cx,b.cy,Math.max(b.size*1.2,(b.a1-b.a0)*.6))})}
+  /* enlarged plan callouts (only when the legend or catalog names them): "AREA NAME  SEE DRAWING A101" on one line links to that sheet, with no detail */
+  if(kinds&&kinds.includes('enlarged_plan')){
+    L.forEach(l=>{if(used.has(l)||out(l))return;const m=/^SEE DRAWING\s+(\S+)$/.exec(l.u),s=m&&lnkSheetTok(m[1]);if(!s)return;used.add(l);add('',s,l.cx,l.cy,Math.max(l.size*1.4,(l.a1-l.a0)*.6))})}
   /* a detail title with only the number in the bubble: the number with a SCALE line beside it */
   const scales=L.filter(l=>/\bSCALE\b/.test(l.u));
   dets.forEach(a=>{if(used.has(a)||out(a))return;const ok=scales.some(s=>{const dx=s.cx-a.cx,dy=s.cy-a.cy;return dx>a.size*.8&&dx<a.size*45&&dy>-a.size*1.5&&dy<a.size*4});

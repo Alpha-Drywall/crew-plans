@@ -80,3 +80,30 @@ console.log(n + ' legend checks passed');
   ok('elevation markers link to their sheet only when the legend names them');
 }
 console.log('compass checks passed');
+
+// enlarged plan callouts: "SEE DRAWING A101" on one line links to that sheet with no detail, only when the kinds name enlarged_plan
+{
+  const names = ['clamp', 'SHEET_NO', 'NOT_SHEET_NO', 'tbZone', 'textLines', 'LNK_DET', 'lnkKey', 'lnkSheetTok', 'lnkR4', 'lnkFind'];
+  const c3 = {}; c3.globalThis = c3;
+  vm.runInNewContext(names.map(grab).join('\n') + '\n;globalThis.f={lnkFind}', c3);
+  const it = (s, x, y, size) => ({ s, x, y, dx: 1, dy: 0, w: s.length * size * 0.55, size });
+  const W = 2592, H = 1728;
+  const callout = [it('SEE DRAWING A101', 900, 600, 12)];
+  const on = c3.f.lnkFind(callout, W, H, ['enlarged_plan']);
+  assert.strictEqual(on.refs.length, 1, 'one enlarged plan callout');
+  assert.ok(on.refs[0].d === '' && on.refs[0].s === 'A101', 'links to A101, no detail');
+  assert.strictEqual(c3.f.lnkFind(callout, W, H, ['detail']).refs.length, 0, 'not read unless the kinds name enlarged_plan');
+  ok('enlarged plan callout links to its sheet only when the legend names it');
+}
+console.log('callout checks passed');
+
+// title block sheet numbers: digit-first Nordic numbers are read; ordinary ones still are
+{
+  const names = ['clamp', 'SHEET_NO', 'SHEET_NO_DIG'];
+  const c4 = {}; c4.globalThis = c4;
+  vm.runInNewContext(names.map(grab).join('\n') + '\n;globalThis.f={SHEET_NO,SHEET_NO_DIG}', c4);
+  assert.ok(c4.f.SHEET_NO_DIG.test('10S202') && c4.f.SHEET_NO_DIG.test('10A301'), 'Nordic numbers match');
+  assert.ok(!c4.f.SHEET_NO_DIG.test('12') && !c4.f.SHEET_NO_DIG.test('2A') && !c4.f.SHEET_NO_DIG.test('10'), 'plain numbers do not');
+  ok('title block: digit-first sheet numbers are read, plain numbers are not');
+}
+console.log('title block checks passed');
