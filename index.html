@@ -1253,6 +1253,8 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkchev{display:inline-block;width:1.2em;color:var(--muted)}
 .tksec{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;font-size:12px;letter-spacing:.03em;text-transform:uppercase;margin:10px 0 4px;padding:6px 4px;border-radius:6px;background:#f1f3f5}
 .tksec .muted{font-weight:500;text-transform:none;letter-spacing:0;white-space:nowrap}
+.tksec .tkfold{vertical-align:-2px;margin:0 6px 0 2px;flex:0 0 auto}.tksec>span:first-child{display:inline-flex;align-items:center}
+.tksec~.tkit{margin-left:14px;position:relative}.tksec~.tkit::before{content:'';position:absolute;left:-9px;top:-3px;bottom:-3px;border-left:1px dotted #9aa3ad}
 .tkit.hl,.tkit.ps{border-color:#1565c0;background:#dcebfb;box-shadow:inset 3px 0 0 #1565c0}
 .chip.sm{min-height:30px;padding:3px 10px;font-size:13px}
 .chip:disabled{opacity:.35}
@@ -9475,7 +9477,9 @@ function tkIsColl(k){return !!tkColl()[k]}
 function tkToggleColl(k){const c=tkColl();if(c[k])delete c[k];else c[k]=1;lsSet('acv.tkCollapsed',Object.keys(c).length?JSON.stringify(c):null)}
 /* "216 LF · 5,120 SF · 3 EA" for a list of items */
 function tkSumText(its,tot){const u={};its.forEach(it=>{const q=(tot[it.id]||{}).qty||0;u[it.unit||'LF']=(u[it.unit||'LF']||0)+q});return ['LF','SF','EA'].filter(k=>k in u).map(k=>tkFmtQty(u[k],k)).join(' · ')}
-function tkGroupHd(key,title,right,cls){const c=tkIsColl(key);return '<div class="'+(cls||'logday')+' tkgh'+(c?' shut':'')+'" data-tkg="'+esc(key)+'" role="button" tabindex="0" aria-expanded="'+(!c)+'"><span><span class="tkchev">'+(c?'▸':'▾')+'</span>'+esc(title)+'</span><span class="muted">'+right+'</span></div>'}
+/* item groups in the takeoff list open and close like PlanSwift's folders: a folder icon, open or shut, and the items under it indented on a tree line */
+const TK_FOLDER=c=>'<svg class="tkfold" viewBox="0 0 20 16" width="18" height="14" aria-hidden="true">'+(c?'<path d="M1 3a1 1 0 011-1h5l2 2h9a1 1 0 011 1v9a1 1 0 01-1 1H2a1 1 0 01-1-1z" fill="#f2c14e" stroke="#b8860b"/>':'<path d="M1 3a1 1 0 011-1h5l2 2h7a1 1 0 011 1v2H5L1 14z" fill="#e0a92e" stroke="#b8860b"/><path d="M4.5 7H19l-3.5 8H1z" fill="#ffd970" stroke="#b8860b" stroke-linejoin="round"/>')+'</svg>';
+function tkGroupHd(key,title,right,cls){const c=tkIsColl(key);return '<div class="'+(cls||'logday')+' tkgh'+(c?' shut':'')+'" data-tkg="'+esc(key)+'" role="button" tabindex="0" aria-expanded="'+(!c)+'"><span><span class="tkchev">'+(c?'▸':'▾')+'</span>'+(cls==='tksec'?TK_FOLDER(c):'')+esc(title)+'</span><span class="muted">'+right+'</span></div>'}
 function tkBindGroups(root,redraw){$$('[data-tkg]',root).forEach(el=>{const go=()=>{tkToggleColl(el.dataset.tkg);redraw()};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}})}
 function renderTakeoff(){
   return '<div id="tkBody"><div class="empty">Loading takeoff…</div></div>';
