@@ -169,7 +169,7 @@ Foremen and office only: view-only crew don't see this topic.
 
 1. Bids (Estimating): Bid list, Summary and Takeoff tabs. My bids / All bids switches whose bids you see.
 2. + New bid adds a bid to the list: name, GC, bid date, BID TRANSFER folder and estimator.
-3. In the takeoff, the ribbon’s File group has Send to bid sheet, Markup PDF and Versions & job file; Sheets has Add sheets, Detail links and Manage sheets. On a phone, ☰ opens the same File list.
+3. In the takeoff, the ribbon starts with File (Open job, Save job, Versions, Send to bid sheet, Markup PDF), then Navigate: Back and Forward step through the sheets you looked at (Alt+Left / Alt+Right). Zoom / Pan has Move, Fit and zoom; Sheets has Add sheets, Detail links and Manage sheets. On a phone, ☰ opens a short File list.
 4. ‹ at the top left of the takeoff goes back to where you opened it: ‹ Job (the job tab you came from), ‹ Bid, ‹ Bids or ‹ Takeoff list. Home still goes home.
 5. Pick an item, press Take off to start recording (red dot) and again to pause. Check the scale on each sheet.
 6. Quantities (top bar) shows every item in one table; ‹ Back to takeoff (or Quantities again) returns to the plans. Export To Excel saves it.
