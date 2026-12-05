@@ -55,7 +55,7 @@ async function run(B, w) {
   } finally { await pg.close(); }
 }
 (async () => {
-  assert.ok(/S\('est','Quantities'/.test(html), 'ribbon button says Quantities'); ok('ribbon Output group says Quantities');
+  assert.ok(!/S\('est',/.test(html) && /G\('File',B\('open','Open job'/.test(html), 'Quantities lives in the top bar only; the ribbon starts with File (Open job, Save job, Versions, Send to bid sheet, Markup PDF)'); ok('ribbon: no second Quantities button; File group starts the ribbon');
   for (const w of [1400, 390]) { const B = await launch(); try { await run(B, w); } finally { await B.close(); } }/* a fresh browser each: the app reopens the last takeoff on the next load */
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
