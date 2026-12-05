@@ -7075,7 +7075,7 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>re
 /* opt.auto (the alphaPlans page function, no one at the screen): every page of each PDF is added without the page picker, and new / revised sheets are sorted
    the way Check the new sheets would suggest and saved without asking. Returns {added, made} either way. */
 async function addPlans(files,opt){
-  opt=opt||{};const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
+  opt=opt||{};const lnkQ=[];const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
   const pending=curSheets().length>0;const allMade=[];const taken=new Set(pending?[]:S.sheets.map(s=>String(s.name||'').toLowerCase()));const toCheck=[];
   const pb=progressBox('Starting…');let added=0,skippedThumbs=0;
   try{
@@ -7104,7 +7104,7 @@ async function addPlans(files,opt){
           if(!nm.num&&pdf.numPages===1){const fm=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\s+-\s+(.+?)(?:\s+\(\d+\))?\s*$/i.exec(base);if(fm){nm={num:fm[1].toUpperCase(),title:fm[2]}}}
           const name=nm.num?sheetLabel(nm.num,nm.title):checkTitleName(i);const fp=fpOf(c);
           const sid=await storeSheet(jid,c,name,++order,pending,{rev:rv.ord||1,rev_label:rv.label||null,rev_date:rv.date,pw:Math.round(vp1.width/72*100)/100,ph:Math.round(vp1.height/72*100)/100,...(stx?{scale_text:stx}:{})});added++;
-          if(!slow)try{const lk=await withTimeout(lnkFromPage(page,vp1),15000);if(lk.refs.length||lk.anc.length)await lnkSave({id:sid,job_id:jid},lk)}catch(e){}page.cleanup();c.width=c.height=0;
+          if(!slow)try{const lk=await withTimeout(lnkFromPage(page,vp1,true),15000);if(lk.refs.length||lk.anc.length)lnkQ.push({s:{id:sid,job_id:jid},lk})}catch(e){}page.cleanup();c.width=c.height=0;
           const rec={id:sid,num:nm.num,title:nm.title,ocrTitle:!!nm.ocrTitle,cands:nm.cands,name,rev:rv,fp,file:file.name,page:i,check:!nm.num};made.push(rec);allMade.push(rec);
         }
         const before=made.map(x=>x.name);harmonizeNums(made);trimRepeatedTitleWords(made);
@@ -7121,6 +7121,8 @@ async function addPlans(files,opt){
   pb.close();if(skippedThumbs)toast('Skipped '+skippedThumbs+' thumbnail file'+(skippedThumbs>1?'s':'')+' (names ending in _t), they are not sheets.');
   if(toCheck.length)toast(toCheck.length+' page'+(toCheck.length>1?'s':'')+" had no readable sheet number, so "+(toCheck.length>1?'they are':'it is')+' named '+toCheck.slice(0,3).join(', ')+(toCheck.length>3?'…':'')+'. Tap ✎ to name '+(toCheck.length>1?'them':'it')+'.');
   if(pending&&allMade.length){if(opt.auto){const pc=progressBox('Comparing with the sheets you already have…');try{await classifyNew(allMade)}finally{pc.close()}await commitNew(allMade,allMade.map(x=>x.pick))}else await checkNewSheets(allMade);return {added,made:allMade}}
+  /* detail links found on the new sheets are saved only after one confirm */
+  if(lnkQ.length){const nl=lnkQ.reduce((a,t)=>a+t.lk.refs.length,0);if(await confirmBox('Save '+nl+' detail links on '+lnkQ.length+' new sheet'+(lnkQ.length>1?'s':'')+'? You can check them on the sheet afterwards.','Save links',false)){for(const t of lnkQ){try{await lnkSave(t.s,t.lk)}catch(e){}}}}
   if(added){toast('Added '+added+' sheet'+(added>1?'s':'')+'.');loadSheets()}
   return {added,made:allMade};
 }
@@ -11754,18 +11756,18 @@ async function lnkFromPage(page,vp,vec){const tc=await page.getTextContent();con
 /* read a sheet's links: memory, then the server (online), then this device's offline copy */
 async function lnkGet(s,fresh){
   if(!s||!s.id||!s.job_id)return null;if(!fresh&&LNK.c[s.id]!==undefined)return LNK.c[s.id];const p=lnkPath(s);let d=null,got=false;
-  if(navigator.onLine!==false){try{const {data}=await signUrls([p],600);const u=data&&data[0]&&data[0].signedUrl;got=true;
-    if(u){const r=await netFetch(u,{cache:'no-store'},30000);if(r.ok){const b=await r.blob();d=JSON.parse(await b.text());await idbPut('img',b,p)}}}catch(e){d=null;got=false}}
+  if(navigator.onLine!==false){try{const {data}=await signUrls([p],600);const u=data&&data[0]&&data[0].signedUrl;got=!!u;
+    if(u){const r=await netFetch(u,{cache:'no-store'},30000);if(r.ok){const b=await r.blob();d=JSON.parse(await b.text());await idbPut('img',b,p);got=true}}}catch(e){d=null;got=false}}
   if(!d&&!got){try{const b=await idbGet('img',p);if(b)d=JSON.parse(await b.text())}catch(e){d=null}}
   if(!d||!Array.isArray(d.refs))d=d&&Array.isArray(d.anc)?{...d,refs:[]}:null;if(d&&!Array.isArray(d.anc))d.anc=[];
   if(d||got)LNK.c[s.id]=d;return d;
 }
 /* the files bucket takes JPEG, PNG and PDF only and has no overwrite rule: a links file goes up as JSON if the bucket allows it, else labelled PDF (it is read as text either way);
    changing one (office only, who may delete files) removes the old file first */
-async function lnkPut(p,b){let err=null;for(const ty of ['application/json','application/pdf']){try{await putFile(p,b,ty);return}catch(e){err=e}}throw err}
+async function lnkPut(p,txt){let err=null;for(const ty of ['application/json','application/pdf']){try{await putFile(p,new Blob([txt],{type:ty}),ty);return}catch(e){err=e}}throw err}
 async function lnkSave(s,d){
-  const p=lnkPath(s),b=new Blob([JSON.stringify(d)],{type:'application/json'});
-  try{await lnkPut(p,b)}catch(e){if(!/exist|duplicate|409/i.test(String((e&&(e.message||e.error||e.statusCode))||'')))throw e;const r=await rmFiles([p]);if(r&&r.error)throw r.error;await lnkPut(p,b)}
+  const p=lnkPath(s),txt=JSON.stringify(d),b=new Blob([txt],{type:'application/json'});
+  try{await lnkPut(p,txt)}catch(e){if(!/exist|duplicate|409/i.test(String((e&&(e.message||e.error||e.statusCode))||'')))throw e;const r=await rmFiles([p]);if(r&&r.error)throw r.error;await lnkPut(p,txt)}
   LNK.c[s.id]=d;try{await idbPut('img',b,p)}catch(e){}return true;
 }
 /* the sheet a ref points to: the current sheet with that number (the newest revision) */
@@ -11828,16 +11830,18 @@ async function lnkFromFolder(){
   const files=d.files||[];
   if(!files.length){b.innerHTML='<p>'+esc(vl('No PDF files in ','No hay archivos PDF en ')+(d.folder||''))+'</p>';return}
   b.innerHTML='<p class="muted small" style="margin-top:0">'+esc(d.folder||'')+'</p><p class="muted small">'+vl('Pick the plan set(s). Pages that match a sheet in this job are read; the rest are skipped.','Escoge los planos. Las páginas que coinciden con una hoja de este trabajo se leen; el resto se omite.')+'</p>'+
+    '<label style="display:flex;gap:10px;align-items:center;padding:6px 2px"><input type="checkbox" data-all> <b>'+vl('Select all','Seleccionar todo')+'</b></label>'+
     '<div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">'+files.map((f,i)=>'<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line)"><input type="checkbox" data-i="'+i+'" style="margin-top:3px"><span style="min-width:0;flex:1"><b style="word-break:break-word">'+esc(f.name)+'</b></span></label>').join('')+'</div>';
   const sel=()=>$$('input[data-i]',m).filter(x=>x.checked).map(x=>files[+x.dataset.i]);
   $$('input[data-i]',m).forEach(x=>x.onchange=()=>{ok.disabled=!sel().length});
+  const allBox=$('[data-all]',m);if(allBox)allBox.onchange=()=>{$$('input[data-i]',m).forEach(x=>x.checked=allBox.checked);ok.disabled=!sel().length};
   ok.onclick=async()=>{const pick=sel();if(!pick.length)return;m.close();
     let got;try{got=await pfFetchAll(jid,pick)}catch(e){toast(pfErr(e));return}
     if(jobId()!==jid||!got.length)return;
     await lnkFindPdfs(got);
   };
 }
-async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0;const todo=[];
+async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;const todo=[];
   try{const lib=await loadPdfJs();
     for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
       for(let i=1;i<=pdf.numPages;i++){pb.set(vl('Reading page ','Leyendo página ')+i+' / '+pdf.numPages+' ('+file.name+')…');
@@ -11850,7 +11854,8 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
   }catch(e){toast(errMsg(e))}finally{pb.close()}
   /* nothing is saved until the office confirms the whole list */
   if(todo.length){const nl=todo.reduce((a,t)=>a+t.d.refs.length,0);if(!(await confirmBox(vl('Save '+nl+' detail links on '+todo.length+' sheets? Check them on the sheet afterwards; you can remove any with 🔗 Link.','Guardar '+nl+' enlaces de detalle en '+todo.length+' hojas? Revísalos en la hoja después; puedes quitar cualquiera con 🔗 Enlace.'),vl('Save links','Guardar enlaces'),false)))return toast(vl('No links saved.','No se guardaron enlaces.'));
-    for(const t of todo){try{await lnkSave(t.s,{...t.d,refs:t.d.refs.concat(t.man)});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){nomatch++}}}
+    for(const t of todo){try{await lnkSave(t.s,{...t.d,refs:t.d.refs.concat(t.man)});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){failed++;saveErr=saveErr||e}}}
+  if(failed)toast(vl('Could not save '+failed+' sheet(s) of links: ','No se pudieron guardar enlaces de '+failed+' hoja(s): ')+errMsg(saveErr));
   toast(vl('Found ','Se encontraron ')+links+vl(' detail links on ',' enlaces de detalle en ')+sheets+vl(' sheets.',' hojas.')+(nolinks?' '+nolinks+vl(' sheets had none (scanned or flattened PDFs have no text; use the 🔗 Link tool).',' hojas sin enlaces (los PDF escaneados no tienen texto; usa la herramienta 🔗 Enlace).'):'')+(nomatch?' '+nomatch+vl(' pages didn\'t match a sheet in this job.',' páginas no coinciden con una hoja de este trabajo.'):''));
 }
 /* selection on the sheet viewer (Select tool): marks and pins, copy / move to the other layer */
