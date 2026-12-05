@@ -137,7 +137,7 @@ async function viewerRun(B, w, role) {
     o.closed = await pg.eval("({v:!!V,hash:location.hash,st:LNK.st.length})");
     if (role === 'office') {
       await open(pg, 'js1');
-      await pg.eval('layersPanel()'); await clickEl(pg, '.mwrap [data-lnked]'); await pg.wait("V.mode==='link'&&!document.querySelector('.mwrap')", 3000);
+      await pg.eval("document.querySelectorAll('#toasts > *').forEach(e=>e.remove())"); await pg.sleep(200); await pg.eval('layersPanel()'); await pg.sleep(200); await clickEl(pg, '.mwrap [data-lnked]'); await pg.wait("V.mode==='link'&&!document.querySelector('.mwrap')", 3000);
       o.edMode = await pg.eval("({n:document.querySelectorAll('#lnkLayer .lnk').length,ed:document.querySelector('#lnkLayer').classList.contains('lked')})");
       const c = await pg.eval("(()=>{const r=V.stage.getBoundingClientRect();return [r.left+.8*V.W*V.t.s+V.t.x,r.top+.2*V.H*V.t.s+V.t.y]})()");
       await pg.click(c[0], c[1]); await pg.wait("!!document.querySelector('.mwrap form [name=to]')", 5000);
@@ -155,7 +155,7 @@ async function viewerRun(B, w, role) {
   const B = await launch();
   if (!B) { console.log('no Chrome found: browser checks skipped'); console.log(n + ' passed'); return; }
   try {
-    for (const [w, role] of [[1440, 'office'], [390, 'viewer']]) {
+    for (const [w, role] of [[1440, 'office'], [390, 'viewer'], [390, 'office']]) {
       const o = await viewerRun(B, w, role), who = role + ' at ' + w + ' px';
       assert.deepStrictEqual(o.links.sort(), ['12/A501', '7/A3.01'], who + ': bubbles to sheets in the job show, 3/A999 (not in the job) does not');
       assert.ok(o.jump.zoomed && Math.abs(o.jump.ax - .35) < .02 && Math.abs(o.jump.ay - .62) < .02, who + ': A5.01 opens zoomed in on detail 12: ' + JSON.stringify(o.jump));
@@ -187,11 +187,11 @@ async function viewerRun(B, w, role) {
     });
     assert.ok(fl.had && fl.listed, 'office: Links from job folder lists the job folder PDFs: ' + JSON.stringify(fl));
     ok('office at 1440 px: Links from job folder lists the plan PDFs in the job folder');
-    /* office on a phone: 🔗 Find links (pick a whole plan set PDF) stays off the phone row so the Plans tools never scroll sideways */
+    /* office on a phone: 🔗 Find links (pick a whole plan set PDF) is on the phone row as an icon; the Plans tools never scroll sideways */
     const ph = await withApp(B, 360, 'office', async pg => { await pg.eval("S.tab='plans';render()"); await pg.sleep(300);
       return pg.eval("({there:!!document.querySelector('#lnkFind'),shown:document.querySelector('#lnkFind').getClientRects().length,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth})"); });
-    assert.ok(ph.there && !ph.shown && ph.sw <= ph.cw, 'office at 360 px: Find links hidden, no sideways scroll: ' + JSON.stringify(ph));
-    ok('office at 360 px: Find links is computer-only, the Plans tools fit');
+    assert.ok(ph.there && ph.shown && ph.sw <= ph.cw, 'office at 360 px: Find links shown (icon), no sideways scroll: ' + JSON.stringify(ph));
+    ok('office at 360 px: Find links is on the phone too (icon), the Plans tools fit');
   } finally { await B.close(); }
   console.log(n + ' passed');
 })().catch(e => { console.error(e); process.exit(1); });
