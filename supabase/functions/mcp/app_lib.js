@@ -252,7 +252,9 @@ function tkApply(data,ops){
     else if(o.t==='del_shape'){d.shapes=d.shapes.filter(s=>s.id!==o.id)}
     else if(o.t==='scale'){if(o.v)d.scales[o.sheet]=o.v;else delete d.scales[o.sheet]}
     else if(o.t==='sent'){d.sent=o.v||{}}
-    else if(o.t==='shord'){if(Array.isArray(o.v)&&o.v.length)d.shOrd=o.v.slice();else delete d.shOrd}/* the sheets list order you set by dragging (sheet ids) */
+    else if(o.t==='shord'){if(Array.isArray(o.v)&&o.v.length)d.shOrd=o.v.slice();else delete d.shOrd}
+    else if(o.t==='meas'){if(o.v&&o.v.id&&o.v.sheet&&Array.isArray(o.v.p)){d.meas=(d.meas||[]).filter(x=>x.id!==o.v.id).concat([{id:o.v.id,sheet:o.v.sheet,p:o.v.p.slice()}])}}/* Measure tool results: stay on the plan until deleted or undone */
+    else if(o.t==='del_meas'){if(d.meas){d.meas=d.meas.filter(x=>x.id!==o.id);if(!d.meas.length)delete d.meas}}/* the sheets list order you set by dragging (sheet ids) */
   }
   let mx=Math.max(0,...d.items.map(x=>+x.n||0));d.items=d.items.map(x=>x.n?x:{...x,n:++mx});
   return d;

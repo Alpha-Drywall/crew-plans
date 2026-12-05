@@ -9041,7 +9041,9 @@ function tkApply(data,ops){
     else if(o.t==='del_shape'){d.shapes=d.shapes.filter(s=>s.id!==o.id)}
     else if(o.t==='scale'){if(o.v)d.scales[o.sheet]=o.v;else delete d.scales[o.sheet]}
     else if(o.t==='sent'){d.sent=o.v||{}}
-    else if(o.t==='shord'){if(Array.isArray(o.v)&&o.v.length)d.shOrd=o.v.slice();else delete d.shOrd}/* the sheets list order you set by dragging (sheet ids) */
+    else if(o.t==='shord'){if(Array.isArray(o.v)&&o.v.length)d.shOrd=o.v.slice();else delete d.shOrd}
+    else if(o.t==='meas'){if(o.v&&o.v.id&&o.v.sheet&&Array.isArray(o.v.p)){d.meas=(d.meas||[]).filter(x=>x.id!==o.v.id).concat([{id:o.v.id,sheet:o.v.sheet,p:o.v.p.slice()}])}}/* Measure tool results: stay on the plan until deleted or undone */
+    else if(o.t==='del_meas'){if(d.meas){d.meas=d.meas.filter(x=>x.id!==o.id);if(!d.meas.length)delete d.meas}}/* the sheets list order you set by dragging (sheet ids) */
   }
   let mx=Math.max(0,...d.items.map(x=>+x.n||0));d.items=d.items.map(x=>x.n?x:{...x,n:++mx});
   return d;
@@ -9437,6 +9439,8 @@ function tkInv(data,ops){
     else if(o.t==='del_shape'){const x=d.shapes.find(i=>i.id===o.id);if(x)G.push([{t:'shape',v:{...x}}])}
     else if(o.t==='scale'){G.push([{t:'scale',sheet:o.sheet,v:d.scales[o.sheet]||null}])}
     else if(o.t==='shord'){G.push([{t:'shord',v:d.shOrd||null}])}
+    else if(o.t==='meas'){const x=(d.meas||[]).find(m=>m.id===(o.v||{}).id);G.push([x?{t:'meas',v:{...x}}:{t:'del_meas',id:(o.v||{}).id}])}
+    else if(o.t==='del_meas'){const x=(d.meas||[]).find(m=>m.id===o.id);if(x)G.push([{t:'meas',v:{...x}}])}
     d=tkApply(d,[o]);
   });
   return G.reverse().reduce((a,g)=>a.concat(g),[]);
@@ -9444,7 +9448,7 @@ function tkInv(data,ops){
 function tkOpLabel(data,ops){
   ops=[].concat(ops||[]);const o=ops[0]||{};
   if(ops.every(x=>x.t==='del_shape'))return ops.length>1?'Delete '+ops.length+' marks':'Delete mark';
-  if(o.t==='del_item')return 'Delete item';if(o.t==='scale')return 'Set scale';if(o.t==='shord')return 'Move sheet';
+  if(o.t==='del_item')return 'Delete item';if(o.t==='scale')return 'Set scale';if(o.t==='shord')return 'Move sheet';if(o.t==='meas')return 'Measure';if(o.t==='del_meas')return ops.length>1?'Delete '+ops.length+' measurements':'Delete measurement';
   if(o.t==='item')return data.items.some(x=>x.id===o.v.id)?'Edit item':'Add item';
   if(o.t==='shape'&&ops.every(x=>x.t==='shape'))return ops.length>1?'Edit '+ops.length+' marks':data.shapes.some(x=>x.id===o.v.id)?'Edit mark':'Add mark';
   return 'Edit';
@@ -9486,8 +9490,11 @@ async function tkFlush(T){
 window.addEventListener('beforeunload',e=>{if(TK&&TK.ops.length){tkFlush(TK);e.preventDefault();e.returnValue=''}});
 function tkItem(id){return TK&&TK.data.items.find(x=>x.id===id)}
 function tkSheets(){return tkShOrdered(curSheets(),TK&&TK.data&&TK.data.shOrd)}
-/* sheets in the order set by dragging in the sheets list (like PlanSwift's page list); sheets not in it (newly uploaded) follow in plan order */
-function tkShOrdered(list,ord){if(!Array.isArray(ord)||!ord.length)return list;const ix={};ord.forEach((id,i)=>{if(!(id in ix))ix[id]=i});return list.map((s,i)=>[s,s.id in ix?ix[s.id]:ord.length+i]).sort((a,b)=>a[1]-b[1]).map(x=>x[0])}
+/* sheets in the order set by dragging in the sheets list (like PlanSwift's page list); with none set, or for sheets not in it (newly uploaded), the default G / A / S / rest order */
+/* default sheet order (Ken, Dec 5): G (general) sheets, then A (architectural), then S (structural), then the rest by letter (E, M, P...), each by number in natural order (A107 < A207; A-101 = A101) */
+function tkShDisc(list){const nk=x=>String(x.name||'').toUpperCase().trim().replace(/^([A-Z]+)[\s\-_]+(?=\d)/,'$1'),gr=x=>{const c=(/^[A-Z]/.exec(nk(x))||[''])[0];return c==='G'?0:c==='A'?1:c==='S'?2:3};
+  return list.map((s,i)=>[s,i]).sort((a,b)=>gr(a[0])-gr(b[0])||nk(a[0]).localeCompare(nk(b[0]),undefined,{numeric:true,sensitivity:'base'})||a[1]-b[1]).map(x=>x[0])}
+function tkShOrdered(list,ord){list=tkShDisc(list);if(!Array.isArray(ord)||!ord.length)return list;const ix={};ord.forEach((id,i)=>{if(!(id in ix))ix[id]=i});return list.map((s,i)=>[s,s.id in ix?ix[s.id]:ord.length+i]).sort((a,b)=>a[1]-b[1]).map(x=>x[0])}
 function tkScaleOf(sid){return TK&&TK.data.scales[sid]}
 function tkFmtQty(q,unit){if(q==null)return '—';return (unit==='EA'?Math.round(q):Math.round(q*10)/10).toLocaleString()+' '+unit}
 /* ---- Takeoff tab ---- */
@@ -9979,7 +9986,7 @@ function tkvTakeOffBtn(){
   if(TKV.mode==='draw'&&TKV.arm&&TKV.item){TKV.arm=false;tkvTools();tkvPaint();tkvSide();return}
   tkvMode('draw');tkvSide();
 }
-function tkvMode(m){if(TKV&&m!=='measure')TKV.meas=[];
+function tkvMode(m){
   if(!TKV)return;if(TKV.draft.length&&m!==TKV.mode)tkvFinish();
   if(m==='draw')TKV.arm=false;
   if(m==='draw'&&!TKV.item){toast('Pick or add a takeoff item first.');tkItemForm(null).then(it=>{if(it&&TKV){TKV.item=it.id;tkvMode('draw')}});return}
@@ -10053,7 +10060,7 @@ function tkvTools(){
   tkScBan();const h=$('#tkHint');if(!h||!TKV.W)return;
   h.textContent=TKV.mode==='draw'&&TKV.arm?(it?'Take off is loaded with '+it.code+' · nothing is drawn yet · press ✏ Take off (or the item\'s dot) to start recording · click a mark to select it · drag a box to select several · wheel or pinch to zoom':'Pick a takeoff item on the right'):TKV.mode==='draw'&&TKV.cont?'Extending the line: click each next corner · ✓ Finish, double-click or Enter saves it (Ctrl+Z takes the added corners back) · Esc cancels (the line stays as it was)':
     TKV.mode==='draw'?(it?(it.fr?(TKV.dNext||TKV.dDraft?'Opening: click its corners inside a layout area (or drag a rectangle) · ✓ Finish':'Layout ('+TK_LAY_NAME[tkLayPre(it.fr)]+'): click the area\'s corners (click the first one or ✓ Finish to close) or drag a rectangle · Alt+drag = opening · right-click a layout area to turn the '+TK_LAY_RUN[tkLayPre(it.fr)]+' or edit'):it.unit==='LF'?(TKV.lm==='seg'?'Segments: click both ends of each wall piece · right-click for more · drag to move':'Click each corner along the wall · double-click or ✓ Finish to end the linear · Shift = level/plumb · right-click for more · drag to move'):it.unit==='SF'?(TKV.dNext?'Deduct: click the corners of the cut-out (or drag a rectangle) · ✓ Finish':'Area: click the corners (click the first one or ✓ Finish to close) or drag a rectangle · Alt+drag/click = deduct · space+drag to move'):'Click each item to count it · drag to move'):'Pick a takeoff item on the right'):
-    TKV.mode==='pan'?'Drag to move · wheel or pinch to zoom · click a mark to select it, then drag its points to reshape (Shift = connected points too)':TKV.mode==='select'?'Click a mark to select it · drag its points to reshape (Shift-drag = connected ends too) · double-click the middle of a side = arc · shift-click to pick several · right-click for more':TKV.mode==='scale'?'Click both ends of a dimension you know (they snap to line ends) · Shift = level/plumb':TKV.measLm==='run'?'Measure (Linear): click each point · double-click, Enter or ✓ Finish ends it · Esc clears · Shift = level/plumb':'Measure (Segment): click two points, point to point · it stays on the plan until Esc · Shift = level/plumb';
+    TKV.mode==='pan'?'Drag to move · wheel or pinch to zoom · click a mark to select it, then drag its points to reshape (Shift = connected points too)':TKV.mode==='select'?'Click a mark to select it · drag its points to reshape (Shift-drag = connected ends too) · double-click the middle of a side = arc · shift-click to pick several · right-click for more':TKV.mode==='scale'?'Click both ends of a dimension you know (they snap to line ends) · Shift = level/plumb':TKV.measLm==='run'?'Measure (Linear): click each point · double-click, Enter or ✓ Finish ends it · it stays on the plan: right-click it to delete · Shift = level/plumb':'Measure (Segment): click two points, point to point · it stays on the plan: right-click it to delete · Shift = level/plumb';
   h.style.display='block';
 }
 /* ---- takeoff items panel: By item | By sheet, search, and a pop-out window for a second monitor ---- */
@@ -10180,7 +10187,7 @@ function tkpHtml(c){
   return '<div class="tkhd"><b>Items</b><span class="tkhdb">'+(c.pop?'':'<button class="btn sm tkpob" id="tkPop" title="Open this list in its own window: drag it to a second monitor">⧉ Pop out</button>')+(c.d.items.length?(()=>{const on=tkHideAnyOn(c.hide,c.d.items.map(i=>i.id));return '<button class="btn sm tkalle'+(on?'':' off')+'" id="tkAllEye" data-on="'+(on?0:1)+'" title="'+(on?'Hide every item on the plans':'Show every item on the plans')+'">💡 All '+(on?'off':'on')+'</button>'})():'')+'<button class="btn sm tkxa" id="tkXAll" title="Expand all" aria-label="Expand all">▾▾</button><button class="btn sm tkxa" id="tkCAll" title="Collapse all" aria-label="Collapse all">▸▸</button><button class="btn sm" id="tkNew">+ Item</button></span></div>'+
     (c.sid?'<div class="small muted" style="margin:0 0 8px">'+(sc?'<span class="tkscI '+(sc.src==='auto'&&!sc.ok?'auto':'ok')+'" title="Scale '+esc(tkScaleTag(sc))+'"><svg viewBox="0 0 16 10" width="16" height="10" aria-hidden="true"><path d="M1.5 1.5v7M14.5 1.5v7M1.5 5h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span> '+esc(sc.label||'Scaled')+' · <a href="#" id="tkSc">change</a>':'<span style="color:#c62828">No scale</span> · <a href="#" data-autosc="this" title="Read the printed scale off this sheet">Auto scale</a> · <a href="#" data-autosc="all" title="Read the printed scale off every sheet that has none">All sheets</a> · <a href="#" id="tkSc">Set by hand</a>')+'</div>':'<div class="small muted" style="margin:0 0 8px">No sheet open · pick an item or open a sheet</div>')+
     '<div class="hseg sm tkpseg" role="group" aria-label="List items">'+[['item','By item'],['sheet','By sheet']].map(x=>'<button type="button" data-by="'+x[0]+'"'+(by===x[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+x[1]+'</button>').join('')+'</div>'+
-    '<label class="small muted tkpsort" style="display:flex;align-items:center;gap:6px;margin:0 0 6px">'+vl('Sort','Ordenar')+'<select id="tkSort" aria-label="'+vl('Sort items','Ordenar elementos')+'">'+TKP_SORTS.map(k=>'<option value="'+k+'"'+(tkpSort()===k?' selected':'')+'>'+esc(tkpSortLbl(k))+'</option>').join('')+'</select></label>'+
+    '<label class="small muted tkpsort" style="display:flex;align-items:center;gap:6px;margin:0 0 6px">'+vl('Sort','Ordenar')+'<select id="tkSort" aria-label="'+vl('Sort items','Ordenar elementos')+'">'+TKP_SORTS.map(k=>'<option value="'+k+'"'+(tkpSort()===k?' selected':'')+'>'+esc(tkpSortLbl(k))+'</option>').join('')+'</select>'+(by==='sheet'&&Array.isArray(c.d.shOrd)&&c.d.shOrd.length?'<button type="button" class="btn sm" id="tkShDef" style="margin-left:auto;white-space:nowrap" title="Put the sheets back in the default order: G, then A, then S, then the rest by letter, each by number (undo puts your order back)">↺ Default</button>':'')+'</label>'+
     '<input class="tkq" id="tkQ" type="search" placeholder="Search items or sheets" aria-label="Search items or sheets" value="'+esc(TKQ)+'" autocomplete="off">'+
     '<div id="tkpL">'+tkpList(c)+'</div>'+tkpFoot(c);
 }
@@ -10202,6 +10209,7 @@ function tkpRender(root,c,act){
   qi.onkeydown=e=>{if(e.key==='Escape'&&qi.value){e.stopPropagation();qi.value='';qi.oninput()}};
   $('#tkNew',root).onclick=()=>act({t:'new'});{const xa=$('#tkXAll',root),ca=$('#tkCAll',root),rd=()=>tkpRender(root,c,act);if(xa)xa.onclick=()=>{tkpCollAll(c,true);rd()};if(ca)ca.onclick=()=>{tkpCollAll(c,false);rd()}}const ae=$('#tkAllEye',root);if(ae)ae.onclick=()=>act({t:'eyes',on:ae.dataset.on==='1'});const sc=$('#tkSc',root);if(sc)sc.onclick=e=>{e.preventDefault();act({t:'scale'})};$$('[data-autosc]',root).forEach(a=>a.onclick=e=>{e.preventDefault();act({t:'autoscale',all:a.dataset.autosc==='all'})});
   const so=$('#tkSort',root);if(so)so.onchange=()=>{try{lsSet('acv.tkSort',so.value==='entered'?null:so.value)}catch(e){}redraw()};
+  const sd=$('#tkShDef',root);if(sd)sd.onclick=e=>{e.preventDefault();act({t:'shord',v:null})};
   const pb=$('#tkPop',root);if(pb){pb.hidden=!tkpCan();pb.onclick=()=>act({t:'pop'})}
   $$('[data-by]',root).forEach(b=>b.onclick=()=>{viewSet('takeoff',{by:b.dataset.by},tkvwDefaults());act({t:'by',v:b.dataset.by});redraw()});
   tkpBindList($('#tkpL',root),c,act,redraw);
@@ -10265,6 +10273,7 @@ function tkpDo(a){
     if(tkvRec()&&TKV.item===it.id&&s.id===TKV.id){tkvPauseRec();tkvSide();return}/* red dot clicked again = recording off; the Take off tool stays on (not Move) */
     if(TKV.draft.length)tkvFinish();TKV.item=it.id;tkvUseItem(it.id);if(s.id!==TKV.id){TKV.mode='draw';TKV.arm=false;tkGo(s);return}tkvMode('draw');return}
   if(a.t==='blay'){if(it&&TK_LAY_NAME[a.pre])tkBulkLay(it.id,a.pre);return}
+  if(a.t==='shord'&&!a.v){if(TK.data.shOrd){tkDo({t:'shord',v:null},{label:'Default sheet order'});if(TKV){tkvSide();tkvPaint()}else if(S.tab==='takeoff')tkRenderBody();tkpPush()}return}/* ↺ Default order: drop the hand-dragged order */
   if(a.t==='shord'){const cur=tkSheets().map(x=>x.id),v=(a.v||[]).filter(id=>cur.includes(id));if(v.join()===cur.join()&&tkpSort()!=='az')return;cur.forEach(id=>{if(!v.includes(id))v.push(id)});if(tkpSort()==='az')try{lsSet('acv.tkSort',null)}catch(e){}tkDo({t:'shord',v});if(TKV){tkvSide();tkvPaint()}else if(S.tab==='takeoff')tkRenderBody();tkpPush();return}
   if(a.t==='open'){const s=tkSheets().find(x=>x.id===a.sid);if(!s)return;if(TKV&&TKV.id)tkGo(s);else{TKV=null;tkOpen(s.id)}return}
   if(!TKV){if(a.t==='pick'&&it){if(a.sheet&&tkSheets().some(s=>s.id===a.sheet)){TKV={item:it.id,hl:it.id};tkOpen(a.sheet)}else tkShowItem(it.id)}return}
@@ -10623,6 +10632,11 @@ function tkvDArcs(pts){
 function tkvArcSync(){if(!TKV)return;if(!TKV.dArc)TKV.dArc=[];if(!TKV.draft.length){TKV.dArc=[];TKV.arcP=null}else if(TKV.dArc.length>TKV.draft.length-1)TKV.dArc=TKV.dArc.slice(0,TKV.draft.length-1)}
 /* kept measurements, the PlanSwift dimension look: a red line with solid red arrowheads and a red end line across each end and the length in blue above the middle (white halo so it reads on any plan) */
 function tkFtIn8(ft){if(!isFinite(ft))return '';const t=Math.round(Math.abs(ft)*96);let f=Math.floor(t/96),r=t-f*96,i=Math.floor(r/8),e=r%8;let fr='';if(e){let n=e,d=8;while(n%2===0){n/=2;d/=2}fr=' '+n+'/'+d}return (ft<0?'-':'')+f+"'-"+i+fr+'"'}
+/* saved measurements on this sheet, as image px with their length (1/8") */
+function tkvMeasList(){const W=TKV.W,H=TKV.H;return ((TK&&TK.data.meas)||[]).filter(m=>m.sheet===TKV.id).map(m=>{const pts=[];for(let i=0;i+1<m.p.length;i+=2)pts.push({x:m.p[i]*W,y:m.p[i+1]*H});return {id:m.id,pts,txt:tkvMeasTxt(pts)}})}
+function tkvMeasTxt(pts){const sc=tkScaleOf(TKV.id);if(!sc)return 'no scale';const np=[];pts.forEach(p=>np.push(p.x/TKV.W,p.y/TKV.H));return tkFtIn8(tkLenPx(np,TKV.W,TKV.H)*sc.fpp)}
+/* the saved measurement under image point p (within 8 screen px of its line), or null */
+function tkvMeasHit(p){const tol=8/TKV.t.s;let best=null,bd=tol;tkvMeasList().forEach(m=>{for(let i=1;i<m.pts.length;i++){const a=m.pts[i-1],b=m.pts[i],vx=b.x-a.x,vy=b.y-a.y,L=vx*vx+vy*vy,t=L?Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.y-a.y)*vy)/L)):0,d=Math.hypot(p.x-a.x-t*vx,p.y-a.y-t*vy);if(d<bd){bd=d;best=m.id}}});return best}
 function tkvMeasSvg(list){if(!list.length)return '';const k=1/TKV.t.s,f=18*k,w=(1.5*k).toFixed(2),ah=12*k,aw=4.5*k,R='#e8202a';
   const arrow=(a,b)=>{const L=Math.hypot(b.x-a.x,b.y-a.y)||1,ux=(b.x-a.x)/L,uy=(b.y-a.y)/L,bx=b.x-ux*ah,by=b.y-uy*ah;return '<polygon points="'+b.x.toFixed(1)+','+b.y.toFixed(1)+' '+(bx-uy*aw).toFixed(1)+','+(by+ux*aw).toFixed(1)+' '+(bx+uy*aw).toFixed(1)+','+(by-ux*aw).toFixed(1)+'" fill="'+R+'"/>'};
   const tick=(a,b)=>{const L=Math.hypot(b.x-a.x,b.y-a.y)||1,px=-(b.y-a.y)/L*14*k,py=(b.x-a.x)/L*14*k;return '<line x1="'+(b.x-px).toFixed(1)+'" y1="'+(b.y-py).toFixed(1)+'" x2="'+(b.x+px).toFixed(1)+'" y2="'+(b.y+py).toFixed(1)+'" stroke="'+R+'" stroke-width="'+(1*k).toFixed(2)+'"/>'};/* the thin red line across each end */
@@ -10639,7 +10653,8 @@ function tkvLive(){
   const sd=pts.length&&TKV.mode==='draw'?tkvSideD():0,AR=TKV.mode==='draw'?tkvDArcs(pts):null,hasA=!!(AR&&AR.some(Boolean));
   let dp=sd?tkSideShape(pts,TKV.W,TKV.H,sd):pts;
   if(sd&&hasA){{let fp=pts;{const f=tkFlat(pts.flatMap(p=>[p.x/W,p.y/H]),AR.map(a=>a?[a.x/W,a.y/H]:null),W,H,false,4);fp=[];for(let i=0;i+1<f.length;i+=2)fp.push({x:f[i]*W,y:f[i+1]*H})}dp=tkSideShape(fp,TKV.W,TKV.H,sd)}}/* wall side Left / Right: preview where the line will really be drawn (an arc is offset as short straight pieces, like a finished mark) */
-  if(pts.length){const ps=dp.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '),gm=c=>hasA&&!sd?'<path d="'+tkArcD(pts,AR,c)+'"':c?'<polygon points="'+ps+'"':'<polyline points="'+ps+'"';
+  if(pts.length&&TKV.mode==='measure'){if(pts.length>1)s+=tkvMeasSvg([{pts,txt:tkvMeasTxt(pts)}])}/* drawing a measurement: the finished dimension look the whole time (Ken) */
+  else if(pts.length){const ps=dp.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '),gm=c=>hasA&&!sd?'<path d="'+tkArcD(pts,AR,c)+'"':c?'<polygon points="'+ps+'"':'<polyline points="'+ps+'"';
     const poly=TKV.mode==='draw'&&tkPolyIt(it);
     const lf=TKV.mode==='draw'&&it&&it.unit==='LF',lw=lf?tkvLineW(it,1.5):sw,ol=tkvOutline();
     s+=poly&&pts.length>2&&TKV.dDraft?gm(true)+' data-draft="1" fill="url(#tkHatch)" stroke="#c62828" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':poly&&pts.length>2?gm(true)+' data-draft="1" fill="'+c+'" fill-opacity=".18" stroke="'+c+'" stroke-width="'+ol.w+'" stroke-dasharray="'+ol.d+'"/>':gm(false)+' fill="none" stroke="'+c+'"'+(lf?' stroke-opacity="'+(TKV.cont?'.85':'.7')+'"':'')+' stroke-width="'+(lf?lw.toFixed(2):ol.w)+'" stroke-linecap="'+(lf?'butt':'round')+'" stroke-linejoin="'+(lf?'miter':'round')+'"/>';
@@ -10655,13 +10670,13 @@ function tkvLive(){
   if(TKV.box&&TKV.box.l){const o=tkvOutline();s+='<polygon data-box="1" points="'+TKV.box.l.map(v=>v.x.toFixed(1)+','+v.y.toFixed(1)).join(' ')+'" fill="#1e88e5" fill-opacity=".08" stroke="#1e88e5" stroke-width="'+o.w+'" stroke-dasharray="'+o.d+'"/>'}
   else if(TKV.box){const a=TKV.box.a,b=TKV.box.b,o=tkvOutline();s+='<rect data-box="1" x="'+Math.min(a.x,b.x).toFixed(1)+'" y="'+Math.min(a.y,b.y).toFixed(1)+'" width="'+Math.abs(b.x-a.x).toFixed(1)+'" height="'+Math.abs(b.y-a.y).toFixed(1)+'" fill="#1e88e5" fill-opacity=".08" stroke="#1e88e5" stroke-width="'+o.w+'" stroke-dasharray="'+o.d+'"/>'}
   if(TKV.gpick&&TKV.gpick.a){const k=1/TKV.t.s,a=TKV.gpick.a,w=(1.6*k).toFixed(2);s+='<g data-gpick="1"><circle cx="'+a.x.toFixed(1)+'" cy="'+a.y.toFixed(1)+'" r="'+(7*k).toFixed(1)+'" fill="none" stroke="#ffab00" stroke-width="'+w+'"/>'+(TKV.cur?'<line x1="'+a.x.toFixed(1)+'" y1="'+a.y.toFixed(1)+'" x2="'+TKV.cur.x.toFixed(1)+'" y2="'+TKV.cur.y.toFixed(1)+'" stroke="#ffab00" stroke-width="'+w+'" stroke-dasharray="'+(6*k).toFixed(1)+' '+(4*k).toFixed(1)+'"/>':'')+'</g>'}
-  if(TKV.mode==='measure'&&Array.isArray(TKV.meas))s+=tkvMeasSvg(TKV.meas.filter(m=>m.sid===TKV.id));
+  s+=tkvMeasSvg(tkvMeasList());
   g.innerHTML=s;{const sl=$('#tkSel');if(sl)sl.innerHTML=hi}tkvOverlay();
   const rd=$('#tkRead');if(!rd)return;const sc=tkScaleOf(TKV.id);
   if(TKV.drag&&TKV.g&&(TKV.g.type==='corner'||TKV.g.type==='arcm')){/* dragging a point or an arc point: the mark's length / area as it is now */
     const id=TKV.g.type==='arcm'?TKV.g.arcm.id:TKV.drag.m?TKV.g.corner.id:TKV.drag.id,sh0=tkvShape(id),n=TKV.drag.m?Object.keys(TKV.drag.m).length:1;
     if(sh0){rd.textContent=tkvQtyText({...sh0,p:tkvMarkPts(sh0),arc:tkvArcOf(sh0)})+(n>1?' · +'+(n-1)+' connected':'');rd.style.display='block';return}}
-  if(!pts.length||(TKV.mode!=='draw'&&TKV.mode!=='measure'&&TKV.mode!=='scale')){rd.style.display='none';return}
+  if(!pts.length||(TKV.mode!=='draw'&&TKV.mode!=='measure'&&TKV.mode!=='scale')||(TKV.mode==='measure'&&sc&&pts.length>1)){rd.style.display='none';return}/* a measurement shows its length on itself */
   const np=[];pts.forEach(p=>np.push(p.x/W,p.y/H));let txt='';const dAr=TKV.mode==='draw'?tkvDArcs(pts):null,aN=dAr&&dAr.some(Boolean)?dAr.map(a=>a?[a.x/W,a.y/H]:null):null;
   if(TKV.mode==='scale')txt=Math.round(tkLenPx(np,W,H))+' px — click the other end, then ✓ Finish';
   else if(!sc)txt='Set the scale to see feet';
@@ -10887,7 +10902,7 @@ function tkvKey(e){
   if(e.key==='Escape'&&TKV.draft.length&&TKV.arcP){e.preventDefault();TKV.arcP=null;tkvLive();tkvTools();return}/* Esc while an arc is pending takes back just the arc step */
   if(!mod&&!e.altKey&&!TKE.on&&tkPsKey(e))return;
   if(e.key==='Enter'){e.preventDefault();tkvFinish()}
-  else if(e.key==='Escape'){if(TKV.draft.length)tkvCancel();else if(TKV.mode==='measure'&&TKV.meas&&TKV.meas.length){TKV.meas=[];tkvLive()}else if(TKV.dNext){TKV.dNext=false;tkvTools()}else if(TKV.sel||TKV.msel.length){TKV.sel=null;TKV.msel=[];tkvPaint()}}
+  else if(e.key==='Escape'){if(TKV.draft.length)tkvCancel();else if(TKV.dNext){TKV.dNext=false;tkvTools()}else if(TKV.sel||TKV.msel.length){TKV.sel=null;TKV.msel=[];tkvPaint()}}
   else if(e.key==='Backspace'||e.key==='Delete'){if(TKV.draft.length){e.preventDefault();tkvUndoPt()}else if(tkvSelIds().length){e.preventDefault();tkvDelMarks(tkvSelIds())}}
   else if(k==='z'&&mod){e.preventDefault();if(e.shiftKey)tkvHistStep(true);else if(TKV.draft.length)tkvUndoPt();else tkvHistStep(false)}
   else if(k==='y'&&mod){e.preventDefault();tkvHistStep(true)}
@@ -11107,6 +11122,7 @@ function tkCtx(cx,cy,sub){
     add('runit','Change item for this linear ▸',draw&&dr>0&&!!it&&it.unit!=='EA'&&TK.data.items.some(x=>x.id!==it.id&&tkSameKind(x,it)));
     sep();
     add('newm','New measurement here',draw&&!!it&&it.unit!=='EA');
+    {const mh=!dr&&tkvMeasHit(p0),mn=tkvMeasList().length;TKV.ctxMeas=mh||null;add('mdel','🗑 Delete this measurement',!!mh);add('mdelall','🗑 Delete all measurements on this sheet ('+mn+')',!dr&&mn>1);if(mh||(!dr&&mn>1))sep()}
     const cl=!dr?(hs&&hs.k==='line'?hs:tkvLastLine()):null;
     add('cont',hs&&hs.k==='line'?'Extend line':'Continue last linear',!!cl);
     add('deduct',it&&it.fr?(TKV.dNext?'Opening: on (next area is an opening) → off':'Draw an opening (cut-out)'):TKV.dNext?'Deduct: on (next area is a cut-out) → off':'Deduct area (cut-out)',draw&&tkPolyIt(it)&&!dr);
@@ -11174,6 +11190,8 @@ function tkCtx(cx,cy,sub){
     if(c==='back'){tkCtx(cx,cy);return}
     tkCtxClose();
     if(c==='hundo'){undoCtxRun();return}
+    if(c==='mdel'){if(TKV.ctxMeas)tkDo({t:'del_meas',id:TKV.ctxMeas});TKV.ctxMeas=null;tkvLive();return}
+    if(c==='mdelall'){const ids=tkvMeasList().map(m=>m.id);if(ids.length)tkDo(ids.map(id=>({t:'del_meas',id})));tkvLive();return}
     if(c==='gdone'||c==='gcan'){tkvGridEnd(c==='gdone');return}
     if(c==='undo')tkvUndoPt();
     else if(c==='stop'){if(TKV.gpick)tkvGridEnd(false);if(TKV.draft.length>=2&&TKV.mode==='draw'){const ci=tkItem(TKV.item);if(ci&&ci.unit==='LF'&&!ci.fr)tkvFinish()}tkvCancel();if(TKV.mode==='draw')tkvPauseRec();else tkvMode('pan')}
@@ -11219,8 +11237,8 @@ async function tkvFinish(){
   const np=[];d.forEach(p=>np.push(r4(p.x/TKV.W),r4(p.y/TKV.H)));
   if(TKV.mode==='scale'){if(d.length<2)return;tkScaleBox(tkLenPx(d.flatMap(p=>[p.x/TKV.W,p.y/TKV.H]),TKV.W,TKV.H));return}
   if(TKV.mode==='measure'){if(d.length<2)return;const sc=tkScaleOf(TKV.id);if(!sc){toast('Set the scale first.');return}const txt=tkFtIn8(tkLenPx(np,TKV.W,TKV.H)*sc.fpp);
-    /* a finished measurement stays on the plan with its length to 1/8" (not saved) until Esc, leaving Measure or changing sheets; takeoff marks keep no length on them */
-    if(!Array.isArray(TKV.meas))TKV.meas=[];TKV.meas.push({sid:TKV.id,pts:d.map(p=>({x:p.x,y:p.y})),txt});tkvLive();toast('Measured '+txt+' · Esc clears');return}
+    /* a finished measurement stays on the plan, saved with the takeoff, with its length to 1/8" (Ken, Dec 5): it goes away only by Delete (right-click it) or Undo. Takeoff marks keep no length on them */
+    tkDo({t:'meas',v:{id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sheet:TKV.id,p:np}});tkvLive();toast('Measured '+txt+' · right-click it to delete');return}
   if(TKV.mode!=='draw'){if(cont)tkvPaint();return}const it=tkItem(TKV.item);if(!it){if(cont)tkvPaint();return}
   if(cont&&it.unit==='LF'&&tkvShape(cont)&&d.length>=2){const sh=tkvShape(cont),ex=tkExtendLine(sh.p,sh.arc,np.slice(2*cN),cRev,tkArcAdded(dA,cN,d.length-cN,TKV.W,TKV.H));
     if(!ex.added){if(cSel){TKV.sel=cont;TKV.msel=[cont]}tkvPaint();return}
