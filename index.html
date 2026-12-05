@@ -11756,7 +11756,7 @@ async function lnkGet(s,fresh){
 }
 /* the files bucket takes JPEG, PNG and PDF only and has no overwrite rule: a links file goes up as JSON if the bucket allows it, else labelled PDF (it is read as text either way);
    changing one (office only, who may delete files) removes the old file first */
-async function lnkPut(p,b){let err=null;for(const ty of ['application/json','application/pdf']){try{await putFile(p,b,ty);return}catch(e){err=e}}throw err}
+async function lnkPut(p,b){let err=null;const txt=await b.text();for(const ty of ['application/json','application/pdf']){try{await putFile(p,new Blob([txt],{type:ty}),ty);return}catch(e){err=e}}throw err}
 async function lnkSave(s,d){
   const p=lnkPath(s),b=new Blob([JSON.stringify(d)],{type:'application/json'});
   try{await lnkPut(p,b)}catch(e){if(!/exist|duplicate|409/i.test(String((e&&(e.message||e.error||e.statusCode))||'')))throw e;const r=await rmFiles([p]);if(r&&r.error)throw r.error;await lnkPut(p,b)}
