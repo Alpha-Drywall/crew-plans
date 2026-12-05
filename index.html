@@ -10719,11 +10719,11 @@ function tkvBind(){
     else if(g.type==='aim'){tkvAimSet(e,true);if(far(5)&&!g.aimMoved){g.aimMoved=true;clearTimeout(TKV.lp)}tkvHover()}
     else if(g.mv&&(g.type==='move'||far(4))){clearTimeout(TKV.lp);g.type='move';g.moved=true;const b=tkvImg(e.clientX,e.clientY),dx=(b.x-g.mv.a.x)/TKV.W,dy=(b.y-g.mv.a.y)/TKV.H,sh=q=>q.map((v,i)=>v+(i%2?dy:dx)),m={};const am={};Object.keys(g.mv.m0).forEach(id=>{m[id]=sh(g.mv.m0[id].p);const za=g.mv.m0[id].arc;if(za)am[id]=za.map(a=>a&&sh(a))});g.mv.dx=dx;g.mv.dy=dy;TKV.drag={m,am};tkvPaint(true)}
     else if(g.corner&&(g.type==='corner'||far(4))){clearTimeout(TKV.lp);g.type='corner';g.moved=true;const cp=g.corner.p0,bj=g.corner.i>0?g.corner.i-1:g.corner.i+1,base=2*bj+1<cp.length?{x:cp[2*bj]*TKV.W,y:cp[2*bj+1]*TKV.H}:null,lk=g.corner.link||[],all={};lk.forEach(t=>all[t.id+':'+t.i]=1);
-      const q=tkvSnapPt(tkvImg(e.clientX,e.clientY),{id:g.corner.id,i:g.corner.i,base,all,noShift:!!g.corner.sh});TKV.aimPt=q;if(e.pointerType!=='mouse'){tkvAimSet(e,true);TKV.magOn=true}
+      const oc=tkvOrthoOn(!!g.corner.sh),q=tkvSnapPt(tkvImg(e.clientX,e.clientY),{id:g.corner.id,i:g.corner.i,base:oc?null:base,all,noShift:!!g.corner.sh});TKV.aimPt=q;if(e.pointerType!=='mouse'){tkvAimSet(e,true);TKV.magOn=true}
       const nx=clamp(q.x,0,TKV.W)/TKV.W,ny=clamp(q.y,0,TKV.H)/TKV.H;
       if(lk.length){const m={};m[g.corner.id]=tkMoveCorner(cp,g.corner.i,nx,ny);lk.forEach(t=>{m[t.id]=tkMoveCorner(m[t.id]||t.p0,t.i,nx,ny)});TKV.drag={m}}
-      else TKV.drag={id:g.corner.id,p:tkMoveCorner(cp,g.corner.i,nx,ny)};tkvPaint(true)}
-    else if(g.side&&(g.type==='side'||far(4))){clearTimeout(TKV.lp);g.type='side';g.moved=true;const b=tkvImg(e.clientX,e.clientY),r=tkMoveSide(g.side.p0,g.side.i,(b.x-g.side.a.x)/TKV.W,(b.y-g.side.a.y)/TKV.H,g.side.arc0);TKV.drag={id:g.side.id,p:r.p,arc:r.arc||undefined};tkvPaint(true)}
+      else{let np=tkMoveCorner(cp,g.corner.i,nx,ny);if(oc)np=tkOrthoKeep(cp,np,g.corner.i,(tkvShape(g.corner.id)||{}).k==='poly');TKV.drag={id:g.corner.id,p:np}}tkvPaint(true)}
+    else if(g.side&&(g.type==='side'||far(4))){clearTimeout(TKV.lp);g.type='side';g.moved=true;const b=tkvImg(e.clientX,e.clientY),o=tkvOrthoOn()?tkSideOrtho(g.side.p0,g.side.i,b.x-g.side.a.x,b.y-g.side.a.y):{x:b.x-g.side.a.x,y:b.y-g.side.a.y},r=tkMoveSide(g.side.p0,g.side.i,o.x/TKV.W,o.y/TKV.H,g.side.arc0);TKV.drag={id:g.side.id,p:r.p,arc:r.arc||undefined};tkvPaint(true)}
     else if(g.arcm&&(g.type==='arcm'||far(4))){clearTimeout(TKV.lp);g.type='arcm';g.moved=true;const q=tkvImg(e.clientX,e.clientY),na=g.arcm.arc.slice();na[g.arcm.seg]=[clamp(q.x,0,TKV.W)/TKV.W,clamp(q.y,0,TKV.H)/TKV.H];TKV.drag={id:g.arcm.id,arc:na};tkvPaint(true)}
     else if(g.box&&!g.cancel&&(g.type==='box'||far(6))){clearTimeout(TKV.lp);if(g.type!=='box')tkCtxClose();g.type='box';g.moved=true;const pb=tkvImg(e.clientX,e.clientY);if(g.lasso){if(!TKV.box||!TKV.box.l)TKV.box={l:[tkvImg(g.sx,g.sy)]};const L=TKV.box.l,q=L[L.length-1];if(Math.hypot(pb.x-q.x,pb.y-q.y)*TKV.t.s>3)L.push(pb)}else TKV.box={a:tkvImg(g.sx,g.sy),b:pb};tkvLive()}
     else if(g.free&&(g.type==='free'||far(6))){clearTimeout(TKV.lp);
@@ -10919,6 +10919,14 @@ function tkvNearSide(s,p,tol){if(!s||s.k!=='poly')return -1;const q=s.p||[],n=q.
   for(let i=0;i<n;i++){const j=(i+1)%n,ax=q[2*i]*TKV.W,ay=q[2*i+1]*TKV.H,bx=q[2*j]*TKV.W,by=q[2*j+1]*TKV.H,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;if(!L2)continue;
     const t=((p.x-ax)*dx+(p.y-ay)*dy)/L2;if(t<.12||t>.88)continue;const d=Math.hypot(ax+t*dx-p.x,ay+t*dy-p.y);if(d<bd){bd=d;bi=i}}return bi}
 /* move side i of points p (normalized, flat) by (dx,dy); its arc point too */
+/* Ortho on (F8 / status bar, or Shift held) while editing a mark */
+function tkvOrthoOn(noShift){const m=TKV.mods||{};return !!(TKV.ortho||(m.shift&&!noShift))}
+/* corner i moved from p0 to p: a side that was level stays level, plumb stays plumb (the next corner follows) */
+function tkOrthoKeep(p0,p,i,closed){const q=p.slice(),n=q.length/2,e=1e-4;[i-1,i+1].forEach(j=>{if(closed)j=(j+n)%n;if(j<0||j>=n||j===i)return;
+  if(Math.abs(p0[2*j+1]-p0[2*i+1])<e)q[2*j+1]=q[2*i+1];else if(Math.abs(p0[2*j]-p0[2*i])<e)q[2*j]=q[2*i]});return q}
+/* side i of p (corners i and i+1) dragged by dx,dy (image px): only level or plumb. A level side moves up / down, a plumb side left / right, a sloped side the larger way */
+function tkSideOrtho(p,i,dx,dy){const n=p.length/2,j=(i+1)%n,sx=(p[2*j]-p[2*i])*TKV.W,sy=(p[2*j+1]-p[2*i+1])*TKV.H;
+  if(Math.abs(sy)<=Math.abs(sx)*.02)return {x:0,y:dy};if(Math.abs(sx)<=Math.abs(sy)*.02)return {x:dx,y:0};return Math.abs(dx)>=Math.abs(dy)?{x:dx,y:0}:{x:0,y:dy}}
 function tkMoveSide(p,i,dx,dy,arc){const q=p.slice(),n=q.length/2,j=(i+1)%n;[i,j].forEach(k=>{q[2*k]+=dx;q[2*k+1]+=dy});let a=null;if(Array.isArray(arc)){a=arc.map(m=>m&&m.slice());if(a[i])a[i]=[a[i][0]+dx,a[i][1]+dy]}return {p:q,arc:a}}
 function tkvNearCorner(s,p,tol){const q=s.p||[];let bi=-1,bd=tol/TKV.t.s;for(let i=0;i+1<q.length;i+=2){const d=Math.hypot(q[i]*TKV.W-p.x,q[i+1]*TKV.H-p.y);if(d<bd){bd=d;bi=i/2}}return bi}
 function tkvAddCorner(id,p0){
