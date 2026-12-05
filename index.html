@@ -11789,7 +11789,7 @@ function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkSh
   $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const r=V.lnk.refs[+b.dataset.i];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
 function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(18,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
   b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
-async function lnkLoad(){if(!V||V.layer!=='plans')return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
+async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
 /* the takeoff viewer shows the same bubbles on its sheet; drawn in sheet units inside the zoomed board, so they move with it */
 async function tkLnkLoad(){if(!TKV||!TKV.sh)return;const id=TKV.id,d=await lnkGet(TKV.sh);if(!TKV||TKV.id!==id)return;TKV.lnk=d||{v:1,refs:[],anc:[]};tkLnkBuild()}
 function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.lnk)return;const own=lnkOwn(TKV.sh);L.classList.toggle('lkoff',TKV.mode!=='pan');
