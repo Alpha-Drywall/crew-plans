@@ -10540,14 +10540,15 @@ function tkvDArcs(pts){
 }
 /* the arc state belongs to the draft: no points = no arcs; arc entries only for segments that exist */
 function tkvArcSync(){if(!TKV)return;if(!TKV.dArc)TKV.dArc=[];if(!TKV.draft.length){TKV.dArc=[];TKV.arcP=null}else if(TKV.dArc.length>TKV.draft.length-1)TKV.dArc=TKV.dArc.slice(0,TKV.draft.length-1)}
-/* kept measurements: a bright red line (white halo so it shows on any plan), red end dots, and its length in a label at the middle of the path (screen-size text) */
-function tkvMeasSvg(list){if(!list.length)return '';const k=1/TKV.t.s,f=13*k,w=(1.6*k).toFixed(2);
-  return '<g data-meas="1" pointer-events="none">'+list.map(m=>{const P=m.pts;let L=0;const seg=[];for(let i=1;i<P.length;i++){const l=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);seg.push(l);L+=l}
-    let h=L/2,c=P[0];for(let i=1;i<P.length;i++){if(h<=seg[i-1]){const t=seg[i-1]?h/seg[i-1]:0;c={x:P[i-1].x+(P[i].x-P[i-1].x)*t,y:P[i-1].y+(P[i].y-P[i-1].y)*t};break}h-=seg[i-1]}
-    const tw=m.txt.length*f*.62+10*k,th=f*1.5;
-    return '<polyline points="'+P.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ')+'" fill="none" stroke="#fff" stroke-width="'+(5*k).toFixed(2)+'" stroke-linejoin="round" opacity=".85"/><polyline points="'+P.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ')+'" fill="none" stroke="#e8202a" stroke-width="'+(2.4*k).toFixed(2)+'" stroke-linejoin="round"/>'+
-      P.map(p=>'<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+(3.5*k).toFixed(2)+'" fill="#e8202a" stroke="#fff" stroke-width="'+(1.2*k).toFixed(2)+'"/>').join('')+
-      '<rect x="'+(c.x-tw/2).toFixed(1)+'" y="'+(c.y-th/2).toFixed(1)+'" width="'+tw.toFixed(1)+'" height="'+th.toFixed(1)+'" rx="'+(3*k).toFixed(1)+'" fill="#fff59d" stroke="#e8202a" stroke-width="'+(1.4*k).toFixed(2)+'"/><text x="'+c.x.toFixed(1)+'" y="'+(c.y+f*.36).toFixed(1)+'" font-size="'+f.toFixed(1)+'" font-weight="700" text-anchor="middle" fill="#1d232b" font-family="system-ui,sans-serif">'+esc(m.txt)+'</text>'}).join('')+'</g>'}
+/* kept measurements, the PlanSwift dimension look: a red line with solid red arrowheads at both ends and the length in blue above the middle (white halo so it reads on any plan) */
+function tkFtIn8(ft){if(!isFinite(ft))return '';const t=Math.round(Math.abs(ft)*96);let f=Math.floor(t/96),r=t-f*96,i=Math.floor(r/8),e=r%8;let fr='';if(e){let n=e,d=8;while(n%2===0){n/=2;d/=2}fr=' '+n+'/'+d}return (ft<0?'-':'')+f+"'-"+i+fr+'"'}
+function tkvMeasSvg(list){if(!list.length)return '';const k=1/TKV.t.s,f=18*k,w=(2*k).toFixed(2),ah=12*k,aw=5*k,R='#e8202a';
+  const arrow=(a,b)=>{const L=Math.hypot(b.x-a.x,b.y-a.y)||1,ux=(b.x-a.x)/L,uy=(b.y-a.y)/L,bx=b.x-ux*ah,by=b.y-uy*ah;return '<polygon points="'+b.x.toFixed(1)+','+b.y.toFixed(1)+' '+(bx-uy*aw).toFixed(1)+','+(by+ux*aw).toFixed(1)+' '+(bx+uy*aw).toFixed(1)+','+(by-ux*aw).toFixed(1)+'" fill="'+R+'"/>'};
+  return '<g data-meas="1" pointer-events="none">'+list.map(m=>{const P=m.pts,n=P.length;let L=0;const seg=[];for(let i=1;i<n;i++){const l=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);seg.push(l);L+=l}
+    let h=L/2,c=P[0],si=1;for(let i=1;i<n;i++){if(h<=seg[i-1]){const t=seg[i-1]?h/seg[i-1]:0;c={x:P[i-1].x+(P[i].x-P[i-1].x)*t,y:P[i-1].y+(P[i].y-P[i-1].y)*t};si=i;break}h-=seg[i-1]}
+    let ang=Math.atan2(P[si].y-P[si-1].y,P[si].x-P[si-1].x)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
+    return '<polyline points="'+P.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ')+'" fill="none" stroke="'+R+'" stroke-width="'+w+'" stroke-linejoin="round"/>'+(n>1?arrow(P[1],P[0])+arrow(P[n-2],P[n-1]):'')+
+      '<text transform="translate('+c.x.toFixed(1)+' '+c.y.toFixed(1)+') rotate('+ang.toFixed(1)+')" y="'+(-6*k).toFixed(1)+'" font-size="'+f.toFixed(1)+'" text-anchor="middle" fill="#1f3fe0" stroke="#fff" stroke-width="'+(4*k).toFixed(2)+'" paint-order="stroke" stroke-linejoin="round" font-family="Arial,Helvetica,sans-serif">'+esc(m.txt)+'</text>'}).join('')+'</g>'}
 function tkvLive(){
   if(!TKV||!TKV.W)return;tkvArcSync();const g=$('#tkLive');if(!g)return;const W=TKV.W,H=TKV.H,M=Math.max(W,H),sw=M*.003;
   const it=tkItem(TKV.item);const c=TKV.mode==='draw'&&it?it.color:TKV.mode==='scale'?'#c62828':'#1d232b';
@@ -11107,8 +11108,8 @@ async function tkvFinish(){
   if(!TKV)return;tkvArcSync();const d=TKV.draft,dA=TKV.dArc||[],cont=TKV.cont,cN=TKV.contN,cRev=TKV.contRev,cSel=TKV.contSel;TKV.draft=[];TKV.dArc=[];TKV.arcP=null;TKV.cur=null;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;tkvLive();tkvTools();
   const np=[];d.forEach(p=>np.push(r4(p.x/TKV.W),r4(p.y/TKV.H)));
   if(TKV.mode==='scale'){if(d.length<2)return;tkScaleBox(tkLenPx(d.flatMap(p=>[p.x/TKV.W,p.y/TKV.H]),TKV.W,TKV.H));return}
-  if(TKV.mode==='measure'){if(d.length<2)return;const sc=tkScaleOf(TKV.id);if(!sc){toast('Set the scale first.');return}const txt=tkFtIn(tkLenPx(np,TKV.W,TKV.H)*sc.fpp);
-    /* a finished measurement stays on the plan with its length (not saved) until Esc, leaving Measure or changing sheets; takeoff marks keep no length on them */
+  if(TKV.mode==='measure'){if(d.length<2)return;const sc=tkScaleOf(TKV.id);if(!sc){toast('Set the scale first.');return}const txt=tkFtIn8(tkLenPx(np,TKV.W,TKV.H)*sc.fpp);
+    /* a finished measurement stays on the plan with its length to 1/8" (not saved) until Esc, leaving Measure or changing sheets; takeoff marks keep no length on them */
     if(!Array.isArray(TKV.meas))TKV.meas=[];TKV.meas.push({sid:TKV.id,pts:d.map(p=>({x:p.x,y:p.y})),txt});tkvLive();toast('Measured '+txt+' · Esc clears');return}
   if(TKV.mode!=='draw'){if(cont)tkvPaint();return}const it=tkItem(TKV.item);if(!it){if(cont)tkvPaint();return}
   if(cont&&it.unit==='LF'&&tkvShape(cont)&&d.length>=2){const sh=tkvShape(cont),ex=tkExtendLine(sh.p,sh.arc,np.slice(2*cN),cRev,tkArcAdded(dA,cN,d.length-cN,TKV.W,TKV.H));
