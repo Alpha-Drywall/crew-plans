@@ -12068,7 +12068,9 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
           if(!s){nomatch++;page.cleanup();continue}
           if(!legRec){const lg=lnkLegend(pageTextItems(await page.getTextContent(),vp),cat);if(lg){legRec=lg;legSheet=s}}
           const d=await withTimeout(lnkFromPage(page,vp,true,kd.kinds),15000);page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
-          if(!d.refs.length&&!d.anc.length&&!man.length){nolinks++;continue}
+          if(!d.refs.length&&!d.anc.length&&!man.length&&!((old&&old.refs)||[]).length){nolinks++;continue}
+          /* a link only goes to a sheet in this job: electrical tags such as E02 read like sheet numbers, so they are dropped here (when the job's sheet list is loaded) */
+          if(curSheets().length){d.refs=d.refs.filter(x=>!!lnkTarget(x.s)||lnkKey(x.s)===lnkKey(nm.num))}
           todo.push({s,d,man,num:nm.num});}catch(e){nomatch++}}
       try{pdf.destroy()}catch(e){}}
   }catch(e){toast(errMsg(e))}finally{pb.close()}
