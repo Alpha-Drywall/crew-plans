@@ -99,6 +99,8 @@ jobs:
         run: node .github/scripts/psbar-test.js
       - name: Test takeoff batch 2 (drag a whole side of an area, Up / Down picks items, Bring to front / Send to back)
         run: node .github/scripts/tkedit2-test.js
+      - name: Test saved takeoff versions and the job file (save frozen copy, read-only view, restore with undo, download / load job file, setup message)
+        run: node .github/scripts/tkver-test.js
       - name: Test Ortho while editing an area (side moves level / plumb, corner keeps sides square)
         run: node .github/scripts/tkortho-test.js
       - name: Test copy / move markups between Plans and Progress (no duplicates, sheet turned on with Undo, pins keep notes and photos, never takeoff shapes, editors only)
