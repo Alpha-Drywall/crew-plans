@@ -183,7 +183,7 @@ Foremen and office only: view-only crew don't see this topic.
 4. Scale: Set scale, or Auto to read the scale printed on the sheet. Layout: joists, ACT, CRC, drywall suspension.
 5. Zoom / Pan: Move, Fit, Zoom in, Zoom out. Sheets: Add sheets, Detail links, Manage sheets.
 6. Keys: F3 Snap, F8 Ortho, F7 Fit, PgUp / PgDn change sheets, 1 to 4 pick Area, Linear, Segment or Count, R starts and stops recording.
-7. On a phone, ☰ opens a short File list.
+7. On a phone: ☰ opens a short File list. ☰ Items opens the items list as a full page; tap an item to pick it and the list closes, ready to take off.
 
 ### Save, open and freeze a takeoff (job file and versions) {#tkjob}
 
