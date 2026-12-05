@@ -84,7 +84,18 @@ const vis = s => `(()=>{const e=document.querySelector(${JSON.stringify(s)});ret
       await pg.click(mp[0], mp[1]); await pg.sleep(80); await pg.click(mp[2], mp[1]); await pg.sleep(80); await pg.key('Enter'); await pg.sleep(150);
       await pg.eval("tkvMode('pan');tkvLive()"); await pg.sleep(100);
       assert.ok(await pg.eval("!document.querySelector('#tkLive [data-meas]')&&!(TKV.meas||[]).length"), 'leaving Measure clears it');
-      ok('Measure: the length stays on the plan after Finish (Esc or another tool clears it); takeoff marks keep none');
+      await pg.eval("tkvMode('measure');TKV.meas=[];tkvTools()"); await pg.sleep(80);
+      assert.ok(await pg.eval("!document.querySelector('#tkSbMeas').hidden&&document.querySelector('#tkSbMeas [data-meas=seg]').classList.contains('on')"), 'Measure shows Segment (default) / Linear in the status bar');
+      await pg.click(mp[0], mp[1]); await pg.sleep(80); await pg.click(mp[2], mp[1]); await pg.sleep(150);
+      assert.strictEqual(await pg.eval('TKV.draft.length+":"+TKV.meas.length'), '0:1', 'Segment: the 2nd click finishes, point to point');
+      await pg.eval("document.querySelector('#tkSbMeas [data-meas=run]').click()"); await pg.sleep(50);
+      await pg.click(mp[0], mp[1]); await pg.sleep(80); await pg.click(mp[2], mp[1]); await pg.sleep(80); await pg.click(mp[2], mp[1] - 60); await pg.sleep(80);
+      assert.strictEqual(await pg.eval('TKV.draft.length'), 3, 'Linear keeps going around corners');
+      await pg.key('Enter'); await pg.sleep(100);
+      assert.strictEqual(await pg.eval("TKV.meas.length+':'+localStorage.getItem('acv.tkMeasLm')"), '2:run', 'Linear finishes on Enter and is remembered');
+      await pg.eval("document.querySelector('#tkSbMeas [data-meas=seg]').click();tkvMode('pan');tkvTools()"); await pg.sleep(50);
+      assert.ok(await pg.eval("document.querySelector('#tkSbMeas').hidden"), 'the Measure switch hides with other tools');
+      ok('Measure: the length stays on the plan after Finish (Esc or another tool clears it); takeoff marks keep none; Segment by default, Linear as the choice');
     });
     await openTk(B, 390, async pg => {
       assert.ok(!(await pg.eval(vis('#tkSb'))), 'no status bar on a phone');
