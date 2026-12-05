@@ -646,6 +646,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .lnk{position:absolute;left:0;top:0;border-radius:50%;border:2px solid #1e88e5cc;background:#1e88e51f;pointer-events:auto;padding:0;cursor:pointer}
 .lnk:hover{background:#1e88e544}
 #lnkLayer.lkoff .lnk{pointer-events:none}
+.lnk.auto{border-style:dashed}
 @media (max-width:699px){#lnkFind{display:none}}@media (max-width:1099px){#lnkFind .dsk{display:none}}
 .ptools .pbar{flex-wrap:wrap}/* picking a whole plan set PDF is a computer job; the phone row has no room */
 #lnkLayer.lked .lnk{border-style:dashed;border-color:#ea580c}
@@ -11733,7 +11734,7 @@ function lnkVecFind(fns,args,OPS,tf,items,W,H){
     const txt=near.map(it=>it.s).join(' ').toUpperCase().replace(/\s+/g,' ').trim();
     const m=/^([A-Z]?\d{1,3}[A-Z]?|[A-Z]\d{0,2})\s+(\S+)$/.exec(txt);
     const s=m&&lnkSheetTok(m[2]);if(!s)continue;
-    refs.push({d:m[1],s,x:lnkR4(b.cx/W),y:lnkR4(b.cy/H),r:Math.round(clamp(b.r/M,.001,.05)*100000)/100000})}
+    refs.push({d:m[1],s,x:lnkR4(b.cx/W),y:lnkR4(b.cy/H),r:Math.round(clamp(b.r/M,.001,.05)*100000)/100000,a:1})}
   return refs;
 }
 async function lnkVector(page,vp){
@@ -11771,7 +11772,7 @@ function lnkAnchor(s,d,data){if(!d||!data)return null;const D=lnkKey(d),own=lnkO
 function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(V.sh),ed=V.mode==='link';
   return (V.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>ed||(r.t&&lnkKey(r.s)!==own))}
 function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
-  L.innerHTML=sh.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
+  L.innerHTML=sh.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
   $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const r=V.lnk.refs[+b.dataset.i];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
 function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(26,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
   b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
