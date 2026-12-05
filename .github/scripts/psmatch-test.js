@@ -1,0 +1,38 @@
+// Tests the PlanSwift-match pieces of the takeoff viewer: clicking a sheet in the list turns to it (the arrow opens / closes its items),
+// PlanSwift keys (F3 Snap, F8 Ortho, F7 Fit, Page Up / Down, 1-4 tools, R record), and the green highlight on the active item and open sheet.
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const html = fs.readFileSync('index.html', 'utf8');
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
+const grab = re => { const m = html.match(re); assert.ok(m, 'missing ' + re); return m[0]; };
+
+t('PlanSwift keys do what PlanSwift does', () => {
+  const src = grab(/const TK_PS_KEYS=[^\n]*\n/) + grab(/function tkPsKey\(e\)\{[\s\S]*?\n  return true\}/);
+  const log = [];
+  const ctx = { TKV: { snap: true, ortho: false, draft: [] }, lsSet: () => {}, toast: m => log.push(m), tkvTools: () => {}, tkvHover: () => {},
+    tkvFit: () => log.push('fit'), tkStep: d => log.push('step' + d), tkvTakeOffBtn: () => log.push('rec'), tkvSetLm: m => log.push('lm:' + m) };
+  vm.createContext(ctx); vm.runInContext(src + ';this.k=tkPsKey', ctx);
+  const key = (k, o) => { let pd = false; const r = ctx.k(Object.assign({ key: k, preventDefault: () => { pd = true } }, o)); return r && pd; };
+  assert.ok(key('F3')); assert.strictEqual(ctx.TKV.snap, false); assert.ok(key('F3')); assert.strictEqual(ctx.TKV.snap, true);
+  assert.ok(key('F8')); assert.strictEqual(ctx.TKV.ortho, true);
+  key('F7'); key('PageUp'); key('PageDown'); key('1'); key('2'); key('3'); key('4'); key('r');
+  assert.deepStrictEqual(log.filter(x => !/^(Snap|Ortho)/.test(x)), ['fit', 'step-1', 'step1', 'lm:area', 'lm:run', 'lm:seg', 'lm:count', 'rec']);
+  assert.strictEqual(ctx.k({ key: 'x', preventDefault() {} }), false, 'other keys pass through');
+  assert.strictEqual(ctx.k({ key: '1', repeat: true, preventDefault() {} }), false, 'held number key does not repeat');
+  ctx.TKV.draft = [{}]; log.length = 0; key('PageDown'); assert.deepStrictEqual(log, [], 'no page turn mid-drawing');
+});
+t('the keys are skipped with Ctrl / Cmd / Alt, in the Estimate table and in text boxes', () => {
+  assert.ok(/if\(!mod&&!e\.altKey&&!TKE\.on&&tkPsKey\(e\)\)return;/.test(html));
+  const kf = grab(/function tkvKey\(e\)\{[\s\S]*?tkPsKey\(e\)\)return;/);
+  assert.ok(kf.indexOf("INPUT|TEXTAREA|SELECT") < kf.indexOf('tkPsKey(e)'), 'text boxes return first');
+});
+t('clicking a sheet row turns to that sheet; the arrow (or the open sheet) opens / closes its items', () => {
+  assert.ok(/if\(r\.dataset\.xs!==c\.sid&&!\(e&&e\.target&&e\.target\.closest&&e\.target\.closest\('\.tkchev'\)\)\)\{act\(\{t:'open',sid:r\.dataset\.xs\}\);return\}if\(r\.dataset\.um\)return;tkToggleColl\(tkpShKey\(c,r\.dataset\.xs\)\);redraw\(\)\}/.test(html));
+});
+t('the active item and the open sheet light up green; a lit bulb glows', () => {
+  assert.ok(/\.tkit\.on\{border-color:#2e9d4a;background:#e5f6e9\}/.test(html));
+  assert.ok(/\.tksh\.cur\{background:#dff3e4;box-shadow:inset 3px 0 0 #2e9d4a/.test(html));
+  assert.ok(/\.tkeye:not\(\.off\):not\(\.ph\)\{filter:drop-shadow\(0 0 3px #ffd54a\)\}/.test(html));
+});
+console.log(n + ' tests passed');
