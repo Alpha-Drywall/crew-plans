@@ -7074,8 +7074,8 @@ async function editSheet(id){
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
 /* opt.auto (the alphaPlans page function, no one at the screen): every page of each PDF is added without the page picker, and new / revised sheets are sorted
    the way Check the new sheets would suggest and saved without asking. Returns {added, made} either way. */
-async function addPlans(files,opt){const lnkQ=[];
-  opt=opt||{};const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
+async function addPlans(files,opt){
+  opt=opt||{};const lnkQ=[];const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
   const pending=curSheets().length>0;const allMade=[];const taken=new Set(pending?[]:S.sheets.map(s=>String(s.name||'').toLowerCase()));const toCheck=[];
   const pb=progressBox('Starting…');let added=0,skippedThumbs=0;
   try{
