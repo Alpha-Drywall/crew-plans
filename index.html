@@ -11439,10 +11439,18 @@ function tkVerCount(d){const n=(d&&d.items||[]).length,m=(d&&d.shapes||[]).lengt
 function tkJobFile(data,label){const j=S.job&&TK&&S.job.id===TK.job?S.job:{id:TK&&TK.job,name:'takeoff'};
   return {app:'Alpha Operations',kind:'takeoff',v:1,label:label||'',saved_at:new Date().toISOString(),saved_by:tkVerBy(),job:{id:j.id,name:j.name||''},
     sheets:S.sheets.filter(s=>s.job_id===j.id||!s.job_id).map(s=>({id:s.id,name:s.name||'',cur:s.is_current!==false})),data:tkVerCopy(data)}}
-function tkJobFileDl(data,label){const f=tkJobFile(data,label),d=new Date(),ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(f)],{type:'application/json'}));
-  a.download=fileSafe(f.job.name)+' TAKEOFF '+(label?fileSafe(label)+' ':'')+ds+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);
-  toast('Job file downloaded ('+tkVerCount(f.data)+'). Keep it in the job folder.')}
+function tkJobFileName(f){const d=new Date(),ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),t=String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');return fileSafe(f.job.name)+' TAKEOFF '+(f.label?fileSafe(f.label)+' ':'')+ds+' '+t+'.json'}
+function tkJobFileLocal(f,why){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(f)],{type:'application/json'}));
+  a.download=tkJobFileName(f);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);
+  toast((why?why+' ':'')+'Job file downloaded to this computer ('+tkVerCount(f.data)+').')}
+/* the job file goes to the job's SharePoint folder (TAKEOFF FILES, through crew-sync); no folder, not connected or offline = a download to this computer */
+async function tkJobFileDl(data,label){const f=tkJobFile(data,label);
+  if(!pfOk()||!f.job.id||navigator.onLine===false){tkJobFileLocal(f);return}
+  const pb=progressBox('Saving the job file to the job folder…');
+  try{const r=await pfCall({action:'takeoff_file_save',job_id:f.job.id,name:tkJobFileName(f),text:JSON.stringify(f)});pb.close();
+    if(!r||!r.name)throw Object.assign(new Error('The server is not updated for job files yet.'),{code:'old'});
+    toast('Job file saved to the job folder: '+(r.path||'TAKEOFF FILES')+'/'+r.name+' ('+tkVerCount(f.data)+').')}
+  catch(e){pb.close();tkJobFileLocal(f,(e&&e.code==='old'?e.message:pfErr(e))+'.')}}
 /* a job file's takeoff for this job: same job = as is; another job = marks and scales moved to this job's sheet with the same number, the rest left out */
 function tkJobFileMap(f,jid){const d=tkApply(f.data,[]);if(f.job&&f.job.id===jid)return {d,miss:0,other:false};
   const here=tkSheets(),key=s=>lnkKey(sheetNo(s)),byNo={};here.forEach(s=>{const k=key(s);if(k&&!byNo[k])byNo[k]=s.id});
@@ -11450,7 +11458,7 @@ function tkJobFileMap(f,jid){const d=tkApply(f.data,[]);if(f.job&&f.job.id===jid
   const shapes=d.shapes.filter(s=>map[s.sheet]).map(s=>({...s,sheet:map[s.sheet]})),scales={};Object.keys(d.scales).forEach(k=>{if(map[k]&&!scales[map[k]])scales[map[k]]=d.scales[k]});
   return {d:{...d,shapes,scales},miss:d.shapes.length-shapes.length,other:true}}
 async function tkJobFileLoad(file){
-  let f;try{f=JSON.parse(await file.text())}catch(e){toast("That isn't a takeoff job file.");return}
+  let f;try{f=JSON.parse(file.json!=null?file.json:await file.text())}catch(e){toast("That isn't a takeoff job file.");return}
   if(!f||f.kind!=='takeoff'||!f.data||!Array.isArray(f.data.items)){toast("That isn't a takeoff job file from Alpha Operations.");return}
   if(!TK)return;if(TK.ro)tkVerEnd(false);const m=tkJobFileMap(f,TK.job);
   const msg='Load "'+file.name+'" as this job\'s takeoff ('+tkVerCount(m.d)+')? The takeoff as it is now is saved as a version first.'+
@@ -11462,11 +11470,16 @@ async function tkJobFileLoad(file){
 async function tkVersions(){
   if(!TK)return;const jid=TK.job;
   const m=modal('<h2>Versions &amp; job file</h2><p class="small muted" style="margin:-4px 0 10px">A saved version is a frozen copy of this takeoff (like "As bid"). Later edits never change it. View it, restore it, or download it as a job file for the job folder.</p>'+
-    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn primary" id="tvSave">Save version…</button><button class="btn" id="tvDl" title="Download the takeoff as it is now as one file (.json) to keep in SharePoint">⤓ Download job file</button><label class="btn" title="Bring back a takeoff from a job file">⤒ Load job file<input type="file" id="tvLoad" accept=".json,application/json" hidden></label></div>'+
-    '<div id="tvList"><p class="muted">Loading versions…</p></div><div class="mbtns"><button class="btn" data-x>Close</button></div>');
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn primary" id="tvSave">Save version…</button><button class="btn" id="tvDl" title="Save the takeoff as it is now as one file (.json) in the job folder (TAKEOFF FILES). No job folder = it downloads to this computer.">⤓ Download job file</button><label class="btn" title="Bring back a takeoff from a job file">⤒ Load job file<input type="file" id="tvLoad" accept=".json,application/json" hidden></label></div>'+
+    '<div id="tvList"><p class="muted">Loading versions…</p></div>'+(pfOk()?'<div id="tvFiles" class="small muted" style="margin-top:6px">Job files in the job folder: <button class="btn sm" id="tvFilesB">Show</button></div>':'')+'<div class="mbtns"><button class="btn" data-x>Close</button></div>');
   m.classList.add('tkverm');$('[data-x]',m).onclick=()=>m.close();
   $('#tvDl',m).onclick=()=>tkJobFileDl((TK_LIVE&&TK&&TK.ro?TK_LIVE:TK).data,'');
   $('#tvLoad',m).onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)tkJobFileLoad(f)};
+  {const fb=$('#tvFilesB',m);if(fb)fb.onclick=async()=>{const el=$('#tvFiles',m);el.innerHTML='Looking in the job folder…';let r;
+    try{r=await pfCall({action:'takeoff_file_list',job_id:jid});if(!r||!Array.isArray(r.files))throw new Error('The server is not updated for job files yet.')}catch(e){el.textContent=e&&e.code?pfErr(e):String((e&&e.message)||e);return}
+    if(!r.files.length){el.textContent='No job files in '+(r.path||'the job folder')+' yet.';return}
+    el.innerHTML='<div class="small muted" style="margin-bottom:4px">Job files in '+esc(r.path||'the job folder')+':</div>'+r.files.slice(0,30).map(x=>'<div class="card tkverr"><div class="grow"><div class="name" style="font-size:14px">'+esc(x.name)+'</div><div class="small muted">'+esc(fmtWhen(x.lastModified))+'</div></div><button class="btn sm" data-tvf="'+esc(x.id)+'">Load</button></div>').join('');
+    $$('[data-tvf]',el).forEach(b=>b.onclick=async()=>{b.disabled=true;try{const g=await pfCall({action:'takeoff_file_get',job_id:jid,item_id:b.dataset.tvf});tkJobFileLoad({name:g.name,json:g.text})}catch(e){toast(e&&e.code?pfErr(e):errMsg(e))}finally{b.disabled=false}})}}
   $('#tvSave',m).onclick=async()=>{const v=await formBox('Save version',[{k:'name',label:'Name',value:'As bid '+tkVerDay(),req:true,ph:'As bid 12/5'}],'Save','Saves the takeoff as it is now ('+tkVerCount((TK_LIVE&&TK.ro?TK_LIVE:TK).data)+'). Later edits won\'t change it.');
     if(!v)return;try{await tkVerSave(v.name);toast('Saved version "'+v.name+'".');fill()}catch(e){toast(tkVerErr(e))}};
   const fill=async()=>{const el=$('#tvList',m);if(!el||!document.body.contains(m))return;let L;

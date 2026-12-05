@@ -1,6 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 import './receipts.js';
+import './tkfiles.js';
 const Rcpt = (globalThis as any).Rcpt;
+const TkFiles = (globalThis as any).TkFiles;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -789,6 +791,22 @@ Deno.serve(async (req) => {
       if (!body.job_id || !body.folder || !Array.isArray(body.rows)) return json({ error: 'job_id, folder and rows required' }, 400);
       const rows = (body.rows as any[]).slice(0, 400).map((r) => ({ id: String(r.id), sec: String(r.sec || 'INTERIOR'), code: String(r.code || '').trim().slice(0, 250), desc: String(r.desc || '').trim().slice(0, 250), qty: Number(r.qty) || 0, unit: ['LF', 'SF', 'EA'].includes(r.unit) ? r.unit : 'LF' })).filter((r) => r.code && r.qty > 0);
       return json(await sendTakeoff(g, String(body.folder), rows, body.prev && typeof body.prev === 'object' ? body.prev : {}));
+    }
+    // ---- Takeoff job files in the job folder (office only): <job folder>/TAKEOFF FILES/*.json ----
+    if (action === 'takeoff_file_save' || action === 'takeoff_file_list' || action === 'takeoff_file_get') {
+      if (!body.job_id) return json({ error: 'job_id required' }, 400);
+      try {
+        if (delegated && (!c0 || !c0.refresh_token)) throw new PlanFolderError('not_connected', 'Microsoft is not connected. Office: ☰ → Microsoft connection → Connect.', 409);
+        const job = await must(sb.from('jobs').select('id,name,stage,bid_folder,sp_folder').eq('id', String(body.job_id)).maybeSingle());
+        if (!job) return json({ error: 'Job not found', code: 'no_job' }, 404);
+        const folder = await resolvePlanFolder(g, job);
+        return json({ folder: folder.path, ...(await TkFiles.run(g, encPath, (c: string, m: string, st: number) => new PlanFolderError(c, m, st), folder, action, body)) });
+      } catch (e) {
+        if (e instanceof PlanFolderError) return json({ error: e.message, code: e.code }, e.status);
+        const m = String((e as Error).message || e);
+        if (/Microsoft (is not connected|sign-in expired)/.test(m)) return json({ error: m, code: 'not_connected' }, 409);
+        throw e;
+      }
     }
     // ---- Plans from the job folder (office only, read only) ----
     if (action === 'plan_files' || action === 'plan_file_url') {
