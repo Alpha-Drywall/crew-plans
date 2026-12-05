@@ -1460,6 +1460,7 @@ html.hc .tkq{border:2px solid #59626d}
 .tkxs button>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .tksh{display:flex;align-items:center;gap:6px;padding:7px 6px;margin:8px 0 3px;border-radius:8px;background:#f1f3f5;cursor:pointer;font-weight:700;font-size:13px}
 .tksh:hover{background:#e9ecef}
+.tksh.tkshdrag{opacity:.55;outline:2px dashed var(--accent,#1e88e5)}.tksh.tkdropb,.tksh.tkdropa{position:relative}.tksh.tkdropb::before,.tksh.tkdropa::after{content:'';position:absolute;left:0;right:0;height:3px;border-radius:2px;background:#1e88e5;pointer-events:none}.tksh.tkdropb::before{top:-6px}.tksh.tkdropa::after{bottom:-6px}body.tkshdragging,body.tkshdragging *{cursor:grabbing!important;user-select:none}
 .tksh.cur{background:#fdf3dc;box-shadow:inset 3px 0 0 var(--accent)}
 .tksh .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tksh .ct{font-weight:600;font-size:11px;color:var(--muted);background:#fff;border-radius:10px;padding:1px 7px;white-space:nowrap}
@@ -9029,6 +9030,7 @@ function tkApply(data,ops){
     else if(o.t==='del_shape'){d.shapes=d.shapes.filter(s=>s.id!==o.id)}
     else if(o.t==='scale'){if(o.v)d.scales[o.sheet]=o.v;else delete d.scales[o.sheet]}
     else if(o.t==='sent'){d.sent=o.v||{}}
+    else if(o.t==='shord'){if(Array.isArray(o.v)&&o.v.length)d.shOrd=o.v.slice();else delete d.shOrd}/* the sheets list order you set by dragging (sheet ids) */
   }
   let mx=Math.max(0,...d.items.map(x=>+x.n||0));d.items=d.items.map(x=>x.n?x:{...x,n:++mx});
   return d;
@@ -9423,6 +9425,7 @@ function tkInv(data,ops){
     else if(o.t==='shape'){const x=d.shapes.find(i=>i.id===o.v.id);if(x){const b={id:x.id};Object.keys(o.v).forEach(k=>{if(k!=='id')b[k]=x[k]===undefined?null:x[k]});G.push([{t:'shape',v:b}])}else G.push([{t:'del_shape',id:o.v.id}])}
     else if(o.t==='del_shape'){const x=d.shapes.find(i=>i.id===o.id);if(x)G.push([{t:'shape',v:{...x}}])}
     else if(o.t==='scale'){G.push([{t:'scale',sheet:o.sheet,v:d.scales[o.sheet]||null}])}
+    else if(o.t==='shord'){G.push([{t:'shord',v:d.shOrd||null}])}
     d=tkApply(d,[o]);
   });
   return G.reverse().reduce((a,g)=>a.concat(g),[]);
@@ -9430,7 +9433,7 @@ function tkInv(data,ops){
 function tkOpLabel(data,ops){
   ops=[].concat(ops||[]);const o=ops[0]||{};
   if(ops.every(x=>x.t==='del_shape'))return ops.length>1?'Delete '+ops.length+' marks':'Delete mark';
-  if(o.t==='del_item')return 'Delete item';if(o.t==='scale')return 'Set scale';
+  if(o.t==='del_item')return 'Delete item';if(o.t==='scale')return 'Set scale';if(o.t==='shord')return 'Move sheet';
   if(o.t==='item')return data.items.some(x=>x.id===o.v.id)?'Edit item':'Add item';
   if(o.t==='shape'&&ops.every(x=>x.t==='shape'))return ops.length>1?'Edit '+ops.length+' marks':data.shapes.some(x=>x.id===o.v.id)?'Edit mark':'Add mark';
   return 'Edit';
@@ -9471,7 +9474,9 @@ async function tkFlush(T){
 }
 window.addEventListener('beforeunload',e=>{if(TK&&TK.ops.length){tkFlush(TK);e.preventDefault();e.returnValue=''}});
 function tkItem(id){return TK&&TK.data.items.find(x=>x.id===id)}
-function tkSheets(){return curSheets()}
+function tkSheets(){return tkShOrdered(curSheets(),TK&&TK.data&&TK.data.shOrd)}
+/* sheets in the order set by dragging in the sheets list (like PlanSwift's page list); sheets not in it (newly uploaded) follow in plan order */
+function tkShOrdered(list,ord){if(!Array.isArray(ord)||!ord.length)return list;const ix={};ord.forEach((id,i)=>{if(!(id in ix))ix[id]=i});return list.map((s,i)=>[s,s.id in ix?ix[s.id]:ord.length+i]).sort((a,b)=>a[1]-b[1]).map(x=>x[0])}
 function tkScaleOf(sid){return TK&&TK.data.scales[sid]}
 function tkFmtQty(q,unit){if(q==null)return '—';return (unit==='EA'?Math.round(q):Math.round(q*10)/10).toLocaleString()+' '+unit}
 /* ---- Takeoff tab ---- */
@@ -10104,7 +10109,7 @@ function tkpList(c){
   /* By sheet lists EVERY current sheet (plan order), marked or not, even before the job has any items; By item has nothing to list without items */
   if(!d.items.length&&tkpBy()!=='sheet')return '<div class="small muted">No items yet. Tap + Item.</div>';
   if(tkpBy()==='sheet'){
-    const its={};d.items.forEach(it=>its[it.id]=it);/* keep plan order so rows don't jump under your cursor when the sheet changes (the open sheet is highlighted, not moved) */const order=c.sheets.slice();
+    const its={};d.items.forEach(it=>its[it.id]=it);/* keep plan order so rows don't jump under your cursor when the sheet changes (the open sheet is highlighted, not moved) */const order=c.sheets.slice();if(tkpSort()==='az'){const nk=x=>String(x.name||'').toUpperCase().trim().replace(/^([A-Z]+)[\s\-_]+(?=\d)/,'$1');order.sort((a,b)=>nk(a).localeCompare(nk(b),undefined,{numeric:true,sensitivity:'base'}))}
     order.forEach(s=>{const m=SQ.sheets[s.id]||{},nmHit=q&&(s.name||'').toLowerCase().includes(q);let ids=Object.keys(m).concat(tkpPinned(c,s.id,m)).filter(k=>its[k]).sort((a,b)=>cmp(its[a],its[b]));const ids0=ids.slice(),n=ids.length,marked=n>0;/* only marked sheets expand: unmarked ones are plain rows (tap or Open ›) with no arrow and no empty text */
       if(q&&!nmHit){ids=ids.filter(k=>tkpMatch(its[k],q));if(!ids.length)return}
       const open=marked&&(q?true:tkpShOpen(c,s.id)),un=ids.some(k=>(m[k]||{}).unscaled);
@@ -10171,9 +10176,24 @@ function tkpBindList(el,c,act,redraw){
   $$('[data-sheye]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();act({t:'eyes',sheet:b.dataset.sheye,on:b.dataset.on==='1'})});
   $$('[data-go]',el).forEach(b=>b.onclick=()=>act({t:'pick',id:b.dataset.gi,sheet:b.dataset.go,on:1}));
   $$('[data-open]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();act({t:'open',sid:b.dataset.open})});
-  $$('[data-xs]',el).forEach(r=>{const go=e=>{if(e.target.closest('[data-open],[data-sheye]'))return;/* like PlanSwift's page list: clicking a sheet turns to it; the ▸ arrow (or clicking the sheet already open) opens / closes its items */if(r.dataset.xs!==c.sid&&!(e&&e.target&&e.target.closest&&e.target.closest('.tkchev'))){act({t:'open',sid:r.dataset.xs});return}if(r.dataset.um)return;tkToggleColl(tkpShKey(c,r.dataset.xs));redraw()};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(e)}}});
+  $$('[data-xs]',el).forEach(r=>{const go=e=>{if(e.target.closest('[data-open],[data-sheye]'))return;/* like PlanSwift's page list: clicking a sheet turns to it; the ▸ arrow (or clicking the sheet already open) opens / closes its items */if(r.dataset.xs!==c.sid&&!(e&&e.target&&e.target.closest&&e.target.closest('.tkchev'))){act({t:'open',sid:r.dataset.xs});return}if(r.dataset.um)return;tkToggleColl(tkpShKey(c,r.dataset.xs));redraw()};r.onclick=e=>{if(TKSHD.skip){TKSHD.skip=false;return}go(e)};r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(e)}};r.onpointerdown=e=>tkShDragStart(e,r,el,act)});
   tkBindGroups(el,redraw);
 }
+/* sheets list: press and hold a sheet (mouse or finger), then drag it up / down to move it, like PlanSwift's page list. Saved with the takeoff (undo puts it back).
+   With Sort A–Z on, the new order starts from what you see and Sort goes back to Entered so your order shows. Off while searching. */
+const TKSHD={skip:false};
+function tkShDragStart(e,r,el,act){if(e.button>0||TKQ.trim()||e.target.closest('[data-open],[data-sheye],.tkchev'))return;
+  const x0=e.clientX,y0=e.clientY,pid=e.pointerId;let on=false,tgt=null,after=false;
+  const rows=()=>[...$$('[data-xs]',el)],clr=()=>rows().forEach(x=>x.classList.remove('tkdropa','tkdropb'));
+  const tm=setTimeout(()=>{on=true;r.classList.add('tkshdrag');document.body.classList.add('tkshdragging');try{r.setPointerCapture(pid)}catch(_){}if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},350);
+  const tmv=ev=>{if(on)ev.preventDefault()};
+  const mv=ev=>{if(ev.pointerId!==pid)return;if(!on){if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>6)end();return}ev.preventDefault();
+    clr();tgt=null;for(const x of rows()){if(x===r)continue;const b=x.getBoundingClientRect();if(ev.clientY<b.top+b.height/2){tgt=x;after=false;break}tgt=x;after=true}
+    if(tgt)tgt.classList.add(after?'tkdropa':'tkdropb');const sb=el.getBoundingClientRect();if(ev.clientY<sb.top+24)el.scrollTop-=12;else if(ev.clientY>sb.bottom-24)el.scrollTop+=12};
+  const end=ev=>{clearTimeout(tm);removeEventListener('pointermove',mv,true);removeEventListener('pointerup',end,true);removeEventListener('pointercancel',end,true);removeEventListener('touchmove',tmv,{capture:true});
+    if(!on)return;r.classList.remove('tkshdrag');document.body.classList.remove('tkshdragging');clr();TKSHD.skip=true;setTimeout(()=>{TKSHD.skip=false},400);
+    if(!ev||ev.type==='pointercancel'||!tgt)return;const ids=rows().map(x=>x.dataset.xs).filter(k=>k!==r.dataset.xs);let i=ids.indexOf(tgt.dataset.xs);if(i<0)return;ids.splice(after?i+1:i,0,r.dataset.xs);act({t:'shord',v:ids})};
+  addEventListener('pointermove',mv,true);addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true);addEventListener('touchmove',tmv,{capture:true,passive:false})}
 function tkvSide(){
   tkvViewInit();tkTabsRender();const el=$('#tkSide');if(!el||!TK||!TKV)return;
   tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,pin:tkvPinSync(),hl:TKV.hl,ps:tkvSelItem(),hide:TKV.hide,draw:tkvRec(),pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);if(TKV.pinScroll){const r=$$('.tkit[data-it]',el).find(x=>x.dataset.it===TKV.pinScroll&&(!x.dataset.its||x.dataset.its===TKV.id));TKV.pinScroll=null;if(r&&r.scrollIntoView){r.scrollIntoView({block:'nearest',inline:'nearest'});const ft=$('.tkpfoot',el);if(ft){const ov=r.getBoundingClientRect().bottom-ft.getBoundingClientRect().top;if(ov>-6)el.scrollTop+=ov+6}}}if($('#tkMenuB'))tkRenderBody();
@@ -10195,6 +10215,7 @@ function tkpDo(a){
     if(tkvRec()&&TKV.item===it.id&&s.id===TKV.id){tkvPauseRec();tkvSide();return}/* red dot clicked again = recording off; the Take off tool stays on (not Move) */
     if(TKV.draft.length)tkvFinish();TKV.item=it.id;tkvUseItem(it.id);if(s.id!==TKV.id){TKV.mode='draw';TKV.arm=false;tkGo(s);return}tkvMode('draw');return}
   if(a.t==='blay'){if(it&&TK_LAY_NAME[a.pre])tkBulkLay(it.id,a.pre);return}
+  if(a.t==='shord'){const cur=tkSheets().map(x=>x.id),v=(a.v||[]).filter(id=>cur.includes(id));if(v.join()===cur.join()&&tkpSort()!=='az')return;cur.forEach(id=>{if(!v.includes(id))v.push(id)});if(tkpSort()==='az')try{lsSet('acv.tkSort',null)}catch(e){}tkDo({t:'shord',v});if(TKV){tkvSide();tkvPaint()}else if(S.tab==='takeoff')tkRenderBody();tkpPush();return}
   if(a.t==='open'){const s=tkSheets().find(x=>x.id===a.sid);if(!s)return;if(TKV&&TKV.id)tkGo(s);else{TKV=null;tkOpen(s.id)}return}
   if(!TKV){if(a.t==='pick'&&it){if(a.sheet&&tkSheets().some(s=>s.id===a.sheet)){TKV={item:it.id,hl:it.id};tkOpen(a.sheet)}else tkShowItem(it.id)}return}
   if(a.t==='scale'){tkScaleBox();return}
@@ -11362,6 +11383,14 @@ async function tkSendBid(){
   }catch(e){pb.close();toast(errMsg(e))}
 }
 /* a layout area in the markup PDF: outline, openings, then the layout like on screen; label "n 600S162-43 @16" OC · 42 pcs" / "n ACT 2x4 · 75 tiles" */
+/* a label spot inside an area (image px [x,y]): the point inside it farthest from its sides (grid search, then a finer pass), so an L or U shape's label never sits outside it */
+function tkInsidePt(p,W,H){const n=Math.floor((p||[]).length/2);if(!n)return [0,0];const P=[];for(let i=0;i<n;i++)P.push([p[2*i]*W,p[2*i+1]*H]);
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;P.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+  const ins=(x,y)=>{let c=false;for(let i=0,j=n-1;i<n;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+  const dE=(x,y)=>{let m=Infinity;for(let i=0,j=n-1;i<n;j=i++){const a=P[j],b=P[i],vx=b[0]-a[0],vy=b[1]-a[1],L=vx*vx+vy*vy,t=L?Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/L)):0;m=Math.min(m,Math.hypot(x-a[0]-t*vx,y-a[1]-t*vy))}return m};
+  let cx=0,cy=0;P.forEach(q=>{cx+=q[0];cy+=q[1]});cx/=n;cy/=n;let best=ins(cx,cy)?[cx,cy,dE(cx,cy)]:[cx,cy,-1];
+  const scan=(ax,ay,bx,by,k)=>{for(let i=0;i<=k;i++)for(let j=0;j<=k;j++){const x=ax+(bx-ax)*i/k,y=ay+(by-ay)*j/k;if(!ins(x,y))continue;const d=dE(x,y);if(d>best[2]+1e-9)best=[x,y,d]}};
+  scan(x0,y0,x1,y1,24);if(best[2]>0){const sx=(x1-x0)/24,sy=(y1-y0)/24;scan(best[0]-sx,best[1]-sy,best[0]+sx,best[1]+sy,12)}return [best[0],best[1]]}
 function tkPdfFrame(g,s,it,sh,scl,W,H,M,labels,lab){
   const p=s.p||[],poly=(q,ar)=>{g.beginPath();const AR=tkArcPx(ar,W,H);if(AR){const pp=[];for(let i=0;i+1<q.length;i+=2)pp.push({x:q[i]*W,y:q[i+1]*H});tkArcCanvas(g,pp,AR,true)}else for(let i=0;i+1<q.length;i+=2){if(i)g.lineTo(q[i]*W,q[i+1]*H);else g.moveTo(q[i]*W,q[i+1]*H)}g.closePath()};
   g.strokeStyle=g.fillStyle=it.color;poly(p,s.arc);g.globalAlpha=.12;g.fill();g.globalAlpha=.7;g.lineWidth=M*.0012;g.stroke();
@@ -11395,8 +11424,8 @@ async function tkMarkupPdf(){
         if(s.k==='count'){g.globalAlpha=.6;g.beginPath();g.arc(p[0]*W,p[1]*H,M*.007,0,7);g.fill();labels.push([lab(num[it.id],s),p[0]*W+M*.009,p[1]*H]);return}
         if(s.k==='line'&&s.al){const lw0=scl&&+scl.fpp>0?Math.max(tkItemWidthIn(it)/12/scl.fpp*wmul,M*.0006,1.5):M*.0055*wmul;p=tkOffsetLine(s.arc?tkFlat(p,s.arc,W,H,false):p,W,H,tkSideOff(s.al,lw0))}
         g.beginPath();{const AR=s.arc&&!(s.k==='line'&&s.al)?tkArcPx(s.arc,W,H):null;if(AR){const pp=[];for(let i=0;i+1<p.length;i+=2)pp.push({x:p[i]*W,y:p[i+1]*H});tkArcCanvas(g,pp,AR,s.k==='poly')}else for(let i=0;i+1<p.length;i+=2){const x=p[i]*W,yy=p[i+1]*H;if(i)g.lineTo(x,yy);else g.moveTo(x,yy)}}
-        if(s.k==='poly'&&s.deduct){g.closePath();g.globalAlpha=.85;g.fillStyle='#fff';g.fill();g.setLineDash([M*.004,M*.003]);g.lineWidth=M*.002;g.stroke();g.setLineDash([]);let cx=0,cy=0;const n=p.length/2;for(let i=0;i<n;i++){cx+=p[2*i];cy+=p[2*i+1]}labels.push([lab('-'+num[it.id],s),cx/n*W,cy/n*H])}
-        else if(s.k==='poly'){g.closePath();g.globalAlpha=.25;g.fill();g.globalAlpha=.8;g.lineWidth=M*.002;g.stroke();let cx=0,cy=0;const n=p.length/2;for(let i=0;i<n;i++){cx+=p[2*i];cy+=p[2*i+1]}labels.push([lab(num[it.id],s),cx/n*W,cy/n*H])}
+        if(s.k==='poly'&&s.deduct){g.closePath();g.globalAlpha=.85;g.fillStyle='#fff';g.fill();g.setLineDash([M*.004,M*.003]);g.lineWidth=M*.002;g.stroke();g.setLineDash([]);const ip=tkInsidePt(p,W,H);labels.push([lab('-'+num[it.id],s),ip[0],ip[1]])}
+        else if(s.k==='poly'){g.closePath();g.globalAlpha=.25;g.fill();g.globalAlpha=.8;g.lineWidth=M*.002;g.stroke();const ip=tkInsidePt(p,W,H);labels.push([lab(num[it.id],s),ip[0],ip[1]])}
         else{g.globalAlpha=tkdrGet().op==='def'?.55:tkMarkOp(false);const lw=scl&&+scl.fpp>0?Math.max(tkItemWidthIn(it)/12/scl.fpp*wmul,M*.0006,1.5):M*.0055*wmul;g.lineWidth=lw;g.lineCap='butt';g.lineJoin='miter';g.stroke();
           /* end marks like on screen (ticks / dots / arrows from ⚙ View → Drawing) */
           tkPdfEnds(g,p,W,H,M,ends,(lw/2+M*.005)*(TK_ENDSZ[tkdrGet().endSz]||1));
