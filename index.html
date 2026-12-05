@@ -1235,7 +1235,7 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkit{display:flex;align-items:center;gap:6px;padding:7px 4px;border-radius:8px;border:2px solid transparent;cursor:pointer}
 /* light bulb at the right end of each item / sheet row, like PlanSwift */
 .tkit>.tkeye,.tksh>.tkshe{order:20;margin-left:2px}
-.tkit.on{border-color:var(--head);background:#f6f7f9}
+.tkit.on{border-color:#2e9d4a;background:#e5f6e9}/* the active item lights up green, like PlanSwift */
 .tkit .sw{width:14px;height:14px;border-radius:4px;flex:0 0 auto}
 .tkit .c{font-weight:700;font-size:13px;word-break:break-word;overflow-wrap:anywhere}
 .tkit>.grow{flex:1 1 6em;min-width:0}.tkv:not(.tvc) .tkit{flex-wrap:wrap}.tkit .q{flex:0 0 auto;max-width:42%}.tkit .small{overflow-wrap:anywhere}
@@ -1243,7 +1243,7 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkit .q{text-align:right;font-size:13px;font-weight:700;white-space:nowrap}
 .tkeye,.tkdot{border:0;background:none;font-size:14px;padding:2px 4px;color:var(--muted)}
 .tkxa{padding:2px 7px;letter-spacing:-2px}
-.tkeye{cursor:pointer;line-height:1}.tkeye.off{filter:grayscale(1);opacity:.35}.tkeye:hover{opacity:1}.tkit:has(.tkeye.off) .c{opacity:.55}
+.tkeye{cursor:pointer;line-height:1}.tkeye:not(.off):not(.ph){filter:drop-shadow(0 0 3px #ffd54a)}.tkeye.off{filter:grayscale(1);opacity:.35}.tkeye:hover{opacity:1}.tkit:has(.tkeye.off) .c{opacity:.55}
 .tkgh{cursor:pointer;user-select:none;-webkit-user-select:none}
 .tkchev{display:inline-block;width:1.2em;color:var(--muted)}
 .tksec{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;font-size:12px;letter-spacing:.03em;text-transform:uppercase;margin:10px 0 4px;padding:6px 4px;border-radius:6px;background:#f1f3f5}
@@ -1439,7 +1439,7 @@ html.hc .tkq{border:2px solid #59626d}
 .tkxs button>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .tksh{display:flex;align-items:center;gap:6px;padding:7px 6px;margin:8px 0 3px;border-radius:8px;background:#f1f3f5;cursor:pointer;font-weight:700;font-size:13px}
 .tksh:hover{background:#e9ecef}
-.tksh.cur{background:#fdf3dc;box-shadow:inset 3px 0 0 var(--accent)}
+.tksh.cur{background:#dff3e4;box-shadow:inset 3px 0 0 #2e9d4a}
 .tksh .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tksh .ct{font-weight:600;font-size:11px;color:var(--muted);background:#fff;border-radius:10px;padding:1px 7px;white-space:nowrap}
 .tksh .op{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;padding:3px 8px;font-weight:700;cursor:pointer;white-space:nowrap;color:var(--ink)}
@@ -10099,7 +10099,7 @@ function tkpBindList(el,c,act,redraw){
   $$('[data-sheye]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();act({t:'eyes',sheet:b.dataset.sheye,on:b.dataset.on==='1'})});
   $$('[data-go]',el).forEach(b=>b.onclick=()=>act({t:'pick',id:b.dataset.gi,sheet:b.dataset.go,on:1}));
   $$('[data-open]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();act({t:'open',sid:b.dataset.open})});
-  $$('[data-xs]',el).forEach(r=>{const go=e=>{if(e.target.closest('[data-open],[data-sheye]'))return;if(r.dataset.um){if(r.dataset.xs!==c.sid)act({t:'open',sid:r.dataset.xs});return}tkToggleColl(tkpShKey(c,r.dataset.xs));redraw()};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(e)}}});
+  $$('[data-xs]',el).forEach(r=>{const go=e=>{if(e.target.closest('[data-open],[data-sheye]'))return;/* like PlanSwift's page list: clicking a sheet turns to it; the ▸ arrow (or clicking the sheet already open) opens / closes its items */if(r.dataset.xs!==c.sid&&!(e&&e.target&&e.target.closest&&e.target.closest('.tkchev'))){act({t:'open',sid:r.dataset.xs});return}if(r.dataset.um)return;tkToggleColl(tkpShKey(c,r.dataset.xs));redraw()};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(e)}}});
   tkBindGroups(el,redraw);
 }
 function tkvSide(){
@@ -10688,6 +10688,16 @@ function tkvBind(){
 function tkvZoomAt(cx,cy,f){if(!TKV||!TKV.W)return;const r=TKV.stage.getBoundingClientRect();const s=clamp(TKV.t.s*f,TKV.minS,6);const ix=(cx-r.left-TKV.t.x)/TKV.t.s,iy=(cy-r.top-TKV.t.y)/TKV.t.s;TKV.t={s,x:cx-r.left-ix*s,y:cy-r.top-iy*s};tkvT()}
 /* space held = pan with a drag, in any mode */
 function tkvKeyUp(e){if(TKV&&e.key===' '){TKV.space=false;if(TKV.stage)TKV.stage.classList.remove('tkspace')}if(TKV&&/^(Shift|Control|Meta|Alt)$/.test(e.key)){tkvMods(e);tkvHover()}}
+/* PlanSwift keys: F3 Snap, F8 Ortho, F7 Fit, Page Up / Page Down = previous / next sheet, 1 Area, 2 Linear, 3 Segment, 4 Count, R = start / stop recording. -> true when the key was used */
+const TK_PS_KEYS={F3:'snap',F8:'ortho',F7:'fit',PageUp:'prev',PageDown:'next','1':'area','2':'run','3':'seg','4':'count',r:'rec',R:'rec'};
+function tkPsKey(e){const a=TK_PS_KEYS[e.key];if(!a||!TKV)return false;if(/^[1-4rR]$/.test(e.key)&&e.repeat)return false;e.preventDefault();
+  if(a==='snap'){TKV.snap=!TKV.snap;lsSet('acv.tkSnap',TKV.snap?null:'off');tkvTools();toast('Snap '+(TKV.snap?'on':'off'))}
+  else if(a==='ortho'){TKV.ortho=!TKV.ortho;tkvTools();tkvHover();toast('Ortho '+(TKV.ortho?'on':'off'))}
+  else if(a==='fit')tkvFit();
+  else if(a==='prev'||a==='next'){if(!TKV.draft.length)tkStep(a==='prev'?-1:1)}
+  else if(a==='rec')tkvTakeOffBtn();
+  else tkvSetLm(a);
+  return true}
 function tkvKey(e){
   if(TKV&&/^(Shift|Control|Meta|Alt)$/.test(e.key)){tkvMods(e);tkvHover();return}
   if(!TKV||$('.mwrap')||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||''))return;
@@ -10704,6 +10714,7 @@ function tkvKey(e){
   if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)&&!mod&&!TKV.draft.length&&TKV.sel&&!TKV.msel.length){const sh=tkvShape(TKV.sel);if(sh&&sh.k==='frame'){e.preventDefault();const d=e.shiftKey?6:1;tkvGridNudge(sh,e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0,e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0);return}}
   if(e.key==='Escape'&&!TKV.draft.length&&!TKV.sel&&!TKV.msel.length&&TKV.hl){TKV.hl=null;tkvPaint();return}
   if(e.key==='Escape'&&TKV.draft.length&&TKV.arcP){e.preventDefault();TKV.arcP=null;tkvLive();tkvTools();return}/* Esc while an arc is pending takes back just the arc step */
+  if(!mod&&!e.altKey&&!TKE.on&&tkPsKey(e))return;
   if(e.key==='Enter'){e.preventDefault();tkvFinish()}
   else if(e.key==='Escape'){if(TKV.draft.length)tkvCancel();else if(TKV.dNext){TKV.dNext=false;tkvTools()}else if(TKV.sel||TKV.msel.length){TKV.sel=null;TKV.msel=[];tkvPaint()}}
   else if(e.key==='Backspace'||e.key==='Delete'){if(TKV.draft.length){e.preventDefault();tkvUndoPt()}else if(tkvSelIds().length){e.preventDefault();tkvDelMarks(tkvSelIds())}}
