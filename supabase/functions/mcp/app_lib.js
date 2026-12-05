@@ -252,6 +252,7 @@ function tkApply(data,ops){
     else if(o.t==='del_shape'){d.shapes=d.shapes.filter(s=>s.id!==o.id)}
     else if(o.t==='scale'){if(o.v)d.scales[o.sheet]=o.v;else delete d.scales[o.sheet]}
     else if(o.t==='sent'){d.sent=o.v||{}}
+    else if(o.t==='shord'){if(Array.isArray(o.v)&&o.v.length)d.shOrd=o.v.slice();else delete d.shOrd}/* the sheets list order you set by dragging (sheet ids) */
   }
   let mx=Math.max(0,...d.items.map(x=>+x.n||0));d.items=d.items.map(x=>x.n?x:{...x,n:++mx});
   return d;
