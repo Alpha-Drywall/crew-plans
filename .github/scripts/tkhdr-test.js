@@ -63,15 +63,15 @@ const W = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});r
       r.rbSel = await pg.eval("TKV.mode==='select'&&document.querySelector('#tkRb [data-rp=\"[data-tm=select]\"]').classList.contains('on')");
       return r;
     });
-    assert.deepStrictEqual(d.ids, ['tkBackJ', 'tkHomeB', 'tkvtw', 'tkViews', 'tkPanT', 'tkViewB', 'tkBack'], 'bar order: ' + d.ids);
+    assert.deepStrictEqual(d.ids, ['tkBackJ', 'tkHomeB', 'tkvtw', 'tkViews', 'tkPanT', 'tkViewB'], 'bar order (no ☰ Takeoff menu on a computer: the ribbon File group has it, Dec 5): ' + d.ids);
     assert.deepStrictEqual(d.tw, ['tkPrev', 'vt', 'tkNext'], 'the sheet arrows sit beside the sheet name');
     assert.ok(d.sameRow, 'Plans | Estimate is in the top bar on a computer');
-    ok('computer: one bar - ‹ Takeoff list, Home, ‹ sheet ›, Plans | Estimate, Items, View, Takeoff menu last');
+    ok('computer: one bar - ‹ Takeoff list, Home, ‹ sheet ›, Plans | Estimate, Items, View (☰ Takeoff menu only on phones)');
     const want = ['scale', 'draw', 'run', 'seg', 'area', 'count', 'tkDone', 'tkUndo', 'tkSnap', 'tkOrtho', 'select', 'pan', 'measure', 'tkHU', 'tkHR', 'tkMore'];
     assert.deepStrictEqual(d.tools.filter(x => want.includes(x)), want, 'tools in working order: ' + d.tools);
     assert.ok(d.moreHidden, 'More starts closed');
     assert.ok(d.rb.shown && d.rb.bottomHidden && d.rb.above, 'computer: the ribbon is across the top, the bottom toolbar is hidden: ' + JSON.stringify(d.rb));
-    assert.deepStrictEqual(d.rb.groups, ['Take off', 'Tools', 'Edit', 'Scale', 'Layout', 'View', 'Sheets', 'Output'], 'ribbon groups (Ken picked mock-up B, Dec 5; Sheets with + Add sheets added Dec 5)');
+    assert.deepStrictEqual(d.rb.groups, ['File', 'Navigate', 'Take off', 'Tools', 'Edit', 'Scale', 'Layout', 'Zoom / Pan', 'Sheets'], 'ribbon groups (Ken picked mock-up B, Dec 5; Sheets added Dec 5; File + Navigate like PlanSwift, View renamed Zoom / Pan with Move in it)');
     assert.ok(d.rb.over <= 1, 'the ribbon fits on one row at 1440 (' + d.rb.over + 'px over)');
     assert.ok(d.rbSel, 'a ribbon button works its tool and lights up');
     ok('computer: tools in working order (same controls); one-row ribbon on top with Take off, Tools, Edit, Scale, Layout, View, Output; bottom toolbar hidden');
