@@ -11871,6 +11871,20 @@ function lnkFind(items,W,H){
     if(ok&&!anc.some(o=>o.d===a.u&&Math.hypot(o.x*W-a.cx,o.y*H-a.cy)<a.size*3))anc.push({d:a.u.replace(/\s+/g,''),x:lnkR4(a.cx/W),y:lnkR4(a.cy/H)})});
   return {v:1,refs:refs.slice(0,600),anc:anc.slice(0,300)};
 }
+/* legend first (lib/symbols.json is the national catalog): a legend page names the callout kinds this architect uses. The job's legend is saved once as <job>/legend.json,
+   the same way the links files are saved; a job with no legend uses the catalog. Legend-only reading: it does not change which bubbles are found. */
+let LNK_CAT=null;const LNK_JOBLEG={};
+async function lnkCatalog(){if(LNK_CAT)return LNK_CAT;try{const r=await netFetch('lib/symbols.json',{cache:'no-cache'},15000);if(r.ok){const j=await r.json();if(j&&Array.isArray(j.entries)){LNK_CAT=j.entries;return LNK_CAT}}}catch(e){}LNK_CAT=[];return LNK_CAT}
+/* a legend page: the catalog kinds it names; at least two, so an ordinary sheet that says SYMBOL is not a legend */
+function lnkLegend(items,cat){const txt=(items||[]).map(i=>String(i.s||'')).join(' ').toUpperCase().replace(/\s+/g,' ');if(!/\b(LEGEND|SYMBOLS?)\b/.test(txt))return null;
+  const kinds=(cat||[]).filter(e=>(e.terms||[]).some(t=>txt.includes(t))).map(e=>e.id);
+  return kinds.length>=2?{v:1,kinds,bubbles:(cat||[]).filter(e=>e.bubble&&kinds.includes(e.id)).map(e=>e.id)}:null}
+async function lnkJobLegend(jobId){if(LNK_JOBLEG[jobId]!==undefined)return LNK_JOBLEG[jobId];let d=null;
+  try{const {data}=await signUrls([jobId+'/legend.json'],600);const u=data&&data[0]&&data[0].signedUrl;if(u){const r=await netFetch(u,{cache:'no-store'},30000);if(r.ok)d=JSON.parse(await r.text())}}catch(e){d=null}
+  LNK_JOBLEG[jobId]=d&&Array.isArray(d.kinds)?d:null;return LNK_JOBLEG[jobId]}
+/* the kinds to look for on this job's sheets: its own legend if it has one, otherwise the national catalog */
+async function lnkKinds(jobId){const j=await lnkJobLegend(jobId);if(j)return {src:'legend',kinds:j.kinds};const cat=await lnkCatalog();return {src:'catalog',kinds:cat.map(e=>e.id)}}
+async function lnkSaveLegend(jobId,rec){const p=jobId+'/legend.json',txt=JSON.stringify(rec);try{await lnkPut(p,txt)}catch(e){if(!/exist|duplicate|409/i.test(String((e&&(e.message||e.error||e.statusCode))||'')))throw e;const r=await rmFiles([p]);if(r&&r.error)throw r.error;await lnkPut(p,txt)}LNK_JOBLEG[jobId]=rec}
 /* vector bubbles: a detail bubble in a CAD sheet is a circle drawn as open arcs with a short horizontal line through its middle; the number and sheet are the text inside it.
    Works on the sheet's drawing operators (no picture reading), so it finds bubbles whose text layer is fine but missed by the text reader. Coordinates in points at scale 1. */
 function lnkVecFind(fns,args,OPS,tf,items,W,H){
@@ -12027,12 +12041,13 @@ async function lnkFromFolder(){
     await lnkFindPdfs(got);
   };
 }
-async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;const todo=[];
-  try{const lib=await loadPdfJs();
+async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;const todo=[];let legRec=null,legSheet=null;
+  try{const lib=await loadPdfJs(),cat=await lnkCatalog();
     for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
       for(let i=1;i<=pdf.numPages;i++){pb.set(vl('Reading page ','Leyendo página ')+i+' / '+pdf.numPages+' ('+file.name+')…');
         try{const page=await pdf.getPage(i),vp=page.getViewport({scale:1}),nm=await withTimeout(nameFromText(page,vp),15000);const s=nm&&nm.num&&jobId()===jid?lnkTarget(nm.num):null;
           if(!s){nomatch++;page.cleanup();continue}
+          if(!legRec){const lg=lnkLegend(pageTextItems(await page.getTextContent(),vp),cat);if(lg){legRec=lg;legSheet=s}}
           const d=await withTimeout(lnkFromPage(page,vp,true),15000);page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
           if(!d.refs.length&&!d.anc.length&&!man.length){nolinks++;continue}
           todo.push({s,d,man,num:nm.num});}catch(e){nomatch++}}
@@ -12041,6 +12056,9 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
   /* nothing is saved until the office confirms the whole list */
   if(todo.length){const nl=todo.reduce((a,t)=>a+t.d.refs.length,0);if(!(await confirmBox(vl('Save '+nl+' detail links on '+todo.length+' sheets? Check them on the sheet afterwards; you can remove any with 🔗 Link.','Guardar '+nl+' enlaces de detalle en '+todo.length+' hojas? Revísalos en la hoja después; puedes quitar cualquiera con 🔗 Enlace.'),vl('Save links','Guardar enlaces'),false)))return toast(vl('No links saved.','No se guardaron enlaces.'));
     for(const t of todo){try{await lnkSave(t.s,{...t.d,refs:t.d.refs.concat(t.man)});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){failed++;saveErr=saveErr||e}}}
+  /* the job's legend, saved once (a reference file, not link data); a job that already has one keeps it */
+  let legTxt='';if(legRec&&!(await lnkJobLegend(jid))){try{await lnkSaveLegend(jid,{...legRec,sheet:legSheet.id,saved:new Date().toISOString()});legTxt=' Legend read: '+legRec.kinds.join(', ')+'.'}catch(e){failed++;saveErr=saveErr||e}}
+  if(legTxt&&!failed)toast(legTxt.trim());
   if(failed)toast(vl('Could not save '+failed+' sheet(s) of links: ','No se pudieron guardar enlaces de '+failed+' hoja(s): ')+errMsg(saveErr));
   toast(vl('Found ','Se encontraron ')+links+vl(' detail links on ',' enlaces de detalle en ')+sheets+vl(' sheets.',' hojas.')+(nolinks?' '+nolinks+vl(' sheets had none (scanned or flattened PDFs have no text; use the 🔗 Link tool).',' hojas sin enlaces (los PDF escaneados no tienen texto; usa la herramienta 🔗 Enlace).'):'')+(nomatch?' '+nomatch+vl(' pages didn\'t match a sheet in this job.',' páginas no coinciden con una hoja de este trabajo.'):''));
 }
