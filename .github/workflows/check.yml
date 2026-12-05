@@ -71,6 +71,8 @@ jobs:
         run: node .github/scripts/undo-test.js
       - name: Test detail links on plan sheets (bubbles like 12/A501 found in the PDF text, tap opens the detail's sheet zoomed to it, ‹ Back and the phone back return to the same spot, links to sheets not in the job hidden, office-only Link tool and Find links)
         run: node .github/scripts/detail-link-test.js
+      - name: Test vector detail bubbles (a circle drawn as open arcs with a divider line, read from the text inside it; no bubble without the divider, label without a sheet, or a double)
+        run: node .github/scripts/vector-link-test.js
       - name: Test renaming a sheet (shows everywhere at once, all revisions, takeoff tab / title, Undo, thumbnail files skipped, consultant lines not used as titles)
         run: node .github/scripts/sheet-rename-test.js
       - name: Test naming plan sheets on upload (title block number and title from 27 real bid-set pages, rotated sheets, A2.01FXA, wrapped titles, no drawing tags or view titles, (2) for repeats, Page n CHECK TITLE, same-number pages kept as separate sheets unless sure)
