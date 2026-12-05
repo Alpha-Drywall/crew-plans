@@ -1,5 +1,5 @@
 // Tests the PlanSwift-match pieces of the takeoff viewer: clicking a sheet in the list turns to it (the arrow opens / closes its items),
-// PlanSwift keys (F3 Snap, F8 Ortho, F7 Fit, Page Up / Down, 1-4 tools, R record), and the green highlight on the active item and open sheet.
+// PlanSwift keys (F3 Snap, F8 Ortho, F7 Fit, Page Up / Down, 1-4 tools, R record), and PlanSwift-style green / red status lights on items.
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
@@ -30,9 +30,11 @@ t('the keys are skipped with Ctrl / Cmd / Alt, in the Estimate table and in text
 t('clicking a sheet row turns to that sheet; the arrow (or the open sheet) opens / closes its items', () => {
   assert.ok(/if\(r\.dataset\.xs!==c\.sid&&!\(e&&e\.target&&e\.target\.closest&&e\.target\.closest\('\.tkchev'\)\)\)\{act\(\{t:'open',sid:r\.dataset\.xs\}\);return\}if\(r\.dataset\.um\)return;tkToggleColl\(tkpShKey\(c,r\.dataset\.xs\)\);redraw\(\)\}/.test(html));
 });
-t('the active item and the open sheet light up green; a lit bulb glows', () => {
-  assert.ok(/\.tkit\.on\{border-color:#2e9d4a;background:#e5f6e9\}/.test(html));
-  assert.ok(/\.tksh\.cur\{background:#dff3e4;box-shadow:inset 3px 0 0 #2e9d4a/.test(html));
+t('PlanSwift-style status lights on items: grey idle, green loaded, red recording (no green row highlight); a lit bulb glows', () => {
+  assert.ok(/\.tkrec i\{display:block;width:11px;height:11px;border-radius:50%;background:radial-gradient\(circle at 35% 30%,#fff 0,#dde1e5/.test(html), 'grey light');
+  assert.ok(/\.tkit\.on \.tkrec i\{background:radial-gradient\(circle at 35% 30%,#e3ffe6 0,#3ccf5c/.test(html), 'green light');
+  assert.ok(/\.tkit\.rec \.tkrec i\{background:radial-gradient\(circle at 35% 30%,#ffe3e3 0,#f04a43/.test(html), 'red light');
+  assert.ok(/\.tkit\.on\{border-color:var\(--head\);background:#f6f7f9\}/.test(html) && /\.tksh\.cur\{background:#fdf3dc/.test(html), 'rows keep their old highlight');
   assert.ok(/\.tkeye:not\(\.off\):not\(\.ph\)\{filter:drop-shadow\(0 0 3px #ffd54a\)\}/.test(html));
 });
 console.log(n + ' tests passed');
