@@ -11748,8 +11748,8 @@ async function lnkFromPage(page,vp,vec){const tc=await page.getTextContent();con
 /* read a sheet's links: memory, then the server (online), then this device's offline copy */
 async function lnkGet(s,fresh){
   if(!s||!s.id||!s.job_id)return null;if(!fresh&&LNK.c[s.id]!==undefined)return LNK.c[s.id];const p=lnkPath(s);let d=null,got=false;
-  if(navigator.onLine!==false){try{const {data}=await signUrls([p],600);const u=data&&data[0]&&data[0].signedUrl;got=true;
-    if(u){const r=await netFetch(u,{cache:'no-store'},30000);if(r.ok){const b=await r.blob();d=JSON.parse(await b.text());await idbPut('img',b,p)}}}catch(e){d=null;got=false}}
+  if(navigator.onLine!==false){try{const {data}=await signUrls([p],600);const u=data&&data[0]&&data[0].signedUrl;got=!!u;
+    if(u){const r=await netFetch(u,{cache:'no-store'},30000);if(r.ok){const b=await r.blob();d=JSON.parse(await b.text());await idbPut('img',b,p);got=true}}}catch(e){d=null;got=false}}
   if(!d&&!got){try{const b=await idbGet('img',p);if(b)d=JSON.parse(await b.text())}catch(e){d=null}}
   if(!d||!Array.isArray(d.refs))d=d&&Array.isArray(d.anc)?{...d,refs:[]}:null;if(d&&!Array.isArray(d.anc))d.anc=[];
   if(d||got)LNK.c[s.id]=d;return d;
