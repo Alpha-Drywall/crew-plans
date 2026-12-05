@@ -2,7 +2,7 @@
 
 The same short how-to topics the app shows under ☰ → Help → Help guide (English). Generated from HELP_TOPICS in index.html by .github/scripts/build-help-doc.js; do not edit by hand.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-05
 
 Who sees what in the app: view-only crew see Field topics; foremen see Field and Foreman topics; office sees all.
 
@@ -15,6 +15,7 @@ Who sees what in the app: view-only crew see Field topics; foremen see Field and
 3. Tap a sheet to open it. Drag to move, pinch to zoom, ⤢ Fit shows the whole sheet.
 4. The ‹ › arrows on the sheet go to the previous or next sheet. ‹ Sheets goes back to the list.
 5. Plans always shows the newest version. A REVISED tag means the sheet changed.
+6. Blue bubbles like 12/A501 are links: tap one to jump to that detail. ‹ Back to takes you back.
 
 ### Mark progress {#progress}
 
@@ -165,15 +166,50 @@ Foremen and office only: view-only crew don't see this topic.
 3. Copy last week repeats last week. Same as time card puts each person on the job they last worked.
 4. + Plan another job adds a job to the board; ✕ takes it off (Undo in the message brings it back).
 
-### Bids and takeoff pointers {#bids}
+### Bids and takeoff basics {#bids}
 
 1. Bids (Estimating): Bid list, Summary and Takeoff tabs. My bids / All bids switches whose bids you see.
 2. + New bid adds a bid to the list: name, GC, bid date, BID TRANSFER folder and estimator.
-3. In the takeoff, the ribbon starts with File (Open job, Save job, Versions, Send to bid sheet, Markup PDF), then Navigate: Back and Forward step through the sheets you looked at (Alt+Left / Alt+Right). Zoom / Pan has Move, Fit and zoom; Sheets has Add sheets, Detail links and Manage sheets. On a phone, ☰ opens a short File list.
-4. ‹ at the top left of the takeoff goes back to where you opened it: ‹ Job (the job tab you came from), ‹ Bid, ‹ Bids or ‹ Takeoff list. Home still goes home.
-5. Pick an item, press Take off to start recording (red dot) and again to pause. Check the scale on each sheet.
-6. Quantities (top bar) shows every item in one table; ‹ Back to takeoff (or Quantities again) returns to the plans. Export To Excel saves it.
-7. ⋯ More on a bid: In for review, Didn't bid, Delete (Restore is under Deleted bids). Mark awarded asks for the job name with the job number first.
+3. ‹ at the top left of the takeoff goes back to where you opened it: ‹ Job (the job tab you came from), ‹ Bid, ‹ Bids or ‹ Takeoff list. Home still goes home. (On a bid, Open takeoff opens it.)
+4. Pick an item, press Record (or R) to start (red light) and again to stop. Check the scale on each sheet: Set scale, or Auto to read the printed scale.
+5. Quantities (top bar) shows every item in one table; ‹ Back to takeoff (or Quantities again) returns to the plans. Export To Excel saves it.
+6. ⋯ More on a bid: In for review, Didn't bid, Delete (Restore is under Deleted bids). Mark awarded asks for the job name with the job number first.
+
+### Takeoff ribbon: the button bar on top {#tkribbon}
+
+1. The bar of buttons across the top of the takeoff is the ribbon, like Word or Excel. It shrinks to fit your screen. When a button shows only an icon, hover over it to see its name.
+2. File: Open job, Save job, Versions, Send to bid sheet, Markup PDF. Navigate: Back and Forward go through the sheets you looked at, like a web browser (Alt+Left / Alt+Right).
+3. Take off: Area, Linear, Segment, Count and Record. Tools: Select and Measure. Edit: Undo, Redo, Copy to sheet.
+4. Scale: Set scale, or Auto to read the scale printed on the sheet. Layout: joists, ACT, CRC, drywall suspension.
+5. Zoom / Pan: Move, Fit, Zoom in, Zoom out. Sheets: Add sheets, Detail links, Manage sheets.
+6. Keys: F3 Snap, F8 Ortho, F7 Fit, PgUp / PgDn change sheets, 1 to 4 pick Area, Linear, Segment or Count, R starts and stops recording.
+7. On a phone, ☰ opens a short File list.
+
+### Save, open and freeze a takeoff (job file and versions) {#tkjob}
+
+1. Save job (ribbon, File) saves the whole takeoff as one file in the job's SharePoint folder, under TAKEOFF FILES. No job folder: the file downloads to your computer.
+2. Open job loads a saved job file. It asks first, and saves the takeoff as it is now as a version, so nothing is lost.
+3. A version is a frozen copy, like the takeoff on the day you bid it: Versions, then Save version, name it (it starts as As bid plus the date) and Save.
+4. Later edits never change a saved version. In the Versions list: View (read-only), Restore, ⤓ to download it as a job file, or ✕ to delete it.
+5. Versions also lists the job files in the job's folder: tap Show, then Load on the one you want.
+
+### Detail links: set them up and fix them {#tklinks}
+
+1. Detail bubbles like 12/A501 become blue links. Tap one to jump to that detail; ‹ Back to returns. They work on the Plans tab and in the takeoff.
+2. When you add sheets, the app finds the bubbles and asks you once to OK the links.
+3. To find them later: Detail links in the takeoff ribbon, then Find links (pick the plan PDF) or From job folder (reads the job's SharePoint plans).
+4. Scrambled PDFs and missed bubbles are linked by hand: open the sheet from the job's Plans tab, tap Layers, then Link details by hand.
+5. Tap the bubble, type where it goes (like 12/A501) and tap Save link. Tap a wrong link to remove it. Tap ✋ Move when you are done.
+6. To show where detail 12 is on its own sheet, tap the detail's title in that mode and type its number with this sheet (like 12/A501).
+
+### Takeoff drawing, editing and sheets {#tkdraw}
+
+1. Measure: Segment (2 clicks) is the default; Linear is the other choice in the status bar. Measurements stay on the plan.
+2. Status bar along the bottom: Snap, Ortho and Freehand (hold and drag to trace).
+3. Item lights: grey = not in use, green = picked, red = recording. Items sit in folders that open and close. Up and Down arrows move through the list.
+4. Areas: drag a corner or a whole side. With Ortho on, sides stay level and plumb.
+5. Overlapping items: right-click the item, in the list or on the drawing, and pick Bring to front or Send to back.
+6. Sheets: A to Z sorts by sheet number (A107 before A207). Press and hold a sheet, then drag it up or down to reorder. Add sheets uploads more plans right from the takeoff.
 
 ### Claude connector {#claude}
 
