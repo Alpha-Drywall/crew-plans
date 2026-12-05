@@ -11822,9 +11822,11 @@ async function lnkFromFolder(){
   const files=d.files||[];
   if(!files.length){b.innerHTML='<p>'+esc(vl('No PDF files in ','No hay archivos PDF en ')+(d.folder||''))+'</p>';return}
   b.innerHTML='<p class="muted small" style="margin-top:0">'+esc(d.folder||'')+'</p><p class="muted small">'+vl('Pick the plan set(s). Pages that match a sheet in this job are read; the rest are skipped.','Escoge los planos. Las páginas que coinciden con una hoja de este trabajo se leen; el resto se omite.')+'</p>'+
+    '<label style="display:flex;gap:10px;align-items:center;padding:6px 2px"><input type="checkbox" data-all> <b>'+vl('Select all','Seleccionar todo')+'</b></label>'+
     '<div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">'+files.map((f,i)=>'<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line)"><input type="checkbox" data-i="'+i+'" style="margin-top:3px"><span style="min-width:0;flex:1"><b style="word-break:break-word">'+esc(f.name)+'</b></span></label>').join('')+'</div>';
   const sel=()=>$$('input[data-i]',m).filter(x=>x.checked).map(x=>files[+x.dataset.i]);
   $$('input[data-i]',m).forEach(x=>x.onchange=()=>{ok.disabled=!sel().length});
+  const allBox=$('[data-all]',m);if(allBox)allBox.onchange=()=>{$$('input[data-i]',m).forEach(x=>x.checked=allBox.checked);ok.disabled=!sel().length};
   ok.onclick=async()=>{const pick=sel();if(!pick.length)return;m.close();
     let got;try{got=await pfFetchAll(jid,pick)}catch(e){toast(pfErr(e));return}
     if(jobId()!==jid||!got.length)return;
