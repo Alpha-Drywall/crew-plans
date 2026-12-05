@@ -101,6 +101,8 @@ jobs:
         run: node .github/scripts/tkedit2-test.js
       - name: Test Ortho while editing an area (side moves level / plumb, corner keeps sides square)
         run: node .github/scripts/tkortho-test.js
+      - name: Test takeoff sheets list (Sort A–Z by sheet number, hold and drag to reorder) and Markup PDF labels inside their area
+        run: node .github/scripts/tksheets-test.js
       - name: Test copy / move markups between Plans and Progress (no duplicates, sheet turned on with Undo, pins keep notes and photos, never takeoff shapes, editors only)
         run: node .github/scripts/progcopy-test.js
       - name: Test box select with the Take off tool armed (mouse drag on empty plan, Shift / Ctrl adds, Esc cancels, recording and Move unchanged)

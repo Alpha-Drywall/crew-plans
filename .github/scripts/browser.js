@@ -90,7 +90,7 @@ async function openApp(B, opts) {
     /** a real mouse click (trusted pointer / mouse events) at viewport x, y */
     async click(x, y, o) { const b = { x, y, button: 'left', clickCount: 1, ...(o || {}) }; await B.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }, s); await B.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...b }, s); await B.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...b }, s); },
     /** a real mouse drag (press at x0,y0, move in steps, release at x1,y1) */
-    async drag(x0, y0, x1, y1, steps) { const k = steps || 8; await B.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 }, s); await B.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', clickCount: 1 }, s);
+    async drag(x0, y0, x1, y1, steps, hold) { const k = steps || 8; await B.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 }, s); await B.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', clickCount: 1 }, s); if (hold) await new Promise(r => setTimeout(r, hold)); /* hold = press and hold first (ms) */
       for (let i = 1; i <= k; i++) await B.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x1 - x0) * i / k, y: y0 + (y1 - y0) * i / k, button: 'left', buttons: 1 }, s);
       await B.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x1, y: y1, button: 'left', clickCount: 1 }, s); },
     /** a real key press (e.g. 'Enter', 'Escape') */
