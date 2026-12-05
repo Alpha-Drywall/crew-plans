@@ -11729,7 +11729,7 @@ function lnkFind(items,W,H){
   const refs=[],anc=[],used=new Set(),out=(l)=>tbZone(l.cx,l.cy,W,H)===3;
   const add=(d,s,x,y,r)=>{if(refs.some(o=>o.d===d&&o.s===s&&Math.hypot(o.x*W-x,o.y*H-y)<r))return;refs.push({d,s,x:lnkR4(x/W),y:lnkR4(y/H),r:Math.round(clamp(r/M,.001,.05)*100000)/100000})};
   /* one line: 12/A501 */
-  L.forEach(l=>{const m=/^([A-Z]?\d{1,3}[A-Z]?)\s*\/\s*(\S+)$/.exec(l.u)||/^(\d{1,3})([A-Z]{1,2}\d{1,3}(?:\.\d{1,2})?)$/.exec(l.u);const s=m&&lnkSheetTok(m[2]);if(s&&!out(l)){used.add(l);add(m[1],s,l.cx,l.cy,Math.max(l.size*1.4,(l.a1-l.a0)*.6));return}
+  L.forEach(l=>{const m=/^([A-Z]?\d{1,3}[A-Z]?)\s*\/\s*(\S+)$/.exec(l.u)||/^(\d{1,3})\s*([A-Z]{1,2}\d{1,3}(?:\.\d{1,2})?)$/.exec(l.u);const s=m&&lnkSheetTok(m[2]);if(s&&!out(l)){used.add(l);add(m[1],s,l.cx,l.cy,Math.max(l.size*1.4,(l.a1-l.a0)*.6));return}
     /* sheet then detail on one line, as in Nordic: "10S901 1" */
     const r=/^(\d{1,3}[A-Z]{1,2}\d{1,3}(?:\.\d{1,2})?)\s+([A-Z]{1,2}|\d{1,3}[A-Z]?)$/.exec(l.u),s2=r&&lnkSheetTok(r[1]);if(s2&&!out(l)){used.add(l);add(r[2],s2,l.cx,l.cy,Math.max(l.size*1.4,(l.a1-l.a0)*.6))}});
   /* a bubble: the detail number right above the sheet number, same direction, about the same size, centred on each other */
