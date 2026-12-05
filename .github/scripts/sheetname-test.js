@@ -18,7 +18,7 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['num', 'TITLE_KW', 'SHEET_NUM', 'BAD_TITLE', 'cleanTitle', 'titleOk', 'SHEET_NO', 'NOT_SHEET_NO', 'NUM_LABEL', 'TITLE_LABEL', 'NOT_TITLE', 'ISSUE_LINE', 'tbZone',
+const names = ['num', 'TITLE_KW', 'SHEET_NUM', 'BAD_TITLE', 'cleanTitle', 'titleOk', 'SHEET_NO', 'SHEET_NO_DIG', 'NOT_SHEET_NO', 'NUM_LABEL', 'TITLE_LABEL', 'NOT_TITLE', 'ISSUE_LINE', 'tbZone',
   'textLines', 'lineStacks', 'joinTitle', 'sheetNameFromItems', 'pageTextItems', 'nameFromText', 'sheetLabel', 'checkTitleName', 'isCheckTitle', 'dedupeNames',
   'trimRepeatedTitleWords', 'trimRepeated0', 'OCR_WORDS', 'ocrWordFix', 'harmonizeNums', 'sheetNum', 'revText', 'usDate', 'revOrd', 'fpDiff', 'SAME_DRAWING_DIFF', 'classifyNew'];
 const S = { sheets: [], job: { id: 'j1' } };
