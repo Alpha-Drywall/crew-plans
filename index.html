@@ -1563,6 +1563,15 @@ body.tkpbody{overflow:hidden}
 .tkv.tvbig.tvc .tkit{padding:7px 6px}
 .tkv.tvbig .tkeye,.tkv.tvbig .tkdot{min-width:30px;min-height:40px;font-size:17px;padding:2px}
 .tkv.tvbig .tkgrip{flex-basis:18px}.tkv.tvbig .tkgrip i{width:5px}
+/* phone: Items opens as a full page (Ken, Dec 5): the plan, sheet tabs and tools hide while it is open; picking an item closes it; with the keyboard up only the search and the list show */
+.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) #tkStage,.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tkgrip,.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .vtools,.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tktabs{display:none!important}
+.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tkside{flex:1 1 auto;width:auto;height:auto;max-height:none;display:flex;flex-direction:column;padding:8px 10px 0;border-top:0}
+.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tkside>*{flex:none}.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) #tkpL{flex:1 1 auto;min-height:0;overflow:auto;padding-bottom:8px}
+.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tkhd>b{display:none}.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tkhd{justify-content:flex-end}
+.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) #tkQ{order:-1;font-size:16px;padding:10px 12px;margin:0 0 8px}
+.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tkit{min-height:52px}
+.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tkpfoot{margin:0 -10px;padding:8px 12px;border-top:1px solid var(--line);background:#fff}
+.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tkside:has(#tkQ:focus)>:not(#tkQ):not(#tkpL){display:none!important}
 @media (max-width:760px){
  .tkv .tkside{width:auto;height:var(--tksh,auto);max-height:var(--tksh,34vh);border-top:0}
  .tkv .tkgrip{flex:0 0 14px;cursor:row-resize;border-left:0;border-right:0;border-top:1px solid var(--line)}
@@ -5171,7 +5180,7 @@ function mkHideSet(on){const el=$('#viewer');if(!el)return;el.classList.toggle('
 /* Defaults depend on the device, and only fill in what the user has not saved: desktop / laptop (fine pointer + hover, 1024px+) = Compact, small text, 320 wide, no big buttons; phones and tablets keep Detailed, Medium, 290, Auto. text 'auto' = not chosen: follows the whole-app Text size (tkvwTextEff). */
 const tkvwDesktop=(fine,hover,w)=>!!fine&&!!hover&&w>=1024;
 function tkvwEnv(){const q=s=>{try{return matchMedia(s).matches}catch(e){return false}};return tkvwDesktop(q('(pointer:fine)'),q('(hover:hover)'),innerWidth)}
-function tkvwDefaults(desk){if(desk===undefined)desk=tkvwEnv();return {side:'right',width:desk?320:290,hidden:false,style:desk?'compact':'detail',text:'auto',big:desk?'off':'auto',narrow:'sheet',sheetH:0,by:'item',tabs:'top'}}
+function tkvwDefaults(desk){if(desk===undefined)desk=tkvwEnv();return {side:'right',width:desk?320:290,hidden:!desk&&innerWidth<=700,style:desk?'compact':'detail',text:'auto',big:desk?'off':'auto',narrow:'sheet',sheetH:0,by:'item',tabs:'top'}}
 /* the takeoff text size: its own ⚙ View choice if made; else the whole-app Text size if that was chosen; else small on a desktop, medium on a phone / tablet */
 const tkvwTextEff=(own,app,desk)=>['S','M','L'].includes(own)?own:['S','M','L'].includes(app)?app:desk?'S':'M';
 function tkvwGet(){const desk=tkvwEnv(),D=tkvwDefaults(desk),o=viewGet('takeoff',D);return {side:vpick(o.side,['left','right'],'right'),width:clamp(Math.round(num(o.width,D.width)),200,2000),hidden:o.hidden===true,style:vpick(o.style,['detail','compact'],D.style),textOwn:['S','M','L'].includes(o.text),text:tkvwTextEff(o.text,vpick(viewGet('app').text,['S','M','L'],''),desk),big:vpick(o.big,['auto','on','off'],D.big),narrow:vpick(o.narrow,['sheet','drawer'],'sheet'),sheetH:Math.max(0,Math.round(num(o.sheetH,0))),by:vpick(o.by,['item','sheet'],'item'),tabs:vpick(o.tabs,['top','bottom','hidden'],'top')}}
@@ -5187,7 +5196,7 @@ function tkToolsLayout(){const el=$('#tkv'),p=$('#tkMoreP');if(!el||!p)return;le
   const first=$('#tkWm',p);
   TK_PHONE_MORE.forEach(sel=>{const e=$(sel,el);if(!e)return;if(!e._tkh){const m=document.createElement('i');m.hidden=true;m.className='tkhm';e.before(m);e._tkh=m}
     if(narrow){if(e.parentElement!==p)p.insertBefore(e,first)}else if(e._tkh.nextSibling!==e)e._tkh.after(e)});
-  el.classList.toggle('tkphone',narrow)}
+  const was=el.classList.contains('tkphone');el.classList.toggle('tkphone',narrow);if(was!==narrow&&$('#tkPanT',el))tkvViewApply(true)}
 let tkToolsMq=null;
 function tkToolsWatch(){tkToolsLayout();try{if(!tkToolsMq){tkToolsMq=matchMedia('(max-width:700px)');(tkToolsMq.addEventListener?tkToolsMq.addEventListener('change',tkToolsLayout):tkToolsMq.addListener(tkToolsLayout))}}catch(e){}}
 /* the takeoff toolbar's More (Line width, Copy to sheet, Fit): a small menu above the button; it closes on a pick, a click elsewhere or Esc */
@@ -5211,7 +5220,7 @@ function tkvViewApply(keepStage){
   el.classList.toggle('tvl',o.side==='left');el.classList.toggle('tvh',o.hidden);el.classList.toggle('tvc',o.style==='compact');
   el.classList.toggle('tvbig',o.big==='on'||(o.big==='auto'&&tkvwCoarse()));el.classList.toggle('tvpop',typeof tkpPopped==='function'&&tkpPopped());el.classList.toggle('tvdrw',o.narrow==='drawer');el.dataset.tt=o.text;el.classList.toggle('ttb',o.tabs==='bottom');el.classList.toggle('tth',o.tabs==='hidden');
   el.style.setProperty('--tkw',Math.min(o.width,tkvwMaxW())+'px');if(o.sheetH)el.style.setProperty('--tksh',Math.min(o.sheetH,Math.round(innerHeight*.75))+'px');else el.style.removeProperty('--tksh');
-  const pb=$('#tkPanT',el);if(pb){pb.classList.toggle('on',!o.hidden);pb.setAttribute('aria-pressed',String(!o.hidden))}
+  const pb=$('#tkPanT',el);if(pb){pb.classList.toggle('on',!o.hidden);pb.setAttribute('aria-pressed',String(!o.hidden));const full=el.classList.contains('tkphone')&&!o.hidden;if(pb._full!==full){pb._full=full;pb.innerHTML=full?'✕<span class="vlbl"> Close items</span>':'☰<span class="vlbl"> Items</span>'}}
   const g=$('#tkGrip',el);if(g)g.setAttribute('aria-orientation',tkvwNarrow()&&o.narrow!=='drawer'?'horizontal':'vertical');
   /* keep the drawing where it was on screen when the panel moves or resizes */
   if(keepStage!==false&&st&&r0&&typeof TKV!=='undefined'&&TKV&&TKV.W&&TKV.t){const r1=st.getBoundingClientRect();const dx=r0.left-r1.left,dy=r0.top-r1.top;if(dx||dy){TKV.t.x+=dx;TKV.t.y+=dy;tkvT()}}
@@ -10288,8 +10297,10 @@ function tkvSide(){
   tkpPush();
 }
 /* panel actions in the plan window (from the docked panel or the pop-out) */
+/* phone: the full-page Items list closes after a pick, so the plan is ready to take off */
+function tkvPhoneDone(){const el=$('#tkv');if(el&&el.classList.contains('tkphone')&&!el.classList.contains('tvh')&&!(typeof tkpPopped==='function'&&tkpPopped()))tkvwSet({hidden:true})}
 function tkpDo(a){
-  if(!TK||!a)return;const it=a.id&&tkItem(a.id);
+  if(!TK||!a)return;const it=a.id&&tkItem(a.id);if(TKV&&TKV.id&&((a.t==='pick'&&it)||a.t==='open'||(a.t==='dip'&&it)))tkvPhoneDone();
   if(a.t==='pop'){tkpPop();return}
   if(a.t==='undo'){tkHistStep(false);return}
   if(a.t==='by'){if(TKV)tkvSide();return}
