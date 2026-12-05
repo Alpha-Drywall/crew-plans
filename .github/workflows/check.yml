@@ -109,6 +109,8 @@ jobs:
         run: node .github/scripts/arc-draw-test.js
       - name: Test the takeoff page header and toolbar (one bar, sheet arrows beside the name, Plans | Estimate in the bar, tools in working order, More menu, phone layout)
         run: node .github/scripts/tkhdr-test.js
+      - name: Test the Quantities view's way back (named Quantities, ‹ Back to takeoff first in its bar returns to the plans; computer and phone)
+        run: node .github/scripts/estback-test.js
       - name: Test Teams buttons and the QR code on invites (Teams only for @alpha-drywall.com, QR to text from a phone on a computer, phones unchanged)
         run: node .github/scripts/teamsqr-test.js
       - name: Test sizing the takeoff Estimate columns (table only as wide as its columns on wide screens, real mouse drag on a header edge, saved per device, reset; phones unchanged)
