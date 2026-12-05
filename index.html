@@ -1502,6 +1502,8 @@ html.hc .tksh{border:2px solid #59626d}
 .tkv .vbar .tkbks{display:none}
 .tkv .vbar .tkmb[aria-expanded=true]{background:#ffffff2e;box-shadow:inset 0 -3px 0 var(--accent)}
 .tkmenu{position:absolute;inset:0;z-index:40;display:flex}
+.tkro{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:#fff4d6;color:#5a4300;border-bottom:1px solid #e5c56b;font-size:14px}
+.tkverr{display:flex;gap:10px;align-items:center;padding:10px 12px;margin:0 0 8px}.tkverb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .tkmbg{position:absolute;inset:0;background:#0f141a66;animation:tkmfade .15s ease-out}
 .tkms{position:relative;width:min(440px,100%);height:100%;background:var(--bg,#f3f5f7);display:flex;flex-direction:column;box-shadow:8px 0 28px #0000004d;animation:tkdrwL .18s ease-out}
 .tkmh{display:flex;align-items:center;gap:8px;background:var(--head);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 8px 8px 16px;min-height:52px}
@@ -9407,7 +9409,7 @@ function tkNew(jid){return {job:jid,data:tkApply({},[]),rev:-1,ops:[],t:0,saving
 let TK_CH=null;
 function tkSync(T){if(TK_CH&&TK_CH.job===T.job)return;if(TK_CH){try{sb.removeChannel(TK_CH.ch)}catch(e){}TK_CH=null}
   try{const ch=sb.channel('tk-'+T.job,{config:{broadcast:{self:false}}});ch.on('broadcast',{event:'saved'},m=>{const r=m&&m.payload&&+m.payload.rev;if(TK===T&&r>T.rev)debounce('tk-sync',()=>tkPull(T),250)}).subscribe();TK_CH={job:T.job,ch}}catch(e){}}
-async function tkPull(T){if(TK!==T||T.saving)return;try{const row=await q(sb.from('takeoffs').select('data,rev').eq('job_id',T.job).maybeSingle());if(!row||TK!==T||T.saving||row.rev<=T.rev)return;
+async function tkPull(T){if(TK!==T||T.ro||T.saving)return;try{const row=await q(sb.from('takeoffs').select('data,rev').eq('job_id',T.job).maybeSingle());if(!row||TK!==T||T.saving||row.rev<=T.rev)return;
     T.base=row.data;T.rev=row.rev;T.data=tkApply(row.data,T.ops);if(TKV)tkvPaint();else if(S.tab==='takeoff'&&jobId()===T.job)tkRenderBody()}catch(e){}}
 function tkSaidSaved(T){const msg={type:'broadcast',event:'saved',payload:{rev:T.rev}};try{if(TK_CH&&TK_CH.job===T.job){TK_CH.ch.send(msg);return}const ch=sb.channel('tk-'+T.job);ch.subscribe(st=>{if(st==='SUBSCRIBED'){ch.send(msg);setTimeout(()=>{try{sb.removeChannel(ch)}catch(e){}},1500)}})}catch(e){}}
 function tkFor(jid){if(!TK||TK.job!==jid){if(TK&&TK.ops.length){clearTimeout(TK.t);tkFlush(TK)}TK=tkNew(jid)}tkSync(TK);return TK}
@@ -9417,7 +9419,7 @@ async function tkLoad(jid,quiet){
     T.base=row?row.data:{};T.rev=row?row.rev:-1;T.data=tkApply(T.base,T.ops);T.loaded=true}catch(e){if(!quiet)toast(errMsg(e))}
   return T;
 }
-async function tkLoad2(T){const row=await q(sb.from('takeoffs').select('data,rev').eq('job_id',T.job).maybeSingle());T.base=row?row.data:{};T.rev=row?row.rev:-1;T.data=tkApply(T.base,T.ops);T.loaded=true}
+async function tkLoad2(T){if(T.ro)return;const row=await q(sb.from('takeoffs').select('data,rev').eq('job_id',T.job).maybeSingle());T.base=row?row.data:{};T.rev=row?row.rev:-1;T.data=tkApply(T.base,T.ops);T.loaded=true}
 /* ===== takeoff undo / redo: every edit through tkDo keeps the ops that put it back (tkInv), so Ctrl+Z / Ctrl+Y and the Undo / Redo buttons walk the history.
    Undo and redo are tkDo ops too (raw: not recorded), so they save and sync to the other windows like any edit. */
 function tkInv(data,ops){
@@ -9442,7 +9444,7 @@ function tkOpLabel(data,ops){
   return 'Edit';
 }
 function tkDo(ops,opt){
-  const T=TK;if(!T)return;ops=[].concat(ops);opt=opt||{};let e=null;
+  const T=TK;if(!T)return;if(T.ro){tkRoToast();return null}ops=[].concat(ops);opt=opt||{};let e=null;
   if(!opt.raw&&!opt.nohist&&ops.some(o=>o.t!=='sent')){const b=tkInv(T.data,ops);if(b.length){const H=T.hist||(T.hist={u:[],r:[]});e={b,a:ops,label:opt.label||tkOpLabel(T.data,ops),at:Date.now()};H.u.push(e);if(H.u.length>200)H.u.shift();H.r=[]}}
   T.ops.push(...ops);T.data=tkApply(T.data,ops);
   clearTimeout(T.t);T.t=setTimeout(()=>tkFlush(T),700);tkDirty(true);tkHistBtns();tkEstDirty();return e;
@@ -9461,7 +9463,7 @@ function tkUndoNow(e){const H=TK&&TK.hist;if(e&&H&&H.u[H.u.length-1]===e)tkHistS
 function tkUndoToast(msg,e){if(e)undoToast(msg,{fn:()=>tkUndoNow(e)})}
 function tkDirty(on){const b=$('#tkSaved');if(b)b.textContent=on?'Saving…':'Saved'}
 async function tkFlush(T){
-  T=T||TK;if(!T||T.saving||!T.ops.length)return;T.saving=true;const ops=T.ops.splice(0);let ok=false;
+  T=T||TK;if(!T||T.ro||T.saving||!T.ops.length)return;T.saving=true;const ops=T.ops.splice(0);let ok=false;
   try{for(let tries=0;tries<5&&!ok;tries++){
       const row=await q(sb.from('takeoffs').select('data,rev').eq('job_id',T.job).maybeSingle());
       const nd=tkApply(row?row.data:{},ops);const by=(S.me&&S.me.email)||'office';
@@ -9543,7 +9545,7 @@ function tkRenderBody(){
   if(!mb){b.innerHTML=tkSheets().length||!S.loaded.sheets||!TK.loaded?'<div class="empty">Loading takeoff…</div>':'<div class="empty"><b>No plans yet</b>Upload the plans, then the Takeoff tab opens straight into them.<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn primary" id="tkUpE">Upload plans</button><button class="btn" id="tkToPlans">Go to Plans</button></div></div>';const g=$('#tkToPlans');if(g)g.onclick=()=>{S.tab='plans';render()};const ue=$('#tkUpE');if(ue)ue.onclick=tkUploadPlans;return}
   const d=TK.data,sheets=tkSheets(),tot=tkTotals(d,sheets);
   const bySec={};d.items.forEach(it=>{const k=TK_SECS.includes(it.sec)?it.sec:'INTERIOR';(bySec[k]=bySec[k]||[]).push(it)});
-  let h='<div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="tkAdd">+ Takeoff item</button><button class="btn" data-hu id="tkHU2" aria-label="Undo">↶ Undo</button><button class="btn" data-hr id="tkHR2" aria-label="Redo">↷ Redo</button><button class="btn" id="tkAddFr" title="Lay out joists, an ACT grid or CRC &amp; furring over an area: a row per member">+ Layout item</button><button class="btn" id="tkUp" title="Add plan sets or photos to this job (same as the Plans tab): sheets are named from the title block, revisions are matched">Upload plans</button><button class="btn" id="tkPlans" title="Open the Plans tab of this job: scan and fix sheets (rename titles, re-scan, manage pages)">Plans (scan &amp; fix sheets)</button><button class="btn" id="tkSend">Send to bid sheet</button><button class="btn" id="tkPdf" title="Make the markup PDF: a legend page plus every sheet with each row color-coded">▤ Markup PDF</button><button class="btn" id="tkXls">Download rows (.xlsx)</button></div>'+
+  let h='<div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="tkAdd">+ Takeoff item</button><button class="btn" data-hu id="tkHU2" aria-label="Undo">↶ Undo</button><button class="btn" data-hr id="tkHR2" aria-label="Redo">↷ Redo</button><button class="btn" id="tkAddFr" title="Lay out joists, an ACT grid or CRC &amp; furring over an area: a row per member">+ Layout item</button><button class="btn" id="tkUp" title="Add plan sets or photos to this job (same as the Plans tab): sheets are named from the title block, revisions are matched">Upload plans</button><button class="btn" id="tkPlans" title="Open the Plans tab of this job: scan and fix sheets (rename titles, re-scan, manage pages)">Plans (scan &amp; fix sheets)</button><button class="btn" id="tkSend">Send to bid sheet</button><button class="btn" id="tkPdf" title="Make the markup PDF: a legend page plus every sheet with each row color-coded">▤ Markup PDF</button><button class="btn" id="tkXls">Download rows (.xlsx)</button><button class="btn" id="tkVer" title="Save a frozen copy of the takeoff (like As bid), view or restore one, or download / load the job file">🗂 Versions &amp; job file</button></div>'+
     '<p class="small muted" style="margin:8px 0 0">Add an item (your code for the TAKEOFF tab, like <b>362S162-25 FF14 G28 FR4</b>), then '+(mb?'pick a sheet below and click the ● next to an item to take off with it.':'open a sheet below and click along the walls.')+' '+(d.sent&&d.sent.at?'Last sent to '+esc(d.sent.file||'the bid sheet')+' '+esc(fmtWhen(d.sent.at))+'.':'')+' <span id="tkSaved" class="muted">'+(TK.ops.length?'Saving…':'Saved')+'</span></p></div>';
   if(!d.items.length)h+='<div class="empty"><b>No takeoff items yet</b>Tap + Takeoff item. Walls are LF, ceilings and soffit faces are SF, door frames and other counts are EA.</div>';
   TK_SECS.forEach(sec=>{const its=(bySec[sec]||[]).sort((a,b)=>(a.n||0)-(b.n||0));if(!its.length)return;
@@ -9557,7 +9559,7 @@ function tkRenderBody(){
   if(!tkIsColl('SHEETS'))h+=sheets.map(s=>{const sc=d.scales[s.id];return '<div class="card job" data-tks="'+esc(s.id)+'" style="padding:10px 12px"><div class="grow"><div class="name" style="font-size:15px">'+esc(s.name||'Sheet')+'</div><div class="small '+(sc?'muted':'')+'" style="'+(sc?'':'color:#c62828')+'">'+(sc?'<span title="'+esc(tkScaleTag(sc,s.scale_text))+'">Scale '+esc(sc.label||'set')+(sc.src==='auto'&&!sc.ok?' <span style="color:#d08a00">(not checked)</span>':'')+'</span>':esc(tkScaleTag(null,s.scale_text).replace(/^no scale/,'No scale yet')))+(cnt[s.id]?' · '+cnt[s.id]+' takeoff mark'+(cnt[s.id]===1?'':'s'):'')+'</div></div>'+(mb&&TKV&&TKV.id===s.id?'<span class="tkhere">open</span>':'<span class="chev">›</span>')+'</div>'}).join('');
   b.innerHTML=h;
   $('#tkAdd').onclick=()=>tkItemForm(null);$('#tkAddFr').onclick=()=>tkFrameForm(null);$('#tkHU2').onclick=()=>tkHistStep(false);$('#tkHR2').onclick=()=>tkHistStep(true);tkHistBtns();
-  $('#tkUp').onclick=tkUploadPlans;$('#tkPlans').onclick=()=>{tkMenuClose();tkClose(true);if(S.view==='job'&&S.job){S.tab='plans';window.scrollTo(0,0);render()}};$('#tkSend').onclick=tkSendBid;$('#tkPdf').onclick=tkMarkupPdf;{const rs=$('#tkReadSc');if(rs)rs.onclick=()=>{rs.disabled=true;tkReadScales().finally(()=>{rs.disabled=false})}}$('#tkXls').onclick=tkDownloadRows;
+  $('#tkUp').onclick=tkUploadPlans;$('#tkPlans').onclick=()=>{tkMenuClose();tkClose(true);if(S.view==='job'&&S.job){S.tab='plans';window.scrollTo(0,0);render()}};$('#tkSend').onclick=tkSendBid;$('#tkPdf').onclick=tkMarkupPdf;{const rs=$('#tkReadSc');if(rs)rs.onclick=()=>{rs.disabled=true;tkReadScales().finally(()=>{rs.disabled=false})}}$('#tkXls').onclick=tkDownloadRows;$('#tkVer').onclick=()=>{tkMenuClose();tkVersions()};
   $$('[data-tki]',b).forEach(el=>el.onclick=()=>tkItemMenu(tkItem(el.dataset.tki)));
   $$('[data-tks]',b).forEach(el=>el.onclick=()=>{const sid=el.dataset.tks;if(mb&&TKV){tkMenuClose();if(sid!==TKV.id)tkTabGo(sid);return}tkOpen(sid)});
   tkBindGroups(b,tkRenderBody);
@@ -9792,12 +9794,12 @@ async function tkOpen(sid,ok){
   const el=document.createElement('div');el.id='tkv';el.className='tkv';document.body.appendChild(el);tkCover(false);document.body.classList.add('noscroll');
   const jn=(S.job&&S.job.id===TK.job&&S.job.name)||'';
   const rt=tkRetOf();
-  el.innerHTML='<div class="vbar"><button id="tkBackJ" class="tkmb tkbk" title="'+esc(rt.t)+' (saves the takeoff first)" aria-label="'+esc(rt.t)+'">‹ '+(rt.sh?'<span class="vlbl">'+esc(rt.lbl)+'</span><span class="tkbks">'+esc(rt.sh)+'</span>':esc(rt.lbl))+'</button><button id="tkHomeB" class="tkmb" title="Home: all jobs (saves the takeoff first)" aria-label="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="vlbl"> Home</span></button><div class="tkvtw"><button id="tkPrev"'+(ni<=0?' disabled':'')+'>‹</button><div class="vt">'+(jn?'<div class="vtj" id="tkJob" title="'+esc(jn)+'">'+esc(jn)+'</div>':'')+'<div class="vtn" title="'+esc(sh.name||'Sheet')+'">'+tkvTitleHtml(sh,ni,list)+'</div></div><button id="tkNext"'+(ni<0||ni>=list.length-1?' disabled':'')+'>›</button></div><div class="tkvs" id="tkViews" role="group" aria-label="'+esc(tkeT('View','Vista'))+'"><div class="hseg sm"><button type="button" data-tkv="est" title="'+esc(tkeT('Every takeoff item in one table: quantities, sheets, export','Todas las partidas en una tabla: cantidades, hojas, exportar'))+'">'+esc(tkeT('Quantities','Cantidades'))+'</button></div></div><button id="tkBack" class="tkmb" title="Takeoff menu: items, sheets, Send to bid sheet, Markup PDF, download rows" aria-label="Takeoff menu" aria-haspopup="dialog" aria-expanded="false"><span class="tkmi" aria-hidden="true">☰</span><span class="tkmt"> Takeoff</span><span class="vlbl"> menu</span><span class="tkdots" aria-hidden="true">⋯</span></button></div>'+tkRibbonHtml()+'<div class="tktabs" id="tkTabs" role="tablist" aria-label="Open sheets"></div>'+
+  el.innerHTML='<div class="vbar"><button id="tkBackJ" class="tkmb tkbk" title="'+esc(rt.t)+' (saves the takeoff first)" aria-label="'+esc(rt.t)+'">‹ '+(rt.sh?'<span class="vlbl">'+esc(rt.lbl)+'</span><span class="tkbks">'+esc(rt.sh)+'</span>':esc(rt.lbl))+'</button><button id="tkHomeB" class="tkmb" title="Home: all jobs (saves the takeoff first)" aria-label="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="vlbl"> Home</span></button><div class="tkvtw"><button id="tkPrev"'+(ni<=0?' disabled':'')+'>‹</button><div class="vt">'+(jn?'<div class="vtj" id="tkJob" title="'+esc(jn)+'">'+esc(jn)+'</div>':'')+'<div class="vtn" title="'+esc(sh.name||'Sheet')+'">'+tkvTitleHtml(sh,ni,list)+'</div></div><button id="tkNext"'+(ni<0||ni>=list.length-1?' disabled':'')+'>›</button></div><div class="tkvs" id="tkViews" role="group" aria-label="'+esc(tkeT('View','Vista'))+'"><div class="hseg sm"><button type="button" data-tkv="est" title="'+esc(tkeT('Every takeoff item in one table: quantities, sheets, export','Todas las partidas en una tabla: cantidades, hojas, exportar'))+'">'+esc(tkeT('Quantities','Cantidades'))+'</button></div></div><button id="tkBack" class="tkmb" title="Takeoff menu: items, sheets, Send to bid sheet, Markup PDF, download rows" aria-label="Takeoff menu" aria-haspopup="dialog" aria-expanded="false"><span class="tkmi" aria-hidden="true">☰</span><span class="tkmt"> Takeoff</span><span class="vlbl"> menu</span><span class="tkdots" aria-hidden="true">⋯</span></button></div>'+tkRibbonHtml()+tkVerBar()+'<div class="tktabs" id="tkTabs" role="tablist" aria-label="Open sheets"></div>'+
     '<div class="tkest" id="tkEst" hidden></div><div class="tkwrap"><div id="tkStage"><div id="tkBoard"><img id="tkImg" alt="" draggable="false"><div id="lnkLayer"></div></div><svg id="tkInk" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="tkHatch" patternUnits="userSpaceOnUse" width="24" height="24" patternTransform="rotate(45)"><rect width="24" height="24" fill="#fff" fill-opacity=".55"/><line x1="0" y1="0" x2="0" y2="24" stroke="#c62828" stroke-width="5" stroke-opacity=".6"/></pattern><clipPath id="tkClip"><rect id="tkClipR" width="1" height="1"/></clipPath></defs><g id="tkXf" clip-path="url(#tkClip)"><g id="tkShapes"></g><g id="tkLive"></g></g></svg><svg id="tkSel" class="tksel" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><canvas id="tkOv" class="tkov" aria-hidden="true"></canvas><canvas id="tkMag" class="tkmag" aria-hidden="true"></canvas><div class="tkcr" id="tkCr" aria-live="off"></div><div class="hint" id="tkHint">Loading sheet…</div><div class="tkread" id="tkRead"></div></div>'+
     '<div class="tkside" id="tkSide"></div></div>'+
     '<div class="vtools"><div class="trow"><button class="tb" data-tm="scale">📐 Scale</button><span class="tksep" aria-hidden="true"></span><button class="tb" data-tm="draw">✏ Take off</button><span class="tkseg" title="Area: click the corners, or drag a rectangle (+ Layout lays out joists / ACT grid / CRC &amp; furring). Linear: each click adds a corner until ✓ Finish. Segments: every 2 clicks make one straight piece. Count: each click counts one."><button class="tb" data-lm="run">Linear</button><button class="tb" data-lm="seg">Segments</button><button class="tb" data-lm="area">Area</button><select class="tb tklay" id="tkLay" title="+ Layout: draw the area as a joist / ACT grid / CRC & furring layout (or right-click an area → Add layout)" aria-label="Layout"><option value="">+ Layout: Off</option><option value="joists">Layout: Joists</option><option value="act">Layout: ACT</option><option value="crc">Layout: CRC</option><option value="dwg">Layout: Drywall susp.</option></select><button class="tb" data-lm="count">Count</button></span><button class="tb" id="tkDone">✓ Finish</button><button class="tb" id="tkUndo">↶ Undo point</button><span class="tksep" aria-hidden="true"></span><button class="tb" id="tkSnap">Snap: on</button><button class="tb" id="tkOrtho" title="Lock lines level / plumb (or hold Shift)" aria-pressed="false">⊥ Ortho</button><span class="tksep" aria-hidden="true"></span><button class="tb" data-tm="select">☝ Select</button><button class="tb" data-tm="pan">✋ Move</button><button class="tb" data-tm="measure">📏 Measure</button><span class="tkgrow"></span><span class="undobar"><button class="tb" id="tkHU" data-hu aria-label="Undo">↶ Undo</button><button class="tb" id="tkHR" data-hr aria-label="Redo">↷ Redo</button></span><span class="tkmorew"><button class="tb" id="tkMore" aria-haspopup="true" aria-expanded="false" aria-controls="tkMoreP">'+esc(tkeT('More','Más'))+' ▴</button><span class="tkmorep" id="tkMoreP" hidden><button class="tb" id="tkAddSh" title="Upload plan sets or photos to this bid / job (same steps as Add plans)">＋ Add sheets</button><button class="tb" id="tkWm" title="Draw takeoff lines thinner or thicker">Line: 1x</button><button class="tb" id="tkCopy">⧉ Copy to sheet…</button><button class="tb" id="tkFit">⤢ Fit</button></span></span></div></div>'+
     '<div class="tksb" id="tkSb" role="toolbar" aria-label="Drawing aids"><button type="button" class="tksbb" id="tkSbSnap" title="Snap to corners and ends (F3)">Snap</button><button type="button" class="tksbb" id="tkSbOrtho" title="Lock lines level / plumb (F8, or hold Shift)">Ortho</button><button type="button" class="tksbb" id="tkSbFree" title="Freehand: while taking off, hold the mouse button down and drag to trace">Freehand</button><span class="tksbm" id="tkSbMeas" hidden><span class="tksbml">Measure:</span><button type="button" class="tksbb" data-meas="seg" title="Point to point: two clicks">Segment</button><button type="button" class="tksbb" data-meas="run" title="Around corners: click each point, then Finish">Linear</button></span></div>';
-  $('#tkBackJ').onclick=tkBackBtn;$('#tkHomeB').onclick=goHome;$('#tkBack').onclick=()=>tkMenu();$('#tkFit').onclick=tkvFit;$('#tkAddSh').onclick=tkUploadPlans;tkMoreBind();tkRibbonBind();tkToolsWatch();tkTabsBind($('#tkTabs'));
+  tkVerBarBind();$('#tkBackJ').onclick=tkBackBtn;$('#tkHomeB').onclick=goHome;$('#tkBack').onclick=()=>tkMenu();$('#tkFit').onclick=tkvFit;$('#tkAddSh').onclick=tkUploadPlans;tkMoreBind();tkRibbonBind();tkToolsWatch();tkTabsBind($('#tkTabs'));
   $$('[data-tkv]',el).forEach(b=>b.onclick=()=>tkEstSet(!TKE.on));/* Quantities on / off (‹ Back to takeoff also turns it off) */tkEstApply();
   $('#tkPrev').onclick=()=>tkStep(-1);$('#tkNext').onclick=()=>tkStep(1);
   $$('[data-tm]',el).forEach(b=>b.onclick=()=>{if(b.dataset.tm==='draw')tkvTakeOffBtn();else{tkvMode(b.dataset.tm);tkvSide()}});
@@ -9885,7 +9887,7 @@ function tkTabsBind(b){
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
 }
 function tkClose(noRender){
-  tkCover(false);TKE.on=false;tkTabSaveT();tkCtxClose();const el=$('#tkv');if(el)el.remove();TKV=null;document.body.classList.remove('noscroll');window.removeEventListener('keydown',tkvKey);window.removeEventListener('keyup',tkvKeyUp);
+  tkVerEnd(false);tkCover(false);TKE.on=false;tkTabSaveT();tkCtxClose();const el=$('#tkv');if(el)el.remove();TKV=null;document.body.classList.remove('noscroll');window.removeEventListener('keydown',tkvKey);window.removeEventListener('keyup',tkvKeyUp);
   if(location.hash==='#takeoff')try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}tkHashPushed=false;
   tkFlush();tkpPush();if(S.view==='job'&&S.tab==='takeoff'){const r=tkRetOf();S.tab=r.k==='job'?r.tab:'plans';if(noRender!==true){window.scrollTo(0,0);render()}}
 }
@@ -11379,8 +11381,107 @@ async function tkSaveXlsx(wb,suffix){
   const buf=await wb.xlsx.writeBuffer();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   a.download=fileSafe(S.job.name)+suffix;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);
 }
+/* ===== saved takeoff versions + job file (Ken, Dec 5: "like PlanSwift saves a job as a file, so later edits don't mess up the saved one").
+   A version is a frozen copy of the whole takeoff (items, marks, scales) in its own row of takeoff_versions (docs/takeoff-versions.sql): that table has no update
+   rule, so later edits can't change a version. View opens it in the takeoff viewer read only: TK is swapped for a copy with ro set (tkDo refuses edits, nothing
+   saves) and the live takeoff waits in TK_LIVE. Restore puts a version back as the takeoff in one undo step, after saving the current one as "Before restore".
+   The job file is the same data as a .json download to keep in the job folder (SharePoint); Load job file brings it back, matching sheets by number on another job. */
+const TKVER_SETUP='Saved versions need a one-time setup in Supabase first (docs/takeoff-versions.sql). Download job file works without it.';
+let TK_LIVE=null;
+const tkVerMissing=e=>/42P01|PGRST20[25]|takeoff_versions|does not exist|schema cache/i.test(String((e&&e.code)||'')+' '+String((e&&e.message)||e||''));
+const tkVerErr=e=>tkVerMissing(e)?TKVER_SETUP:errMsg(e);
+const tkVerDay=()=>{const d=new Date();return (d.getMonth()+1)+'/'+d.getDate()};
+const tkVerCopy=d=>{const x=tkApply(JSON.parse(JSON.stringify(d||{})),[]);return {v:1,items:x.items,shapes:x.shapes,scales:x.scales,sent:x.sent}};
+const tkVerBy=()=>myName()||(S.me&&S.me.email)||'office';
+async function tkVerList(jid){return q(sb.from('takeoff_versions').select('id,name,items,marks,created_at,created_by').eq('job_id',jid).order('created_at',{ascending:false}))}
+async function tkVerData(id){const r=await q(sb.from('takeoff_versions').select('id,name,data,created_at').eq('id',id).maybeSingle());if(!r||!r.data)throw new Error('That version is gone.');return r}
+/* save the takeoff as it is on screen now (unsaved edits included) */
+async function tkVerSave(name,T){T=T||TK_LIVE||TK;const d=tkVerCopy(T.data);
+  const r=await q(sb.from('takeoff_versions').insert({job_id:T.job,name:String(name).trim().slice(0,80),data:d,items:d.items.length,marks:d.shapes.length,created_by:tkVerBy()}).select('id'));return r&&r[0]}
+/* the ops that turn takeoff cur into nd (one tkDo, so one undo puts it back); 'sent' (what went to the bid sheet) stays */
+function tkReplaceOps(cur,nd){const ops=[],ids=new Set(cur.items.map(i=>i.id));
+  cur.shapes.forEach(s=>{if(!ids.has(s.item))ops.push({t:'del_shape',id:s.id})});
+  cur.items.forEach(i=>ops.push({t:'del_item',id:i.id}));
+  nd.items.forEach(i=>ops.push({t:'item',v:JSON.parse(JSON.stringify(i))}));
+  nd.shapes.forEach(s=>ops.push({t:'shape',v:JSON.parse(JSON.stringify(s))}));
+  new Set(Object.keys(cur.scales||{}).concat(Object.keys(nd.scales||{}))).forEach(k=>{const a=(cur.scales||{})[k]||null,b=(nd.scales||{})[k]||null;if(JSON.stringify(a)!==JSON.stringify(b))ops.push({t:'scale',sheet:k,v:b?JSON.parse(JSON.stringify(b)):null})});
+  return ops}
+function tkReopen(){if(TKV&&$('#tkv'))tkGo({id:TKV.id});else if(S.tab==='takeoff'&&$('#tkBody'))tkRenderBody()}
+/* make nd the takeoff: saves the current one as a version first (when versions are set up) */
+async function tkReplaceWith(nd,label,before){
+  if(TK&&TK.ro)tkVerEnd(false);if(!TK)return false;
+  let kept=false;try{await tkVerSave(before+' '+tkVerDay(),TK);kept=true}catch(e){if(!tkVerMissing(e)){toast("Couldn't save the current takeoff as a version first, so nothing was changed: "+errMsg(e));return false}}
+  const ops=tkReplaceOps(TK.data,tkApply(nd,[]));if(!ops.length){toast('The takeoff is already the same.');return true}
+  const e=tkDo(ops,{label});tkReopen();const msg=label+' done.'+(kept?' The takeoff from before is saved as "'+before+' '+tkVerDay()+'".':'');if(e)tkUndoToast(msg,e);else toast(msg);return true}
+/* ---- read-only view of a version ---- */
+async function tkVerView(v){
+  let r;try{r=await tkVerData(v.id)}catch(e){toast(tkVerErr(e));return}
+  if(!TK)return;if(TK.ro)tkVerEnd(false);const L=TK;if(L.ops.length){clearTimeout(L.t);tkFlush(L)}
+  const R=tkNew(L.job);R.data=tkApply(r.data,[]);R.base=R.data;R.rev=Infinity;R.loaded=true;R.ro={id:r.id,name:r.name,at:r.created_at};
+  TK_LIVE=L;TK=R;$$('.mwrap').forEach(m=>m.close?m.close():m.remove());tkMenuClose();
+  if(TKV&&$('#tkv')){tkGo({id:TKV.id});return}
+  const sh=tkSheets(),cnt={};R.data.shapes.forEach(s=>cnt[s.sheet]=(cnt[s.sheet]||0)+1);const first=sh.find(s=>cnt[s.id])||sh[0];if(first)tkOpen(first.id,true);else{toast('No sheets to show it on.');tkVerEnd(false)}
+}
+/* back to the live takeoff; reopen = repaint the viewer */
+function tkVerEnd(reopen){if(!TK||!TK.ro)return;const job=TK.job,L=TK_LIVE;TK_LIVE=null;TK=L&&L.job===job?L:tkNew(job);
+  if(reopen!==false)tkLoad(job,true).finally(tkReopen)}
+function tkVerBar(){const ro=TK&&TK.ro;if(!ro)return '';
+  return '<div class="tkro" id="tkRo" role="status"><span class="grow">Viewing saved version <b>'+esc(ro.name)+'</b> · '+esc(fmtWhen(ro.at))+' · read only, edits are not saved</span><button class="btn sm" id="tkRoRes">Restore this version</button><button class="btn sm primary" id="tkRoEnd">Back to current takeoff</button></div>'}
+function tkVerBarBind(){const b=$('#tkRoEnd');if(b)b.onclick=()=>tkVerEnd();const r=$('#tkRoRes');if(r)r.onclick=()=>{const ro=TK&&TK.ro;if(ro)tkVerRestore(ro)}}
+const tkRoToast=()=>toast('This is a saved version (read only). Tap "Back to current takeoff" to make changes.');
+async function tkVerRestore(v){
+  let r;try{r=await tkVerData(v.id)}catch(e){toast(tkVerErr(e));return}
+  const c=tkVerCount(r.data);if(!await confirmBox('Put "'+r.name+'" back as the takeoff ('+c+')? The takeoff as it is now is saved as a version first, so nothing is lost.','Restore',false))return;
+  $$('.mwrap').forEach(m=>m.close?m.close():m.remove());await tkReplaceWith(r.data,'Restore "'+r.name+'"','Before restore');
+}
+function tkVerCount(d){const n=(d&&d.items||[]).length,m=(d&&d.shapes||[]).length;return n+' item'+(n===1?'':'s')+', '+m+' mark'+(m===1?'':'s')}
+/* ---- job file: download / load ---- */
+function tkJobFile(data,label){const j=S.job&&TK&&S.job.id===TK.job?S.job:{id:TK&&TK.job,name:'takeoff'};
+  return {app:'Alpha Operations',kind:'takeoff',v:1,label:label||'',saved_at:new Date().toISOString(),saved_by:tkVerBy(),job:{id:j.id,name:j.name||''},
+    sheets:S.sheets.filter(s=>s.job_id===j.id||!s.job_id).map(s=>({id:s.id,name:s.name||'',cur:s.is_current!==false})),data:tkVerCopy(data)}}
+function tkJobFileDl(data,label){const f=tkJobFile(data,label),d=new Date(),ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(f)],{type:'application/json'}));
+  a.download=fileSafe(f.job.name)+' TAKEOFF '+(label?fileSafe(label)+' ':'')+ds+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);
+  toast('Job file downloaded ('+tkVerCount(f.data)+'). Keep it in the job folder.')}
+/* a job file's takeoff for this job: same job = as is; another job = marks and scales moved to this job's sheet with the same number, the rest left out */
+function tkJobFileMap(f,jid){const d=tkApply(f.data,[]);if(f.job&&f.job.id===jid)return {d,miss:0,other:false};
+  const here=tkSheets(),key=s=>lnkKey(sheetNo(s)),byNo={};here.forEach(s=>{const k=key(s);if(k&&!byNo[k])byNo[k]=s.id});
+  const map={};(f.sheets||[]).forEach(s=>{const k=key(s);if(here.some(h=>h.id===s.id))map[s.id]=s.id;else if(k&&byNo[k])map[s.id]=byNo[k]});
+  const shapes=d.shapes.filter(s=>map[s.sheet]).map(s=>({...s,sheet:map[s.sheet]})),scales={};Object.keys(d.scales).forEach(k=>{if(map[k]&&!scales[map[k]])scales[map[k]]=d.scales[k]});
+  return {d:{...d,shapes,scales},miss:d.shapes.length-shapes.length,other:true}}
+async function tkJobFileLoad(file){
+  let f;try{f=JSON.parse(await file.text())}catch(e){toast("That isn't a takeoff job file.");return}
+  if(!f||f.kind!=='takeoff'||!f.data||!Array.isArray(f.data.items)){toast("That isn't a takeoff job file from Alpha Operations.");return}
+  if(!TK)return;if(TK.ro)tkVerEnd(false);const m=tkJobFileMap(f,TK.job);
+  const msg='Load "'+file.name+'" as this job\'s takeoff ('+tkVerCount(m.d)+')? The takeoff as it is now is saved as a version first.'+
+    (m.other?' This file is from '+(f.job&&f.job.name||'another job')+': marks go on this job\'s sheets with the same sheet number'+(m.miss?', and '+m.miss+' mark'+(m.miss===1?'':'s')+' on sheets this job doesn\'t have are left out':'')+'.':'');
+  if(!await confirmBox(msg,'Load',false))return;$$('.mwrap').forEach(x=>x.close?x.close():x.remove());
+  await tkReplaceWith(m.d,'Load job file','Before job file');
+}
+/* ---- the Versions & job file box (☰ Takeoff menu) ---- */
+async function tkVersions(){
+  if(!TK)return;const jid=TK.job;
+  const m=modal('<h2>Versions &amp; job file</h2><p class="small muted" style="margin:-4px 0 10px">A saved version is a frozen copy of this takeoff (like "As bid"). Later edits never change it. View it, restore it, or download it as a job file for the job folder.</p>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn primary" id="tvSave">Save version…</button><button class="btn" id="tvDl" title="Download the takeoff as it is now as one file (.json) to keep in SharePoint">⤓ Download job file</button><label class="btn" title="Bring back a takeoff from a job file">⤒ Load job file<input type="file" id="tvLoad" accept=".json,application/json" hidden></label></div>'+
+    '<div id="tvList"><p class="muted">Loading versions…</p></div><div class="mbtns"><button class="btn" data-x>Close</button></div>');
+  m.classList.add('tkverm');$('[data-x]',m).onclick=()=>m.close();
+  $('#tvDl',m).onclick=()=>tkJobFileDl((TK_LIVE&&TK&&TK.ro?TK_LIVE:TK).data,'');
+  $('#tvLoad',m).onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)tkJobFileLoad(f)};
+  $('#tvSave',m).onclick=async()=>{const v=await formBox('Save version',[{k:'name',label:'Name',value:'As bid '+tkVerDay(),req:true,ph:'As bid 12/5'}],'Save','Saves the takeoff as it is now ('+tkVerCount((TK_LIVE&&TK.ro?TK_LIVE:TK).data)+'). Later edits won\'t change it.');
+    if(!v)return;try{await tkVerSave(v.name);toast('Saved version "'+v.name+'".');fill()}catch(e){toast(tkVerErr(e))}};
+  const fill=async()=>{const el=$('#tvList',m);if(!el||!document.body.contains(m))return;let L;
+    try{L=await tkVerList(jid)}catch(e){el.innerHTML='<p class="small" style="color:#c62828">'+esc(tkVerErr(e))+'</p>';return}
+    if(!L.length){el.innerHTML='<p class="muted">No saved versions yet. Tap Save version to keep a copy of the takeoff as it is now.</p>';return}
+    el.innerHTML=L.map(v=>'<div class="card tkverr" data-tv="'+esc(v.id)+'"><div class="grow"><div class="name">'+esc(v.name)+(TK&&TK.ro&&TK.ro.id===v.id?' <span class="tkhere">open</span>':'')+'</div><div class="small muted">'+esc(fmtWhen(v.created_at))+(v.created_by?' · '+esc(v.created_by):'')+' · '+v.items+' item'+(v.items===1?'':'s')+', '+v.marks+' mark'+(v.marks===1?'':'s')+'</div></div>'+
+      '<div class="tkverb"><button class="btn sm" data-tva="view">View</button><button class="btn sm" data-tva="restore">Restore</button><button class="btn sm" data-tva="dl" title="Download this version as a job file">⤓</button><button class="btn sm danger" data-tva="del" title="Delete this version" aria-label="Delete this version">✕</button></div></div>').join('');
+    $$('[data-tva]',el).forEach(b=>b.onclick=async()=>{const v=L.find(x=>x.id===b.closest('[data-tv]').dataset.tv);if(!v)return;const a=b.dataset.tva;
+      if(a==='view'){m.close();tkVerView(v)}else if(a==='restore')tkVerRestore(v);
+      else if(a==='dl'){try{const r=await tkVerData(v.id);tkJobFileDl(r.data,r.name)}catch(e){toast(tkVerErr(e))}}
+      else if(a==='del'){if(!await confirmBox('Delete the saved version "'+v.name+'"? This can\'t be undone.'))return;try{await q(sb.from('takeoff_versions').delete().eq('id',v.id));toast('Deleted "'+v.name+'".');fill()}catch(e){toast(tkVerErr(e))}}})};
+  fill();
+}
 async function tkSendBid(){
-  if(!TK)return;await tkFlush();const rows=tkRows(TK.data,tkSheets());if(!rows.length){toast('Nothing measured yet.');return}
+  if(!TK)return;if(TK.ro){toast('This is a saved version. Go back to the current takeoff to send it, or Restore this version first.');return}await tkFlush();const rows=tkRows(TK.data,tkSheets());if(!rows.length){toast('Nothing measured yet.');return}
   const un=rows.filter(r=>r.unscaled).length;
   const j=S.job;const v=await formBox('Send to bid sheet',[{k:'folder',label:'Bid folder (in BID TRANSFER, or a full Shared Documents path)',value:j.bid_folder||j.name||'',req:true}],'Send',
     rows.length+' row'+(rows.length===1?'':'s')+' go into the TAKEOFF tab of the BID SHEET in that folder (columns A to D: code, description, qty, units). Walls go in their section, SF items in CEILINGS, counts in HMDFS. Rows sent before are updated in place; rows you typed or changed yourself are left alone.'+(un?' Note: '+un+' item(s) have marks on sheets with no scale, and those marks are left out.':''));
