@@ -7074,7 +7074,7 @@ async function editSheet(id){
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
 /* opt.auto (the alphaPlans page function, no one at the screen): every page of each PDF is added without the page picker, and new / revised sheets are sorted
    the way Check the new sheets would suggest and saved without asking. Returns {added, made} either way. */
-async function addPlans(files,opt){
+async function addPlans(files,opt){const lnkQ=[];
   opt=opt||{};const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
   const pending=curSheets().length>0;const allMade=[];const taken=new Set(pending?[]:S.sheets.map(s=>String(s.name||'').toLowerCase()));const toCheck=[];
   const pb=progressBox('Starting…');let added=0,skippedThumbs=0;
@@ -7104,7 +7104,7 @@ async function addPlans(files,opt){
           if(!nm.num&&pdf.numPages===1){const fm=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\s+-\s+(.+?)(?:\s+\(\d+\))?\s*$/i.exec(base);if(fm){nm={num:fm[1].toUpperCase(),title:fm[2]}}}
           const name=nm.num?sheetLabel(nm.num,nm.title):checkTitleName(i);const fp=fpOf(c);
           const sid=await storeSheet(jid,c,name,++order,pending,{rev:rv.ord||1,rev_label:rv.label||null,rev_date:rv.date,pw:Math.round(vp1.width/72*100)/100,ph:Math.round(vp1.height/72*100)/100,...(stx?{scale_text:stx}:{})});added++;
-          if(!slow)try{const lk=await withTimeout(lnkFromPage(page,vp1),15000);if(lk.refs.length||lk.anc.length)await lnkSave({id:sid,job_id:jid},lk)}catch(e){}page.cleanup();c.width=c.height=0;
+          if(!slow)try{const lk=await withTimeout(lnkFromPage(page,vp1,true),15000);if(lk.refs.length||lk.anc.length)lnkQ.push({s:{id:sid,job_id:jid},lk})}catch(e){}page.cleanup();c.width=c.height=0;
           const rec={id:sid,num:nm.num,title:nm.title,ocrTitle:!!nm.ocrTitle,cands:nm.cands,name,rev:rv,fp,file:file.name,page:i,check:!nm.num};made.push(rec);allMade.push(rec);
         }
         const before=made.map(x=>x.name);harmonizeNums(made);trimRepeatedTitleWords(made);
@@ -7121,6 +7121,8 @@ async function addPlans(files,opt){
   pb.close();if(skippedThumbs)toast('Skipped '+skippedThumbs+' thumbnail file'+(skippedThumbs>1?'s':'')+' (names ending in _t), they are not sheets.');
   if(toCheck.length)toast(toCheck.length+' page'+(toCheck.length>1?'s':'')+" had no readable sheet number, so "+(toCheck.length>1?'they are':'it is')+' named '+toCheck.slice(0,3).join(', ')+(toCheck.length>3?'…':'')+'. Tap ✎ to name '+(toCheck.length>1?'them':'it')+'.');
   if(pending&&allMade.length){if(opt.auto){const pc=progressBox('Comparing with the sheets you already have…');try{await classifyNew(allMade)}finally{pc.close()}await commitNew(allMade,allMade.map(x=>x.pick))}else await checkNewSheets(allMade);return {added,made:allMade}}
+  /* detail links found on the new sheets are saved only after one confirm */
+  if(lnkQ.length){const nl=lnkQ.reduce((a,t)=>a+t.lk.refs.length,0);if(await confirmBox('Save '+nl+' detail links on '+lnkQ.length+' new sheet'+(lnkQ.length>1?'s':'')+'? You can check them on the sheet afterwards.','Save links',false)){for(const t of lnkQ){try{await lnkSave(t.s,t.lk)}catch(e){}}}}
   if(added){toast('Added '+added+' sheet'+(added>1?'s':'')+'.');loadSheets()}
   return {added,made:allMade};
 }
