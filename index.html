@@ -1942,7 +1942,8 @@ const WHATS_NEW=[
   {n:5,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.','Arrastra una burbuja de enlace para moverla, en modo enlace en los planos y en cuantificación. Undo la devuelve.']},
   {n:6,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Pick a link marker\'s shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).','Elige la forma y el color de la marca de un enlace al añadirlo (círculo, hexágono, rombo, cuadrado; azul, rojo, verde, naranja, morado).']},
   {n:7,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.','Más formas para las marcas de enlace (rectángulo, óvalo, triángulo, octágono). Arrastra la esquina de una marca en modo enlace para cambiar su tamaño; el siguiente enlace usa ese tamaño.']},
-  {n:8,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['A link you add by hand always shows on its sheet, even when its sheet is not in the job yet. A tap says the sheet is not in this job.','Un enlace que añades a mano siempre se muestra en su hoja, aunque su hoja aún no esté en el trabajo. Al tocarlo, avisa que la hoja no está en este trabajo.']}
+  {n:8,d:'2026-12-06',aud:'office',area:['Takeoff','Cuantificación'],t:['Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.','Las marcas de enlace también se cambian de tamaño en cuantificación: arrastra la esquina de una marca. Leer enlace aquí ajusta el tamaño al detalle que encuentra.']},
+  {n:9,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['A link you add by hand always shows on its sheet, even when its sheet is not in the job yet. A tap says the sheet is not in this job.','Un enlace que añades a mano siempre se muestra en su hoja, aunque su hoja aún no esté en el trabajo. Al tocarlo, avisa que la hoja no está en este trabajo.']}
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -12342,7 +12343,7 @@ function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkSh
   const gr=V.mode==='link'?{rows:sh,G:{}}:lnkGroupRefs((V.lnk&&V.lnk.refs)||[],sh,V.W,V.H,Math.max(V.W,V.H));V.lnkG=gr.G;
   L.innerHTML=gr.rows.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+lnkMarkCls(V.lnk.refs[+r.i])+'" data-i="'+r.i+'"'+lnkMarkSty(V.lnk.refs[+r.i])+' aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'">'+(V.mode==="link"&&isAdminRole()&&r.i[0]!=='g'?'<i class="lnkgrip"></i>':'')+'</button>').join('');
   /* office, link mode: drag the corner grip to resize, drag the bubble to move it */
-  $$('.lnkgrip',L).forEach(g=>g.addEventListener('pointerdown',e=>{e.stopPropagation();if(!V||V.mode!=='link'||!isAdminRole())return;const b=g.parentNode,k=b.dataset.i;lnkResizeBubble(e,b,()=>V.lnk.refs[+k],V.W,V.H,V.t.s,(r0,sz)=>lnkSizeBubble(V.sh,r0,sz))}));
+  $$('.lnkgrip',L).forEach(g=>g.addEventListener('pointerdown',e=>{e.stopPropagation();if(!V||V.mode!=='link'||!isAdminRole())return;const b=g.parentNode,k=b.dataset.i;lnkResizeBubble(e,b,()=>V.lnk.refs[+k],V.W,V.H,V.t.s,1,(r0,sz)=>lnkSizeBubble(V.sh,r0,sz))}));
   $$('.lnk',L).forEach(b=>b.addEventListener('pointerdown',e=>{if(!V||V.mode!=='link'||!isAdminRole())return;e.stopPropagation();
     lnkDragBubble(e,b,()=>V.lnk.refs[+b.dataset.i],V.W,V.H,V.t.s,V.t.s,(r0,to)=>lnkMoveBubble(V.sh,r0,to))}));
   $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.dataset.moved){b.dataset.moved='';return}const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link'){if(G.picks)lnkPickMenu(e.clientX,e.clientY,G.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>lnkJump(p)})));else lnkJump({d:'',s:G.s})}return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkMenuAt(e.clientX,e.clientY,null,b);else lnkJump(r)});lnkPlace();lnkBackBtn()}
@@ -12354,7 +12355,9 @@ async function tkLnkLoad(){if(!TKV||!TKV.sh)return;const id=TKV.id,d=await lnkGe
 function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.lnk)return;const own=lnkOwn(TKV.sh);L.classList.remove('lkoff');
   const M=Math.max(TKV.W,TKV.H);const rows0=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>(r.t||r.m)&&(lnkKey(r.s)!==own||!!r.m||!!lnkLocalTarget(TKV.sh,TKV.lnk,r,TKV.W,TKV.H)));
   const gr=lnkGroupRefs(TKV.lnk.refs,rows0,TKV.W,TKV.H,M);TKV.lnkG=gr.G;const rows=gr.rows;
-  L.innerHTML=rows.map(r=>'<button class="lnk'+lnkMarkCls(TKV.lnk.refs[+r.i])+'" data-i="'+r.i+'"'+lnkMarkSty(TKV.lnk.refs[+r.i])+' aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
+  L.innerHTML=rows.map(r=>'<button class="lnk'+lnkMarkCls(TKV.lnk.refs[+r.i])+'" data-i="'+r.i+'"'+lnkMarkSty(TKV.lnk.refs[+r.i])+' aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'">'+(isAdminRole()&&r.i[0]!=='g'?'<i class="lnkgrip"></i>':'')+'</button>').join('');
+  /* office: drag the corner grip to resize the bubble (lnkResizeBubble); the grip is not a tap or a move */
+  $$('.lnkgrip',L).forEach(g=>g.addEventListener('pointerdown',e=>{e.stopPropagation();if(!TKV||!isAdminRole())return;const b=g.parentNode,k=b.dataset.i;lnkResizeBubble(e,b,()=>TKV.lnk.refs[+k],TKV.W,TKV.H,TKV.t.s,1/TKV.t.s,(r0,sz)=>lnkSizeBubble(TKV.sh,r0,sz))}));
   /* a tap jumps to the detail; a long-press or right-click offers to remove the link (office). Links stay tappable in every tool,
      except while a shape is being drawn: then the tap adds a point as usual. The board ignores the tap that ends on a link (TKV.lnkHit). */
   $$('.lnk',L).forEach(b=>{let lp=0,held=false;const get=()=>b.dataset.i[0]==='g'?(TKV.lnkG||{})[b.dataset.i]:TKV.lnk&&TKV.lnk.refs[+b.dataset.i];
@@ -12385,7 +12388,7 @@ async function tkLnkReadHere(p){if(!TKV||!TKV.sh||!isAdminRole())return;const v=
   let r=null;try{r=await lnkReadAt(v.sh,p)}catch(e){toast(errMsg(e));return}
   if(!r){toast(vl('Could not read a detail here. Use Add link here to type it.','No se pudo leer un detalle aquí. Usa Añadir enlace aquí para escribirlo.'));return}
   const mk=await lnkMarkPick(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'));if(!mk)return;
-  let nx;try{nx=await lnkPutRef(v.sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1,...mk})}catch(e){toast(errMsg(e));return}
+  let nx;try{nx=await lnkPutRef(v.sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1,...lnkMarkFrom({...mk,ww:num(r.r)*2,hh:num(r.r)*2})})}catch(e){toast(errMsg(e));return}
   if(TKV===v){TKV.lnk=nx;tkLnkBuild()}toast(vl('Link saved.','Enlace guardado.'))}
 /* the takeoff's paste: the copied link at this spot, then the takeoff's bubbles are redrawn */
 async function tkLnkPaste(p){if(!TKV||!TKV.sh||!LNK_CLIP||!isAdminRole())return;const v=TKV;let nx;
@@ -12507,12 +12510,12 @@ function lnkDragBubble(e,b,get,W,H,scale,layerK,onDrop){
   window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
 }
 /* link mode, plans: drag the corner grip to resize the bubble; the box follows the drag; the new size is saved on the link and remembered for the next Add */
-function lnkResizeBubble(e,b,get,W,H,scale,onDrop){
+function lnkResizeBubble(e,b,get,W,H,scale,layerK,onDrop){
   if(e.button!==undefined&&e.button!==0)return;const r0=get();if(!r0||!W||!H)return;const M=Math.max(W,H),bx=lnkBox(r0);
   const sx=e.clientX,sy=e.clientY,w0=bx.w*M*scale,h0=bx.h*M*scale,base=b.style.width,baseH=b.style.height;let nw=w0,nh=h0;
-  const mv=ev=>{nw=Math.max(8,w0+ev.clientX-sx);nh=Math.max(8,h0+ev.clientY-sy);b.style.width=nw+'px';b.style.height=nh+'px'};
+  const mv=ev=>{nw=Math.max(8,w0+ev.clientX-sx);nh=Math.max(8,h0+ev.clientY-sy);b.style.width=(nw*layerK)+'px';b.style.height=(nh*layerK)+'px'};
   const up=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
-    const sz={ww:r4(nw/(M*scale)),hh:r4(nh/(M*scale))};b.style.width=base;b.style.height=baseH;if(Math.abs(nw-w0)>1||Math.abs(nh-h0)>1)onDrop(r0,sz);else lnkPlace()};
+    const sz={ww:r4(nw/(M*scale)),hh:r4(nh/(M*scale))};b.style.width=base;b.style.height=baseH;if(Math.abs(nw-w0)>1||Math.abs(nh-h0)>1)onDrop(r0,sz);else if(b.closest('#tkBoard'))tkLnkPlace();else lnkPlace()};
   window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
 }
 /* the size is saved like a move: the same link (found by its spot), with Undo to the old size */
@@ -12631,7 +12634,7 @@ async function lnkReadHere(p){if(!V||!V.sh||!isAdminRole())return;const sh=V.sh,
   let r=null;try{r=await lnkReadAt(sh,p)}catch(e){toast(errMsg(e));return}
   if(!r){toast(vl('Could not read a detail here. Use Add link here to type it.','No se pudo leer un detalle aquí. Usa Añadir enlace aquí para escribirlo.'));return}
   const mk=await lnkMarkPick(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'));if(!mk)return;
-  let nx;try{nx=await lnkPutRef(sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1,...mk})}catch(e){toast(errMsg(e));return}
+  let nx;try{nx=await lnkPutRef(sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1,...lnkMarkFrom({...mk,ww:num(r.r)*2,hh:num(r.r)*2})})}catch(e){toast(errMsg(e));return}
   if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link saved.','Enlace guardado.'))}
 function lnkMenuOk(){return !!V&&!!V.sh&&isAdminRole()&&V.layer==='plans'&&V.sh.is_current!==false}
 function lnkMenuAt(x,y,p,lk){
