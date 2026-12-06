@@ -48,6 +48,17 @@ const CLEAN = "document.querySelectorAll('.mwrap:not(.tcshw),.tipb,.tipw,.tip,.p
     await pg.eval("tkDo({t:'scale',sheet:TKV.id,v:{fpp:0.02,label:'x'}});tkvPaint()"); await pg.sleep(150);
     assert.ok(Math.abs(await sw() - Math.max(2.5 / 12 / 0.02, 1.2 / await pg.eval('TKV.t.s'))) < 0.01, 'scaled sheet: same rule with the real scale');
     ok('Save keeps your width (yours wins over the code), scaled or not');
+    // a thick wall-side line: a click on the visible band (not near its center line) picks it, and right-click Delete this mark deletes it
+    await pg.eval("tkDo({t:'item',v:{id:'w1',w:8}});tkDo({t:'shape',v:{id:'l1',al:'L'}});TKV.sel=null;tkvPaint()"); await pg.sleep(150);
+    const band = await pg.eval("(()=>{const lw=tkvLineW(tkItem('w1'),0),q=tkOffsetLine(tkvShape('l1').p,TKV.W,TKV.H,tkSideOff('L',lw));return {x:(q[0]+q[2])/2*TKV.W,y:q[1]*TKV.H+lw*.4,lw,tol:14/TKV.t.s}})()");
+    assert.ok(band.lw > band.tol * 2, 'the band is wider than the click tolerance at this zoom: ' + JSON.stringify(band));
+    assert.strictEqual(await pg.eval(`tkvHit({x:${band.x},y:${band.y}})`), 'l1', 'a click on the band picks the wall');
+    const scr = await pg.eval(`(()=>{const r=TKV.stage.getBoundingClientRect();return [r.left+TKV.t.x+${band.x}*TKV.t.s,r.top+TKV.t.y+${band.y}*TKV.t.s]})()`);
+    await pg.eval(`(()=>{const el=document.elementFromPoint(${scr[0]},${scr[1]});el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:${scr[0]},clientY:${scr[1]},button:2}))})()`); await pg.sleep(200);
+    assert.ok(await pg.eval("!!document.querySelector('#tkCtx [data-c=mdel]')"), 'right-click on the band offers Delete this mark');
+    await pg.eval("document.querySelector('#tkCtx [data-c=mdel]').click()"); await pg.sleep(200);
+    assert.ok(!(await pg.eval("!!tkvShape('l1')")), 'Delete this mark deletes it');
+    ok('a thick or wall-side line is picked anywhere on its band, and right-click Delete this mark deletes it');
   } finally { await pg.close(); await B.close(); }
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

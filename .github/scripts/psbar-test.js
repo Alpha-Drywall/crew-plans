@@ -89,8 +89,8 @@ const vis = s => `(()=>{const e=document.querySelector(${JSON.stringify(s)});ret
       assert.strictEqual(await pg.eval("((TK.data.meas||[]).filter(m=>m.sheet===TKV.id).length)"), 1, 'Redo brings it back');
       const mc = await pg.eval("(()=>{const r=TKV.stage.getBoundingClientRect();return [r.left+TKV.t.x+.45*TKV.W*TKV.t.s,r.top+TKV.t.y+.8*TKV.H*TKV.t.s]})()");
       await pg.eval("tkCtx(" + mc[0] + "," + mc[1] + ")"); await pg.sleep(100);
-      assert.ok(await pg.eval("!!document.querySelector('#tkCtx [data-c=mdel]')"), 'right-click on it offers Delete this measurement');
-      await pg.eval("document.querySelector('#tkCtx [data-c=mdel]').click()"); await pg.sleep(100);
+      assert.ok(await pg.eval("!!document.querySelector('#tkCtx [data-c=measdel]')"), 'right-click on it offers Delete this measurement');
+      await pg.eval("document.querySelector('#tkCtx [data-c=measdel]').click()"); await pg.sleep(100);
       assert.ok(await pg.eval("!document.querySelector('#tkLive [data-meas]')&&((TK.data.meas||[]).filter(m=>m.sheet===TKV.id).length)===0"), 'Delete takes it away');
       await pg.eval("tkvMode('measure');tkvTools()"); await pg.sleep(80);
       await pg.eval("TKV.cur=null;TKV.draft=[{x:.3*TKV.W,y:.5*TKV.H}];TKV.cur={x:.5*TKV.W,y:.5*TKV.H};tkvLive()"); await pg.sleep(60);
