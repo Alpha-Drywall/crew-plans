@@ -11262,7 +11262,7 @@ function tkCtx(cx,cy,sub){
     if(sub==='run'){tkvUseItem(id);tkvPaint();return}
     tkvArmItem(id);tkvPaint()});
   $$('[data-c]',m).forEach(b=>b.onclick=()=>{const c=b.dataset.c;
-    if(c.indexOf('lnk')===0){tkCtxClose();const q=TKV&&TKV.ctxLnk;if(TKV)TKV.ctxLnk=null;if(q){if(c==='lnkadd')tkLnkAdd(q.p);else if(c==='lnkpaste')tkLnkPaste(q.p);else if(c==='lnkcopy')lnkClipSet(q.r);else if(c==='lnkopen')tkLnkJump(q.r);else tkLnkDelete(q.r)}return}
+    if(c.indexOf('lnk')===0){tkCtxClose();const q=TKV&&TKV.ctxLnk;if(TKV)TKV.ctxLnk=null;if(q){if(c==='lnkadd')tkLnkAdd(q.p);else if(c==='lnkread')tkLnkReadHere(q.p);else if(c==='lnkpaste')tkLnkPaste(q.p);else if(c==='lnkcopy')lnkClipSet(q.r);else if(c==='lnkopen')tkLnkJump(q.r);else tkLnkDelete(q.r)}return}
     const subs={items:'items',runit:'run',mitem:'mark',lay:'lay'};if(subs[c]||(c==='count'&&eas.length>1)){tkCtx(cx,cy,subs[c]||'count');return}
     if(c==='back'){tkCtx(cx,cy);return}
     tkCtxClose();
@@ -12144,8 +12144,15 @@ function tkLnkCtxRows(cx,cy,p,hit,dr,draw,add){
   const b=L?$$('.lnk',L).find(x=>{const r=x.getBoundingClientRect();return cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom}):null;
   if(b){const r=refs[+b.dataset.i];if(!r)return false;TKV.ctxLnk={r};add('lnkopen',vl('Open ','Abrir ')+(r.d?r.d+'/':'')+r.s);add('lnkcopy',vl('Copy link','Copiar enlace'));add('lnkdel',vl('Remove this link','Quitar este enlace'));return true}
   if(hit||dr||draw)return false;
-  TKV.ctxLnk={p:{x:r4(p.x/TKV.W),y:r4(p.y/TKV.H)}};if(LNK_CLIP)add('lnkpaste',vl('Paste link here: ','Pegar enlace aquí: ')+(LNK_CLIP.d?LNK_CLIP.d+'/':'')+LNK_CLIP.s);add('lnkadd',vl('Add link here','Añadir enlace aquí'));return true;
+  TKV.ctxLnk={p:{x:r4(p.x/TKV.W),y:r4(p.y/TKV.H)}};add('lnkread',vl('Read link here','Leer enlace aquí'));if(LNK_CLIP)add('lnkpaste',vl('Paste link here: ','Pegar enlace aquí: ')+(LNK_CLIP.d?LNK_CLIP.d+'/':'')+LNK_CLIP.s);add('lnkadd',vl('Add link here','Añadir enlace aquí'));return true;
 }
+/* the takeoff's Read link here: same reader and one-tap confirm as the plans */
+async function tkLnkReadHere(p){if(!TKV||!TKV.sh||!isAdminRole())return;const v=TKV;toast(vl('Reading the detail…','Leyendo el detalle…'));
+  let r=null;try{r=await lnkReadAt(v.sh,p)}catch(e){toast(errMsg(e));return}
+  if(!r){toast(vl('Could not read a detail here. Use Add link here to type it.','No se pudo leer un detalle aquí. Usa Añadir enlace aquí para escribirlo.'));return}
+  if(!(await confirmBox(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'))))return;
+  let nx;try{nx=await lnkPutRef(v.sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1})}catch(e){toast(errMsg(e));return}
+  if(TKV===v){TKV.lnk=nx;tkLnkBuild()}toast(vl('Link saved.','Enlace guardado.'))}
 /* the takeoff's paste: the copied link at this spot, then the takeoff's bubbles are redrawn */
 async function tkLnkPaste(p){if(!TKV||!TKV.sh||!LNK_CLIP||!isAdminRole())return;const v=TKV;let nx;
   try{nx=await lnkPutRef(v.sh,{d:LNK_CLIP.d,s:LNK_CLIP.s,x:p.x,y:p.y,r:.008,m:1})}catch(e){toast(errMsg(e));return}
@@ -12277,6 +12284,25 @@ async function lnkPutRef(sh,ref){const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]
 async function lnkPasteHere(p){if(!V||!LNK_CLIP||!isAdminRole())return;const sh=V.sh,v=V;let nx;
   try{nx=await lnkPutRef(sh,{d:LNK_CLIP.d,s:LNK_CLIP.s,x:r4(p.x/V.W),y:r4(p.y/V.H),r:.008,m:1})}catch(e){toast(errMsg(e));return}
   if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link pasted.','Enlace pegado.'))}
+/* read the detail under a spot: the sheet's own PDF text around the spot, then the same reader as Find links. Cached per sheet.
+   Returns the ref found (d, s, x, y, r) or null. */
+const LNK_TXT={};
+async function lnkReadAt(sh,p){
+  const jid=sh.job_id||S.job.id;let c=LNK_TXT[sh.id];
+  if(!c){const d=await pfCall({action:'plan_files',job_id:jid});const key=sheetNo(sh)+' ';const f=(d.files||[]).find(x=>x.name.indexOf(key)===0);if(!f)return null;
+    const got=await pfFetchAll(jid,[f]);const lib=await loadPdfJs();const pdf=await lib.getDocument({data:new Uint8Array(await got[0].arrayBuffer()),isEvalSupported:false}).promise;
+    const pg=await pdf.getPage(1),vp=pg.getViewport({scale:1});c={items:pageTextItems(await pg.getTextContent(),vp),W:vp.width,H:vp.height};LNK_TXT[sh.id]=c;try{pdf.destroy()}catch(e){}}
+  const kd=await lnkKinds(jid),px=p.x*c.W,py=p.y*c.H,R=.06*Math.max(c.W,c.H);
+  const near=c.items.filter(i=>Math.abs(i.x-px)<R*1.5&&Math.abs(i.y-py)<R*1.5);
+  let best=null,bd=Infinity;lnkFind(near,c.W,c.H,kd.kinds).refs.forEach(r=>{const dd=Math.hypot(r.x*c.W-px,r.y*c.H-py);if(dd<bd){bd=dd;best=r}});
+  return best&&bd<R*1.5?best:null}
+/* plans: Read link here. One tap to confirm; if nothing is read, the spot is left for Add link here */
+async function lnkReadHere(p){if(!V||!V.sh||!isAdminRole())return;const sh=V.sh,v=V;toast(vl('Reading the detail…','Leyendo el detalle…'));
+  let r=null;try{r=await lnkReadAt(sh,p)}catch(e){toast(errMsg(e));return}
+  if(!r){toast(vl('Could not read a detail here. Use Add link here to type it.','No se pudo leer un detalle aquí. Usa Añadir enlace aquí para escribirlo.'));return}
+  if(!(await confirmBox(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'))))return;
+  let nx;try{nx=await lnkPutRef(sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1})}catch(e){toast(errMsg(e));return}
+  if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link saved.','Enlace guardado.'))}
 function lnkMenuOk(){return !!V&&!!V.sh&&isAdminRole()&&V.layer==='plans'&&V.sh.is_current!==false}
 function lnkMenuAt(x,y,p,lk){
   $$('.lnkmenu').forEach(m=>m.remove());
@@ -12284,7 +12310,7 @@ function lnkMenuAt(x,y,p,lk){
   m.style.cssText='position:fixed;z-index:9000;background:#fff;color:#1d232b;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:6px;min-width:190px';
   const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:6px';b.onclick=()=>{m.remove();fn()};m.appendChild(b)};
   if(lk){const r=V.lnk&&V.lnk.refs[+lk.dataset.i];add(vl('Open ','Abrir ')+(r?(r.d?r.d+'/':'')+r.s:''),()=>{if(r)lnkJump(r)});add(vl('Copy link','Copiar enlace'),()=>{if(r)lnkClipSet(r)});add(vl('Remove this link','Quitar este enlace'),()=>{if(r)lnkEdit(r)})}
-  else{if(LNK_CLIP)add(vl('Paste link here: ','Pegar enlace aquí: ')+(LNK_CLIP.d?LNK_CLIP.d+'/':'')+LNK_CLIP.s,()=>lnkPasteHere(p));add(vl('Add link here','Añadir enlace aquí'),()=>lnkAdd({x:r4(p.x/V.W),y:r4(p.y/V.H)}))}
+  else{add(vl('Read link here','Leer enlace aquí'),()=>lnkReadHere(p));if(LNK_CLIP)add(vl('Paste link here: ','Pegar enlace aquí: ')+(LNK_CLIP.d?LNK_CLIP.d+'/':'')+LNK_CLIP.s,()=>lnkPasteHere(p));add(vl('Add link here','Añadir enlace aquí'),()=>lnkAdd({x:r4(p.x/V.W),y:r4(p.y/V.H)}))}
   document.body.appendChild(m);
   const w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
   const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('pointerdown',close,true)}};setTimeout(()=>document.addEventListener('pointerdown',close,true),0);
