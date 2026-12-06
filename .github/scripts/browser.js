@@ -106,7 +106,7 @@ const SHEET_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="
   '<g font-family="Arial" font-size="70" fill="#333"><text x="550" y="680">OFFICE</text><text x="1350" y="680">CONF</text><text x="2150" y="680">STORAGE</text><text x="550" y="1550">CORRIDOR</text><text x="1350" y="1550">OR</text><text x="2150" y="1550">MECH</text><text x="3060" y="2250">A1.01</text></g></svg>';
 
 /** Inline script run before the app: skip the splash and tips, no service worker. */
-const BASE_INIT = "try{localStorage.setItem('acv.splashDay',new Date().toDateString());localStorage.setItem('acv.tipsOff','1');Object.defineProperty(navigator,'serviceWorker',{value:undefined})}catch(e){}\n";
+const BASE_INIT = "try{localStorage.setItem('acv.splashDay',new Date().toDateString());localStorage.setItem('acv.tipsOff','1');localStorage.setItem('acv.newSeen.office','9999');localStorage.setItem('acv.newSeen.field','9999');Object.defineProperty(navigator,'serviceWorker',{value:undefined})}catch(e){}\n";
 
 /** Overflow check run in the page: the page must not scroll sideways. Returns {sw, cw, wide:[elements wider than the viewport that are not inside a scroller]}. */
 const OVERFLOW_JS = `(()=>{const cw=document.documentElement.clientWidth,sw=document.documentElement.scrollWidth,wide=[];
