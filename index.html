@@ -1930,7 +1930,8 @@ const WHATS_NEW=[
   {n:1,d:'2026-12-06',aud:'all',area:['Detail links','Enlaces de detalle'],t:['More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.','Se encuentran más burbujas solas (cortes, marcas de elevación, detalles en la misma hoja). Toca una para ir ahí y Back para volver.']},
   {n:2,d:'2026-12-06',aud:'office',area:['Adding links','Agregar enlaces'],t:['Right-click or press and hold for Add / Read / Copy / Paste link, and save the exact view a link opens to.','Clic derecho o mantén presionado para Add / Read / Copy / Paste link, y guarda la vista exacta que abre un enlace.']},
   {n:3,d:'2026-12-06',aud:'office',area:['Takeoff','Cuantificación'],t:['Move marks with the arrow keys, right-click Delete works, the Record light is green / red, height labels are off by default.','Mueve marcas con las flechas, Delete con clic derecho funciona, la luz de Record es verde / roja, las etiquetas de altura vienen apagadas.']},
-  {n:4,d:'2026-12-06',aud:'all',area:['Plans','Planos'],t:['Sharper sheets, and bubbles keep their size when you zoom.','Hojas más nítidas, y las burbujas mantienen su tamaño al hacer zoom.']}
+  {n:4,d:'2026-12-06',aud:'all',area:['Plans','Planos'],t:['Sharper sheets, and bubbles keep their size when you zoom.','Hojas más nítidas, y las burbujas mantienen su tamaño al hacer zoom.']},
+  {n:5,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.','Arrastra una burbuja de enlace para moverla, en modo enlace en los planos y en cuantificación. Undo la devuelve.']}
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -12252,7 +12253,10 @@ function lnkPickMenu(x,y,opts){$$('.lnkmenu').forEach(m=>m.remove());
 function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
   const gr=V.mode==='link'?{rows:sh,G:{}}:lnkGroupRefs((V.lnk&&V.lnk.refs)||[],sh,V.W,V.H,Math.max(V.W,V.H));V.lnkG=gr.G;
   L.innerHTML=gr.rows.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
-  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link'){if(G.picks)lnkPickMenu(e.clientX,e.clientY,G.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>lnkJump(p)})));else lnkJump({d:'',s:G.s})}return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkMenuAt(e.clientX,e.clientY,null,b);else lnkJump(r)});lnkPlace();lnkBackBtn()}
+  /* office, link mode: drag a bubble to move it (lnkDragBubble) */
+  $$('.lnk',L).forEach(b=>b.addEventListener('pointerdown',e=>{if(!V||V.mode!=='link'||!isAdminRole())return;e.stopPropagation();
+    lnkDragBubble(e,b,()=>V.lnk.refs[+b.dataset.i],V.W,V.H,V.t.s,V.t.s,(r0,to)=>lnkMoveBubble(V.sh,r0,to))}));
+  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.dataset.moved){b.dataset.moved='';return}const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link'){if(G.picks)lnkPickMenu(e.clientX,e.clientY,G.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>lnkJump(p)})));else lnkJump({d:'',s:G.s})}return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkMenuAt(e.clientX,e.clientY,null,b);else lnkJump(r)});lnkPlace();lnkBackBtn()}
 function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=b.dataset.i[0]==='g'?(V.lnkG||{})[b.dataset.i]:V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(4,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
   b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
 async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
@@ -12266,11 +12270,13 @@ function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.
      except while a shape is being drawn: then the tap adds a point as usual. The board ignores the tap that ends on a link (TKV.lnkHit). */
   $$('.lnk',L).forEach(b=>{let lp=0,held=false;const get=()=>b.dataset.i[0]==='g'?(TKV.lnkG||{})[b.dataset.i]:TKV.lnk&&TKV.lnk.refs[+b.dataset.i];
     /* a group of numbers is one marker: a tap opens its sheet, and it is not removed (remove the numbers one by one from the link list) */
-    b.addEventListener('pointerdown',e=>{if(TKV.draft&&TKV.draft.length)return;e.stopPropagation();TKV.lnkHit=Date.now();held=false;clearTimeout(lp);lp=setTimeout(()=>{held=true},650) /* a hold does not remove the link: Remove is in the bubble's menu */});
+    b.addEventListener('pointerdown',e=>{if(TKV.draft&&TKV.draft.length)return;e.stopPropagation();TKV.lnkHit=Date.now();held=false;clearTimeout(lp);lp=setTimeout(()=>{held=true},650) /* a hold does not remove the link: Remove is in the bubble's menu */;
+      /* office: a drag of the bubble moves it (lnkDragBubble) */
+      lnkDragBubble(e,b,get,TKV.W,TKV.H,TKV.t.s,1,(r0,to)=>lnkMoveBubble(TKV.sh,r0,to))});
     ['pointerup','pointercancel','pointerleave'].forEach(k=>b.addEventListener(k,()=>clearTimeout(lp)));
     /* a right-click on a link opens the takeoff menu (its link rows: Open, Copy link, Remove), which the stage handles; this bubble does not
        take the click, so the menu is not cut short by a direct "Remove link" */
-    b.onclick=e=>{e.stopPropagation();if(held)return;const r=get();if(!r)return;if(r.picks)return lnkPickMenu(e.clientX,e.clientY,r.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>tkLnkJump(p)})));tkLnkJump(r.n?{d:'',s:r.s}:r)}});tkLnkPlace()}
+    b.onclick=e=>{e.stopPropagation();if(b.dataset.moved){b.dataset.moved='';return}if(held)return;const r=get();if(!r)return;if(r.picks)return lnkPickMenu(e.clientX,e.clientY,r.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>tkLnkJump(p)})));tkLnkJump(r.n?{d:'',s:r.s}:r)}});tkLnkPlace()}
 /* remove one link from this sheet's links file (office only), same save path as the plans viewer */
 /* office, takeoff: the link rows at the top of the right-click menu, same as on the plans:
    on a bubble, Open or Remove; on an empty spot (not on a mark, not recording), Add link here */
@@ -12378,6 +12384,31 @@ async function lnkAdd(p){if(!V||!isAdminRole())return;const sh=V.sh,v=V;const f=
   if(!lnkTarget(o.s)&&lnkKey(o.s)!==lnkOwn(sh))toast(vl('No sheet ','Aún no hay hoja ')+o.s+vl(' in this job yet. The link will work once it is uploaded.',' en este trabajo. El enlace funcionará cuando se suba.'));
   const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([{d:o.d,s:o.s,x:p.x,y:p.y,r:.008,m:1}])};
   try{await lnkSave(sh,nx)}catch(e){toast(errMsg(e));return}if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link saved.','Enlace guardado.'),{fn:async()=>{try{await lnkSave(sh,cur)}catch(e){toast(errMsg(e));return}if(V&&V.id===sh.id){V.lnk=cur;lnkBuild()}}})}
+/* movable bubbles (office): drag one link bubble to a new spot. Plans: in link mode. Takeoff: always, for the office.
+   A drag of 6 px or more moves it; a shorter press is still a tap (jump, or the link menu in link mode). The move is saved as the same
+   link with its new x, y, and Undo puts it back. Group markers (several numbers as one) do not move. */
+function lnkDragBubble(e,b,get,W,H,scale,layerK,onDrop){
+  b.dataset.moved='';if(e.button!==undefined&&e.button!==0)return;if(!isAdminRole()||b.dataset.i[0]==='g')return;
+  const r0=get();if(!r0||!W||!H)return;
+  const sx=e.clientX,sy=e.clientY,fx=num(r0.x),fy=num(r0.y),base=b.style.transform;let moved=false,nfx=fx,nfy=fy;
+  const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;if(!moved){if(Math.hypot(dx,dy)<6)return;moved=true;b.dataset.moved='1'}
+    nfx=clamp(fx+dx/(W*scale),0,1);nfy=clamp(fy+dy/(H*scale),0,1);
+    b.style.transform=base+' translate('+((nfx-fx)*W*layerK)+'px,'+((nfy-fy)*H*layerK)+'px)'};
+  const up=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+    b.style.transform=base;if(moved&&(r4(nfx)!==r4(fx)||r4(nfy)!==r4(fy)))onDrop(r0,{x:r4(nfx),y:r4(nfy)});else b.dataset.moved=''};
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+}
+/* the same link with its new spot: found by its detail, sheet and current spot, so a stale copy is never written */
+async function lnkSetPos(sh,from,to){const cur=await lnkGet(sh);if(!cur)return null;
+  const i=(cur.refs||[]).findIndex(x=>(x.d||'')===(from.d||'')&&x.s===from.s&&x.x===from.x&&x.y===from.y);if(i<0)return null;
+  const nx={...cur,refs:cur.refs.map((x,j)=>j===i?{...x,x:to.x,y:to.y}:x)};await lnkSave(sh,nx);return nx}
+/* redraw whichever viewer shows this sheet with the saved links */
+function lnkApplyTo(sh,nx){if(V&&V.id===sh.id){V.lnk=nx;lnkBuild()}if(TKV&&TKV.id===sh.id){TKV.lnk=nx;tkLnkBuild()}}
+async function lnkMoveBubble(sh,r0,to){let nx;
+  try{nx=await lnkSetPos(sh,{d:r0.d,s:r0.s,x:r0.x,y:r0.y},to)}catch(e){toast(errMsg(e));return}
+  if(!nx){toast(vl('That link is no longer on the sheet. Reopen the sheet and try again.','Ese enlace ya no está en la hoja. Vuelve a abrir la hoja e inténtalo de nuevo.'));return}
+  lnkApplyTo(sh,nx);
+  toast(vl('Link moved.','Enlace movido.'),{fn:async()=>{try{const back=await lnkSetPos(sh,{d:r0.d,s:r0.s,x:to.x,y:to.y},{x:r0.x,y:r0.y});if(back)lnkApplyTo(sh,back)}catch(e){toast(errMsg(e))}}})}
 async function lnkEdit(r){if(!V||!isAdminRole())return;const sh=V.sh,v=V;if(!await confirmBox(vl('Remove the link ','¿Quitar el enlace ')+(r.d?r.d+'/':'')+r.s+'?',vl('Remove','Quitar')))return;
   const cur=await lnkGet(sh);if(!cur)return;const nx={...cur,refs:(cur.refs||[]).filter(x=>!(x.d===r.d&&x.s===r.s&&x.x===r.x&&x.y===r.y))};
   try{await lnkSave(sh,nx)}catch(e){toast(errMsg(e));return}if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link removed.','Enlace quitado.'),{fn:async()=>{try{await lnkSave(sh,cur)}catch(e){toast(errMsg(e));return}if(V&&V.id===sh.id){V.lnk=cur;lnkBuild()}}})}
