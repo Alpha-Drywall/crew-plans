@@ -2358,6 +2358,8 @@ async function urlsFor(paths,force){
 }
 async function fillImgs(root){const imgs=$$('img[data-path]',root);if(!imgs.length)return;const us=await urlsFor(imgs.map(i=>i.dataset.path));imgs.forEach((i,k)=>{if(us[k]&&i.src!==us[k])i.src=us[k]})}
 async function putFile(path,blob,type){const {error}=await sb.storage.from(BUCKET).upload(path,blob,{contentType:type||'image/jpeg',upsert:false,cacheControl:'31536000'});if(error)throw error;return path}
+/* long side in px for a plan sheet picture: up to 6000 px, but under 16 MP so iPad Safari can still draw it in a canvas (progress and markup PDFs) */
+function planPx(w,h){const L=Math.max(w,h),Sh=Math.max(1,Math.min(w,h));return Math.max(1800,Math.min(6000,Math.floor(Math.sqrt(16e6*L/Sh))))}
 const toBlob=(c,q=.82)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('Could not encode image')),'image/jpeg',q));
 function scaledCanvas(src,sw,sh,max){const k=Math.min(1,max/Math.max(sw,sh));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return c}
 function loadImg0(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const i=new Image();i.onload=()=>res(i);i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("Couldn't read that image"))};i.src=u})}
@@ -7129,7 +7131,7 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>re
    the way Check the new sheets would suggest and saved without asking. Returns {added, made} either way. */
 async function addPlans(files,opt){
   opt=opt||{};const lnkQ=[];const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
-  const pending=curSheets().length>0;const allMade=[];const taken=new Set(pending?[]:S.sheets.map(s=>String(s.name||'').toLowerCase()));const toCheck=[];
+  const pending=curSheets().length>0;const allMade=[];const taken=new Set(pending?[]:S.sheets.map(s=>String(s.name||'').toLowerCase()));const toCheck=[];const smaller=[];
   const pb=progressBox('Starting…');let added=0,skippedThumbs=0;
   try{
     for(const file of files){
@@ -7147,17 +7149,23 @@ async function addPlans(files,opt){
           const page=await pdf.getPage(i);const vp1=page.getViewport({scale:1});
           // A page that is too complex to draw in time is drawn again smaller, and as a last resort added as a blank placeholder, so one bad page never stops the upload.
           const drawAt=async(px,ms)=>{const vp=page.getViewport({scale:Math.min(5,px/Math.max(vp1.width,vp1.height))});const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);const task=page.render({canvasContext:g,viewport:vp});try{await withTimeout(task.promise,ms);return cv}catch(e){try{task.cancel()}catch(_){}cv.width=cv.height=0;return null}};
-          let c=await drawAt(3600,45000);let slow=false;
-          if(!c){slow=true;pb.set('Page '+i+' is slow to draw, trying a smaller copy…');c=await drawAt(1800,45000)}
+          /* sharpest copy an iPad can still draw (under 16 MP, long side up to 6000 px); a slow page steps down to 3600, then 1800 px */
+          const big=planPx(vp1.width,vp1.height);let c=await drawAt(big,45000);let slow=false;
+          if(!c){slow=true;pb.set('Page '+i+' is heavy, drawing a smaller copy (still reading its name and detail bubbles)…');c=await drawAt(3600,45000)}
+          if(!c){pb.set('Page '+i+' is very heavy, drawing a smaller copy (still reading its name and detail bubbles)…');c=await drawAt(1800,45000)}
           if(!c){c=document.createElement('canvas');c.width=1800;c.height=Math.round(1800*vp1.height/vp1.width);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';g.font='bold 48px sans-serif';g.fillText('Page '+i+' of '+file.name+' could not be drawn.',60,120);g.font='36px sans-serif';g.fillText('Open the original PDF for this sheet.',60,180);toast('Page '+i+" couldn't be drawn, so a placeholder was added.")}
-          let nm=slow?{}:await withTimeout(nameFromText(page,vp1),15000).catch(()=>({}));const rv=slow?{}:await withTimeout(revFromText(page,vp1),15000).catch(()=>({}));
-          const stx=slow?null:await withTimeout(tkScaleFromPage(page),15000).catch(()=>null);
+          /* name, revision, scale and detail bubbles come from the PDF's own text and lines, not the picture, so they run on every page, slow ones too */
+          if(slow)smaller.push({page:i,file:file.name,px:Math.max(c.width,c.height)});
+          let nm=await withTimeout(nameFromText(page,vp1),15000).catch(()=>({}));const rv=await withTimeout(revFromText(page,vp1),15000).catch(()=>({}));
+          const stx=await withTimeout(tkScaleFromPage(page),15000).catch(()=>null);
           if(!nm.num||!nm.title){pb.set('Reading sheet name, page '+i+' of '+pdf.numPages+'…');try{const o=await withTimeout(nameFromImage(c),30000);nm={num:nm.num||o.num,title:nm.title||o.title,ocrTitle:!nm.title&&!!o.title,cands:nm.num?undefined:o.cands}}catch(e){}}
           /* no sheet number found: a one-page PDF already named "<sheet #> - <TITLE>" (Ken's split files) keeps that name, anything else is "Page n – CHECK TITLE" */
           if(!nm.num&&pdf.numPages===1){const fm=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\s+-\s+(.+?)(?:\s+\(\d+\))?\s*$/i.exec(base);if(fm){nm={num:fm[1].toUpperCase(),title:fm[2]}}}
           const name=nm.num?sheetLabel(nm.num,nm.title):checkTitleName(i);const fp=fpOf(c);
           const sid=await storeSheet(jid,c,name,++order,pending,{rev:rv.ord||1,rev_label:rv.label||null,rev_date:rv.date,pw:Math.round(vp1.width/72*100)/100,ph:Math.round(vp1.height/72*100)/100,...(stx?{scale_text:stx}:{})});added++;
-          if(!slow)try{const lk=await withTimeout(lnkFromPage(page,vp1,true),15000);if(lk.refs.length||lk.anc.length)lnkQ.push({s:{id:sid,job_id:jid},lk})}catch(e){}page.cleanup();c.width=c.height=0;
+          if(slow)pb.set('Reading detail bubbles, page '+i+'…');
+          try{const lk=await withTimeout(lnkFromPage(page,vp1,true),15000);if(lk.refs.length||lk.anc.length)lnkQ.push({s:{id:sid,job_id:jid},lk})}catch(e){}page.cleanup();c.width=c.height=0;
+          if(slow){const sm=smaller[smaller.length-1];sm.name=name}
           const rec={id:sid,num:nm.num,title:nm.title,ocrTitle:!!nm.ocrTitle,cands:nm.cands,name,rev:rv,fp,file:file.name,page:i,check:!nm.num};made.push(rec);allMade.push(rec);
         }
         const before=made.map(x=>x.name);harmonizeNums(made);trimRepeatedTitleWords(made);
@@ -7172,6 +7180,7 @@ async function addPlans(files,opt){
     }
   }catch(e){toast(errMsg(e))}
   pb.close();if(skippedThumbs)toast('Skipped '+skippedThumbs+' thumbnail file'+(skippedThumbs>1?'s':'')+' (names ending in _t), they are not sheets.');
+  if(smaller.length){const L=smaller.map(x=>x.name||('page '+x.page)),n=L.length;toast(n+' sheet'+(n>1?'s were':' was')+' too heavy to draw full size, so '+(n>1?'they were':'it was')+' saved smaller: '+L.slice(0,4).join(', ')+(n>4?'…':'')+'. Names and detail bubbles were still read. Open the original PDF if a sheet looks blurry zoomed in.')}
   if(toCheck.length)toast(toCheck.length+' page'+(toCheck.length>1?'s':'')+" had no readable sheet number, so "+(toCheck.length>1?'they are':'it is')+' named '+toCheck.slice(0,3).join(', ')+(toCheck.length>3?'…':'')+'. Tap ✎ to name '+(toCheck.length>1?'them':'it')+'.');
   if(pending&&allMade.length){if(opt.auto){const pc=progressBox('Comparing with the sheets you already have…');try{await classifyNew(allMade)}finally{pc.close()}await commitNew(allMade,allMade.map(x=>x.pick))}else await checkNewSheets(allMade);return {added,made:allMade}}
   /* detail links found on the new sheets are saved only after one confirm */
@@ -7371,7 +7380,7 @@ function pickPages(pdf,fname){
   });
 }
 async function storeSheet(jid,canvas,name,order,pending,extra){
-  const id=uuid();const big=await toBlob(canvas,.82);const th=scaledCanvas(canvas,canvas.width,canvas.height,480);const small=await toBlob(th,.75);th.width=th.height=0;
+  const id=uuid();const big=await toBlob(canvas,.88);const th=scaledCanvas(canvas,canvas.width,canvas.height,480);const small=await toBlob(th,.75);th.width=th.height=0;
   const p1=await putFile(jid+'/sheets/'+id+'.jpg',big);const p2=await putFile(jid+'/sheets/'+id+'_t.jpg',small);
   await q(sb.from('sheets').insert({id,job_id:jid,name:String(name).slice(0,80),path:p1,thumb_path:p2,w:canvas.width,h:canvas.height,sort:order,group_id:id,rev:1,is_current:!pending,...(extra||{})}));
   return id;
