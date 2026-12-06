@@ -644,6 +644,8 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 #pinLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #lnkLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lnk{position:absolute;left:0;top:0;border-radius:50%;border:2px solid #1d4ed8cc;background:#1d4ed820;pointer-events:auto;padding:0;cursor:pointer}
+/* the touch area is a little bigger than the drawn bubble, but invisible, so bubbles keep their size on the sheet at any zoom */
+.lnk::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .lnk:hover{background:#1e88e544}
 #lnkLayer.lkoff .lnk{pointer-events:none}
 #tkBoard #lnkLayer .lnk{position:absolute;left:0;top:0;border-radius:50%;padding:0;border:2px solid #1d4ed8;background:rgba(29,78,216,.14);transform-origin:0 0}
@@ -12118,7 +12120,7 @@ function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(
 function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
   L.innerHTML=sh.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
   $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const r=V.lnk.refs[+b.dataset.i];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
-function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(18,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
+function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(4,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
   b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
 async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
 /* the takeoff viewer shows the same bubbles on its sheet; drawn in sheet units inside the zoomed board, so they move with it */
@@ -12139,7 +12141,7 @@ async function tkLnkDelete(r){if(!TKV||!TKV.sh)return;if(!isAdminRole())return t
   try{const cur=await lnkGet(sh,true);if(!cur)return;const nx={...cur,refs:(cur.refs||[]).filter(x=>!(x.d===r.d&&x.s===r.s&&x.x===r.x&&x.y===r.y))};await lnkSave(sh,nx);toast(vl('Link removed.','Enlace quitado.'));if(TKV&&TKV===v)await tkLnkLoad()}catch(e){toast(errMsg(e))}}
 /* each highlight is the detected bubble's own size on the sheet, so it sits over the bubble at any zoom; a small minimum keeps it tappable */
 function tkLnkPlace(){if(!TKV||!TKV.W||!TKV.lnk)return;const L=$('#tkBoard #lnkLayer');if(!L)return;const s=TKV.t.s,M=Math.max(TKV.W,TKV.H);
-  $$('.lnk',L).forEach(b=>{const r=TKV.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(num(r.r)*M*2,18/s),x=clamp(num(r.x),0,1)*TKV.W,y=clamp(num(r.y),0,1)*TKV.H;
+  $$('.lnk',L).forEach(b=>{const r=TKV.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(num(r.r)*M*2,4/s),x=clamp(num(r.x),0,1)*TKV.W,y=clamp(num(r.y),0,1)*TKV.H;
     b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
 /* go to the sheet the bubble points to, in the takeoff viewer; the full sheet for now (zoom to the detail comes next) */
 let TKLNKPEND=null;
