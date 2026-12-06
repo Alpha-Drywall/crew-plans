@@ -10086,13 +10086,15 @@ function tkRibbonBind(){const rb=$('#tkRb');if(!rb)return;const out={send:tkSend
 function tkRbFit(){const rb=$('#tkRb');if(!rb||!rb.clientWidth)return;const fits=()=>rb.scrollWidth<=rb.clientWidth+1;
   rb.classList.remove('rbS1','rbS2','rbS3');if(fits())return;for(const c of ['rbS1','rbS2','rbS3']){rb.classList.add(c);if(fits())return}}
 let tkRbFitRaf=0;function tkRbFitSoon(){if(tkRbFitRaf)return;tkRbFitRaf=requestAnimationFrame(()=>{tkRbFitRaf=0;tkRbFit()})}
-function tkRibbonSync(){const rb=$('#tkRb');if(!rb)return;
+/* the Record light's color is set on the light itself (green = ready, red = recording), so no style rule can leave it the wrong color */
+function tkRecLight(){const on=typeof tkvRec==='function'&&tkvRec(),c=on?'#f0302a':'#2ecc52';$$('.rbled').forEach(L=>{L.setAttribute('fill',c);L.style.fill=c;L.style.filter='drop-shadow(0 0 2px '+c+')'});$$('#tkRb [data-rp="[data-tm=draw]"]').forEach(b=>b.classList.toggle('rec',!!on))}
+function tkRibbonSync(){const rb=$('#tkRb');if(!rb)return;tkRecLight();
   $$('[data-rp]',rb).forEach(b=>{const t=$('#tkv '+b.dataset.rp);if(!t)return;b.classList.toggle('on',t.classList.contains('on'));b.classList.toggle('rec',t.classList.contains('rec'));b.disabled=!!t.disabled;b.hidden=t.style.display==='none'||t.hidden;if(t.hasAttribute('aria-pressed'))b.setAttribute('aria-pressed',t.getAttribute('aria-pressed'))});
   {const nb=$('[data-rb=nb]',rb),nf=$('[data-rb=nf]',rb);if(nb)nb.disabled=!tkNavPeek(-1);if(nf)nf.disabled=!tkNavPeek(1)}
   const wm=$('#tkRbWm',rb);if(wm&&TKV)wm.lastChild.textContent='Lines '+(TKV.wmul||1)+'x';
   const ls=$('#tkRbLay',rb),t=$('#tkLay');if(ls&&t){ls.value=t.value;ls.closest('.rbL').classList.toggle('on',t.classList.contains('on'));ls.disabled=!!t.hidden;ls.closest('.rbL').classList.toggle('dis',!!t.hidden)}tkRbFitSoon()}
 function tkvTools(){
-  if(!TKV)return;$$('#tkv [data-tm]').forEach(b=>{b.classList.toggle('on',b.dataset.tm===TKV.mode);if(b.dataset.tm==='draw'){b.classList.toggle('rec',tkvRec());b.setAttribute('aria-pressed',String(tkvRec()))}});
+  if(!TKV)return;$$('#tkv [data-tm]').forEach(b=>{b.classList.toggle('on',b.dataset.tm===TKV.mode);if(b.dataset.tm==='draw'){b.classList.toggle('rec',tkvRec());b.setAttribute('aria-pressed',String(tkvRec()))}});tkRecLight();
   const it=tkItem(TKV.item);const draw=tkvRec()||TKV.mode==='measure'||TKV.mode==='scale';
   const dn=$('#tkDone');if(dn)dn.style.display=draw&&(!it||it.unit!=='EA'||TKV.mode!=='draw')?'':'none';
   const un=$('#tkUndo');if(un)un.disabled=!TKV.draft.length;
