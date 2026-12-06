@@ -11184,6 +11184,7 @@ function tkCtx(cx,cy,sub){
     else srt(pick).forEach(x=>A.push('<button data-si="'+esc(x.id)+'"'+(x.id===cur?' class="on"':'')+'><span class="sw" style="background:'+esc(x.color)+'"></span>'+esc(x.code)+' <span class="muted">'+esc(x.unit)+'</span></button>'));if(sub!=='lay'){add('back','‹ Back');sep()}}
   else{
     {tkLnkCtxRows(cx,cy,p0,hit,dr,draw,add);sep()}
+    if(last)add('umark','Undo last mark');
     {const U=undoCtx();A.push('<button data-c="hundo"'+(U?'':' disabled')+'><span>↶ Undo'+(U?': '+esc(U.label):'')+'</span><span class="kb">'+C+'Z</span></button>');sep()}
     if(TKV.gpick){add('gdone','✓ Done (keep the current direction)',!!TKV.gpick.a,'Esc');add('gcan','Cancel start grid',!TKV.gpick.a,'Esc');sep()}
     if(hs&&hit_it&&!dr)A.push('<div class="tkctxh tkctxi"><span class="sw" style="background:'+esc(hit_it.color)+'"></span><span>'+esc(hit_it.code)+' · '+esc(tkvQtyText(hs))+(hs.k==='line'&&+hs.h>0?' · @'+esc(tkFtIn(+hs.h)):'')+(hs.note?' · “'+esc(hs.note)+'”':'')+'</span></div>');
@@ -11236,7 +11237,6 @@ function tkCtx(cx,cy,sub){
     add('boxsel','⬚ Select area…',sel&&!dr);
     add('lasso','◌ Lasso select…',sel&&!dr,'Alt+drag');
     add('paste','Paste '+(TK_CLIP?TK_CLIP.length:0)+' mark'+(TK_CLIP&&TK_CLIP.length===1?'':'s')+' here',!!(TK_CLIP&&TK_CLIP.length),C+'V');
-    add('umark','Undo last mark',!!last);
     sep();
     add('items','Switch item ▸',!dr&&TK.data.items.length>0);
     add('snap','Snap: '+(TKV.snap?'on → off':'off → on'));
