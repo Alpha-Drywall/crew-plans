@@ -9643,7 +9643,8 @@ async function tkItemForm(it,pre){
     {k:'unit',label:'Measure',type:'select',value:it?it.unit:pre.unit||'LF',options:[['LF','Walls, soffits, lines (LF)'],['SF','Ceilings, areas (SF)'],['EA','Counts, door frames (EA)']]},
     {k:'h',label:'Height for wall SF (blank = from the code\'s height tag, like FF14)',value:it&&it.h&&Math.abs(+it.h-tkCodeHeight(it.code))>1e-6?tkFtIn(+it.h):'',ph:'from the code'},
     {k:'w',label:'Line width in inches: tap a size, type one, or Auto (full wall thickness from the code)',value:it&&+it.w>0?tkInStr(+it.w):'',ph:'auto: '+tkInStr(tkCodeWidth(it?it.code:'',it&&it.h))},
-    {k:'color',label:'Color',type:'select',value:it?it.color:tkNextColor(d.items),options:tkColorOpts(it&&it.color)}
+    {k:'color',label:'Color',type:'select',value:it?it.color:tkNextColor(d.items),options:tkColorOpts(it&&it.color)},
+    {k:'tag',label:'Height labels on the plan (the @10\'-0" tag on walls with their own height, and notes)',type:'select',value:it&&TK_TAGPX[it.tag]?it.tag:'off',options:[['off','Off'],['S','On, small'],['M','On, medium'],['L','On, large']]}
   ],isNew?'Add':'Save');
   {const ws=$$('.mwrap'),m=ws[ws.length-1],ci=m&&$('[name=code]',m),hi=m&&$('[name=h]',m),wi=m&&$('[name=w]',m);
     if(ci&&wi){const upd=()=>{const hv=hi&&hi.value?tkFeet(hi.value):0;wi.placeholder='auto: '+tkInStr(tkCodeWidth(ci.value,hv>0?hv:0))};ci.addEventListener('input',upd);if(hi)hi.addEventListener('input',upd);upd()}
@@ -9654,7 +9655,7 @@ async function tkItemForm(it,pre){
   if(!v)return null;
   const h=v.h?tkFeet(v.h):tkCodeHeight(v.code);if(v.h&&!(h>0)){toast('Check the height: '+v.h);return null}
   const wi=v.w?tkInches(v.w):0;if(v.w&&!(wi>0&&wi<=48)){toast('Check the line width (inches): '+v.w);return null}
-  const nv={id:it?it.id:uuid(),n:it?it.n:(Math.max(0,...d.items.map(x=>x.n||0))+1),code:v.code.slice(0,200),desc:v.desc.slice(0,200),sec:v.sec,unit:v.unit,h:h>0?Math.round(h*1000)/1000:null,w:wi>0?Math.round(wi*1000)/1000:null,color:v.color};
+  const nv={id:it?it.id:uuid(),n:it?it.n:(Math.max(0,...d.items.map(x=>x.n||0))+1),code:v.code.slice(0,200),desc:v.desc.slice(0,200),sec:v.sec,unit:v.unit,h:h>0?Math.round(h*1000)/1000:null,w:wi>0?Math.round(wi*1000)/1000:null,color:v.color,tag:TK_TAGPX[v.tag]?v.tag:null};
   if(!isNew&&it.unit!==nv.unit&&TK.data.shapes.some(s=>s.item===it.id)){toast('This item already has marks, so its measure stays '+it.unit+'. Make a new item instead.');nv.unit=it.unit}
   tkDo({t:'item',v:nv});if(!TKV)tkRenderBody();else{TKV.item=nv.id;tkvPaint()}
   return nv;
@@ -10257,13 +10258,13 @@ function tkpRender(root,c,act){
 /* right-click an item in the items panel (docked or popped out) */
 function tkpItemCtx(id,cx,cy,c,act,redraw){const o=document.getElementById('tkCtx');if(o)o.remove();const it=(c.d.items||[]).find(x=>x.id===id);if(!it)return;const off=!!(c.hide&&c.hide[id]);
   const m=document.createElement('div');m.id='tkCtx';m.className='tkctx';
-  m.innerHTML='<button data-ic="undo"'+(c.u?'':' disabled')+' title="'+(c.u?'Undo: '+esc(c.u):'Nothing to undo')+'">↶ Undo'+(c.u?': '+esc(c.u):'')+'</button><div class="small muted" style="padding:6px 10px 4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>'+esc(it.code||'Item')+'</b></div>'+[['editf','✎ Edit item…'],['pick','✏ Use / highlight this item'],['eye',off?'💡 Turn on (show on the plans)':'💡 Turn off (hide on the plans)'],['solo','💡 Show only this item'],['xi','📄 Show the sheets it\'s on'],['zfront','⬆ Bring to front'],['zback','⬇ Send to back']].concat(it.unit==='SF'&&!it.fr?[['blay','▦ Add layout to all its areas ▸']]:[],[['edit','🗑 Delete item…']]).map(x=>'<button data-ic="'+x[0]+'">'+x[1]+'</button>').join('');
+  m.innerHTML='<button data-ic="undo"'+(c.u?'':' disabled')+' title="'+(c.u?'Undo: '+esc(c.u):'Nothing to undo')+'">↶ Undo'+(c.u?': '+esc(c.u):'')+'</button><div class="small muted" style="padding:6px 10px 4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>'+esc(it.code||'Item')+'</b></div>'+[['editf','✎ Edit item…'],['pick','✏ Use / highlight this item'],['eye',off?'💡 Turn on (show on the plans)':'💡 Turn off (hide on the plans)'],['solo','💡 Show only this item'],['xi','📄 Show the sheets it\'s on'],['zfront','⬆ Bring to front'],['zback','⬇ Send to back'],['htag',TK_TAGPX[it.tag]?'🏷 Hide height labels':'🏷 Show height labels']].concat(it.unit==='SF'&&!it.fr?[['blay','▦ Add layout to all its areas ▸']]:[],[['edit','🗑 Delete item…']]).map(x=>'<button data-ic="'+x[0]+'">'+x[1]+'</button>').join('');
   document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.max(4,Math.min(cx,innerWidth-r.width-4))+'px';m.style.top=Math.max(4,Math.min(cy,innerHeight-r.height-4))+'px';
   const close=()=>{m.remove();document.removeEventListener('pointerdown',out,true)},out=e=>{if(!m.contains(e.target))close()};setTimeout(()=>document.addEventListener('pointerdown',out,true),0);m.addEventListener('contextmenu',e=>e.preventDefault());
   const bind=()=>$$('[data-ic]',m).forEach(b=>b.onclick=()=>{const k=b.dataset.ic;
     if(k==='blay'){m.innerHTML='<div class="tkctxh">Add layout to all its areas</div>'+Object.keys(TK_LAY_NAME).map(p=>'<button data-ic="blay:'+p+'">'+TK_LAY_NAME[p]+'</button>').join('')+'<button data-ic="back">‹ Back</button>';bind();return}
     if(k==='back'){close();tkpItemCtx(id,cx,cy,c,act,redraw);return}
-    close();if(k==='undo'){act({t:'undo'});return}if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='zfront'||k==='zback')tkItemOrder(id,k==='zfront');else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},tkvwDefaults());lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
+    close();if(k==='undo'){act({t:'undo'});return}if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='zfront'||k==='zback')tkItemOrder(id,k==='zfront');else if(k==='htag'){tkDo({t:'item',v:{id,tag:TK_TAGPX[it.tag]?null:'M'}},{label:TK_TAGPX[it.tag]?'Hide height labels':'Show height labels'});if(TKV)tkvPaint();tkpPush();redraw()}else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},tkvwDefaults());lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
 function tkpBindList(el,c,act,redraw){
   $$('[data-it]',el).forEach(r=>{r.onclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;act({t:'pick',id:r.dataset.it,sheet:r.dataset.its||null})};r.ondblclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;e.preventDefault();act({t:'editf',id:r.dataset.it})};r.oncontextmenu=e=>{e.preventDefault();tkpItemCtx(r.dataset.it,e.clientX,e.clientY,c,act,redraw)}});
   $$('[data-rec]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();act({t:'dip',id:b.dataset.rec,sheet:b.dataset.recs||null})});
@@ -10594,8 +10595,8 @@ function tkvPaint(fast){
     const dim='';
     const pts=[];for(let i=0;i+1<p.length;i+=2)pts.push((p[i]*W).toFixed(1)+','+(p[i+1]*H).toFixed(1));
     const op=tkMarkOp(it.id===TKV.item);
-    const tg=(s.k==='line'&&+s.h>0?'@'+tkFtIn(+s.h):'')+(s.note?(s.k==='line'&&+s.h>0?' ':'')+s.note:'');
-    if(tg){let x,y;if(s.k==='count'){x=p[0]*W+M*.009;y=p[1]*H-M*.009}else if(s.k==='poly'){x=0;y=0;const n=p.length/2;for(let i=0;i<n;i++){x+=p[2*i]*W;y+=p[2*i+1]*H}x/=n;y/=n}else{const i=Math.floor((p.length/2-1)/2)*2;x=(p[i]+p[i+2])/2*W;y=(p[i+1]+p[i+3])/2*H-M*.008}tags.push([tg,x,y,c,dim])}
+    const tg=!TK_TAGPX[it.tag]?'':(s.k==='line'&&+s.h>0?'@'+tkFtIn(+s.h):'')+(s.note?(s.k==='line'&&+s.h>0?' ':'')+s.note:'');
+    if(tg){let x,y;if(s.k==='count'){x=p[0]*W+M*.009;y=p[1]*H-M*.009}else if(s.k==='poly'){x=0;y=0;const n=p.length/2;for(let i=0;i<n;i++){x+=p[2*i]*W;y+=p[2*i+1]*H}x/=n;y/=n}else{const i=Math.floor((p.length/2-1)/2)*2;x=(p[i]+p[i+2])/2*W;y=(p[i+1]+p[i+3])/2*H}tags.push([tg,x,y,c,dim,s.id,TK_TAGPX[it.tag]])}
     if(s.k==='count')return '<g'+dim+'><circle cx="'+(p[0]*W).toFixed(1)+'" cy="'+(p[1]*H).toFixed(1)+'" r="'+(M*.007).toFixed(1)+'" fill="'+c+'" fill-opacity="'+op+'" stroke="'+(sel?'#000':c)+'" stroke-width="'+(sw*(sel?.8:.4)).toFixed(1)+'"/></g>';
     if(s.k==='frame')return tkvFrameSvg(ar?{...s,arc:ar}:s,it,p,sel,dim,op,sw,tags);
     if(edge&&s.k==='poly'){const pw=sw*.2,a='<'+(A?'path d="'+sd+'"':'polygon points="'+pts.join(' ')+'"')+' fill="none" stroke-linejoin="round"';cas.push(a+' stroke="#111" data-cs="'+pw.toFixed(3)+'"/>');cut.push(a+' stroke="#000" data-cut="'+pw.toFixed(3)+'"/>')}
@@ -10604,7 +10605,7 @@ function tkvPaint(fast){
     const lw=tkvLineW(it,0)*(sel?1.15:1),pa=s.al?tkOffsetLine(ar?tkFlat(p,ar,W,H,false):p,W,H,tkSideOff(s.al,tkvLineW(it,0))):p,ptsa=s.al?(()=>{const r=[];for(let i=0;i+1<pa.length;i+=2)r.push((pa[i]*W).toFixed(1)+','+(pa[i+1]*H).toFixed(1));return r})():pts;
     if(edge){const a='<'+(A&&!s.al?'path d="'+sd+'"':'polyline points="'+ptsa.join(' ')+'"')+' fill="none" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4"',w=lw.toFixed(2);cas.push(a+' stroke="#111" data-cs="'+w+'" data-wm="1.2"/>');cut.push(a+' stroke="#000" data-cut="'+w+'" data-wm="1.2"/>')}
     return '<g'+dim+'><'+(A&&!s.al?'path d="'+sd+'"':'polyline points="'+ptsa.join(' ')+'"')+' fill="none" stroke="'+c+'" stroke-opacity="'+(tkdrGet().op==='def'?(sel?.85:it.id===TKV.item?.9:.7):tkMarkOp())+'" data-w="'+lw.toFixed(2)+'" stroke-width="'+Math.max(lw,1.2/TKV.t.s).toFixed(2)+'" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4"/>'+tkvEndsSvg(s.al&&!ar?p:pa,lw,c,ends)+'</g>';
-  }).join('')+tags.map(([t,x,y,c,dim])=>{const w=fs*.62*t.length+fs*.8;return '<g data-tag="1"'+dim+'><rect x="'+(x-w/2).toFixed(1)+'" y="'+(y-fs*.75).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+(fs*1.5).toFixed(1)+'" rx="'+(fs*.3).toFixed(1)+'" fill="#fff" fill-opacity=".9" stroke="'+c+'" stroke-width="'+(fs*.12).toFixed(1)+'"/><text x="'+x.toFixed(1)+'" y="'+(y+fs*.35).toFixed(1)+'" font-size="'+fs.toFixed(1)+'" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="#111">'+esc(t)+'</text></g>'}).join('');
+  }).join('');TKV.tags=tags;/* height / note / layout tags: drawn by tkvTagsSvg in the live layer, the same small size at any zoom */
   g.innerHTML=(cas.length?'<mask id="tkCutM" maskUnits="userSpaceOnUse" x="0" y="0" width="'+W+'" height="'+H+'"><rect width="'+W+'" height="'+H+'" fill="#fff"/>'+cut.join('')+'</mask><g data-casing="1" mask="url(#tkCutM)">'+cas.join('')+'</g>':'')+body;tkvWidths();
   tkvLive();if(fast===true){tkvSelSync();return}tkvSide();tkvTools();tkvSelSync();
 }
@@ -10624,7 +10625,7 @@ function tkvFrameSvg(s,it,p,sel,dim,op,sw,tags){
       h+='<path data-fr="'+k+'" d="'+d[k]+'" fill="none" stroke-linecap="butt"'+(tw?' data-w="'+f2(tw)+'" data-wm="'+f2(w*hc)+'" stroke-width="'+f2(Math.max(tw,w*hc/TKV.t.s))+'"':' vector-effect="non-scaling-stroke" stroke-width="'+f2(w*hc)+'"')+' stroke="'+(hi?'#ffab00':c)+'"'+(a<1?' stroke-opacity="'+a+'"':'')+(ds===1?' stroke-dasharray="7 4"':ds===2?' stroke-dasharray="2 2"':'')+'/>'}})}
   if(r&&r.org&&sel&&!TKV.frOff){const fpp=+sc.fpp,x=r.org[0]/fpp,y=r.org[1]/fpp,k=6/TKV.t.s;h+='<path data-org="1" d="M'+f(x-k)+' '+f(y)+'H'+f(x+k)+'M'+f(x)+' '+f(y-k)+'V'+f(y+k)+'" stroke="#ffab00" stroke-width="'+f2(2*hc)+'" vector-effect="non-scaling-stroke" fill="none"/><circle data-org="1" cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(k*.6)+'" fill="none" stroke="#ffab00" stroke-width="'+f2(1.5*hc)+'" vector-effect="non-scaling-stroke"/>'}
   h+='</g>';
-  if(tkdrGet().lyTag==='on'){const lp=tkFrLabelAt(p,W,H,M*.009);tags.push([tkLayTag(it,r),lp[0],lp[1],c,dim])}
+  if(tkdrGet().lyTag==='on'){const lp=tkFrLabelAt(p,W,H,M*.009);tags.push([tkLayTag(it,r),lp[0],lp[1],c,dim,s.id])}
   return h;
 }
 /* the dashed outline while drawing an area / rectangle / selection box: screen-constant width (⚙ View → Drawing → Drawing outline), thicker in high contrast; image units */
@@ -10675,6 +10676,20 @@ function tkvArcSync(){if(!TKV)return;if(!TKV.dArc)TKV.dArc=[];if(!TKV.draft.leng
 /* kept measurements, the PlanSwift dimension look: a red line with solid red arrowheads and a red end line across each end and the length in blue above the middle (white halo so it reads on any plan) */
 function tkFtIn8(ft){if(!isFinite(ft))return '';const t=Math.round(Math.abs(ft)*96);let f=Math.floor(t/96),r=t-f*96,i=Math.floor(r/8),e=r%8;let fr='';if(e){let n=e,d=8;while(n%2===0){n/=2;d/=2}fr=' '+n+'/'+d}return (ft<0?'-':'')+f+"'-"+i+fr+'"'}
 /* saved measurements on this sheet, as image px with their length (1/8") */
+/* tags on marks (Ken, Dec 5: "out of control" at 22' / 10'): height / note tags only for items with Height labels on (item form or right-click), a set size on screen at any zoom (like PlanSwift), one per run (the same tag close by shows once),
+   moved up / down off each other, and clickable (tkvHit uses TKV.tagHit). Each tag: [text, x, y, color, dim, shape id] in image px */
+const TK_TAGPX={S:10,M:12,L:15};/* item.tag: the size of its height / note labels on screen (px); none = off (the default, Ken Dec 5) */
+function tkvTagsSvg(){const T=TKV.tags||[];TKV.tagHit=[];if(!T.length)return '';const k=1/TKV.t.s,pl=[],out=[];
+  const hit=(b)=>pl.find(q=>b.x0<q.x1&&b.x1>q.x0&&b.y0<q.y1&&b.y1>q.y0);
+  /* walls joined end to end with the same tag = one run: label it once */
+  const P={},G={},f=x=>G[x]===x?x:(G[x]=f(G[x])),ends=sid=>{const sh=tkvShape(sid),q=(sh&&sh.p)||[];return q.length>=4?[[q[0],q[1]],[q[q.length-2],q[q.length-1]]]:[]};
+  T.forEach(e=>{if(e[5])G[e[5]]=e[5]});T.forEach((a,i)=>T.forEach((b,j)=>{if(j<=i||!a[5]||!b[5]||a[0]!==b[0]||a[3]!==b[3])return;if(ends(a[5]).some(u=>ends(b[5]).some(v=>Math.abs(u[0]-v[0])<1e-3&&Math.abs(u[1]-v[1])<1e-3)))G[f(a[5])]=f(b[5])}));
+  T.forEach(([t,x,y,c,dim,sid,px])=>{const fs=(px||11)*k,h=fs*1.5;if(sid){const r=f(sid);if(P[r])return;P[r]=1}
+    const w=fs*.6*t.length+fs*.9;let b=null;for(const dy of [-h*.9,h*.9,-h*2,h*2,-h*3.1,h*3.1]){const q={x0:x-w/2,x1:x+w/2,y0:y+dy-h/2,y1:y+dy+h/2};if(!hit(q)){b=q;break}}
+    if(!b){const q=hit({x0:x-w/2,x1:x+w/2,y0:y-h*1.4,y1:y-h*.4});if(q&&q.t===t)return;b={x0:x-w/2,x1:x+w/2,y0:y-h*1.4,y1:y-h*.4}}
+    const m={...b,t,c,x,y,sid};pl.push(m);TKV.tagHit.push(m);
+    out.push('<g data-tag="1"'+(sid?' data-sid="'+esc(sid)+'"':'')+(dim||'')+'><rect x="'+b.x0.toFixed(1)+'" y="'+b.y0.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="'+(fs*.3).toFixed(1)+'" fill="#fff" fill-opacity=".92" stroke="'+c+'" stroke-width="'+(1*k).toFixed(2)+'"/><text x="'+x.toFixed(1)+'" y="'+((b.y0+b.y1)/2+fs*.36).toFixed(1)+'" font-size="'+fs.toFixed(2)+'" font-family="Arial,Helvetica,sans-serif" font-weight="700" text-anchor="middle" fill="#111">'+esc(t)+'</text></g>')});
+  return '<g data-tags="1" pointer-events="none">'+out.join('')+'</g>'}
 function tkvMeasList(){const W=TKV.W,H=TKV.H;return ((TK&&TK.data.meas)||[]).filter(m=>m.sheet===TKV.id).map(m=>{const pts=[];for(let i=0;i+1<m.p.length;i+=2)pts.push({x:m.p[i]*W,y:m.p[i+1]*H});return {id:m.id,pts,txt:tkvMeasTxt(pts)}})}
 function tkvMeasTxt(pts){const sc=tkScaleOf(TKV.id);if(!sc)return 'no scale';const np=[];pts.forEach(p=>np.push(p.x/TKV.W,p.y/TKV.H));return tkFtIn8(tkLenPx(np,TKV.W,TKV.H)*sc.fpp)}
 /* the saved measurement under image point p (within 8 screen px of its line), or null */
@@ -10712,7 +10727,7 @@ function tkvLive(){
   if(TKV.box&&TKV.box.l){const o=tkvOutline();s+='<polygon data-box="1" points="'+TKV.box.l.map(v=>v.x.toFixed(1)+','+v.y.toFixed(1)).join(' ')+'" fill="#1e88e5" fill-opacity=".08" stroke="#1e88e5" stroke-width="'+o.w+'" stroke-dasharray="'+o.d+'"/>'}
   else if(TKV.box){const a=TKV.box.a,b=TKV.box.b,o=tkvOutline();s+='<rect data-box="1" x="'+Math.min(a.x,b.x).toFixed(1)+'" y="'+Math.min(a.y,b.y).toFixed(1)+'" width="'+Math.abs(b.x-a.x).toFixed(1)+'" height="'+Math.abs(b.y-a.y).toFixed(1)+'" fill="#1e88e5" fill-opacity=".08" stroke="#1e88e5" stroke-width="'+o.w+'" stroke-dasharray="'+o.d+'"/>'}
   if(TKV.gpick&&TKV.gpick.a){const k=1/TKV.t.s,a=TKV.gpick.a,w=(1.6*k).toFixed(2);s+='<g data-gpick="1"><circle cx="'+a.x.toFixed(1)+'" cy="'+a.y.toFixed(1)+'" r="'+(7*k).toFixed(1)+'" fill="none" stroke="#ffab00" stroke-width="'+w+'"/>'+(TKV.cur?'<line x1="'+a.x.toFixed(1)+'" y1="'+a.y.toFixed(1)+'" x2="'+TKV.cur.x.toFixed(1)+'" y2="'+TKV.cur.y.toFixed(1)+'" stroke="#ffab00" stroke-width="'+w+'" stroke-dasharray="'+(6*k).toFixed(1)+' '+(4*k).toFixed(1)+'"/>':'')+'</g>'}
-  s+=tkvMeasSvg(tkvMeasList());
+  s+=tkvTagsSvg()+tkvMeasSvg(tkvMeasList());
   g.innerHTML=s;{const sl=$('#tkSel');if(sl)sl.innerHTML=hi}tkvOverlay();
   const rd=$('#tkRead');if(!rd)return;const sc=tkScaleOf(TKV.id);
   if(TKV.drag&&TKV.g&&(TKV.g.type==='corner'||TKV.g.type==='arcm')){/* dragging a point or an arc point: the mark's length / area as it is now */
@@ -11305,6 +11320,7 @@ const tkZ=s=>{const it=s&&tkItem(s.item);return it&&+it.z||0};
 function tkItemOrder(id,front){const it=tkItem(id);if(!it)return;const zs=TK.data.items.filter(x=>x.id!==id).map(x=>+x.z||0).concat([0]);const z=front?Math.max(...zs)+1:Math.min(...zs)-1;
   tkDo({t:'item',v:{id,z}});if(typeof TKV!=='undefined'&&TKV&&TKV.W)tkvPaint();toast((it.code||'Item')+(front?' brought to the front':' sent to the back')+' · Ctrl+Z undoes')}
 function tkvHit(p){
+  {const tg=(TKV.tagHit||[]).slice().reverse().find(b=>b.sid&&p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1),ts=tg&&tkvShape(tg.sid);if(ts&&ts.sheet===TKV.id&&!TKV.hide[ts.item])return ts.id}/* a click on a mark's tag picks that mark */
   const W=TKV.W,H=TKV.H,tol=14/TKV.t.s;let best=null,bd=tol,ins=null;
   TK.data.shapes.forEach(s=>{if(s.sheet!==TKV.id||TKV.hide[s.item]||s.id===TKV.cont)return;const q=s.arc&&s.k!=='count'?tkFlat(s.p,s.arc,W,H,s.k==='poly'||s.k==='frame',4):(s.p||[]);
     if(s.k==='count'){const d=Math.hypot(q[0]*W-p.x,q[1]*H-p.y);if(d<bd){bd=d;best=s.id}return}
