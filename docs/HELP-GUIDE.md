@@ -2,11 +2,16 @@
 
 The same short how-to topics the app shows under ☰ → Help → Help guide (English). Generated from HELP_TOPICS in index.html by .github/scripts/build-help-doc.js; do not edit by hand.
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 Who sees what in the app: view-only crew see Field topics; foremen see Field and Foreman topics; office sees all.
 
 ## Field topics
+
+### What's new {#whatsnew}
+
+1. Plans: Sharper sheets, and bubbles keep their size when you zoom.
+2. Detail links: More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.
 
 ### Find and view plans {#plans}
 
@@ -126,6 +131,11 @@ Foremen and office only: view-only crew don't see this topic.
 4. The receipt is listed under that person (and reimbursed to them if they paid). You show as who entered it, and can edit it for 7 days.
 
 ## Office topics
+
+### What's new for office {#whatsnewoff}
+
+1. Takeoff: Move marks with the arrow keys, right-click Delete works, the Record light is green / red, height labels are off by default.
+2. Adding links: Right-click or press and hold for Add / Read / Copy / Paste link, and save the exact view a link opens to.
 
 ### Jobs home: App and Board {#jobshome}
 

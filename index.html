@@ -85,6 +85,8 @@ button{cursor:pointer}
 .trow{display:flex;align-items:center;gap:12px}.tsw{display:flex;align-items:center;gap:8px;min-width:84px;height:44px;border-radius:22px;border:0;padding:4px 12px 4px 4px;background:#9aa3af;color:#fff;font-weight:700;font-size:14px;cursor:pointer;flex-direction:row}.tsw .tk{width:36px;height:36px;border-radius:50%;background:#fff;flex:0 0 auto;box-shadow:0 1px 3px rgba(0,0,0,.3)}.tsw.on{background:#2e7d32;flex-direction:row-reverse;padding:4px 4px 4px 12px}.tseg{display:grid;grid-template-columns:1fr 1fr;margin-top:6px;border:2px solid #1f2937;border-radius:12px;overflow:hidden}.tseg button{min-height:44px;border:0;background:#fff;font:inherit;font-weight:600;cursor:pointer;color:#1f2937}.tseg button.on{background:#1f2937;color:#fff}.tseg button.on::before{content:'\2713 '}
 .msec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 -2px;padding-top:8px;border-top:1px solid #e5e7eb}.msec:first-child{margin-top:0;padding-top:0;border-top:0}.mnote{margin:-4px 2px 0;font-size:13px;color:var(--muted);line-height:1.35}
 /* Help guide (☰ → Help → Help guide): full-screen sheet, search, topic cards that open like an accordion */
+.newbox{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom));z-index:950;background:#fff;color:#1a1a1a;border:1px solid #c7d3e3;border-left:5px solid #1565c0;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:12px 14px;width:min(420px,calc(100vw - 24px));max-height:60vh;overflow:auto;font-size:14px;line-height:1.35;color-scheme:light}
+.newbox .newhd{display:block;font-size:16px;color:#1565c0;margin-bottom:4px}.newbox .newa{font-weight:700;margin-top:6px}.newbox ul{margin:2px 0 0;padding-left:18px}.newbox .newbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 .helpw{position:fixed;inset:0;z-index:170;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
 .helpi{max-width:760px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(96px + env(safe-area-inset-bottom))}
 .helphd{display:flex;align-items:center;gap:10px;margin-bottom:10px}.helphd h2{margin:0;font-size:21px}
@@ -1919,9 +1921,29 @@ function failLogHtml(){const a=failLogGet().slice().reverse();if(!a.length)retur
    HELP_TOPICS is the one source: the sheet here and docs/HELP-GUIDE.md (node .github/scripts/build-help-doc.js) both come from it.
    Who sees what (helpAudience): view-only crew = Field topics; foremen (own login, or crew links with edit access) = Field + Foreman; office = all.
    How-to text only: no pay rates or dollar amounts, no passwords, keys, links or admin addresses. Bump HELP_UPDATED when the topics change. ===== */
-const HELP_UPDATED='2026-12-05';
+const HELP_UPDATED='2026-12-06';
 const HELP_AUD={field:['Field','Campo'],foreman:['Foreman','Mayordomo'],office:['Office','Oficina']};
+/* What's new: ONE line per change people will notice, newest last. Each PR that changes what people see adds one line:
+   n = last n + 1, d = date, area [English, Spanish], aud 'all' (everyone) or 'office' (office logins only: takeoff, bids, dollars, office tools), t [English, Spanish].
+   Shown once after an update (only lines that person has not seen; office lines only to office logins) and in Help → What's new. No pay, dollar amounts or passwords. */
+const WHATS_NEW=[
+  {n:1,d:'2026-12-06',aud:'all',area:['Detail links','Enlaces de detalle'],t:['More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.','Se encuentran más burbujas solas (cortes, marcas de elevación, detalles en la misma hoja). Toca una para ir ahí y Back para volver.']},
+  {n:2,d:'2026-12-06',aud:'office',area:['Adding links','Agregar enlaces'],t:['Right-click or press and hold for Add / Read / Copy / Paste link, and save the exact view a link opens to.','Clic derecho o mantén presionado para Add / Read / Copy / Paste link, y guarda la vista exacta que abre un enlace.']},
+  {n:3,d:'2026-12-06',aud:'office',area:['Takeoff','Cuantificación'],t:['Move marks with the arrow keys, right-click Delete works, the Record light is green / red, height labels are off by default.','Mueve marcas con las flechas, Delete con clic derecho funciona, la luz de Record es verde / roja, las etiquetas de altura vienen apagadas.']},
+  {n:4,d:'2026-12-06',aud:'all',area:['Plans','Planos'],t:['Sharper sheets, and bubbles keep their size when you zoom.','Hojas más nítidas, y las burbujas mantienen su tamaño al hacer zoom.']}
+];
+const NEW_MAX=6;
+/** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
+function newAud(s){return helpAudience(s)==='office'?'office':'field'}
+/** Lines an audience gets with more than n = seen, newest first (office lines never go to field) */
+function newFor(aud,seen){return WHATS_NEW.filter(x=>x.n>(seen||0)&&(x.aud==='all'||aud==='office')).sort((a,b)=>b.n-a.n)}
+/** Newest line number */
+function newTop(){return WHATS_NEW.reduce((m,x)=>Math.max(m,x.n),0)}
+/** Lines grouped by area (first area first), at most max lines: {groups:[{area,lines}],more} in one language (0 English, 1 Spanish) */
+function newGroups(list,li,max){const g=[],by={};list.slice(0,max).forEach(x=>{const a=x.area[li]||x.area[0];if(!by[a]){by[a]={area:a,lines:[]};g.push(by[a])}by[a].lines.push(x.t[li]||x.t[0])});return {groups:g,more:Math.max(0,list.length-max)}}
+const newHelpSteps=list=>list.slice(0,7).map(x=>[x.area[0]+': '+x.t[0],(x.area[1]||x.area[0])+': '+(x.t[1]||x.t[0])]);
 const HELP_TOPICS=[
+  {id:'whatsnew',aud:'field',t:['What\'s new','Novedades'],s:newHelpSteps(newFor('field',0))},
   {id:'plans',aud:'field',t:['Find and view plans','Buscar y ver planos'],s:[
     ['From Home, tap your job. It opens on the Plans tab.','En Inicio, toca tu trabajo. Se abre en la pestaña Plans (Planos).'],
     ['The menu above the sheets picks Current sheets, Revised sheets or RFI / PR / ASI pages.','El menú arriba de las hojas escoge Current sheets (actuales), Revised sheets (revisadas) o las páginas de RFI / PR / ASI.'],
@@ -2009,6 +2031,7 @@ const HELP_TOPICS=[
     ['Under Turn in for, pick the crew member (names come from the crew list). Myself is the default.','En Turn in for, escoge a la persona (los nombres vienen de la lista de la cuadrilla). Myself (yo mismo) es lo normal.'],
     ['Take the photo, fill in the rest and tap Turn in receipt.','Toma la foto, llena lo demás y toca Turn in receipt.'],
     ['The receipt is listed under that person (and reimbursed to them if they paid). You show as who entered it, and can edit it for 7 days.','El recibo queda a nombre de esa persona (y se le reembolsa si pagó). Tú sales como quien lo capturó y puedes cambiarlo durante 7 días.']]},
+  {id:'whatsnewoff',aud:'office',t:['What\'s new for office','Novedades para la oficina'],s:newHelpSteps(WHATS_NEW.filter(x=>x.aud==='office').sort((a,b)=>b.n-a.n))},
   {id:'jobshome',aud:'office',t:['Jobs home: App and Board','Inicio de trabajos: App y Board'],s:[
     ['Operations › Jobs is the one page for every job (the old Dashboard is part of it). My jobs / All jobs, then Active, Needs attention or Done.','Operations › Jobs es la página de todos los trabajos (el antiguo Dashboard es parte de ella). My jobs / All jobs, luego Active, Needs attention o Done.'],
     ['App shows the numbers: Jobs, Contract, Billed to date and Done tiles (Hide summary folds them), the job table with Last report, and Needs attention. Tap a job to open it.','App muestra los números: Jobs, Contract, Billed to date y Done (Hide summary los oculta), la tabla de trabajos con Last report y Needs attention. Toca un trabajo para abrirlo.'],
@@ -2093,7 +2116,8 @@ function helpFilter(list,qy){const w=helpNorm(qy).split(/\s+/).filter(Boolean);i
   const hit=list.filter(t=>all(t,[t.t[0],t.t[1]].concat(t.s.map(x=>x[0]+' '+x[1])).join(' ')));
   return hit.filter(t=>all(t,t.t[0]+' '+t.t[1])).concat(hit.filter(t=>!all(t,t.t[0]+' '+t.t[1])))}
 let HELP_OPEN=null;
-function helpOpen(){if(HELP_OPEN)return;const aud=helpAudience(S),all=helpTopicsFor(aud),open=new Set();let qy='';
+const HELP_PRE=[];/* topic ids to show open the next time the guide opens (What's new card) */
+function helpOpen(){if(HELP_OPEN)return;const aud=helpAudience(S),all=helpTopicsFor(aud),open=new Set(HELP_PRE.splice(0));let qy='';
   const w=document.createElement('div');w.className='helpw';w.id='helpSheet';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');
   const li=()=>tipLang()==='es'?1:0;
   const close=()=>{if(!HELP_OPEN)return;HELP_OPEN=null;document.removeEventListener('keydown',key,true);w.remove()};
@@ -2116,6 +2140,19 @@ function helpOpen(){if(HELP_OPEN)return;const aud=helpAudience(S),all=helpTopics
     $$('[data-hlg]',w).forEach(b=>b.onclick=()=>{if(b.dataset.hlg===tipLang())return;lsSet('acv.lang',b.dataset.hlg);draw()})};
   HELP_OPEN=w;draw();document.body.appendChild(w);document.addEventListener('keydown',key,true);const q=$('#helpQ',w);if(q&&!matchMedia('(pointer:coarse)').matches)q.focus()}
 /* ===== end Help guide ===== */
+/* What's new card: after sign-in, once for lines this person has not seen (kept per audience on this device; ☰ → Help → What's new has them all).
+   Waits for the splash, a dialog or Help to close. Got it / See all in Help mark them seen. */
+function newShow(tries){if($('#newBox'))return;const aud=newAud(S),k='acv.newSeen.'+aud,seen=+lsGet(k)||0,top=newTop(),list=newFor(aud,seen);
+  if(!list.length){if(seen<top)lsSet(k,String(top));return}
+  if(document.querySelector('.splash,.mwrap,#helpSheet')){if((tries||0)<20)setTimeout(()=>newShow((tries||0)+1),1500);return}
+  const L=tipLang()==='es'?1:0,g=newGroups(list,L,NEW_MAX),w=document.createElement('div');
+  w.id='newBox';w.className='newbox';w.setAttribute('role','dialog');w.setAttribute('aria-label',vl('What\'s new','Novedades'));
+  w.innerHTML='<b class="newhd">'+esc(vl('What\'s new','Novedades'))+'</b>'+g.groups.map(x=>'<div class="newa">'+esc(x.area)+'</div><ul>'+x.lines.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>').join('')+
+    (g.more?'<div class="muted small">'+esc(vl('+ '+g.more+' more in Help','+ '+g.more+' más en la ayuda'))+'</div>':'')+
+    '<div class="newbtns"><button type="button" class="btn" data-newhelp>'+esc(vl('See all in Help','Ver todo en la ayuda'))+'</button><button type="button" class="btn primary" data-newok>'+esc(vl('Got it','Entendido'))+'</button></div>';
+  const done=()=>{lsSet(k,String(top));w.remove()};
+  $('[data-newok]',w).onclick=done;$('[data-newhelp]',w).onclick=()=>{done();HELP_PRE.push(...(aud==='office'?['whatsnew','whatsnewoff']:['whatsnew']));helpOpen()};
+  document.body.appendChild(w)}
 async function flushOutbox(){
   await OFF.ready;
   if(S.asUser||OFF.flushing||!myOps().length||!sb||!S.me||navigator.onLine===false)return;
@@ -2941,6 +2978,7 @@ async function afterLogin(openId){
     .on('postgres_changes',{event:'*',schema:'public',table:'members'},()=>debounce('jobs',loadJobs)).subscribe();
   window.addEventListener('online',()=>setTimeout(()=>{if(!myOps().length){loadJobs();if(S.job)reloadJob();if(V)loadSheetData()}},1500));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){loadJobs();if(S.job)reloadJob();if(V)loadSheetData()}});
+  if(!S.newT)S.newT=setTimeout(()=>{try{newShow()}catch(e){}},1200);
   const target=openId||lsGet('crewplans.lastJob');
   if(target&&(S.jobs.some(j=>j.id===target)||(S.bids||[]).some(j=>j.id===target))){openJob(target);return}
   render();
