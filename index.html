@@ -11262,7 +11262,7 @@ function tkCtx(cx,cy,sub){
     if(sub==='run'){tkvUseItem(id);tkvPaint();return}
     tkvArmItem(id);tkvPaint()});
   $$('[data-c]',m).forEach(b=>b.onclick=()=>{const c=b.dataset.c;
-    if(c.indexOf('lnk')===0){tkCtxClose();const q=TKV&&TKV.ctxLnk;if(TKV)TKV.ctxLnk=null;if(q){if(c==='lnkadd')tkLnkAdd(q.p);else if(c==='lnkread')tkLnkReadHere(q.p);else if(c==='lnkpaste')tkLnkPaste(q.p);else if(c==='lnkcopy')lnkClipSet(q.r);else if(c==='lnkopen')tkLnkJump(q.r);else tkLnkDelete(q.r)}return}
+    if(c.indexOf('lnk')===0){tkCtxClose();const q=TKV&&TKV.ctxLnk;if(TKV)TKV.ctxLnk=null;if(q){if(c==='lnkadd')tkLnkAdd(q.p);else if(c==='lnkread')tkLnkReadHere(q.p);else if(c==='lnkpaste')tkLnkPaste(q.p);else if(c==='lnkcopy')lnkClipSet(q.r);else if(c==='lnkopen')tkLnkJump(q.r);else if(c.indexOf('lnkgo')===0)tkLnkJump(q.r.picks[+c.slice(5)]);else tkLnkDelete(q.r)}return}
     const subs={items:'items',runit:'run',mitem:'mark',lay:'lay'};if(subs[c]||(c==='count'&&eas.length>1)){tkCtx(cx,cy,subs[c]||'count');return}
     if(c==='back'){tkCtx(cx,cy);return}
     tkCtxClose();
@@ -12163,7 +12163,8 @@ function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.
     /* a group of numbers is one marker: a tap opens its sheet, and it is not removed (remove the numbers one by one from the link list) */
     b.addEventListener('pointerdown',e=>{if(TKV.draft&&TKV.draft.length)return;e.stopPropagation();TKV.lnkHit=Date.now();held=false;clearTimeout(lp);lp=setTimeout(()=>{held=true;const r=get();if(r&&!r.n)tkLnkDelete(r)},650)});
     ['pointerup','pointercancel','pointerleave'].forEach(k=>b.addEventListener(k,()=>clearTimeout(lp)));
-    b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const r=get();if(r&&!r.n)tkLnkDelete(r)});
+    /* a right-click on a link opens the takeoff menu (its link rows: Open, Copy link, Remove), which the stage handles; this bubble does not
+       take the click, so the menu is not cut short by a direct "Remove link" */
     b.onclick=e=>{e.stopPropagation();if(held)return;const r=get();if(!r)return;if(r.picks)return lnkPickMenu(e.clientX,e.clientY,r.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>tkLnkJump(p)})));tkLnkJump(r.n?{d:'',s:r.s}:r)}});tkLnkPlace()}
 /* remove one link from this sheet's links file (office only), same save path as the plans viewer */
 /* office, takeoff: the link rows at the top of the right-click menu, same as on the plans:
@@ -12172,7 +12173,10 @@ function tkLnkCtxRows(cx,cy,p,hit,dr,draw,add){
   if(!TKV||!TKV.sh||!isAdminRole()||TKV.sh.is_current===false)return false;
   const L=$('#tkBoard #lnkLayer'),refs=(TKV.lnk&&TKV.lnk.refs)||[];TKV.ctxLnk=null;
   const b=L?$$('.lnk',L).find(x=>{const r=x.getBoundingClientRect();return cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom}):null;
-  if(b){const r=refs[+b.dataset.i];if(!r)return false;TKV.ctxLnk={r};add('lnkopen',vl('Open ','Abrir ')+(r.d?r.d+'/':'')+r.s);add('lnkcopy',vl('Copy link','Copiar enlace'));add('lnkdel',vl('Remove this link','Quitar este enlace'));return true}
+  if(b){const k=b.dataset.i,r=k[0]==='g'?(TKV.lnkG||{})[k]:refs[+k];if(!r)return false;TKV.ctxLnk={r};
+    /* a group of numbers: one Open row per sheet it goes to; the group itself is not copied or removed here */
+    if(r.picks){r.picks.forEach((p,j)=>add('lnkgo'+j,vl('Open ','Abrir ')+(p.d?p.d+'/':'')+p.s));return true}
+    add('lnkopen',vl('Open ','Abrir ')+(r.d?r.d+'/':'')+r.s);if(k[0]!=='g'){add('lnkcopy',vl('Copy link','Copiar enlace'));add('lnkdel',vl('Remove this link','Quitar este enlace'))}return true}
   if(hit||dr||draw)return false;
   TKV.ctxLnk={p:{x:r4(p.x/TKV.W),y:r4(p.y/TKV.H)}};add('lnkread',vl('Read link here','Leer enlace aquí'));if(LNK_CLIP)add('lnkpaste',vl('Paste link here: ','Pegar enlace aquí: ')+(LNK_CLIP.d?LNK_CLIP.d+'/':'')+LNK_CLIP.s);add('lnkadd',vl('Add link here','Añadir enlace aquí'));return true;
 }
