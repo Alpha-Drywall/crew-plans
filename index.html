@@ -12229,22 +12229,36 @@ let TKLNKPEND=null;
 /* the takeoff's link jumps remember where they came from (the sheet and its zoom): ‹ Back to <sheet> on the sheet they went to */
 let TKLNK_ST=[];
 function tkLnkBackBtn(){if(!TKV||!TKV.stage)return;let b=$('#tkLnkBk',TKV.stage);const top=TKLNK_ST[TKLNK_ST.length-1];
-  if(!top||!TK||top.job!==TK.job){if(b)b.remove();return}
+  const sv0=$('#tkLnkSv',TKV.stage);if(!top||!TK||top.job!==TK.job){if(b)b.remove();if(sv0)sv0.remove();return}
   if(!b){b=document.createElement('button');b.id='tkLnkBk';b.className='lnkback';b.addEventListener('pointerdown',e=>e.stopPropagation());b.onclick=()=>tkLnkBack();TKV.stage.appendChild(b)}
-  b.textContent='‹ '+vl('Back to ','Volver a ')+top.name}
+  b.textContent='‹ '+vl('Back to ','Volver a ')+top.name;
+  let sv=sv0;if(top.ref){if(!sv){sv=document.createElement('button');sv.id='tkLnkSv';sv.className='lnkback';sv.style.top='54px';sv.addEventListener('pointerdown',e=>e.stopPropagation());sv.onclick=()=>tkLnkSaveView();TKV.stage.appendChild(sv)}sv.textContent='📌 '+vl('Save this view for this link','Guardar esta vista para este enlace')}else if(sv)sv.remove()}
+/* the takeoff's view on screen becomes the link's view, same as the plans: saved on the sheet the link is on */
+async function tkLnkSaveView(){const top=TKLNK_ST[TKLNK_ST.length-1];if(!top||!top.ref||!TKV||!TKV.W)return;const rf=top.ref;
+  const origin=curSheets().find(x=>x.id===rf.o);if(!origin)return toast(vl('That sheet is not in this job.','Esa hoja no está en este trabajo.'));
+  const r=TKV.stage.getBoundingClientRect(),m=Math.min(r.width,r.height)||1,q=v=>Math.round(v*10000)/10000;
+  const z={x:q((r.width/2-TKV.t.x)/(TKV.t.s*TKV.W)),y:q((r.height/2-TKV.t.y)/(TKV.t.s*TKV.H)),k:q(TKV.t.s*Math.max(TKV.W,TKV.H)/m)};
+  const cur=await lnkGet(origin);if(!cur)return toast(vl('Could not read that sheet\'s links.','No se pudieron leer los enlaces de esa hoja.'));
+  const idx=(cur.refs||[]).findIndex(x=>x.d===rf.d&&lnkKey(x.s)===lnkKey(rf.s)&&Math.abs(num(x.x)-num(rf.x))<.0005&&Math.abs(num(x.y)-num(rf.y))<.0005);
+  if(idx<0)return toast(vl('This link is no longer on that sheet.','Este enlace ya no está en esa hoja.'));
+  const nx={...cur,refs:cur.refs.map((x,i)=>i===idx?{...x,z}:x)};
+  try{await lnkSave(origin,nx)}catch(e){toast(errMsg(e));return}
+  toast(vl('View saved for this link. Tap the link to open this view.','Vista guardada para este enlace. Toca el enlace para abrir esta vista.'),{fn:async()=>{try{await lnkSave(origin,cur)}catch(e){toast(errMsg(e))}}})}
 function tkLnkBack(){const top=TKLNK_ST.pop();if(!top)return;const sh=curSheets().find(s=>s.id===top.id);if(!sh){tkLnkBackBtn();return}TKLNKPEND={t:top.t};tkGo(sh)}
-function tkLnkApply(){tkLnkBackBtn();const a=TKLNKPEND;TKLNKPEND=null;if(!a||!TKV||!TKV.W)return;if(a.t){TKV.t=Object.assign({},a.t);tkvT();return}const r=TKV.stage.getBoundingClientRect(),M=Math.max(TKV.W,TKV.H),s=clamp(Math.min(r.width,r.height)/(M*.28),TKV.minS,4),x=num(a.x)*TKV.W,y=num(a.y)*TKV.H;TKV.t={s,x:r.width*.35-x*s,y:r.height*.62-y*s};tkvT()}
+function tkLnkApply(){tkLnkBackBtn();const a=TKLNKPEND;TKLNKPEND=null;if(!a||!TKV||!TKV.W)return;if(a.z){const r=TKV.stage.getBoundingClientRect(),m=Math.min(r.width,r.height)||1,s=clamp(num(a.z.k)*m/Math.max(TKV.W,TKV.H),TKV.minS,6);TKV.t={s,x:r.width/2-num(a.z.x)*TKV.W*s,y:r.height/2-num(a.z.y)*TKV.H*s};tkvT();return}
+  if(a.t){TKV.t=Object.assign({},a.t);tkvT();return}const r=TKV.stage.getBoundingClientRect(),M=Math.max(TKV.W,TKV.H),s=clamp(Math.min(r.width,r.height)/(M*.28),TKV.minS,4),x=num(a.x)*TKV.W,y=num(a.y)*TKV.H;TKV.t={s,x:r.width*.35-x*s,y:r.height*.62-y*s};tkvT()}
 async function tkLnkJump(r){if(!TKV)return;if(r.d&&lnkKey(r.s)===lnkOwn(TKV.sh)){const a=lnkLocalTarget(TKV.sh,TKV.lnk,r,TKV.W,TKV.H);if(a){TKLNKPEND=a;tkLnkApply();return}toast(vl('Detail ','Detalle ')+r.d+vl(' is not located on this sheet.',' no se encuentra en esta hoja.'));return}const t=lnkTarget(r.s);if(!t){toast(vl('Sheet ','La hoja ')+r.s+vl(' is not in this job\'s plans.',' no está en los planos de este trabajo.'));return}if(t.id===TKV.id)return;
-  const data=await lnkGet(t);TKLNKPEND=r.d?lnkAnchor(t,r.d,data):null;TKLNK_ST.push({job:TK.job,id:TKV.id,name:sheetNo(TKV.sh)||TKV.sh.name,t:Object.assign({},TKV.t)});tkGo(t)}
+  const data=await lnkGet(t);TKLNKPEND=r.z?{z:r.z}:(r.d?lnkAnchor(t,r.d,data):null);TKLNK_ST.push({job:TK.job,id:TKV.id,name:sheetNo(TKV.sh)||TKV.sh.name,t:Object.assign({},TKV.t),ref:(r.d&&r.x!==undefined)?{d:r.d,s:r.s,x:r.x,y:r.y,o:TKV.id}:null});tkGo(t)}
 /* go to the detail; the ‹ Back button (and the phone's back) come back here at the same zoom */
 async function lnkJump(r){if(!V)return;if(r.d&&lnkKey(r.s)===lnkOwn(V.sh)){const a=lnkLocalTarget(V.sh,V.lnk,r,V.W,V.H);if(a){LNK.pend={go:a};lnkAfterLoad();return}toast(vl('Detail ','Detalle ')+r.d+vl(' is not located on this sheet.',' no se encuentra en esta hoja.'));return}const t=lnkTarget(r.s);if(!t){toast(vl('Sheet ','La hoja ')+r.s+vl(' is not in this job\'s plans.',' no está en los planos de este trabajo.'));return}
-  const here={id:V.id,t:Object.assign({},V.t),name:sheetNo(V.sh)||V.sh.name,pushed:false};
+  const here={id:V.id,t:Object.assign({},V.t),name:sheetNo(V.sh)||V.sh.name,pushed:false,ref:(r.d&&r.x!==undefined)?{d:r.d,s:r.s,x:r.x,y:r.y,o:V.id}:null};
   try{if(location.hash==='#sheet'&&sheetHashPushed){history.pushState({lnk:1},'','#sheet');here.pushed=true}}catch(e){}
   LNK.st.push(here);if(LNK.st.length>30)LNK.st.shift();
-  const data=await lnkGet(t);const a=r.d?lnkAnchor(t,r.d,data):null;LNK.pend={go:a,d:r.d,s:r.s};
+  const data=await lnkGet(t);const a=r.d?lnkAnchor(t,r.d,data):null;LNK.pend={go:a,d:r.d,s:r.s,z:r.z||null};
   if(t.id===V.id){lnkAfterLoad();return}switchSheet(t.id)}
 function lnkAfterLoad(){const p=LNK.pend;if(!V||!V.W||!p)return;LNK.pend=null;
-  if(p.t){V.t=Object.assign({},p.t);applyT()}
+  if(p.z){const r=V.stage.getBoundingClientRect(),m=Math.min(r.width,r.height)||1,s=clamp(num(p.z.k)*m/Math.max(V.W,V.H),V.minS,6);V.t={s,x:r.width/2-num(p.z.x)*V.W*s,y:r.height/2-num(p.z.y)*V.H*s};applyT();if(p.go)lnkFlash(p.go)}
+  else if(p.t){V.t=Object.assign({},p.t);applyT()}
   else if(p.go){const r=V.stage.getBoundingClientRect(),M=Math.max(V.W,V.H),s=clamp(Math.min(r.width,r.height)/(M*.28),V.minS,4),x=num(p.go.x)*V.W,y=num(p.go.y)*V.H;
     V.t={s,x:r.width*.35-x*s,y:r.height*.62-y*s};applyT();lnkFlash(p.go)}
   else if(p.d)toast(vl('Opened ','Se abrió ')+p.s+'. '+vl('Detail ','No se encontró el detalle ')+p.d+vl(' wasn\'t found on it, so look for its title on the sheet.',' en la hoja; busca su título.'));
@@ -12252,9 +12266,21 @@ function lnkAfterLoad(){const p=LNK.pend;if(!V||!V.W||!p)return;LNK.pend=null;
 function lnkFlash(a){const st=$('#stage');if(!st||!V)return;const f=document.createElement('div');f.className='lnkfl';const M=Math.max(V.W,V.H),d=Math.max(60,num(a.r||.006)*M*V.t.s*5);
   f.style.width=f.style.height=d+'px';f.style.left=(num(a.x)*V.W*V.t.s+V.t.x-d/2)+'px';f.style.top=(num(a.y)*V.H*V.t.s+V.t.y-d/2)+'px';st.appendChild(f);setTimeout(()=>f.remove(),2200)}
 function lnkBackBtn(){const st=$('#stage');if(!st||!V)return;let b=$('#lnkBack');const top=LNK.st[LNK.st.length-1];
-  if(!top){if(b)b.remove();return}
+  const sv0=$('#lnkSaveV',st);if(!top){if(b)b.remove();if(sv0)sv0.remove();return}
   if(!b){b=document.createElement('button');b.id='lnkBack';b.className='lnkback';b.addEventListener('pointerdown',e=>e.stopPropagation());b.onclick=()=>lnkBack(true);st.appendChild(b)}
-  b.textContent='‹ '+vl('Back to ','Volver a ')+top.name}
+  b.textContent='‹ '+vl('Back to ','Volver a ')+top.name;
+  let sv=sv0;if(top.ref){if(!sv){sv=document.createElement('button');sv.id='lnkSaveV';sv.className='lnkback';sv.style.top='54px';sv.addEventListener('pointerdown',e=>e.stopPropagation());sv.onclick=()=>lnkSaveView();st.appendChild(sv)}sv.textContent='📌 '+vl('Save this view for this link','Guardar esta vista para este enlace')}else if(sv)sv.remove()}
+/* the view on screen becomes the link's view: the next tap on that link opens here at this zoom (saving again replaces it) */
+async function lnkSaveView(){const top=LNK.st[LNK.st.length-1];if(!top||!top.ref||!V||!V.W)return;const rf=top.ref;
+  const origin=curSheets().find(x=>x.id===rf.o);if(!origin)return toast(vl('That sheet is not in this job.','Esa hoja no está en este trabajo.'));
+  const r=V.stage.getBoundingClientRect(),m=Math.min(r.width,r.height)||1,q=v=>Math.round(v*10000)/10000;
+  const z={x:q((r.width/2-V.t.x)/(V.t.s*V.W)),y:q((r.height/2-V.t.y)/(V.t.s*V.H)),k:q(V.t.s*Math.max(V.W,V.H)/m)};
+  const cur=await lnkGet(origin);if(!cur)return toast(vl('Could not read that sheet\'s links.','No se pudieron leer los enlaces de esa hoja.'));
+  const idx=(cur.refs||[]).findIndex(x=>x.d===rf.d&&lnkKey(x.s)===lnkKey(rf.s)&&Math.abs(num(x.x)-num(rf.x))<.0005&&Math.abs(num(x.y)-num(rf.y))<.0005);
+  if(idx<0)return toast(vl('This link is no longer on that sheet.','Este enlace ya no está en esa hoja.'));
+  const nx={...cur,refs:cur.refs.map((x,i)=>i===idx?{...x,z}:x)};
+  try{await lnkSave(origin,nx)}catch(e){toast(errMsg(e));return}
+  toast(vl('View saved for this link. Tap the link to open this view.','Vista guardada para este enlace. Toca el enlace para abrir esta vista.'),{fn:async()=>{try{await lnkSave(origin,cur)}catch(e){toast(errMsg(e))}}})}
 function lnkBack(btn){const top=LNK.st[LNK.st.length-1];if(!top)return;if(btn&&top.pushed){history.back();return}LNK.st.pop();LNK.pend={t:top.t};
   if(V&&V.id===top.id){lnkAfterLoad();return}if(S.sheets.some(s=>s.id===top.id))switchSheet(top.id);else{LNK.pend=null;lnkBackBtn()}}
 window.addEventListener('popstate',()=>{if(V&&LNK.st.length&&location.hash==='#sheet'&&LNK.st[LNK.st.length-1].pushed)lnkBack(false)});
