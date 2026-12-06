@@ -12126,7 +12126,8 @@ function lnkGroupRefs(refs,list,W,H,M){const G={},rows=[],used=new Set();
   list.forEach(a=>{if(used.has(a.i))return;const ra=refs[+a.i];
     const mem=list.filter(b=>!used.has(b.i)&&(b.i===a.i||Math.hypot((refs[+b.i].x-ra.x)*W,(refs[+b.i].y-ra.y)*H)<.035*M));
     mem.forEach(b=>used.add(b.i));
-    if(mem.length===1){rows.push(a);return}
+    /* a pair of bubbles stays two bubbles (two numbers close together, e.g. 4/A5.4 and 5/A5.4); a marker with three or more numbers is one group */
+    if(mem.length<3){mem.forEach(b=>rows.push(b));return}
     const cx=mem.reduce((s,b)=>s+refs[+b.i].x,0)/mem.length,cy=mem.reduce((s,b)=>s+refs[+b.i].y,0)/mem.length;
     const rad=Math.max(...mem.map(b=>Math.hypot((refs[+b.i].x-cx)*W,(refs[+b.i].y-cy)*H)+num(refs[+b.i].r)*M));
     /* all to one sheet: a tap opens it; to several sheets: a tap shows a pick list of them */
