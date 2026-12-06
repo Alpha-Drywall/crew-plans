@@ -71,7 +71,8 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
         await pg.wait(READY, 15000);
         const c = await pg.wait(card, 8000);
         /* newest area first; lines 5 to 7 (move, marker shape and color, size) are in Detail links */
-        assert.deepStrictEqual(c.areas, ['Detail links', 'Plans', 'Takeoff', 'Adding links']);
+        /* the card shows the newest 6 lines, so the oldest area (Adding links) drops off the card; it is still in Help */
+        assert.deepStrictEqual(c.areas, ['Detail links', 'Plans', 'Takeoff']);
         assert.strictEqual(c.lines, 6); /* the card shows at most 6 lines (the rest is the "more" count) */
         assert.ok(/See all in Help/.test(c.text) && /Got it/.test(c.text));
         const r = await pg.eval("(()=>{const r=document.getElementById('newBox').getBoundingClientRect();return {l:r.left,r:r.right,b:r.bottom,w:innerWidth,h:innerHeight}})()");
