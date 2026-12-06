@@ -1244,7 +1244,7 @@ html.hc .tkcr{background:#000;border:1px solid #fff}
 .tkhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .tkit{display:flex;align-items:center;gap:6px;padding:7px 4px;border-radius:8px;border:2px solid transparent;cursor:pointer}
 /* light bulb at the right end of each item / sheet row, like PlanSwift */
-.tkit>.tkeye,.tksh>.tkshe{order:20;margin-left:2px;width:22px;text-align:center;box-sizing:border-box}.tksh .ct{min-width:58px;text-align:center;box-sizing:border-box}.tksh .tkns,.tksh .tksc{flex:none;width:18px;text-align:center}
+.tkit>.tkeye,.tksh>.tkshe{order:20;margin-left:2px;width:22px;text-align:center;box-sizing:border-box}.tksh .ct{width:64px;flex:none;overflow:hidden;text-overflow:ellipsis;text-align:center;box-sizing:border-box}.tksh .tkns,.tksh .tksc{flex:none;width:18px;text-align:center}
 .tkit.on{border-color:var(--head);background:#f6f7f9}
 .tkit .sw{width:14px;height:14px;border-radius:4px;flex:0 0 auto}
 .tkit .c{font-weight:700;font-size:13px;word-break:break-word;overflow-wrap:anywhere}
@@ -1565,6 +1565,8 @@ body.tkpbody{overflow:hidden}
 .tkv.tvbig .tkit{padding:10px 6px}
 .tkv.tvbig.tvc .tkit{padding:7px 6px}
 .tkv.tvbig .tkeye,.tkv.tvbig .tkdot{min-width:30px;min-height:40px;font-size:17px;padding:2px}
+/* sheet rows (By sheet): the bulb slot is the same width on every row, empty or not, and the bulb does not make its row taller, so the scale mark and count line up on phones and tablets too */
+.tkv.tvbig .tksh>.tkshe{width:30px;min-width:30px;min-height:0;margin-top:-6px;margin-bottom:-6px;padding:6px 2px}
 .tkv.tvbig .tkgrip{flex-basis:18px}.tkv.tvbig .tkgrip i{width:5px}
 /* phone: Items opens as a full page (Ken, Dec 5): the plan, sheet tabs and tools hide while it is open; picking an item closes it; with the keyboard up only the search and the list show */
 .tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) #tkStage,.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tkgrip,.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .vtools,.tkv.tkphone:not(.tvh):not(.tvpop):not(.tkesto) .tktabs{display:none!important}
