@@ -11183,6 +11183,7 @@ function tkCtx(cx,cy,sub){
     if(sub==='lay'){A.push('<div class="tkctxh">Add layout to this area</div>');add('frthis:joists','Joists');add('frthis:act','ACT grid');add('frthis:crc','CRC & furring');add('frthis:rc','RC channel');add('frthis:dwg','Drywall suspension');add('back','‹ Back');sep()}
     else srt(pick).forEach(x=>A.push('<button data-si="'+esc(x.id)+'"'+(x.id===cur?' class="on"':'')+'><span class="sw" style="background:'+esc(x.color)+'"></span>'+esc(x.code)+' <span class="muted">'+esc(x.unit)+'</span></button>'));if(sub!=='lay'){add('back','‹ Back');sep()}}
   else{
+    {tkLnkCtxRows(cx,cy,p0,hit,dr,draw,add);sep()}
     {const U=undoCtx();A.push('<button data-c="hundo"'+(U?'':' disabled')+'><span>↶ Undo'+(U?': '+esc(U.label):'')+'</span><span class="kb">'+C+'Z</span></button>');sep()}
     if(TKV.gpick){add('gdone','✓ Done (keep the current direction)',!!TKV.gpick.a,'Esc');add('gcan','Cancel start grid',!TKV.gpick.a,'Esc');sep()}
     if(hs&&hit_it&&!dr)A.push('<div class="tkctxh tkctxi"><span class="sw" style="background:'+esc(hit_it.color)+'"></span><span>'+esc(hit_it.code)+' · '+esc(tkvQtyText(hs))+(hs.k==='line'&&+hs.h>0?' · @'+esc(tkFtIn(+hs.h)):'')+(hs.note?' · “'+esc(hs.note)+'”':'')+'</span></div>');
@@ -11261,6 +11262,7 @@ function tkCtx(cx,cy,sub){
     if(sub==='run'){tkvUseItem(id);tkvPaint();return}
     tkvArmItem(id);tkvPaint()});
   $$('[data-c]',m).forEach(b=>b.onclick=()=>{const c=b.dataset.c;
+    if(c.indexOf('lnk')===0){tkCtxClose();const q=TKV&&TKV.ctxLnk;if(TKV)TKV.ctxLnk=null;if(q){if(c==='lnkadd')tkLnkAdd(q.p);else if(c==='lnkopen')tkLnkJump(q.r);else tkLnkDelete(q.r)}return}
     const subs={items:'items',runit:'run',mitem:'mark',lay:'lay'};if(subs[c]||(c==='count'&&eas.length>1)){tkCtx(cx,cy,subs[c]||'count');return}
     if(c==='back'){tkCtx(cx,cy);return}
     tkCtxClose();
@@ -12134,6 +12136,23 @@ function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.
     b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const r=get();if(r)tkLnkDelete(r)});
     b.onclick=e=>{e.stopPropagation();if(held)return;const r=get();if(r)tkLnkJump(r)}});tkLnkPlace()}
 /* remove one link from this sheet's links file (office only), same save path as the plans viewer */
+/* office, takeoff: the link rows at the top of the right-click menu, same as on the plans:
+   on a bubble, Open or Remove; on an empty spot (not on a mark, not recording), Add link here */
+function tkLnkCtxRows(cx,cy,p,hit,dr,draw,add){
+  if(!TKV||!TKV.sh||!isAdminRole()||TKV.sh.is_current===false)return false;
+  const L=$('#tkBoard #lnkLayer'),refs=(TKV.lnk&&TKV.lnk.refs)||[];TKV.ctxLnk=null;
+  const b=L?$$('.lnk',L).find(x=>{const r=x.getBoundingClientRect();return cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom}):null;
+  if(b){const r=refs[+b.dataset.i];if(!r)return false;TKV.ctxLnk={r};add('lnkopen',vl('Open ','Abrir ')+(r.d?r.d+'/':'')+r.s);add('lnkdel',vl('Remove this link','Quitar este enlace'));return true}
+  if(hit||dr||draw)return false;
+  TKV.ctxLnk={p:{x:r4(p.x/TKV.W),y:r4(p.y/TKV.H)}};add('lnkadd',vl('Add link here','Añadir enlace aquí'));return true;
+}
+/* the takeoff's add-link: same box and save as the plans (lnkAdd), then the takeoff's bubbles are redrawn */
+async function tkLnkAdd(p){if(!TKV||!TKV.sh||!isAdminRole())return;const sh=TKV.sh,v=TKV;const f=await formBox(vl('Link this spot','Enlazar este lugar'),[{k:'to',label:vl('Detail / sheet, e.g. 12/A501 (or A501 to open the sheet)','Detalle / hoja, ej. 12/A501 (o A501 para abrir la hoja)'),req:true,ph:'12/A501'}],vl('Save link','Guardar enlace'),vl('Type the sheet\'s own number (e.g. 12/','Escribe el número de esta misma hoja (ej. 12/')+(sheetNo(sh)||'A501')+vl(') on a detail title to show the app where detail 12 is.',') en el título de un detalle para indicar dónde está el detalle 12.'));
+  if(!f)return;const o=lnkParse(f.to);if(!o){toast(vl('Type it like 12/A501.','Escríbelo como 12/A501.'));return}
+  if(!lnkTarget(o.s)&&lnkKey(o.s)!==lnkOwn(sh))toast(vl('No sheet ','Aún no hay hoja ')+o.s+vl(' in this job yet. The link will work once it is uploaded.',' en este trabajo. El enlace funcionará cuando se suba.'));
+  const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([{d:o.d,s:o.s,x:p.x,y:p.y,r:.008,m:1}])};
+  try{await lnkSave(sh,nx)}catch(e){toast(errMsg(e));return}if(TKV===v){TKV.lnk=nx;tkLnkBuild()}toast(vl('Link saved.','Enlace guardado.'));
+}
 async function tkLnkDelete(r){if(!TKV||!TKV.sh)return;if(!isAdminRole())return toast(vl('Only the office can remove links.','Solo la oficina puede quitar enlaces.'));
   const sh=TKV.sh,v=TKV;if(!await confirmBox(vl('Remove the link '+(r.d?r.d+'/':'')+r.s+'?','¿Quitar el enlace '+(r.d?r.d+'/':'')+r.s+'?'),vl('Remove','Quitar')))return;
   try{const cur=await lnkGet(sh,true);if(!cur)return;const nx={...cur,refs:(cur.refs||[]).filter(x=>!(x.d===r.d&&x.s===r.s&&x.x===r.x&&x.y===r.y))};await lnkSave(sh,nx);toast(vl('Link removed.','Enlace quitado.'));if(TKV&&TKV===v)await tkLnkLoad()}catch(e){toast(errMsg(e))}}
