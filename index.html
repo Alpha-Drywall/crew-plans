@@ -11843,7 +11843,8 @@ function bindStage(){
     if(g.type==='pinch'){if(V.pts.size===1){const [a]=[...V.pts.values()];V.g={type:'pan',sx:a.x,sy:a.y,t0:Object.assign({},V.t),moved:true,time:0}}else if(!V.pts.size)V.g=null;return}
     V.g=null;
     if(g.type==='draw'){if(e.type!=='pointercancel'&&g.moved)commitDraw(g);clearLive();return}
-    if(g.type==='pan'&&!g.moved&&e.type!=='pointercancel'&&Date.now()-g.time<600)tap(e.clientX,e.clientY);
+    /* a press on the sheet is a tap when it does not move; in link mode a long press counts too (Ken: a long press on the sheet did nothing) */
+    if(g.type==='pan'&&!g.moved&&e.type!=='pointercancel'&&(V.mode==='link'||Date.now()-g.time<600))tap(e.clientX,e.clientY);
   };
   st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);st.addEventListener('contextmenu',pcContext);
   st.addEventListener('wheel',e=>{if(!V||!V.W)return;e.preventDefault();const r=V.stage.getBoundingClientRect();const s=clamp(V.t.s*Math.exp(-e.deltaY*.0015),V.minS,4);const ix=(e.clientX-r.left-V.t.x)/V.t.s,iy=(e.clientY-r.top-V.t.y)/V.t.s;V.t={s,x:e.clientX-r.left-ix*s,y:e.clientY-r.top-iy*s};applyT()},{passive:false});
