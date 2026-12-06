@@ -650,6 +650,12 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 #lnkLayer.lkoff .lnk{pointer-events:none}
 #tkBoard #lnkLayer .lnk{position:absolute;left:0;top:0;border-radius:50%;padding:0;border:2px solid #1d4ed8;background:rgba(29,78,216,.14);transform-origin:0 0}
 .lnk.auto{border-style:dashed}
+.lnk.lsh-h{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.lnk.lsh-d{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.lnk.lsh-t{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.lnk.lsh-x{clip-path:polygon(29% 0,71% 0,100% 29%,100% 71%,71% 100%,29% 100%,0 71%,0 29%)}
+.lnk.lsh-s,.lnk.lsh-r,#tkBoard #lnkLayer .lnk.lsh-s,#tkBoard #lnkLayer .lnk.lsh-r{border-radius:0}
+.lnkgrip{position:absolute;right:-14px;bottom:-14px;width:12px;height:12px;box-sizing:border-box;background:#fff;border:2px solid var(--lc,#1d4ed8);border-radius:3px;cursor:nwse-resize;touch-action:none}
 @media (max-width:1099px){#lnkFind .dsk{display:none}}
 .ptools .pbar{flex-wrap:wrap}/* picking a whole plan set PDF is also a phone job for the office (icon only on phones, so it fits the row) */
 #lnkLayer.lked .lnk{border-style:dashed;border-color:#ea580c}
@@ -1933,7 +1939,9 @@ const WHATS_NEW=[
   {n:2,d:'2026-12-06',aud:'office',area:['Adding links','Agregar enlaces'],t:['Right-click or press and hold for Add / Read / Copy / Paste link, and save the exact view a link opens to.','Clic derecho o mantén presionado para Add / Read / Copy / Paste link, y guarda la vista exacta que abre un enlace.']},
   {n:3,d:'2026-12-06',aud:'office',area:['Takeoff','Cuantificación'],t:['Move marks with the arrow keys, right-click Delete works, the Record light is green / red, height labels are off by default.','Mueve marcas con las flechas, Delete con clic derecho funciona, la luz de Record es verde / roja, las etiquetas de altura vienen apagadas.']},
   {n:4,d:'2026-12-06',aud:'all',area:['Plans','Planos'],t:['Sharper sheets, and bubbles keep their size when you zoom.','Hojas más nítidas, y las burbujas mantienen su tamaño al hacer zoom.']},
-  {n:5,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.','Arrastra una burbuja de enlace para moverla, en modo enlace en los planos y en cuantificación. Undo la devuelve.']}
+  {n:5,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.','Arrastra una burbuja de enlace para moverla, en modo enlace en los planos y en cuantificación. Undo la devuelve.']},
+  {n:6,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Pick a link marker\'s shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).','Elige la forma y el color de la marca de un enlace al añadirlo (círculo, hexágono, rombo, cuadrado; azul, rojo, verde, naranja, morado).']},
+  {n:7,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.','Más formas para las marcas de enlace (rectángulo, óvalo, triángulo, octágono). Arrastra la esquina de una marca en modo enlace para cambiar su tamaño; el siguiente enlace usa ese tamaño.']}
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -12331,20 +12339,21 @@ function lnkPickMenu(x,y,opts){$$('.lnkmenu').forEach(m=>m.remove());
 }
 function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
   const gr=V.mode==='link'?{rows:sh,G:{}}:lnkGroupRefs((V.lnk&&V.lnk.refs)||[],sh,V.W,V.H,Math.max(V.W,V.H));V.lnkG=gr.G;
-  L.innerHTML=gr.rows.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
-  /* office, link mode: drag a bubble to move it (lnkDragBubble) */
+  L.innerHTML=gr.rows.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+lnkMarkCls(V.lnk.refs[+r.i])+'" data-i="'+r.i+'"'+lnkMarkSty(V.lnk.refs[+r.i])+' aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'">'+(V.mode==="link"&&isAdminRole()&&r.i[0]!=='g'?'<i class="lnkgrip"></i>':'')+'</button>').join('');
+  /* office, link mode: drag the corner grip to resize, drag the bubble to move it */
+  $$('.lnkgrip',L).forEach(g=>g.addEventListener('pointerdown',e=>{e.stopPropagation();if(!V||V.mode!=='link'||!isAdminRole())return;const b=g.parentNode,k=b.dataset.i;lnkResizeBubble(e,b,()=>V.lnk.refs[+k],V.W,V.H,V.t.s,(r0,sz)=>lnkSizeBubble(V.sh,r0,sz))}));
   $$('.lnk',L).forEach(b=>b.addEventListener('pointerdown',e=>{if(!V||V.mode!=='link'||!isAdminRole())return;e.stopPropagation();
     lnkDragBubble(e,b,()=>V.lnk.refs[+b.dataset.i],V.W,V.H,V.t.s,V.t.s,(r0,to)=>lnkMoveBubble(V.sh,r0,to))}));
   $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.dataset.moved){b.dataset.moved='';return}const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link'){if(G.picks)lnkPickMenu(e.clientX,e.clientY,G.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>lnkJump(p)})));else lnkJump({d:'',s:G.s})}return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkMenuAt(e.clientX,e.clientY,null,b);else lnkJump(r)});lnkPlace();lnkBackBtn()}
-function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=b.dataset.i[0]==='g'?(V.lnkG||{})[b.dataset.i]:V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(4,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
-  b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
+function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=b.dataset.i[0]==='g'?(V.lnkG||{})[b.dataset.i]:V.lnk.refs[+b.dataset.i];if(!r)return;const bx=lnkBox(r),w=Math.max(4,bx.w*M*V.t.s),h=Math.max(4,bx.h*M*V.t.s),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
+  b.style.width=w+'px';b.style.height=h+'px';b.style.transform='translate('+(x-w/2)+'px,'+(y-h/2)+'px)'})}
 async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
 /* the takeoff viewer shows the same bubbles on its sheet; drawn in sheet units inside the zoomed board, so they move with it */
 async function tkLnkLoad(){if(!TKV||!TKV.sh)return;const id=TKV.id,d=await lnkGet(TKV.sh);if(!TKV||TKV.id!==id)return;TKV.lnk=d||{v:1,refs:[],anc:[]};tkLnkBuild()}
 function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.lnk)return;const own=lnkOwn(TKV.sh);L.classList.remove('lkoff');
   const M=Math.max(TKV.W,TKV.H);const rows0=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>r.t&&(lnkKey(r.s)!==own||!!lnkLocalTarget(TKV.sh,TKV.lnk,r,TKV.W,TKV.H)));
   const gr=lnkGroupRefs(TKV.lnk.refs,rows0,TKV.W,TKV.H,M);TKV.lnkG=gr.G;const rows=gr.rows;
-  L.innerHTML=rows.map(r=>'<button class="lnk" data-i="'+r.i+'" aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
+  L.innerHTML=rows.map(r=>'<button class="lnk'+lnkMarkCls(TKV.lnk.refs[+r.i])+'" data-i="'+r.i+'"'+lnkMarkSty(TKV.lnk.refs[+r.i])+' aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
   /* a tap jumps to the detail; a long-press or right-click offers to remove the link (office). Links stay tappable in every tool,
      except while a shape is being drawn: then the tap adds a point as usual. The board ignores the tap that ends on a link (TKV.lnkHit). */
   $$('.lnk',L).forEach(b=>{let lp=0,held=false;const get=()=>b.dataset.i[0]==='g'?(TKV.lnkG||{})[b.dataset.i]:TKV.lnk&&TKV.lnk.refs[+b.dataset.i];
@@ -12374,18 +12383,18 @@ function tkLnkCtxRows(cx,cy,p,hit,dr,draw,add){
 async function tkLnkReadHere(p){if(!TKV||!TKV.sh||!isAdminRole())return;const v=TKV;toast(vl('Reading the detail…','Leyendo el detalle…'));
   let r=null;try{r=await lnkReadAt(v.sh,p)}catch(e){toast(errMsg(e));return}
   if(!r){toast(vl('Could not read a detail here. Use Add link here to type it.','No se pudo leer un detalle aquí. Usa Añadir enlace aquí para escribirlo.'));return}
-  if(!(await confirmBox(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'))))return;
-  let nx;try{nx=await lnkPutRef(v.sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1})}catch(e){toast(errMsg(e));return}
+  const mk=await lnkMarkPick(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'));if(!mk)return;
+  let nx;try{nx=await lnkPutRef(v.sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1,...mk})}catch(e){toast(errMsg(e));return}
   if(TKV===v){TKV.lnk=nx;tkLnkBuild()}toast(vl('Link saved.','Enlace guardado.'))}
 /* the takeoff's paste: the copied link at this spot, then the takeoff's bubbles are redrawn */
 async function tkLnkPaste(p){if(!TKV||!TKV.sh||!LNK_CLIP||!isAdminRole())return;const v=TKV;let nx;
-  try{nx=await lnkPutRef(v.sh,{d:LNK_CLIP.d,s:LNK_CLIP.s,x:p.x,y:p.y,r:.008,m:1})}catch(e){toast(errMsg(e));return}
+  try{nx=await lnkPutRef(v.sh,{d:LNK_CLIP.d,s:LNK_CLIP.s,x:p.x,y:p.y,r:.008,m:1,...lnkMarkFrom(LNK_CLIP)})}catch(e){toast(errMsg(e));return}
   if(TKV===v){TKV.lnk=nx;tkLnkBuild()}toast(vl('Link pasted.','Enlace pegado.'))}
 /* the takeoff's add-link: same box and save as the plans (lnkAdd), then the takeoff's bubbles are redrawn */
-async function tkLnkAdd(p){if(!TKV||!TKV.sh||!isAdminRole())return;const sh=TKV.sh,v=TKV;const f=await formBox(vl('Link this spot','Enlazar este lugar'),[{k:'to',label:vl('Detail / sheet, e.g. 12/A501 (or A501 to open the sheet)','Detalle / hoja, ej. 12/A501 (o A501 para abrir la hoja)'),req:true,ph:'12/A501'}],vl('Save link','Guardar enlace'),vl('Type the sheet\'s own number (e.g. 12/','Escribe el número de esta misma hoja (ej. 12/')+(sheetNo(sh)||'A501')+vl(') on a detail title to show the app where detail 12 is.',') en el título de un detalle para indicar dónde está el detalle 12.'));
+async function tkLnkAdd(p){if(!TKV||!TKV.sh||!isAdminRole())return;const sh=TKV.sh,v=TKV;const o0=lnkMarkOpts(),L0=lnkLastGet();const f=await formBox(vl('Link this spot','Enlazar este lugar'),[{k:'to',label:vl('Detail / sheet, e.g. 12/A501 (or A501 to open the sheet)','Detalle / hoja, ej. 12/A501 (o A501 para abrir la hoja)'),req:true,ph:'12/A501'},{k:'sh',label:vl('Shape','Forma'),type:'select',options:o0.shape,value:L0.sh},{k:'col',label:vl('Color','Color'),type:'select',options:o0.col,value:L0.col}],vl('Save link','Guardar enlace'),vl('Type the sheet\'s own number (e.g. 12/','Escribe el número de esta misma hoja (ej. 12/')+(sheetNo(sh)||'A501')+vl(') on a detail title to show the app where detail 12 is.',') en el título de un detalle para indicar dónde está el detalle 12.'));
   if(!f)return;const o=lnkParse(f.to);if(!o){toast(vl('Type it like 12/A501.','Escríbelo como 12/A501.'));return}
   if(!lnkTarget(o.s)&&lnkKey(o.s)!==lnkOwn(sh))toast(vl('No sheet ','Aún no hay hoja ')+o.s+vl(' in this job yet. The link will work once it is uploaded.',' en este trabajo. El enlace funcionará cuando se suba.'));
-  const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([{d:o.d,s:o.s,x:p.x,y:p.y,r:.008,m:1}])};
+  lnkLastSet(f);const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([{d:o.d,s:o.s,x:p.x,y:p.y,r:.008,m:1,...lnkMarkFrom({...f,ww:L0.ww,hh:L0.hh})}])};
   try{await lnkSave(sh,nx)}catch(e){toast(errMsg(e));return}if(TKV===v){TKV.lnk=nx;tkLnkBuild()}toast(vl('Link saved.','Enlace guardado.'));
 }
 async function tkLnkDelete(r){if(!TKV||!TKV.sh)return;if(!isAdminRole())return toast(vl('Only the office can remove links.','Solo la oficina puede quitar enlaces.'));
@@ -12393,8 +12402,8 @@ async function tkLnkDelete(r){if(!TKV||!TKV.sh)return;if(!isAdminRole())return t
   try{const cur=await lnkGet(sh,true);if(!cur)return;const nx={...cur,refs:(cur.refs||[]).filter(x=>!(x.d===r.d&&x.s===r.s&&x.x===r.x&&x.y===r.y))};await lnkSave(sh,nx);toast(vl('Link removed.','Enlace quitado.'));if(TKV&&TKV===v)await tkLnkLoad()}catch(e){toast(errMsg(e))}}
 /* each highlight is the detected bubble's own size on the sheet, so it sits over the bubble at any zoom; a small minimum keeps it tappable */
 function tkLnkPlace(){if(!TKV||!TKV.W||!TKV.lnk)return;const L=$('#tkBoard #lnkLayer');if(!L)return;const s=TKV.t.s,M=Math.max(TKV.W,TKV.H);
-  $$('.lnk',L).forEach(b=>{const r=b.dataset.i[0]==='g'?(TKV.lnkG||{})[b.dataset.i]:TKV.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(num(r.r)*M*2,4/s),x=clamp(num(r.x),0,1)*TKV.W,y=clamp(num(r.y),0,1)*TKV.H;
-    b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
+  $$('.lnk',L).forEach(b=>{const r=b.dataset.i[0]==='g'?(TKV.lnkG||{})[b.dataset.i]:TKV.lnk.refs[+b.dataset.i];if(!r)return;const bx=lnkBox(r),w=Math.max(bx.w*M,4/s),h=Math.max(bx.h*M,4/s),x=clamp(num(r.x),0,1)*TKV.W,y=clamp(num(r.y),0,1)*TKV.H;
+    b.style.width=w+'px';b.style.height=h+'px';b.style.transform='translate('+(x-w/2)+'px,'+(y-h/2)+'px)'})}
 /* go to the sheet the bubble points to, in the takeoff viewer; the full sheet for now (zoom to the detail comes next) */
 let TKLNKPEND=null;
 /* zoom the takeoff viewer to the detail's spot, same rule as the plans viewer (lnkAnchor); bad prints with no spot open the full sheet */
@@ -12458,11 +12467,30 @@ function lnkBack(btn){const top=LNK.st[LNK.st.length-1];if(!top)return;if(btn&&t
 window.addEventListener('popstate',()=>{if(V&&LNK.st.length&&location.hash==='#sheet'&&LNK.st[LNK.st.length-1].pushed)lnkBack(false)});
 /* office: the 🔗 Link tool. Tap a bubble to link it (12/A501, or A501 to just open the sheet; the sheet's own number marks where a detail is); tap a link to remove it */
 function lnkParse(v){const m=/^\s*(?:([A-Z]?\d{1,3}[A-Z]?|[A-Z]\d{0,2})\s*\/\s*)?(\S+)\s*$/i.exec(String(v||''));const s=m&&lnkSheetTok(m[2]);return s?{d:(m[1]||'').toUpperCase(),s}:null}
-async function lnkAdd(p){if(!V||!isAdminRole())return;const sh=V.sh,v=V;const f=await formBox(vl('Link this spot','Enlazar este lugar'),[{k:'to',label:vl('Detail / sheet, e.g. 12/A501 (or A501 to open the sheet)','Detalle / hoja, ej. 12/A501 (o A501 para abrir la hoja)'),req:true,ph:'12/A501'}],vl('Save link','Guardar enlace'),vl('Type the sheet\'s own number (e.g. 12/','Escribe el número de esta misma hoja (ej. 12/')+(sheetNo(sh)||'A501')+vl(') on a detail title to show the app where detail 12 is.',') en el título de un detalle para indicar dónde está el detalle 12.'));
+async function lnkAdd(p){if(!V||!isAdminRole())return;const sh=V.sh,v=V;const o0=lnkMarkOpts(),L0=lnkLastGet();const f=await formBox(vl('Link this spot','Enlazar este lugar'),[{k:'to',label:vl('Detail / sheet, e.g. 12/A501 (or A501 to open the sheet)','Detalle / hoja, ej. 12/A501 (o A501 para abrir la hoja)'),req:true,ph:'12/A501'},{k:'sh',label:vl('Shape','Forma'),type:'select',options:o0.shape,value:L0.sh},{k:'col',label:vl('Color','Color'),type:'select',options:o0.col,value:L0.col}],vl('Save link','Guardar enlace'),vl('Type the sheet\'s own number (e.g. 12/','Escribe el número de esta misma hoja (ej. 12/')+(sheetNo(sh)||'A501')+vl(') on a detail title to show the app where detail 12 is.',') en el título de un detalle para indicar dónde está el detalle 12.'));
   if(!f)return;const o=lnkParse(f.to);if(!o){toast(vl('Type it like 12/A501.','Escríbelo como 12/A501.'));return}
   if(!lnkTarget(o.s)&&lnkKey(o.s)!==lnkOwn(sh))toast(vl('No sheet ','Aún no hay hoja ')+o.s+vl(' in this job yet. The link will work once it is uploaded.',' en este trabajo. El enlace funcionará cuando se suba.'));
-  const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([{d:o.d,s:o.s,x:p.x,y:p.y,r:.008,m:1}])};
+  lnkLastSet(f);const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([{d:o.d,s:o.s,x:p.x,y:p.y,r:.008,m:1,...lnkMarkFrom({...f,ww:L0.ww,hh:L0.hh})}])};
   try{await lnkSave(sh,nx)}catch(e){toast(errMsg(e));return}if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link saved.','Enlace guardado.'),{fn:async()=>{try{await lnkSave(sh,cur)}catch(e){toast(errMsg(e));return}if(V&&V.id===sh.id){V.lnk=cur;lnkBuild()}}})}
+/* link markers (office): the shape and color of a link's marker, chosen when it is added, so wall tags and other callouts can be marked.
+   A ref stores sh (c circle by default, h hexagon, d diamond, s square) and col (b blue by default, r red, g green, o orange, p purple).
+   Defaults are not stored, so an ordinary link is the same file as before. */
+const LNK_SHAPES=[['c',()=>vl('Circle','Círculo')],['h',()=>vl('Hexagon','Hexágono')],['d',()=>vl('Diamond','Rombo')],['s',()=>vl('Square','Cuadrado')],['r',()=>vl('Rectangle','Rectángulo')],['o',()=>vl('Oval','Óvalo')],['t',()=>vl('Triangle','Triángulo')],['x',()=>vl('Octagon','Octágono')]];
+const LNK_COLS=[['b',()=>vl('Blue','Azul'),'#1d4ed8'],['r',()=>vl('Red','Rojo'),'#dc2626'],['g',()=>vl('Green','Verde'),'#15803d'],['o',()=>vl('Orange','Naranja'),'#ea580c'],['p',()=>vl('Purple','Morado'),'#7c3aed']];
+function lnkLastGet(){try{const j=JSON.parse(localStorage.getItem('acv.linkMark')||'null');return {sh:(j&&j.sh)||'c',col:(j&&j.col)||'b',ww:j&&j.ww||undefined,hh:j&&j.hh||undefined}}catch(e){return {sh:'c',col:'b'}}}
+function lnkLastSet(f){try{const o={sh:f.sh||'c',col:f.col||'b'};if(f.ww&&f.hh){o.ww=f.ww;o.hh=f.hh}localStorage.setItem('acv.linkMark',JSON.stringify(o))}catch(e){}}
+function lnkMarkOpts(){return {shape:LNK_SHAPES.map(x=>[x[0],x[1]()]),col:LNK_COLS.map(x=>[x[0],x[1]()])}}
+/* the shape and color a ref asks for, from its stored fields (only the non-defaults are stored) */
+function lnkMarkFrom(f){const o={};if(f&&f.sh&&f.sh!=='c')o.sh=f.sh;if(f&&f.col&&f.col!=='b')o.col=f.col;if(f&&f.ww&&f.hh&&(f.ww!==.016||f.hh!==.016)){o.ww=f.ww;o.hh=f.hh;o.r=r4(Math.max(f.ww,f.hh)/2)}return o}
+/* the box a bubble is drawn in, as fractions of the sheet's longer side (its size, set by the corner grip or the first size) */
+function lnkBox(r){const h=num(r&&r.r)||.008;return {w:num(r&&r.ww)||h*2,h:num(r&&r.hh)||h*2}}
+function lnkMarkCls(r){return r&&r.sh&&r.sh!=='c'?' lsh-'+r.sh:''}
+function lnkMarkSty(r){if(!r||(!r.sh&&!r.col))return '';const c=(LNK_COLS.find(x=>x[0]===(r.col||'b'))||LNK_COLS[0])[2];
+  return r.sh&&r.sh!=='c'?' style="--lc:'+c+';border:0;background:'+c+'77"':' style="--lc:'+c+';border-color:'+c+';background:'+c+'22"'}
+/* the shape and color picker, shown with a title; returns the marks (or null on Cancel) */
+async function lnkMarkPick(title,okLabel){const o=lnkMarkOpts(),L0=lnkLastGet();
+  const f=await formBox(title,[{k:'sh',label:vl('Shape','Forma'),type:'select',options:o.shape,value:L0.sh},{k:'col',label:vl('Color','Color'),type:'select',options:o.col,value:L0.col}],okLabel);
+  if(f)lnkLastSet(f);return f?lnkMarkFrom(f):null}
 /* movable bubbles (office): drag one link bubble to a new spot. Plans: in link mode. Takeoff: always, for the office.
    A drag of 6 px or more moves it; a shorter press is still a tap (jump, or the link menu in link mode). The move is saved as the same
    link with its new x, y, and Undo puts it back. Group markers (several numbers as one) do not move. */
@@ -12477,10 +12505,27 @@ function lnkDragBubble(e,b,get,W,H,scale,layerK,onDrop){
     b.style.transform=base;if(moved&&(r4(nfx)!==r4(fx)||r4(nfy)!==r4(fy)))onDrop(r0,{x:r4(nfx),y:r4(nfy)});else b.dataset.moved=''};
   window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
 }
+/* link mode, plans: drag the corner grip to resize the bubble; the box follows the drag; the new size is saved on the link and remembered for the next Add */
+function lnkResizeBubble(e,b,get,W,H,scale,onDrop){
+  if(e.button!==undefined&&e.button!==0)return;const r0=get();if(!r0||!W||!H)return;const M=Math.max(W,H),bx=lnkBox(r0);
+  const sx=e.clientX,sy=e.clientY,w0=bx.w*M*scale,h0=bx.h*M*scale,base=b.style.width,baseH=b.style.height;let nw=w0,nh=h0;
+  const mv=ev=>{nw=Math.max(8,w0+ev.clientX-sx);nh=Math.max(8,h0+ev.clientY-sy);b.style.width=nw+'px';b.style.height=nh+'px'};
+  const up=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+    const sz={ww:r4(nw/(M*scale)),hh:r4(nh/(M*scale))};b.style.width=base;b.style.height=baseH;if(Math.abs(nw-w0)>1||Math.abs(nh-h0)>1)onDrop(r0,sz);else lnkPlace()};
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+}
+/* the size is saved like a move: the same link (found by its spot), with Undo to the old size */
+async function lnkSizeBubble(sh,r0,sz){let nx;const old={ww:r0.ww,hh:r0.hh,r:r0.r};
+  try{nx=await lnkSetFields(sh,{d:r0.d,s:r0.s,x:r0.x,y:r0.y},{ww:sz.ww,hh:sz.hh,r:r4(Math.max(sz.ww,sz.hh)/2)})}catch(e){toast(errMsg(e));return}
+  if(!nx){toast(vl('That link is no longer on the sheet. Reopen the sheet and try again.','Ese enlace ya no está en la hoja. Vuelve a abrir la hoja e inténtalo de nuevo.'));return}
+  lnkLastSet({sh:r0.sh||'c',col:r0.col||'b',ww:sz.ww,hh:sz.hh});lnkApplyTo(sh,nx);
+  toast(vl('Link resized.','Enlace redimensionado.'),{fn:async()=>{try{const back=await lnkSetFields(sh,{d:r0.d,s:r0.s,x:r0.x,y:r0.y},old);if(back)lnkApplyTo(sh,back)}catch(e){toast(errMsg(e))}}})}
 /* the same link with its new spot: found by its detail, sheet and current spot, so a stale copy is never written */
-async function lnkSetPos(sh,from,to){const cur=await lnkGet(sh);if(!cur)return null;
+async function lnkSetPos(sh,from,to){return lnkSetFields(sh,from,{x:to.x,y:to.y})}
+/* the link found by its detail, sheet and spot gets these fields (a key set to undefined is dropped, so the old size is restored) */
+async function lnkSetFields(sh,from,patch){const cur=await lnkGet(sh);if(!cur)return null;
   const i=(cur.refs||[]).findIndex(x=>(x.d||'')===(from.d||'')&&x.s===from.s&&x.x===from.x&&x.y===from.y);if(i<0)return null;
-  const nx={...cur,refs:cur.refs.map((x,j)=>j===i?{...x,x:to.x,y:to.y}:x)};await lnkSave(sh,nx);return nx}
+  const nx={...cur,refs:cur.refs.map((x,j)=>{if(j!==i)return x;const y={...x,...patch};Object.keys(y).forEach(k=>{if(y[k]===undefined)delete y[k]});return y})};await lnkSave(sh,nx);return nx}
 /* redraw whichever viewer shows this sheet with the saved links */
 function lnkApplyTo(sh,nx){if(V&&V.id===sh.id){V.lnk=nx;lnkBuild()}if(TKV&&TKV.id===sh.id){TKV.lnk=nx;tkLnkBuild()}}
 async function lnkMoveBubble(sh,r0,to){let nx;
@@ -12562,11 +12607,11 @@ function pcMenu(x,y,sel){const old=$('.pcmenu');if(old)old.remove();const to=pcN
    On a bubble: open it or remove it. On an empty spot: add a link here, without switching to Link mode. */
 /* a copied link: several bubbles can point to the same detail. Kept until another link is copied (in this tab only). */
 let LNK_CLIP=null;
-function lnkClipSet(r){LNK_CLIP={d:r.d||'',s:r.s};toast(vl('Link copied: ','Enlace copiado: ')+(r.d?r.d+'/':'')+r.s+vl(' · right-click an empty spot to paste it.',' · haz clic derecho en un lugar vacío para pegarlo.'))}
+function lnkClipSet(r){LNK_CLIP={d:r.d||'',s:r.s,...lnkMarkFrom(r)};toast(vl('Link copied: ','Enlace copiado: ')+(r.d?r.d+'/':'')+r.s+vl(' · right-click an empty spot to paste it.',' · haz clic derecho en un lugar vacío para pegarlo.'))}
 /* add the copied link at a spot on the sheet, on whichever viewer is open (sh = that sheet) */
 async function lnkPutRef(sh,ref){const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([ref])};await lnkSave(sh,nx);return nx}
 async function lnkPasteHere(p){if(!V||!LNK_CLIP||!isAdminRole())return;const sh=V.sh,v=V;let nx;
-  try{nx=await lnkPutRef(sh,{d:LNK_CLIP.d,s:LNK_CLIP.s,x:r4(p.x/V.W),y:r4(p.y/V.H),r:.008,m:1})}catch(e){toast(errMsg(e));return}
+  try{nx=await lnkPutRef(sh,{d:LNK_CLIP.d,s:LNK_CLIP.s,x:r4(p.x/V.W),y:r4(p.y/V.H),r:.008,m:1,...lnkMarkFrom(LNK_CLIP)})}catch(e){toast(errMsg(e));return}
   if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link pasted.','Enlace pegado.'))}
 /* read the detail under a spot: the sheet's own PDF text around the spot, then the same reader as Find links. Cached per sheet.
    Returns the ref found (d, s, x, y, r) or null. */
@@ -12584,8 +12629,8 @@ async function lnkReadAt(sh,p){
 async function lnkReadHere(p){if(!V||!V.sh||!isAdminRole())return;const sh=V.sh,v=V;toast(vl('Reading the detail…','Leyendo el detalle…'));
   let r=null;try{r=await lnkReadAt(sh,p)}catch(e){toast(errMsg(e));return}
   if(!r){toast(vl('Could not read a detail here. Use Add link here to type it.','No se pudo leer un detalle aquí. Usa Añadir enlace aquí para escribirlo.'));return}
-  if(!(await confirmBox(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'))))return;
-  let nx;try{nx=await lnkPutRef(sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1})}catch(e){toast(errMsg(e));return}
+  const mk=await lnkMarkPick(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'));if(!mk)return;
+  let nx;try{nx=await lnkPutRef(sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1,...mk})}catch(e){toast(errMsg(e));return}
   if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link saved.','Enlace guardado.'))}
 function lnkMenuOk(){return !!V&&!!V.sh&&isAdminRole()&&V.layer==='plans'&&V.sh.is_current!==false}
 function lnkMenuAt(x,y,p,lk){

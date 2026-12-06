@@ -70,9 +70,9 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
       try {
         await pg.wait(READY, 15000);
         const c = await pg.wait(card, 8000);
-        /* newest area first; the 5th line (drag to move a link, office) is in Detail links */
+        /* newest area first; lines 5 to 7 (move, marker shape and color, size) are in Detail links */
         assert.deepStrictEqual(c.areas, ['Detail links', 'Plans', 'Takeoff', 'Adding links']);
-        assert.strictEqual(c.lines, 5);
+        assert.strictEqual(c.lines, 6); /* the card shows at most 6 lines (the rest is the "more" count) */
         assert.ok(/See all in Help/.test(c.text) && /Got it/.test(c.text));
         const r = await pg.eval("(()=>{const r=document.getElementById('newBox').getBoundingClientRect();return {l:r.left,r:r.right,b:r.bottom,w:innerWidth,h:innerHeight}})()");
         assert.ok(r.l >= 0 && r.r <= r.w && r.b <= r.h, 'card fits on screen');

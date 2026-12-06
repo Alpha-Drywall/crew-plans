@@ -134,9 +134,11 @@ Foremen and office only: view-only crew don't see this topic.
 
 ### What's new for office {#whatsnewoff}
 
-1. Detail links: Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.
-2. Takeoff: Move marks with the arrow keys, right-click Delete works, the Record light is green / red, height labels are off by default.
-3. Adding links: Right-click or press and hold for Add / Read / Copy / Paste link, and save the exact view a link opens to.
+1. Detail links: More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.
+2. Detail links: Pick a link marker's shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).
+3. Detail links: Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.
+4. Takeoff: Move marks with the arrow keys, right-click Delete works, the Record light is green / red, height labels are off by default.
+5. Adding links: Right-click or press and hold for Add / Read / Copy / Paste link, and save the exact view a link opens to.
 
 ### Jobs home: App and Board {#jobshome}
 
