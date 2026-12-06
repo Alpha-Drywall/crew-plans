@@ -9635,7 +9635,7 @@ function tkJobFileOpen(){const inp=document.createElement('input');inp.type='fil
 /* Manage sheets: leave the takeoff for the bid's / job's Plans page (scan & fix sheets) */
 function tkManageSheets(){tkMenuClose();tkClose(true);if(S.view==='job'&&S.job){S.tab='plans';window.scrollTo(0,0);render()}}
 async function tkItemForm(it,pre){
-  const isNew=!it;const d=TK.data;pre=pre||{};
+  const isNew=!it;const d=TK.data;pre=pre||{};const PV=new Map();
   const fp=formBox(isNew?'New takeoff item':'Takeoff item',[
     {k:'code',label:'Code for the TAKEOFF tab (column A, same as you type it in the bid sheet)',value:it?it.code:'',req:true,ph:'362S162-25 FF14 G28 FR4'},
     {k:'desc',label:'Description (column B, optional)',value:it?it.desc:'',ph:'Corridor and office walls'},
@@ -9650,8 +9650,10 @@ async function tkItemForm(it,pre){
     if(ci&&wi){const upd=()=>{const hv=hi&&hi.value?tkFeet(hi.value):0;wi.placeholder='auto: '+tkInStr(tkCodeWidth(ci.value,hv>0?hv:0))};ci.addEventListener('input',upd);if(hi)hi.addEventListener('input',upd);upd()}
     if(wi){const row=document.createElement('div');row.className='chips tkwp';row.innerHTML=[['','Auto'],['5/8','5/8"'],['1','1"'],['2-1/2','2-1/2"'],['3-5/8','3-5/8"'],['6','6"'],['8','8"']].map(x=>'<button type="button" class="chip" data-wp="'+x[0]+'">'+x[1]+'</button>').join('');
       const mark=()=>$$('[data-wp]',row).forEach(b=>b.classList.toggle('on',b.dataset.wp===''?!wi.value.trim():Math.abs(tkInches(b.dataset.wp)-tkInches(wi.value||'0'))<1e-6));
-      $$('[data-wp]',row).forEach(b=>b.onclick=()=>{wi.value=b.dataset.wp;mark()});wi.addEventListener('input',mark);(wi.closest('label')||wi).after(row);mark()}}
+      const prev=()=>{const li=it&&tkItem(it.id);if(!li||!TKV||!TKV.W)return;const x=wi.value.trim()?tkInches(wi.value):0;if(wi.value.trim()&&!(x>0&&x<=48))return;if(!PV.has(li))PV.set(li,li.w);li.w=x>0?x:null;tkvPaint()};
+      $$('[data-wp]',row).forEach(b=>b.onclick=()=>{wi.value=b.dataset.wp;mark();prev()});wi.addEventListener('input',()=>{mark();prev()});(wi.closest('label')||wi).after(row);mark()}}
   const v=await fp;
+  if(PV.size){PV.forEach((w,o)=>{o.w=w});PV.clear();if(!v&&TKV){tkvPaint();tkvSide()}}/* the width preview is screen only: put it back; Save below writes the real change */
   if(!v)return null;
   const h=v.h?tkFeet(v.h):tkCodeHeight(v.code);if(v.h&&!(h>0)){toast('Check the height: '+v.h);return null}
   const wi=v.w?tkInches(v.w):0;if(v.w&&!(wi>0&&wi<=48)){toast('Check the line width (inches): '+v.w);return null}
@@ -9837,7 +9839,12 @@ function tkSameKind(a,b){return !!a&&!!b&&a.unit===b.unit&&!a.fr===!b.fr}
 /* items drawn as closed areas: SF items and framing items */
 function tkPolyIt(it){return !!it&&(it.unit==='SF'||!!it.fr)}
 /* stroke width in image px for an LF item: its real width at the sheet's scale x the Line multiplier, never under minPx screen px */
-function tkvLineW(it,minPx){const sc=tkScaleOf(TKV.id),M=Math.max(TKV.W,TKV.H),mul=TKV.wmul||1;const w=sc&&+sc.fpp>0?tkItemWidthIn(it)/12/sc.fpp*mul:M*.0056*mul;return Math.max(w,(minPx||1.2)/TKV.t.s)}
+/* feet per image pixel for drawing line widths: the sheet's takeoff scale; with none yet, the scale printed on the sheet, else 1/8"=1' on its paper size, else 1/8"=1' on a 36" sheet. So every wall is drawn at its real thickness (the item's width, else the full wall from the code), scaled or not */
+function tkDrawFpp(sh,W,H){const sc=sh&&tkScaleOf(sh.id);if(sc&&+sc.fpp>0)return +sc.fpp;const M=Math.max(W,H)||1;if(!sh||!(+sh.pw>0)||!(+sh.ph>0))return 288/M;
+  const k=sh.id+'|'+W+'|'+H+'|'+sh.scale_text+'|'+sh.pw,c=tkDrawFpp.c||(tkDrawFpp.c=new Map());if(c.has(k))return c.get(k);
+  let f=8;try{const r=tkScaleRead(sh.scale_text);if(r&&r.best&&r.best.ftPerIn>0)f=r.best.ftPerIn}catch(e){}
+  const pw=+sh.pw,ph=+sh.ph,v=tkPresetFpp(f,(W>=H)===(pw>=ph)?pw:ph,W)||288/M;c.set(k,v);return v}
+function tkvLineW(it,minPx){const mul=TKV.wmul||1;const w=tkItemWidthIn(it)/12/tkDrawFpp(TKV.sh||{id:TKV.id},TKV.W,TKV.H)*mul;return Math.max(w,(minPx||1.2)/TKV.t.s)}
 /* after a zoom: keep thin lines at least the minimum screen width */
 function tkvWidths(){if(!TKV)return;const k=1/TKV.t.s,hc=document.documentElement.classList.contains('hc')?1.5:1;$$('#tkShapes [data-w]').forEach(e=>e.setAttribute('stroke-width',Math.max(+e.dataset.w,(+e.dataset.wm||1.2)*k).toFixed(2)));
   /* dark mark edge: the casing is the mark's width plus 1 screen px each side (data-cs), cut away under the mark by a mask (data-cut) */
@@ -11662,11 +11669,11 @@ async function tkMarkupPdf(){
       const labels=[],lab=(n,s)=>String(n)+(s.k==='line'&&+s.h>0?' @'+tkFtIn(+s.h):'')+(s.note?' '+String(s.note):'');d.shapes.filter(s=>s.sheet===sh.id).forEach(s=>{const it=d.items.find(x=>x.id===s.item);if(!it)return;let p=s.p||[];g.strokeStyle=it.color;g.fillStyle=it.color;
         if(s.k==='frame'){tkPdfFrame(g,s,it,sh,scl,W,H,M,labels,lab(num[it.id],s));return}
         if(s.k==='count'){g.globalAlpha=.6;g.beginPath();g.arc(p[0]*W,p[1]*H,M*.007,0,7);g.fill();labels.push([lab(num[it.id],s),p[0]*W+M*.009,p[1]*H]);return}
-        if(s.k==='line'&&s.al){const lw0=scl&&+scl.fpp>0?Math.max(tkItemWidthIn(it)/12/scl.fpp*wmul,M*.0006,1.5):M*.0055*wmul;p=tkOffsetLine(s.arc?tkFlat(p,s.arc,W,H,false):p,W,H,tkSideOff(s.al,lw0))}
+        if(s.k==='line'&&s.al){const lw0=Math.max(tkItemWidthIn(it)/12/tkDrawFpp(sh,W,H)*wmul,M*.0006,1.5);p=tkOffsetLine(s.arc?tkFlat(p,s.arc,W,H,false):p,W,H,tkSideOff(s.al,lw0))}
         g.beginPath();{const AR=s.arc&&!(s.k==='line'&&s.al)?tkArcPx(s.arc,W,H):null;if(AR){const pp=[];for(let i=0;i+1<p.length;i+=2)pp.push({x:p[i]*W,y:p[i+1]*H});tkArcCanvas(g,pp,AR,s.k==='poly')}else for(let i=0;i+1<p.length;i+=2){const x=p[i]*W,yy=p[i+1]*H;if(i)g.lineTo(x,yy);else g.moveTo(x,yy)}}
         if(s.k==='poly'&&s.deduct){g.closePath();g.globalAlpha=.85;g.fillStyle='#fff';g.fill();g.setLineDash([M*.004,M*.003]);g.lineWidth=M*.002;g.stroke();g.setLineDash([]);const ip=tkInsidePt(p,W,H);labels.push([lab('-'+num[it.id],s),ip[0],ip[1]])}
         else if(s.k==='poly'){g.closePath();g.globalAlpha=.25;g.fill();g.globalAlpha=.8;g.lineWidth=M*.002;g.stroke();const ip=tkInsidePt(p,W,H);labels.push([lab(num[it.id],s),ip[0],ip[1]])}
-        else{g.globalAlpha=tkdrGet().op==='def'?.55:tkMarkOp(false);const lw=scl&&+scl.fpp>0?Math.max(tkItemWidthIn(it)/12/scl.fpp*wmul,M*.0006,1.5):M*.0055*wmul;g.lineWidth=lw;g.lineCap='butt';g.lineJoin='miter';g.stroke();
+        else{g.globalAlpha=tkdrGet().op==='def'?.55:tkMarkOp(false);const lw=Math.max(tkItemWidthIn(it)/12/tkDrawFpp(sh,W,H)*wmul,M*.0006,1.5);g.lineWidth=lw;g.lineCap='butt';g.lineJoin='miter';g.stroke();
           /* end marks like on screen (ticks / dots / arrows from ⚙ View → Drawing) */
           tkPdfEnds(g,p,W,H,M,ends,(lw/2+M*.005)*(TK_ENDSZ[tkdrGet().endSz]||1));
           g.lineCap='round';g.lineJoin='round';const i=Math.floor((p.length/2-1)/2)*2;labels.push([lab(num[it.id],s),(p[i]+p[i+2])/2*W,(p[i+1]+p[i+3])/2*H])}});
