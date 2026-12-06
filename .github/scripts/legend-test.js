@@ -123,8 +123,13 @@ console.log('title block checks passed');
   assert.ok(on.refs.every(r => want && r.s === want), 'each number links to the sheet A-226A');
   assert.strictEqual(JSON.stringify(on.refs.map(r => r.d).sort()), JSON.stringify(['2', '3', '4', '5']), 'numbers 2, 3, 4, 5 are the details');
   assert.strictEqual(c5.f.lnkFind(four, W, H, ['detail']).refs.length, 0, 'not read unless the kinds name interior_elevation');
+  const one = [it('A-226A', 900, 600, 12), it('5', 980, 604, 12)];
+  const r1 = c5.f.lnkFind(one, W, H, ['interior_elevation']).refs;
+  assert.ok(r1.length === 1 && r1[0].d === '5' && r1[0].s === want, 'one side only (an outside wall) links its number');
   const two = [it('A-226A', 900, 600, 12), it('4', 904, 520, 12), it('5', 980, 604, 12)];
-  assert.strictEqual(c5.f.lnkFind(two, W, H, ['interior_elevation']).refs.length, 0, 'two numbers are not a 4-way marker');
-  ok('interior elevation 4-way markers link each number to its sheet only when the legend names them');
+  assert.strictEqual(c5.f.lnkFind(two, W, H, ['interior_elevation']).refs.length, 2, 'two sides link both numbers');
+  const diag = [it('A-226A', 900, 600, 12), it('7', 1000, 500, 12)];
+  assert.strictEqual(c5.f.lnkFind(diag, W, H, ['interior_elevation']).refs.length, 0, 'a number off the sheet number line is not a marker');
+  ok('interior elevation markers: one to four sides link each number to its sheet, only when the legend names them');
 }
 console.log('interior elevation checks passed');
