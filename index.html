@@ -11183,6 +11183,8 @@ function tkCtx(cx,cy,sub){
     if(sub==='lay'){A.push('<div class="tkctxh">Add layout to this area</div>');add('frthis:joists','Joists');add('frthis:act','ACT grid');add('frthis:crc','CRC & furring');add('frthis:rc','RC channel');add('frthis:dwg','Drywall suspension');add('back','‹ Back');sep()}
     else srt(pick).forEach(x=>A.push('<button data-si="'+esc(x.id)+'"'+(x.id===cur?' class="on"':'')+'><span class="sw" style="background:'+esc(x.color)+'"></span>'+esc(x.code)+' <span class="muted">'+esc(x.unit)+'</span></button>'));if(sub!=='lay'){add('back','‹ Back');sep()}}
   else{
+    {tkLnkCtxRows(cx,cy,p0,hit,dr,draw,add);sep()}
+    if(last)add('umark','Undo last mark');
     {const U=undoCtx();A.push('<button data-c="hundo"'+(U?'':' disabled')+'><span>↶ Undo'+(U?': '+esc(U.label):'')+'</span><span class="kb">'+C+'Z</span></button>');sep()}
     if(TKV.gpick){add('gdone','✓ Done (keep the current direction)',!!TKV.gpick.a,'Esc');add('gcan','Cancel start grid',!TKV.gpick.a,'Esc');sep()}
     if(hs&&hit_it&&!dr)A.push('<div class="tkctxh tkctxi"><span class="sw" style="background:'+esc(hit_it.color)+'"></span><span>'+esc(hit_it.code)+' · '+esc(tkvQtyText(hs))+(hs.k==='line'&&+hs.h>0?' · @'+esc(tkFtIn(+hs.h)):'')+(hs.note?' · “'+esc(hs.note)+'”':'')+'</span></div>');
@@ -11235,7 +11237,6 @@ function tkCtx(cx,cy,sub){
     add('boxsel','⬚ Select area…',sel&&!dr);
     add('lasso','◌ Lasso select…',sel&&!dr,'Alt+drag');
     add('paste','Paste '+(TK_CLIP?TK_CLIP.length:0)+' mark'+(TK_CLIP&&TK_CLIP.length===1?'':'s')+' here',!!(TK_CLIP&&TK_CLIP.length),C+'V');
-    add('umark','Undo last mark',!!last);
     sep();
     add('items','Switch item ▸',!dr&&TK.data.items.length>0);
     add('snap','Snap: '+(TKV.snap?'on → off':'off → on'));
@@ -11261,6 +11262,7 @@ function tkCtx(cx,cy,sub){
     if(sub==='run'){tkvUseItem(id);tkvPaint();return}
     tkvArmItem(id);tkvPaint()});
   $$('[data-c]',m).forEach(b=>b.onclick=()=>{const c=b.dataset.c;
+    if(c.indexOf('lnk')===0){tkCtxClose();const q=TKV&&TKV.ctxLnk;if(TKV)TKV.ctxLnk=null;if(q){if(c==='lnkadd')tkLnkAdd(q.p);else if(c==='lnkread')tkLnkReadHere(q.p);else if(c==='lnkpaste')tkLnkPaste(q.p);else if(c==='lnkcopy')lnkClipSet(q.r);else if(c==='lnkopen')tkLnkJump(q.r);else tkLnkDelete(q.r)}return}
     const subs={items:'items',runit:'run',mitem:'mark',lay:'lay'};if(subs[c]||(c==='count'&&eas.length>1)){tkCtx(cx,cy,subs[c]||'count');return}
     if(c==='back'){tkCtx(cx,cy);return}
     tkCtxClose();
@@ -12134,6 +12136,34 @@ function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.
     b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const r=get();if(r)tkLnkDelete(r)});
     b.onclick=e=>{e.stopPropagation();if(held)return;const r=get();if(r)tkLnkJump(r)}});tkLnkPlace()}
 /* remove one link from this sheet's links file (office only), same save path as the plans viewer */
+/* office, takeoff: the link rows at the top of the right-click menu, same as on the plans:
+   on a bubble, Open or Remove; on an empty spot (not on a mark, not recording), Add link here */
+function tkLnkCtxRows(cx,cy,p,hit,dr,draw,add){
+  if(!TKV||!TKV.sh||!isAdminRole()||TKV.sh.is_current===false)return false;
+  const L=$('#tkBoard #lnkLayer'),refs=(TKV.lnk&&TKV.lnk.refs)||[];TKV.ctxLnk=null;
+  const b=L?$$('.lnk',L).find(x=>{const r=x.getBoundingClientRect();return cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom}):null;
+  if(b){const r=refs[+b.dataset.i];if(!r)return false;TKV.ctxLnk={r};add('lnkopen',vl('Open ','Abrir ')+(r.d?r.d+'/':'')+r.s);add('lnkcopy',vl('Copy link','Copiar enlace'));add('lnkdel',vl('Remove this link','Quitar este enlace'));return true}
+  if(hit||dr||draw)return false;
+  TKV.ctxLnk={p:{x:r4(p.x/TKV.W),y:r4(p.y/TKV.H)}};add('lnkread',vl('Read link here','Leer enlace aquí'));if(LNK_CLIP)add('lnkpaste',vl('Paste link here: ','Pegar enlace aquí: ')+(LNK_CLIP.d?LNK_CLIP.d+'/':'')+LNK_CLIP.s);add('lnkadd',vl('Add link here','Añadir enlace aquí'));return true;
+}
+/* the takeoff's Read link here: same reader and one-tap confirm as the plans */
+async function tkLnkReadHere(p){if(!TKV||!TKV.sh||!isAdminRole())return;const v=TKV;toast(vl('Reading the detail…','Leyendo el detalle…'));
+  let r=null;try{r=await lnkReadAt(v.sh,p)}catch(e){toast(errMsg(e));return}
+  if(!r){toast(vl('Could not read a detail here. Use Add link here to type it.','No se pudo leer un detalle aquí. Usa Añadir enlace aquí para escribirlo.'));return}
+  if(!(await confirmBox(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'))))return;
+  let nx;try{nx=await lnkPutRef(v.sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1})}catch(e){toast(errMsg(e));return}
+  if(TKV===v){TKV.lnk=nx;tkLnkBuild()}toast(vl('Link saved.','Enlace guardado.'))}
+/* the takeoff's paste: the copied link at this spot, then the takeoff's bubbles are redrawn */
+async function tkLnkPaste(p){if(!TKV||!TKV.sh||!LNK_CLIP||!isAdminRole())return;const v=TKV;let nx;
+  try{nx=await lnkPutRef(v.sh,{d:LNK_CLIP.d,s:LNK_CLIP.s,x:p.x,y:p.y,r:.008,m:1})}catch(e){toast(errMsg(e));return}
+  if(TKV===v){TKV.lnk=nx;tkLnkBuild()}toast(vl('Link pasted.','Enlace pegado.'))}
+/* the takeoff's add-link: same box and save as the plans (lnkAdd), then the takeoff's bubbles are redrawn */
+async function tkLnkAdd(p){if(!TKV||!TKV.sh||!isAdminRole())return;const sh=TKV.sh,v=TKV;const f=await formBox(vl('Link this spot','Enlazar este lugar'),[{k:'to',label:vl('Detail / sheet, e.g. 12/A501 (or A501 to open the sheet)','Detalle / hoja, ej. 12/A501 (o A501 para abrir la hoja)'),req:true,ph:'12/A501'}],vl('Save link','Guardar enlace'),vl('Type the sheet\'s own number (e.g. 12/','Escribe el número de esta misma hoja (ej. 12/')+(sheetNo(sh)||'A501')+vl(') on a detail title to show the app where detail 12 is.',') en el título de un detalle para indicar dónde está el detalle 12.'));
+  if(!f)return;const o=lnkParse(f.to);if(!o){toast(vl('Type it like 12/A501.','Escríbelo como 12/A501.'));return}
+  if(!lnkTarget(o.s)&&lnkKey(o.s)!==lnkOwn(sh))toast(vl('No sheet ','Aún no hay hoja ')+o.s+vl(' in this job yet. The link will work once it is uploaded.',' en este trabajo. El enlace funcionará cuando se suba.'));
+  const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([{d:o.d,s:o.s,x:p.x,y:p.y,r:.008,m:1}])};
+  try{await lnkSave(sh,nx)}catch(e){toast(errMsg(e));return}if(TKV===v){TKV.lnk=nx;tkLnkBuild()}toast(vl('Link saved.','Enlace guardado.'));
+}
 async function tkLnkDelete(r){if(!TKV||!TKV.sh)return;if(!isAdminRole())return toast(vl('Only the office can remove links.','Solo la oficina puede quitar enlaces.'));
   const sh=TKV.sh,v=TKV;if(!await confirmBox(vl('Remove the link '+(r.d?r.d+'/':'')+r.s+'?','¿Quitar el enlace '+(r.d?r.d+'/':'')+r.s+'?'),vl('Remove','Quitar')))return;
   try{const cur=await lnkGet(sh,true);if(!cur)return;const nx={...cur,refs:(cur.refs||[]).filter(x=>!(x.d===r.d&&x.s===r.s&&x.x===r.x&&x.y===r.y))};await lnkSave(sh,nx);toast(vl('Link removed.','Enlace quitado.'));if(TKV&&TKV===v)await tkLnkLoad()}catch(e){toast(errMsg(e))}}
@@ -12248,14 +12278,41 @@ function pcMenu(x,y,sel){const old=$('.pcmenu');if(old)old.remove();const to=pcN
   $$('button',m).forEach(b=>b.onclick=()=>{close();pcSelDo(sel,b.dataset.k==='move')})}
 /* office, plans: right-click (or press and hold on a phone) on a detail bubble or on an empty spot of the sheet opens a short menu.
    On a bubble: open it or remove it. On an empty spot: add a link here, without switching to Link mode. */
+/* a copied link: several bubbles can point to the same detail. Kept until another link is copied (in this tab only). */
+let LNK_CLIP=null;
+function lnkClipSet(r){LNK_CLIP={d:r.d||'',s:r.s};toast(vl('Link copied: ','Enlace copiado: ')+(r.d?r.d+'/':'')+r.s+vl(' · right-click an empty spot to paste it.',' · haz clic derecho en un lugar vacío para pegarlo.'))}
+/* add the copied link at a spot on the sheet, on whichever viewer is open (sh = that sheet) */
+async function lnkPutRef(sh,ref){const cur=await lnkGet(sh)||{v:1,refs:[],anc:[]},nx={...cur,refs:(cur.refs||[]).concat([ref])};await lnkSave(sh,nx);return nx}
+async function lnkPasteHere(p){if(!V||!LNK_CLIP||!isAdminRole())return;const sh=V.sh,v=V;let nx;
+  try{nx=await lnkPutRef(sh,{d:LNK_CLIP.d,s:LNK_CLIP.s,x:r4(p.x/V.W),y:r4(p.y/V.H),r:.008,m:1})}catch(e){toast(errMsg(e));return}
+  if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link pasted.','Enlace pegado.'))}
+/* read the detail under a spot: the sheet's own PDF text around the spot, then the same reader as Find links. Cached per sheet.
+   Returns the ref found (d, s, x, y, r) or null. */
+const LNK_TXT={};
+async function lnkReadAt(sh,p){
+  const jid=sh.job_id||S.job.id;let c=LNK_TXT[sh.id];
+  if(!c){const d=await pfCall({action:'plan_files',job_id:jid});const key=sheetNo(sh)+' ';const f=(d.files||[]).find(x=>x.name.indexOf(key)===0);if(!f)return null;
+    const got=await pfFetchAll(jid,[f]);const lib=await loadPdfJs();const pdf=await lib.getDocument({data:new Uint8Array(await got[0].arrayBuffer()),isEvalSupported:false}).promise;
+    const pg=await pdf.getPage(1),vp=pg.getViewport({scale:1});c={items:pageTextItems(await pg.getTextContent(),vp),W:vp.width,H:vp.height};LNK_TXT[sh.id]=c;try{pdf.destroy()}catch(e){}}
+  const kd=await lnkKinds(jid),px=p.x*c.W,py=p.y*c.H,R=.06*Math.max(c.W,c.H);
+  const near=c.items.filter(i=>Math.abs(i.x-px)<R*1.5&&Math.abs(i.y-py)<R*1.5);
+  let best=null,bd=Infinity;lnkFind(near,c.W,c.H,kd.kinds).refs.forEach(r=>{const dd=Math.hypot(r.x*c.W-px,r.y*c.H-py);if(dd<bd){bd=dd;best=r}});
+  return best&&bd<R*1.5?best:null}
+/* plans: Read link here. One tap to confirm; if nothing is read, the spot is left for Add link here */
+async function lnkReadHere(p){if(!V||!V.sh||!isAdminRole())return;const sh=V.sh,v=V;toast(vl('Reading the detail…','Leyendo el detalle…'));
+  let r=null;try{r=await lnkReadAt(sh,p)}catch(e){toast(errMsg(e));return}
+  if(!r){toast(vl('Could not read a detail here. Use Add link here to type it.','No se pudo leer un detalle aquí. Usa Añadir enlace aquí para escribirlo.'));return}
+  if(!(await confirmBox(vl('Link here to ','¿Enlazar aquí a ')+(r.d?r.d+'/':'')+r.s+'?',vl('Link','Enlazar'))))return;
+  let nx;try{nx=await lnkPutRef(sh,{d:r.d,s:r.s,x:r.x,y:r.y,r:r.r,m:1})}catch(e){toast(errMsg(e));return}
+  if(V===v){V.lnk=nx;lnkBuild()}toast(vl('Link saved.','Enlace guardado.'))}
 function lnkMenuOk(){return !!V&&!!V.sh&&isAdminRole()&&V.layer==='plans'&&V.sh.is_current!==false}
 function lnkMenuAt(x,y,p,lk){
   $$('.lnkmenu').forEach(m=>m.remove());
   const m=document.createElement('div');m.className='lnkmenu';m.setAttribute('role','menu');
   m.style.cssText='position:fixed;z-index:9000;background:#fff;color:#1d232b;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:6px;min-width:190px';
   const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:6px';b.onclick=()=>{m.remove();fn()};m.appendChild(b)};
-  if(lk){const r=V.lnk&&V.lnk.refs[+lk.dataset.i];add(vl('Open ','Abrir ')+(r?(r.d?r.d+'/':'')+r.s:''),()=>{if(r)lnkJump(r)});add(vl('Remove this link','Quitar este enlace'),()=>{if(r)lnkEdit(r)})}
-  else add(vl('Add link here','Añadir enlace aquí'),()=>lnkAdd({x:r4(p.x/V.W),y:r4(p.y/V.H)}));
+  if(lk){const r=V.lnk&&V.lnk.refs[+lk.dataset.i];add(vl('Open ','Abrir ')+(r?(r.d?r.d+'/':'')+r.s:''),()=>{if(r)lnkJump(r)});add(vl('Copy link','Copiar enlace'),()=>{if(r)lnkClipSet(r)});add(vl('Remove this link','Quitar este enlace'),()=>{if(r)lnkEdit(r)})}
+  else{add(vl('Read link here','Leer enlace aquí'),()=>lnkReadHere(p));if(LNK_CLIP)add(vl('Paste link here: ','Pegar enlace aquí: ')+(LNK_CLIP.d?LNK_CLIP.d+'/':'')+LNK_CLIP.s,()=>lnkPasteHere(p));add(vl('Add link here','Añadir enlace aquí'),()=>lnkAdd({x:r4(p.x/V.W),y:r4(p.y/V.H)}))}
   document.body.appendChild(m);
   const w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
   const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('pointerdown',close,true)}};setTimeout(()=>document.addEventListener('pointerdown',close,true),0);
