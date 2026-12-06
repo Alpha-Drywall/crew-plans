@@ -11980,7 +11980,8 @@ const lnkR4=v=>Math.round(clamp(v,0,1)*10000)/10000;
 function lnkFind(items,W,H,kinds){
   const M=Math.max(W,H)||1,L=textLines(items||[]).map(l=>({...l,u:l.s.toUpperCase().replace(/\s+/g,' ').trim(),c:(l.a0+l.a1)/2}));
   const refs=[],anc=[],used=new Set(),out=(l)=>tbZone(l.cx,l.cy,W,H)===3;
-  const add=(d,s,x,y,r)=>{if(refs.some(o=>o.d===d&&o.s===s&&Math.hypot(o.x*W-x,o.y*H-y)<r))return;refs.push({d,s,x:lnkR4(x/W),y:lnkR4(y/H),r:Math.round(clamp(r/M,.001,.05)*100000)/100000})};
+  /* g: the id of one marker (the sheet-number label it hangs from); numbers with the same g are one marker in the link list */
+  const add=(d,s,x,y,r,g)=>{if(refs.some(o=>o.d===d&&o.s===s&&Math.hypot(o.x*W-x,o.y*H-y)<r))return;refs.push({d,s,x:lnkR4(x/W),y:lnkR4(y/H),r:Math.round(clamp(r/M,.001,.05)*100000)/100000,...(g?{g}:{})})};
   /* one line: 12/A501 */
   L.forEach(l=>{const m=/^([A-Z]?\d{1,3}[A-Z]?)\s*\/\s*(\S+)$/.exec(l.u)||/^(\d{1,3})\s*(\d{2}[A-Z]{1,2}\d{2,3}(?:\.\d{1,2})?)$/.exec(l.u);const s=m&&lnkSheetTok(m[2]);if(s&&!out(l)){used.add(l);add(m[1],s,l.cx,l.cy,Math.max(l.size*1.4,(l.a1-l.a0)*.6));return}
     /* sheet then detail on one line, as in Nordic: "10S901 1" */
@@ -12016,7 +12017,7 @@ function lnkFind(items,W,H,kinds){
     L.forEach(b=>{if(used.has(b)||out(b)||!lnkSheetTok(b.u))return;
       const nums=L.filter(c=>!used.has(c)&&c!==b&&/^\d{1,2}$/.test(c.u)&&!out(c)&&(()=>{const dx=c.cx-b.cx,dy=c.cy-b.cy,ax=Math.abs(dx),ay=Math.abs(dy);
         return ay>b.size*.8&&ax<b.size*1.6&&ay<b.size*9?true:(ax>b.size*.8&&ay<b.size*1.6&&ax<b.size*9)})());
-      if(!nums.length)return;used.add(b);nums.forEach(c=>{used.add(c);add(c.u,lnkSheetTok(b.u),c.cx,c.cy,Math.max(c.size*1.4,(c.a1-c.a0)*.6))})})}
+      if(!nums.length)return;used.add(b);const gid='m'+Math.round(b.cx)+'_'+Math.round(b.cy);nums.forEach(c=>{used.add(c);add(c.u,lnkSheetTok(b.u),c.cx,c.cy,Math.max(c.size*1.4,(c.a1-c.a0)*.6),gid)})})}
   /* a detail title with only the number in the bubble: the number with a SCALE line beside it */
   const scales=L.filter(l=>/\bSCALE\b/.test(l.u));
   /* every detail title on the sheet is recorded, even when its number was also read as a bubble (a title bubble is one of the sheet's own refs) */
@@ -12126,7 +12127,8 @@ function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(
    one highlight on the group, and a tap opens that sheet. Not used while linking (each one can be edited). */
 function lnkGroupRefs(refs,list,W,H,M){const G={},rows=[],used=new Set();
   list.forEach(a=>{if(used.has(a.i))return;const ra=refs[+a.i];
-    const mem=list.filter(b=>!used.has(b.i)&&(b.i===a.i||Math.hypot((refs[+b.i].x-ra.x)*W,(refs[+b.i].y-ra.y)*H)<.035*M));
+    /* one marker = the numbers the reader tied to one sheet-number label (same g); two bubbles that are only close together stay two */
+    const mem=list.filter(b=>!used.has(b.i)&&(b.i===a.i||(ra.g!==undefined&&refs[+b.i].g===ra.g)));
     mem.forEach(b=>used.add(b.i));
     if(mem.length===1){rows.push(a);return}
     const cx=mem.reduce((s,b)=>s+refs[+b.i].x,0)/mem.length,cy=mem.reduce((s,b)=>s+refs[+b.i].y,0)/mem.length;
