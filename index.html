@@ -12222,9 +12222,16 @@ function tkLnkPlace(){if(!TKV||!TKV.W||!TKV.lnk)return;const L=$('#tkBoard #lnkL
 /* go to the sheet the bubble points to, in the takeoff viewer; the full sheet for now (zoom to the detail comes next) */
 let TKLNKPEND=null;
 /* zoom the takeoff viewer to the detail's spot, same rule as the plans viewer (lnkAnchor); bad prints with no spot open the full sheet */
-function tkLnkApply(){const a=TKLNKPEND;TKLNKPEND=null;if(!a||!TKV||!TKV.W)return;const r=TKV.stage.getBoundingClientRect(),M=Math.max(TKV.W,TKV.H),s=clamp(Math.min(r.width,r.height)/(M*.28),TKV.minS,4),x=num(a.x)*TKV.W,y=num(a.y)*TKV.H;TKV.t={s,x:r.width*.35-x*s,y:r.height*.62-y*s};tkvT()}
+/* the takeoff's link jumps remember where they came from (the sheet and its zoom): ‹ Back to <sheet> on the sheet they went to */
+let TKLNK_ST=[];
+function tkLnkBackBtn(){if(!TKV||!TKV.stage)return;let b=$('#tkLnkBk',TKV.stage);const top=TKLNK_ST[TKLNK_ST.length-1];
+  if(!top||!TK||top.job!==TK.job){if(b)b.remove();return}
+  if(!b){b=document.createElement('button');b.id='tkLnkBk';b.className='lnkback';b.addEventListener('pointerdown',e=>e.stopPropagation());b.onclick=()=>tkLnkBack();TKV.stage.appendChild(b)}
+  b.textContent='‹ '+vl('Back to ','Volver a ')+top.name}
+function tkLnkBack(){const top=TKLNK_ST.pop();if(!top)return;const sh=curSheets().find(s=>s.id===top.id);if(!sh){tkLnkBackBtn();return}TKLNKPEND={t:top.t};tkGo(sh)}
+function tkLnkApply(){tkLnkBackBtn();const a=TKLNKPEND;TKLNKPEND=null;if(!a||!TKV||!TKV.W)return;if(a.t){TKV.t=Object.assign({},a.t);tkvT();return}const r=TKV.stage.getBoundingClientRect(),M=Math.max(TKV.W,TKV.H),s=clamp(Math.min(r.width,r.height)/(M*.28),TKV.minS,4),x=num(a.x)*TKV.W,y=num(a.y)*TKV.H;TKV.t={s,x:r.width*.35-x*s,y:r.height*.62-y*s};tkvT()}
 async function tkLnkJump(r){if(!TKV)return;if(r.d&&lnkKey(r.s)===lnkOwn(TKV.sh)){const a=lnkLocalTarget(TKV.sh,TKV.lnk,r,TKV.W,TKV.H);if(a){TKLNKPEND=a;tkLnkApply();return}toast(vl('Detail ','Detalle ')+r.d+vl(' is not located on this sheet.',' no se encuentra en esta hoja.'));return}const t=lnkTarget(r.s);if(!t){toast(vl('Sheet ','La hoja ')+r.s+vl(' is not in this job\'s plans.',' no está en los planos de este trabajo.'));return}if(t.id===TKV.id)return;
-  const data=await lnkGet(t);TKLNKPEND=r.d?lnkAnchor(t,r.d,data):null;tkGo(t)}
+  const data=await lnkGet(t);TKLNKPEND=r.d?lnkAnchor(t,r.d,data):null;TKLNK_ST.push({job:TK.job,id:TKV.id,name:sheetNo(TKV.sh)||TKV.sh.name,t:Object.assign({},TKV.t)});tkGo(t)}
 /* go to the detail; the ‹ Back button (and the phone's back) come back here at the same zoom */
 async function lnkJump(r){if(!V)return;if(r.d&&lnkKey(r.s)===lnkOwn(V.sh)){const a=lnkLocalTarget(V.sh,V.lnk,r,V.W,V.H);if(a){LNK.pend={go:a};lnkAfterLoad();return}toast(vl('Detail ','Detalle ')+r.d+vl(' is not located on this sheet.',' no se encuentra en esta hoja.'));return}const t=lnkTarget(r.s);if(!t){toast(vl('Sheet ','La hoja ')+r.s+vl(' is not in this job\'s plans.',' no está en los planos de este trabajo.'));return}
   const here={id:V.id,t:Object.assign({},V.t),name:sheetNo(V.sh)||V.sh.name,pushed:false};
