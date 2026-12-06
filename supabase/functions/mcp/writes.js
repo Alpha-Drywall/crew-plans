@@ -61,7 +61,7 @@ export function registerWrites(tool, H) {
 
   /* ---------- add_sheets (two steps: upload, then register) ---------- */
   tool('add_sheets', 'Add plan sheets',
-    'Add plan sheets to a job or bid. The app stores each sheet as a JPEG page image (about 150-200 dpi, long side 6000 px or less) plus a small thumbnail (long side 480 px). ' +
+    'Add plan sheets to a job or bid. The app stores each sheet as a JPEG page image (long side up to 6000 px and under 16 megapixels so iPads can draw it, e.g. about 4900 x 3270 px for a 36 x 24 sheet) plus a small thumbnail (long side 480 px). ' +
     'Step 1, step="upload": list the sheets (name like "A101 FLOOR PLAN", image width/height in px, paper size in inches). With confirm=true you get a one-time signed upload URL per image (valid about 2 hours): PUT each JPEG to its URL with Content-Type: image/jpeg. Nothing shows in the app yet. ' +
     'Step 2, step="register" with the same sheets including the ids from step 1: checks every image arrived, then (confirm=true) adds the sheets at the end of the list as current sheets. Never replaces or removes a sheet.',
     { job_or_bid: ANY_ARG, step: { type: 'string', enum: ['upload', 'register'], description: '"upload" (get upload URLs) or "register" (add the uploaded sheets to the app).' },

@@ -45,6 +45,8 @@ jobs:
         run: node .github/scripts/tk-draw-settings-test.js
       - name: Test the takeoff Estimate view (item rows, per-sheet breakdown, filter, sort, section subtotals, Excel table)
         run: node .github/scripts/estimate-test.js
+      - name: Test plan sheet picture size (sharpest an iPad can draw) and slow pages still getting names and detail bubbles
+        run: node .github/scripts/plan-quality-test.js
       - name: Test reading plan scales off sheets (formats, floor plan scale, NTS, auto scale from paper size, dimension check)
         run: node .github/scripts/scale-test.js
       - name: Test the bid tracker (Excel tracker import, status cleanup, GC column split, Pipeline numbers, export)
