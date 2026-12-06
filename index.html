@@ -12248,7 +12248,7 @@ function lnkMenuAt(x,y,p,lk){
   const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('pointerdown',close,true)}};setTimeout(()=>document.addEventListener('pointerdown',close,true),0);
 }
 function pcContext(e){
-  if(lnkMenuOk()){const pt=toImg(e.clientX,e.clientY),lk=e.target.closest&&e.target.closest('#lnkLayer .lnk');
+  if(lnkMenuOk()&&!(e.target.closest&&e.target.closest('.pin'))){const pt=toImg(e.clientX,e.clientY),lk=e.target.closest&&e.target.closest('#lnkLayer .lnk');
     if(lk){e.preventDefault();lnkMenuAt(e.clientX,e.clientY,pt,lk);return}
     if(!(V.W&&nearestMark(pt))){e.preventDefault();lnkMenuAt(e.clientX,e.clientY,pt,null);return}}
   if(!V||!canWrite()||V.sh.is_current===false)return;const pin=e.target.closest&&e.target.closest('.pin');let sel=null;
