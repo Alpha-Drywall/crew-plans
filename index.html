@@ -11993,10 +11993,10 @@ function lnkFind(items,W,H,kinds){
   /* enlarged plan callouts (only when the legend or catalog names them): "AREA NAME  SEE DRAWING A101" on one line links to that sheet, with no detail */
   if(kinds&&kinds.includes('enlarged_plan')){
     L.forEach(l=>{if(used.has(l)||out(l))return;const m=/^SEE DRAWING\s+(\S+)$/.exec(l.u),s=m&&lnkSheetTok(m[1]);if(!s)return;used.add(l);add('',s,l.cx,l.cy,Math.max(l.size*1.4,(l.a1-l.a0)*.6))})}
-  /* interior elevation markers (only when the legend or catalog names interior_elevation): a sheet number with the elevation numbers
+  /* interior and exterior elevation markers (only when the legend or catalog names one of them): a sheet number with the elevation numbers
      beside it, on one, two, three or all four sides (e.g. 2 / 3 A-226A / 4 / 5). Each number is lined up with the sheet number
      (above, below, left or right, within about nine sheet-number heights) and links to that sheet with its own number. */
-  if(kinds&&kinds.includes('interior_elevation')){
+  if(kinds&&(kinds.includes('interior_elevation')||kinds.includes('exterior_elevation'))){
     L.forEach(b=>{if(used.has(b)||out(b)||!lnkSheetTok(b.u))return;
       const nums=L.filter(c=>!used.has(c)&&c!==b&&/^\d{1,2}$/.test(c.u)&&!out(c)&&(()=>{const dx=c.cx-b.cx,dy=c.cy-b.cy,ax=Math.abs(dx),ay=Math.abs(dy);
         return ay>b.size*.8&&ax<b.size*1.6&&ay<b.size*9?true:(ax>b.size*.8&&ay<b.size*1.6&&ax<b.size*9)})());
