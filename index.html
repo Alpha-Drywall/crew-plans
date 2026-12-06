@@ -12214,7 +12214,7 @@ function lnkPickMenu(x,y,opts){$$('.lnkmenu').forEach(m=>m.remove());
 function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
   const gr=V.mode==='link'?{rows:sh,G:{}}:lnkGroupRefs((V.lnk&&V.lnk.refs)||[],sh,V.W,V.H,Math.max(V.W,V.H));V.lnkG=gr.G;
   L.innerHTML=gr.rows.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
-  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link'){if(G.picks)lnkPickMenu(e.clientX,e.clientY,G.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>lnkJump(p)})));else lnkJump({d:'',s:G.s})}return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
+  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link'){if(G.picks)lnkPickMenu(e.clientX,e.clientY,G.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>lnkJump(p)})));else lnkJump({d:'',s:G.s})}return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkMenuAt(e.clientX,e.clientY,null,b);else lnkJump(r)});lnkPlace();lnkBackBtn()}
 function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=b.dataset.i[0]==='g'?(V.lnkG||{})[b.dataset.i]:V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(4,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
   b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
 async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
@@ -12228,7 +12228,7 @@ function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.
      except while a shape is being drawn: then the tap adds a point as usual. The board ignores the tap that ends on a link (TKV.lnkHit). */
   $$('.lnk',L).forEach(b=>{let lp=0,held=false;const get=()=>b.dataset.i[0]==='g'?(TKV.lnkG||{})[b.dataset.i]:TKV.lnk&&TKV.lnk.refs[+b.dataset.i];
     /* a group of numbers is one marker: a tap opens its sheet, and it is not removed (remove the numbers one by one from the link list) */
-    b.addEventListener('pointerdown',e=>{if(TKV.draft&&TKV.draft.length)return;e.stopPropagation();TKV.lnkHit=Date.now();held=false;clearTimeout(lp);lp=setTimeout(()=>{held=true;const r=get();if(r&&!r.n)tkLnkDelete(r)},650)});
+    b.addEventListener('pointerdown',e=>{if(TKV.draft&&TKV.draft.length)return;e.stopPropagation();TKV.lnkHit=Date.now();held=false;clearTimeout(lp);lp=setTimeout(()=>{held=true},650) /* a hold does not remove the link: Remove is in the bubble's menu */});
     ['pointerup','pointercancel','pointerleave'].forEach(k=>b.addEventListener(k,()=>clearTimeout(lp)));
     /* a right-click on a link opens the takeoff menu (its link rows: Open, Copy link, Remove), which the stage handles; this bubble does not
        take the click, so the menu is not cut short by a direct "Remove link" */
