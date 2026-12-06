@@ -10953,6 +10953,20 @@ function tkPsKey(e){const a=TK_PS_KEYS[e.key];if(!a||!TKV)return false;if(/^[1-4
   else if(a==='rec')tkvTakeOffBtn();
   else tkvSetLm(a);
   return true}
+/* Move objects (PlanSwift arrow key): move every selected mark a typed distance at an angle in degrees, 0 = right, 90 = up; one undo step */
+async function tkvMoveBox(ang){
+  if(!TKV)return;const ids=tkvSelIds().filter(id=>tkvShape(id));if(!ids.length)return;
+  const sc=tkScaleOf(TKV.id),fpp=sc&&+sc.fpp>0?+sc.fpp:tkDrawFpp(TKV.sh||{id:TKV.id},TKV.W,TKV.H);
+  const v=await formBox('Move objects',[{k:'d',label:'Distance',value:TKV.mvLast||'',ph:'2\'-0"',req:true},{k:'a',label:'Angle (degrees: 0 right, 90 up, 180 left, 270 down)',type:'number',value:String(ang)}],'Move',
+    'Moves '+ids.length+' selected mark'+(ids.length===1?'':'s')+'.'+(sc?'':' This sheet has no scale yet, so the distance uses the printed scale.'));
+  if(!v||!TKV)return;const ft=tkFeet(v.d),a=+v.a;if(!(ft>0)){toast('Type the distance, like 2\'-0"');return}if(!isFinite(a)){toast('Type the angle in degrees');return}
+  TKV.mvLast=v.d;const r=a*Math.PI/180,px=ft/fpp;tkvMoveIds(ids,Math.cos(r)*px/TKV.W,-Math.sin(r)*px/TKV.H);
+  toast('Moved '+ids.length+' mark'+(ids.length===1?'':'s')+' '+tkFtIn(ft)+' · Ctrl+Z undoes');
+}
+/* shift marks by dx, dy (fractions of the sheet) as one undo step, like dragging them */
+function tkvMoveIds(ids,dx,dy){const r4=v=>Math.round(v*1e4)/1e4,sh=q=>q.map((v,i)=>r4(v+(i%2?dy:dx)));
+  const ops=ids.map(id=>{const x=tkvShape(id);if(!x)return null;const v={id,p:sh(x.p||[])};if(x.o)v.o=x.o.map(sh);if(Array.isArray(x.org))v.org=sh(x.org);if(Array.isArray(x.arc))v.arc=x.arc.map(a=>a&&sh(a));return {t:'shape',v}}).filter(Boolean);
+  if(ops.length){tkvEditDo(ops);tkvPaint()}}
 function tkvItemStep(d){const rows=$$('#tkSide .tkit[data-it]').filter(r=>!r.dataset.its||r.dataset.its===TKV.id);if(!rows.length)return false;
   const i=rows.findIndex(r=>r.dataset.it===TKV.item),j=i<0?(d>0?0:rows.length-1):Math.max(0,Math.min(rows.length-1,i+d));if(j===i)return true;
   const id=rows[j].dataset.it;rows[j].click();const r=[...$$('#tkSide .tkit[data-it]')].find(x=>x.dataset.it===id);if(r)r.scrollIntoView({block:'nearest'});return true}
@@ -10971,6 +10985,8 @@ function tkvKey(e){
   if(e.key==='Escape'&&TKV.gpick){e.preventDefault();tkvGridEnd(true);return}
   if(e.key==='Escape'&&TKV.scb&&!TKV.draft.length){e.preventDefault();tkScClose();return}
   if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)&&!mod&&!TKV.draft.length&&TKV.sel&&!TKV.msel.length){const sh=tkvShape(TKV.sel);if(sh&&sh.k==='frame'){e.preventDefault();const d=e.shiftKey?6:1;tkvGridNudge(sh,e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0,e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0);return}}
+  /* like PlanSwift: with marks selected (not recording), an arrow key opens Move objects: type a distance and angle (0 = right, 90 = up) */
+  if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)&&!mod&&!e.altKey&&!TKV.draft.length&&!tkvRec()&&TKV.mode!=='measure'&&TKV.mode!=='scale'&&tkvSelIds().some(id=>tkvShape(id))){e.preventDefault();tkvMoveBox({ArrowRight:0,ArrowUp:90,ArrowLeft:180,ArrowDown:270}[e.key]);return}
   /* items list: Up / Down picks the previous / next item (instead of scrolling the list), like PlanSwift; in By sheet only within the open sheet */
   if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!mod&&!e.altKey&&!TKV.draft.length&&!TKE.on&&tkvItemStep(e.key==='ArrowDown'?1:-1)){e.preventDefault();return}
   if(e.key==='Escape'&&!TKV.draft.length&&!TKV.sel&&!TKV.msel.length&&TKV.hl){TKV.hl=null;tkvPaint();return}
