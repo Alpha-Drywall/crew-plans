@@ -12201,8 +12201,10 @@ async function lnkFromFolder(){
     await lnkFindPdfs(got);
   };
 }
+/* the sheet numbers of THIS job (not the open list, which can belong to another job or not be loaded yet): a link only goes to one of them */
+async function lnkJobKeys(jid){try{const {data,error}=await sb.from('sheets').select('name,is_current').eq('job_id',jid);if(error||!data)return null;return new Set(data.filter(s=>s.is_current!==false).map(s=>lnkKey(sheetNo(s))))}catch(e){return null}}
 async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;const todo=[];let legRec=null,legSheet=null;
-  try{const lib=await loadPdfJs(),cat=await lnkCatalog(),kd=await lnkKinds(jid);
+  try{const lib=await loadPdfJs(),cat=await lnkCatalog(),kd=await lnkKinds(jid),jk=await lnkJobKeys(jid);
     for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
       for(let i=1;i<=pdf.numPages;i++){pb.set(vl('Reading page ','Leyendo página ')+i+' / '+pdf.numPages+' ('+file.name+')…');
         try{const page=await pdf.getPage(i),vp=page.getViewport({scale:1}),nm=await withTimeout(nameFromText(page,vp),15000);const s=nm&&nm.num&&jobId()===jid?lnkTarget(nm.num):null;
@@ -12211,7 +12213,7 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
           const d=await withTimeout(lnkFromPage(page,vp,true,kd.kinds),15000);page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
           if(!d.refs.length&&!d.anc.length&&!man.length&&!((old&&old.refs)||[]).length){nolinks++;continue}
           /* a link only goes to a sheet in this job: electrical tags such as E02 read like sheet numbers, so they are dropped here (when the job's sheet list is loaded) */
-          if(curSheets().length){d.refs=d.refs.filter(x=>!!lnkTarget(x.s)||lnkKey(x.s)===lnkKey(nm.num))}
+          if(jk&&jk.size){d.refs=d.refs.filter(x=>jk.has(lnkKey(x.s))||lnkKey(x.s)===lnkKey(nm.num))}
           todo.push({s,d,man,num:nm.num});}catch(e){nomatch++}}
       try{pdf.destroy()}catch(e){}}
   }catch(e){toast(errMsg(e))}finally{pb.close()}
