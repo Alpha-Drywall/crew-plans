@@ -47,6 +47,8 @@ jobs:
         run: node .github/scripts/estimate-test.js
       - name: Test plan sheet picture size (sharpest an iPad can draw) and slow pages still getting names and detail bubbles
         run: node .github/scripts/plan-quality-test.js
+      - name: Test plan sheets drawn while the app is hidden (no blank sheets saved, retry, sizes returned, Replace picture)
+        run: node .github/scripts/plan-hidden-test.js
       - name: Test reading plan scales off sheets (formats, floor plan scale, NTS, auto scale from paper size, dimension check)
         run: node .github/scripts/scale-test.js
       - name: Test the bid tracker (Excel tracker import, status cleanup, GC column split, Pipeline numbers, export)
