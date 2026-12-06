@@ -12017,7 +12017,9 @@ function lnkFind(items,W,H,kinds){
       if(!nums.length)return;used.add(b);nums.forEach(c=>{used.add(c);add(c.u,lnkSheetTok(b.u),c.cx,c.cy,Math.max(c.size*1.4,(c.a1-c.a0)*.6))})})}
   /* a detail title with only the number in the bubble: the number with a SCALE line beside it */
   const scales=L.filter(l=>/\bSCALE\b/.test(l.u));
-  dets.forEach(a=>{if(used.has(a)||out(a))return;const ok=scales.some(s=>{const dx=s.cx-a.cx,dy=s.cy-a.cy;return dx>a.size*.8&&dx<a.size*45&&dy>-a.size*1.5&&dy<a.size*4});
+  /* every detail title on the sheet is recorded, even when its number was also read as a bubble (a title bubble is one of the sheet's own refs) */
+  const titles=L.filter(l=>LNK_DET.test(l.u.replace(/\s+/g,''))&&!out(l));
+  titles.forEach(a=>{if(out(a))return;const ok=scales.some(s=>{const dx=s.cx-a.cx,dy=s.cy-a.cy;return dx>a.size*.8&&dx<a.size*45&&dy>-a.size*1.5&&dy<a.size*4});
     if(ok&&!anc.some(o=>o.d===a.u&&Math.hypot(o.x*W-a.cx,o.y*H-a.cy)<a.size*3))anc.push({d:a.u.replace(/\s+/g,''),x:lnkR4(a.cx/W),y:lnkR4(a.cy/H)})});
   return {v:1,refs:refs.slice(0,600),anc:anc.slice(0,300)};
 }

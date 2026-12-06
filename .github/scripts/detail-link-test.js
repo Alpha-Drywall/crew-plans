@@ -46,7 +46,7 @@ const titleBlock = num => [it('SHEET NO.', 2320, 1578, 10), it(num, 2340, 1648, 
     it('5', 1395, 1434, 16), it('BULKHEAD', 1440, 1423, 14), it('SCALE: 1 1/2" = 1\'-0"', 1440, 1443, 9), it('7', 300, 400, 16)];
   const r = lnkFind(items, W, H);
   assert.deepStrictEqual(J(r.refs.map(x => x.d + '/' + x.s)), ['12/A501'], 'the title bubble with its own sheet number is kept (it marks where detail 12 is)');
-  assert.deepStrictEqual(J(r.anc.map(x => x.d)), ['5'], 'a number-only title bubble next to a SCALE line marks detail 5; a lone 7 does not');
+  assert.deepStrictEqual(J(r.anc.map(x => x.d)), ['12', '5'], 'a title next to a SCALE line marks its detail (12 too, when it has its sheet number: callouts on the same sheet zoom to it); a lone 7 does not');
   ok('a detail sheet: title bubbles (with or without the sheet number) mark where each detail is');
 }
 {
