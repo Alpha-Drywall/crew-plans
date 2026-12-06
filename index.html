@@ -909,6 +909,7 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .pcmenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;font-size:14px;min-height:40px}
 .pcmenu button:hover{background:#f1f3f6}
 .pin.sel{outline:3px solid #1e88e5;outline-offset:2px}
+.prevlg{position:absolute;left:10px;bottom:10px;z-index:6;max-width:min(330px,calc(100% - 20px));background:#fffffff2;border:1px solid #d0d5dd;border-radius:10px;padding:6px 10px;font-size:12px;line-height:1.35;color:#101828;box-shadow:0 2px 8px #0002;cursor:pointer}.prevlg .plhd{display:flex;align-items:center;gap:8px}.prevlg .plcu{font-weight:700;color:#b42318}.prevlg.min .plbd{display:none}.prevlg.min .pltg{transform:rotate(-90deg)}.prevlg .plrow{display:flex;align-items:center;gap:6px;margin-top:4px}.prevlg .pldash{flex:none;width:26px;height:0;border-top:4px dashed #6b7280}.prevlg .plpin{flex:none;width:16px;height:16px;border-radius:50%;background:#6b7280;color:#fff;font-style:normal;font-weight:700;font-size:11px;display:inline-flex;align-items:center;justify-content:center}.prevlg .plsw{display:inline-flex;align-items:center;gap:3px;margin-right:8px}.prevlg .plsw i{width:14px;height:6px;border-radius:2px;display:inline-block}#viewer.nomk .prevlg{display:none}.pin.prev{background:#6b7280!important}
 .hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#1d232bdd;color:#fff;font-size:13px;padding:6px 12px;border-radius:999px;pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
 .lrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .lrow:last-child{border-bottom:0}
@@ -1688,9 +1689,17 @@ const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const phase=k=>PHASES.find(p=>p.k===k)||{k:String(k||'other'),n:String(k||'Other'),c:'#64748b'};
+/* 'prev' = progress done before the job went into the app (imported from the field markups): gray dashed, locked (no select / move / erase), and new highlights can't be drawn on top of it */
+const PREV={k:'prev',n:'Previous (locked)',c:'#6b7280'};
+/* locked progress: phase 'prev' (imported field markups; date = created_at) or 'prev|YYYY-MM-DD|scope|note' (Progress tab → 🔒 Lock progress). Each period date gets its own color. */
+const PREV_COLS=['#6b7280','#a16207','#0f766e','#9f1239','#4338ca','#78350f','#155e75','#86198f','#3f6212','#7c2d12'];
+const isPrevK=k=>typeof k==='string'&&(k==='prev'||k.startsWith('prev|'));const isPrev=m=>!!m&&isPrevK(m.phase);
+function prevOf(m){const k=String(m&&m.phase||'');if(k==='prev')return {d:String(m.created_at||'').slice(0,10),k:'',note:''};const a=k.split('|');return {d:a[1]||'',k:a[2]||'',note:a.slice(3).join(' ')}}
+const prevCol=d=>{const L=(S.prevInfo&&S.prevInfo.dates)||[];const i=L.indexOf(d);return PREV_COLS[(i<0?0:i)%PREV_COLS.length]};
+const phase=k=>isPrevK(k)?PREV:PHASES.find(p=>p.k===k)||{k:String(k||'other'),n:String(k||'Other'),c:'#64748b'};
 const areaPct=(a,k)=>clamp(num(a&&a.pct&&a.pct[k]!=null?a.pct[k]:a&&a[k]),0,100);
-const pinKind=k=>PIN_KINDS.find(p=>p.k===k)||PIN_KINDS[3];
+const PREV_PIN={k:'prev',n:'Previous (before the app)',i:'i'};
+const pinKind=k=>k==='prev'?PREV_PIN:PIN_KINDS.find(p=>p.k===k)||PIN_KINDS[3];
 const uuid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)}));
 /* Time card days: show days up to today (and any day that already has entries); later days are added on purpose with + Add <day>. */
 function tcShowUpTo(c,start){const td=today();let n=-1;for(let d=0;d<12;d++){if(isoAddD(start,TC_OFF[d])<=td)n=d;if((c.workers||[]).some(w=>((w.days&&w.days[d])||[]).length))n=Math.max(n,d)}return Math.max(n,TC.addUpTo!=null&&TC.addUpTo.start===start?TC.addUpTo.d:-1)}
@@ -7664,13 +7673,13 @@ function renderProgress(){
   if(!S.loaded.sheets)return '<div class="empty">Loading sheets…</div>';
   const ps=progSheets();
   let h='<p class="muted small" style="margin:0 2px 10px">'+(canWrite()?'Open a sheet and highlight the work as it gets done, by scope color.':'Sheets the crew highlights as work gets done.')+'</p>';
-  if(canWrite()&&curSheets().length)h+='<button class="btn primary block" id="progAdd" style="margin-bottom:8px">+ Add sheets from Plans</button><button class="btn block" id="progCopy" style="margin-bottom:12px">Copy markups from Plans…</button>';
+  if(canWrite()&&curSheets().length)h+='<button class="btn primary block" id="progAdd" style="margin-bottom:8px">+ Add sheets from Plans</button><button class="btn block" id="progCopy" style="margin-bottom:8px">Copy markups from Plans…</button>'+(isAdminRole()&&ps.length?'<button class="btn block" id="progLock" style="margin-bottom:12px">🔒 Lock progress (caught up to a date)…</button>':'');
   if(!ps.length)return h+'<div class="empty"><b>No progress sheets yet</b>'+(canWrite()?'Use the button above to pick the floor plans and ceiling plans to mark up.':'The office hasn\'t picked the progress sheets for this job yet.')+'</div>';
   return h+'<div class="grid">'+ps.map(s=>'<div class="sheet" data-pid="'+esc(s.id)+'"><img loading="lazy" alt="" data-path="'+esc(s.thumb_path||s.path)+'"><div class="sname">'+esc(s.name||'Sheet')+'</div>'+(canWrite()?'<button class="prm" data-prm="'+esc(s.id)+'" aria-label="Remove from Progress">×</button>':'')+'</div>').join('')+'</div>';
 }
 function bindProgress(){
   $$('[data-pid]').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-prm]'))return;openSheet(el.dataset.pid,'progress')});
-  const pa=$('#progAdd');if(pa)pa.onclick=pickProgressSheets;const pcb=$('#progCopy');if(pcb)pcb.onclick=progCopyPicker;
+  const pa=$('#progAdd');if(pa)pa.onclick=pickProgressSheets;const pl=$('#progLock');if(pl)pl.onclick=lockProgress;const pcb=$('#progCopy');if(pcb)pcb.onclick=progCopyPicker;
   $$('[data-prm]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const s=S.sheets.find(x=>x.id===b.dataset.prm);if(!s)return;
     await setProgress([s.id],false,{undo:'Took '+(s.name||'the sheet')+' off the Progress tab. Its markups are kept.'})});
 }
@@ -11786,6 +11795,7 @@ async function openSheet(id,layer){
   V.stage=$('#stage');V.board=$('#board');V.img=$('#planImg');
   $('#vBack').onclick=()=>{const v=V;if(location.hash==='#sheet'&&sheetHashPushed){const k=LNK.st.filter(x=>x.pushed).length;LNK.st=[];history.go(-1-k);setTimeout(()=>{if(V&&V===v)closeSheet()},400)}else closeSheet()};
   $('#vHome').onclick=()=>{$$('.mwrap').forEach(m=>m.close());goHome()};$('#vLayers').onclick=layersPanel;$('#fitBtn').onclick=fit;
+  if(layer==='progress')prevLegend(id);
   setTimeout(()=>{if(V&&V.id===id)tipsFor(cw?(layer==='progress'?'markupProg':'markup'):'viewsheet')},1400);
   tipsExtras();
   const sp=$('#snPrev'),sn=$('#snNext');if(sp)sp.onclick=e=>{e.stopPropagation();stepSheet(-1)};if(sn)sn.onclick=e=>{e.stopPropagation();stepSheet(1)};
@@ -11898,6 +11908,12 @@ async function commitDraw(g){
   else if(V.mode==='line'){if(g.pts.length<2)return;pts=[];g.pts.forEach(p=>pts.push(r4(p.x/V.W),r4(p.y/V.H)))}
   else{const a=g.start,b=g.end;if(Math.abs(a.x-b.x)<4/V.t.s||Math.abs(a.y-b.y)<4/V.t.s)return;pts=[r4(Math.min(a.x,b.x)/V.W),r4(Math.min(a.y,b.y)/V.H),r4(Math.max(a.x,b.x)/V.W),r4(Math.max(a.y,b.y)/V.H)]}
   if(pts.length>3000)pts=pts.slice(0,3000);
+  let parts=[pts];if(V.layer==='progress'&&V.mode!=='box'){parts=prevTrim(pts);
+    if(!parts.length){toast('Already done – that is on a locked (previous) line. Nothing drawn.');return}
+    if(parts.length>1||parts[0]!==pts)toast('Trimmed the part over locked (previous) work. Only the new part was saved.')}
+  if(parts.length>1){for(const q of parts){const r={id:uuid(),job_id:S.job.id,sheet_id:V.id,layer:V.layer,kind:'line',phase:V.phase,pts:q,w:penW(),created_at:new Date().toISOString()};V.marks.push(r);V.mine.push(r.id);drawMarks();syncTools();
+      const sid=V.id;if(!await run(sb.from('marks').insert(r))&&V&&V.id===sid){V.marks=V.marks.filter(m=>m.id!==r.id);V.mine=V.mine.filter(i=>i!==r.id);drawMarks();syncTools()}}return}
+  pts=parts[0];
   const row={id:uuid(),job_id:S.job.id,sheet_id:V.id,layer:V.layer,kind:V.mode==='box'?'box':'line',phase:V.phase,pts,w:penW(),created_at:new Date().toISOString()};
   V.marks.push(row);drawMarks();V.mine.push(row.id);syncTools();
   const sheetId=V.id;const ok=await run(sb.from('marks').insert(row));if(ok&&row.layer==='progress'&&S.nudges&&S.nudges[row.job_id]){delete S.nudges[row.job_id]}
@@ -11945,8 +11961,9 @@ async function undo(){const id=V.mine.pop();syncTools();if(!id)return;const row=
 function markGeom(m){return {kind:m.kind==='box'?'box':'line',p:Array.isArray(m.pts)?m.pts.map(v=>num(v)):[]}}
 function drawMarks(){
   const g=$('#marksG');if(!g||!V.W)return;const M=Math.max(V.W,V.H);
-  g.innerHTML=V.marks.filter(m=>!S.hidden.has(phase(m.phase).k)).map(m=>{
+  g.innerHTML=V.marks.filter(m=>!S.hidden.has(phase(m.phase).k)).sort((a,b)=>isPrev(b)-isPrev(a)).map(m=>{
     const c=phase(m.phase).c;const sw=clamp(num(m.w,.006),.001,.03)*M;const {kind,p}=markGeom(m);
+    if(isPrev(m)){if(p.length<4)return '';let s='';for(let i=0;i+1<p.length;i+=2)s+=(p[i]*V.W).toFixed(1)+','+(p[i+1]*V.H).toFixed(1)+' ';return '<polyline points="'+s+'" fill="none" stroke="'+prevCol(prevOf(m).d)+'" stroke-opacity=".6" stroke-width="'+sw+'" stroke-linecap="butt" stroke-dasharray="'+(sw*1.6).toFixed(1)+' '+(sw*1.1).toFixed(1)+'"/>'}
     const dash=m.from_rev?' stroke-dasharray="'+(sw*2.2).toFixed(1)+' '+(sw*1.6).toFixed(1)+'"':'';
     const halo=V.sel&&V.sel.m.includes(m.id)?pcHalo(kind,p,sw):'';
     if(kind==='box'){if(p.length<4)return '';return halo+'<rect x="'+p[0]*V.W+'" y="'+p[1]*V.H+'" width="'+Math.max(0,(p[2]-p[0])*V.W)+'" height="'+Math.max(0,(p[3]-p[1])*V.H)+'" fill="'+c+'" fill-opacity="'+(m.from_rev?'.14':'.28')+'" stroke="'+c+'" stroke-opacity=".85" stroke-width="'+(sw/2)+'"'+dash+'/>'}
@@ -11954,10 +11971,18 @@ function drawMarks(){
     return halo+'<polyline points="'+s+'" fill="none" stroke="'+c+'" stroke-opacity="'+(m.from_rev?'.45':'.6')+'" stroke-width="'+sw+'" stroke-linecap="'+(m.from_rev?'butt':'round')+'" stroke-linejoin="round"'+dash+'/>';
   }).join('');
 }
+/* cut a new progress line where it runs over locked (previous) lines: returns the pieces off them ([pts] itself when nothing is covered, [] when all of it is) */
+function prevTrim(pts){const pv=V.marks.filter(m=>isPrev(m)&&m.kind!=='box');if(!pv.length||pts.length<4)return [pts];const M=Math.max(V.W,V.H),tol=(.012+penW())*M/2+8/V.t.s;
+  const near=(x,y)=>pv.some(m=>{const p=markGeom(m).p;for(let i=0;i+3<p.length;i+=2)if(segDist(x,y,p[i]*V.W,p[i+1]*V.H,p[i+2]*V.W,p[i+3]*V.H)<=tol)return true;return false});
+  const step=Math.max(tol/3,2/V.t.s),S2=[];for(let i=0;i+3<pts.length;i+=2){const ax=pts[i]*V.W,ay=pts[i+1]*V.H,bx=pts[i+2]*V.W,by=pts[i+3]*V.H,n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/step));
+    for(let t=(i?1:0);t<=n;t++){const x=ax+(bx-ax)*t/n,y=ay+(by-ay)*t/n;S2.push({x,y,c:near(x,y)})}}
+  if(!S2.some(p=>p.c))return [pts];const out=[];let run=[];const flush=()=>{if(run.length>1){const L=Math.hypot(run[run.length-1].x-run[0].x,run[run.length-1].y-run[0].y);let len=0;for(let i=1;i<run.length;i++)len+=Math.hypot(run[i].x-run[i-1].x,run[i].y-run[i-1].y);
+      if(len>=2*tol){const q=[];run.forEach((p,i)=>{if(i===0||i===run.length-1||i%4===0)q.push(r4(p.x/V.W),r4(p.y/V.H))});out.push(q.slice(0,3000))}}run=[]};
+  S2.forEach(p=>{if(p.c)flush();else run.push(p)});flush();return out}
 function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay;const l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=clamp(t,0,1);return Math.hypot(px-(ax+t*dx),py-(ay+t*dy))}
 function nearestMark(pt){
   const tol=22/V.t.s;let best=null,bd=Infinity;const M=Math.max(V.W,V.H);
-  for(const m of V.marks){if(S.hidden.has(phase(m.phase).k))continue;const {kind,p}=markGeom(m);let d=Infinity;
+  for(const m of V.marks){if(isPrev(m)||S.hidden.has(phase(m.phase).k))continue;const {kind,p}=markGeom(m);let d=Infinity;
     if(kind==='box'&&p.length>=4){const x1=p[0]*V.W,y1=p[1]*V.H,x2=p[2]*V.W,y2=p[3]*V.H;if(pt.x>=x1&&pt.x<=x2&&pt.y>=y1&&pt.y<=y2)d=0;else d=Math.min(segDist(pt.x,pt.y,x1,y1,x2,y1),segDist(pt.x,pt.y,x2,y1,x2,y2),segDist(pt.x,pt.y,x2,y2,x1,y2),segDist(pt.x,pt.y,x1,y2,x1,y1))}
     else{for(let i=0;i+3<p.length;i+=2)d=Math.min(d,segDist(pt.x,pt.y,p[i]*V.W,p[i+1]*V.H,p[i+2]*V.W,p[i+3]*V.H));d-=clamp(num(m.w,.006),.001,.03)*M/2}
     if(d<bd){bd=d;best=m}}
@@ -11974,10 +11999,34 @@ async function tap(cx,cy){
       else if(V===v){V.marks.push(row);drawMarks()}}}
 }
 function visiblePins(){return V.pins.filter(p=>S.pinFilter==='all'||(S.pinFilter==='open'&&p.status!=='done'))}
+/* Progress legend: shown on every progress sheet of a job that has progress from before the app (marks phase 'prev' = walls done, pins kind 'prev' = % notes).
+   Dates come from those rows' created_at (set to the date of the field markup they came from); 'caught up to' = the latest. Tap to fold; folded state is per device. */
+async function prevLegend(sid){const jid=S.job&&S.job.id;if(!jid)return;
+  if(!S.prevInfo||S.prevInfo.job!==jid){try{const [m,p]=await Promise.all([qAll(()=>sb.from('marks').select('phase,created_at').eq('job_id',jid).like('phase','prev%').order('id')),q(sb.from('pins').select('created_at').eq('job_id',jid).eq('kind','prev').order('created_at',{ascending:false}).limit(1))]);
+    const per={};m.forEach(r=>{const o=prevOf(r);if(!o.d)return;const e=per[o.d]||(per[o.d]={d:o.d,note:'',sc:new Set(),old:false});if(o.note)e.note=o.note;if(o.k)e.sc.add(o.k);if(r.phase==='prev')e.old=true});
+    const dates=Object.keys(per).sort();S.prevInfo={job:jid,dates,per,p:p[0]&&String(p[0].created_at).slice(0,10)};if(V)drawMarks()}catch(e){return}}
+  const I=S.prevInfo;if(!V||V.id!==sid||(!I.dates.length&&!I.p))return;const st=$('#stage');if(!st)return;const old=$('#prevLg');if(old)old.remove();
+  const d=x=>new Date(x+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});const thru=I.dates.concat(I.p?[I.p]:[]).sort().pop();
+  const sw=PHASES.map(p=>'<span class="plsw"><i style="background:'+p.c+'"></i>'+esc(p.n)+'</span>').join('');
+  const rows=I.dates.map(x=>{const e=I.per[x];const sc=[...e.sc].map(k=>(PHASES.find(p=>p.k===k)||{n:k}).n).join(', ');
+    return '<div class="plrow"><i class="pldash" style="border-top-color:'+prevCol(x)+'"></i><span><b>Thru '+d(x)+'</b> – '+esc(e.note||(e.old?'done before the app, per Pepe':'locked'))+(sc?' ('+esc(sc)+')':'')+' 🔒</span></div>'}).join('');
+  const el=document.createElement('div');el.id='prevLg';el.className='prevlg'+(lsGet('crewplans.prevLgMin')==='1'?' min':'');
+  el.innerHTML='<div class="plhd"><b>Legend</b><span class="grow"></span><span class="plcu">Caught up to '+d(thru)+'</span><span class="pltg">▾</span></div><div class="plbd">'+rows+
+    (I.p?'<div class="plrow"><i class="plpin">i</i><span>% complete per Pepe ('+d(I.p)+') 🔒</span></div>':'')+
+    '<div class="plrow"><span>'+sw+'</span></div><div class="muted" style="margin-top:2px">Solid colors = new work after '+d(thru)+'. Dashed = locked, can\'t be drawn over.</div></div>';
+  ['pointerdown','touchstart','wheel'].forEach(t=>el.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
+  el.onclick=()=>{el.classList.toggle('min');lsSet('crewplans.prevLgMin',el.classList.contains('min')?'1':'0')};st.appendChild(el)}
+/* Progress tab → 🔒 Lock progress (office): every scope highlight on the job's Progress sheets becomes locked previous work for that date, with a note; Undo puts them back */
+async function lockProgress(){const v=await formBox('Lock progress',[{k:'date',label:'Caught up to (date)',type:'date',value:today(),req:true},{k:'note',label:'Note for the legend',value:'% complete per Pepe',req:true}],'Lock','Every framing, board, tape and finish highlight on this job\'s Progress sheets becomes locked previous work for this date, in its own color on the legend. Nothing new can be drawn over it.');
+  if(!v||!/^\d{4}-\d{2}-\d{2}$/.test(v.date))return;const note=String(v.note).replace(/\|/g,'/').trim().slice(0,80);const jid=S.job.id;let n=0;const done=[];
+  const pb=progressBox('Locking progress…');try{for(const p of PHASES){const tag='prev|'+v.date+'|'+p.k+'|'+note;const r=await sb.from('marks').update({phase:tag}).eq('job_id',jid).eq('layer','progress').eq('phase',p.k).select('id');if(r.error)throw r.error;n+=(r.data||[]).length;if((r.data||[]).length)done.push([p.k,tag])}}
+  catch(e){pb.close();toast("Couldn't lock: "+errMsg(e));return}pb.close();S.prevInfo=null;
+  if(!n){toast('No new highlights to lock.');return}
+  toast('Locked '+n+' highlight'+(n>1?'s':'')+' as done thru '+v.date+'.',{fn:async()=>{for(const [k,tag] of done)await sb.from('marks').update({phase:k}).eq('job_id',jid).eq('phase',tag);S.prevInfo=null;toast('Unlocked.')}})}
 function buildPins(){
   const L=$('#pinLayer');if(!L||!V||!V.W)return;
   L.innerHTML=visiblePins().map(p=>{const k=pinKind(p.kind);return '<button class="pin '+k.k+(p.status==='done'?' done':'')+'" data-id="'+esc(p.id)+'" aria-label="'+esc(k.n)+'"'+(p.from_rev?' style="outline:2px dashed #ea580c;outline-offset:2px" title="From Rev '+num(p.from_rev,1)+'"':'')+'>'+(p.status==='done'?'✓':k.i)+'</button>'}).join('');
-  $$('.pin',L).forEach(b=>{b.classList.toggle('sel',!!(V.sel&&V.sel.p.includes(b.dataset.id)));b.onclick=()=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;if(V.mode==='select'&&canWrite()){pcSelToggle('p',p.id);return}pinDialog(p)}});placePins();
+  $$('.pin',L).forEach(b=>{b.classList.toggle('sel',!!(V.sel&&V.sel.p.includes(b.dataset.id)));b.onclick=()=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;if(V.mode==='select'&&canWrite()&&p.kind!=='prev'){pcSelToggle('p',p.id);return}pinDialog(p)}});placePins();
 }
 function placePins(){if(!V||!V.W)return;lnkPlace();$$('#pinLayer .pin').forEach(b=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;const x=clamp(num(p.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(p.y),0,1)*V.H*V.t.s+V.t.y;b.style.transform='translate('+x+'px,'+y+'px)'})}
 /* ===== detail links (PlanGrid-style hyperlinks): tap a callout bubble like 12 over A501 and the app opens A501 zoomed to detail 12; ‹ Back returns to where you tapped.
@@ -12414,7 +12463,7 @@ let layersM=null;
 function layersPanel(){
   if(layersM){layersM.close();return}
   const counts={};V.marks.forEach(m=>{const k=phase(m.phase).k;counts[k]=(counts[k]||0)+1});const open=V.pins.filter(p=>p.status!=='done').length;
-  const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">Layers</span><button class="ico" data-close aria-label="Close">✕</button></h2>'+PHASES.map(p=>'<label class="lrow"><input type="checkbox" data-ph="'+p.k+'" '+(S.hidden.has(p.k)?'':'checked')+'><span class="dot" style="background:'+p.c+'"></span><span class="grow">'+p.n+'</span><span class="muted">'+(counts[p.k]||0)+' marks</span></label>').join('')+
+  const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">Layers</span><button class="ico" data-close aria-label="Close">✕</button></h2>'+PHASES.map(p=>'<label class="lrow"><input type="checkbox" data-ph="'+p.k+'" '+(S.hidden.has(p.k)?'':'checked')+'><span class="dot" style="background:'+p.c+'"></span><span class="grow">'+p.n+'</span><span class="muted">'+(counts[p.k]||0)+' marks</span></label>').join('')+(counts.prev?'<label class="lrow"><input type="checkbox" data-ph="prev" '+(S.hidden.has('prev')?'':'checked')+'><span class="dot" style="background:'+PREV.c+'"></span><span class="grow">'+PREV.n+' 🔒</span><span class="muted">'+counts.prev+' marks</span></label>':'')+
     '<div style="margin-top:14px"><b>Pins</b> <span class="muted small">('+open+' open of '+V.pins.length+')</span></div><div class="chips" style="margin-top:8px">'+[['all','All'],['open','Open only'],['none','Hide']].map(([k,n])=>'<button class="chip'+(S.pinFilter===k?' on':'')+'" data-pf="'+k+'">'+n+'</button>').join('')+'</div>'+
     '<div class="legend"><span><span class="dot" style="background:#d32f2f"></span>Issue</span><span><span class="dot" style="background:#f59e0b"></span>Question</span><span><span class="dot" style="background:#0f766e"></span>Extra work</span><span><span class="dot" style="background:#475569"></span>Note</span><span><span class="dot" style="background:#2e7d32"></span>Done</span></div>'+
     (innerWidth>=900?'<div class="vprow" style="margin-top:12px"><div class="vplab">Tool bar<span>Where the drawing tools sit on wide screens (this device)</span></div><div class="hseg sm">'+[['bottom','Bottom'],['right','Right']].map(x=>'<button type="button" data-vtp="'+x[0]+'"'+(vwTools()===x[0]?' class="on"':'')+'>'+x[1]+'</button>').join('')+'</div></div>':'')+
@@ -12428,9 +12477,9 @@ function layersPanel(){
   const le=$('[data-lnked]',m);if(le)le.onclick=()=>{m.close();setMode('link')};
 }
 function pinDialog(pin,at){
-  const isNew=!pin;const jid=S.job.id,sheetId=V.id,lay=V.layer;const ro=V.sh.is_current===false||!(canWrite()||(S.role==='viewer'&&(isNew||pin.created_by===S.me.id)));
+  const isNew=!pin;const jid=S.job.id,sheetId=V.id,lay=V.layer;const ro=V.sh.is_current===false||(!isNew&&pin.kind==='prev')||!(canWrite()||(S.role==='viewer'&&(isNew||pin.created_by===S.me.id)));
   let kind=isNew?'issue':pinKind(pin.kind).k;let photos=isNew?[]:(Array.isArray(pin.photos)?pin.photos.filter(p=>typeof p==='string'):[]);
-  const m=modal('<h2>'+(isNew?'New pin':esc(pinKind(pin.kind).n))+'</h2><div class="chips">'+PIN_KINDS.map(k=>'<button class="chip" data-k="'+k.k+'" '+(ro?'disabled':'')+'>'+k.n+'</button>').join('')+'</div>'+
+  const m=modal('<h2>'+(isNew?'New pin':esc(pinKind(pin.kind).n))+'</h2>'+(!isNew&&pin.kind==='prev'?'<div class="muted small" style="margin:-4px 0 8px">🔒 Progress from before the app. Locked.</div>':'<div class="chips">'+PIN_KINDS.map(k=>'<button class="chip" data-k="'+k.k+'" '+(ro?'disabled':'')+'>'+k.n+'</button>').join('')+'</div>')+
     '<label class="field"><span>Note</span><textarea data-text '+(ro?'readonly':'')+' placeholder="What\'s going on here?">'+esc(isNew?'':pin.text||'')+'</textarea></label>'+
     '<div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted)">Photos</span><div class="photos" data-ph></div></div>'+
     (isNew?'':'<div class="muted small">Added by '+esc(who(pin.created_by))+' · '+esc(fmtWhen(pin.created_at))+(pin.status==='done'?'<br>Marked done by '+esc(who(pin.done_by))+' · '+esc(fmtWhen(pin.done_at)):'')+'</div>')+
