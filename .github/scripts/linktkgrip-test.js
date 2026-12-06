@@ -13,6 +13,14 @@ const centre = async (pg, sel) => {
   assert.ok(r, 'on screen: ' + sel); return r;
 };
 const undoBtn = async pg => { const r = await pg.eval(`(()=>{const b=[...document.querySelectorAll('#toasts button')].find(x=>/undo/i.test(x.textContent));if(!b)return null;const q=b.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2]})()`); assert.ok(r, 'an Undo button is showing'); await pg.click(r[0], r[1]); };
+/* Resize from the marker's menu (right-click), so its corner grip shows */
+const resizeOn = async (pg, bubbleSel) => {
+  await pg.eval(`(()=>{const e=document.querySelector(${JSON.stringify(bubbleSel)});const r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}))})()`);
+  await pg.wait("[...document.querySelectorAll('.lnkmenu button,button')].some(x=>x.textContent.trim()==='Resize')", 8000);
+  await pg.eval("[...document.querySelectorAll('.lnkmenu button,button')].find(x=>x.textContent.trim()==='Resize').click()");
+  await pg.wait(`!!document.querySelector(${JSON.stringify(bubbleSel + ' .lnkgrip')})`, 8000); await pg.sleep(200);
+};
+
 (async () => {
   const B = await launch();
   if (!B) { console.log('no Chrome found: browser checks skipped'); return; }
@@ -25,7 +33,7 @@ const undoBtn = async pg => { const r = await pg.eval(`(()=>{const b=[...documen
     await pg.sleep(800); await pg.eval(CLEAN);
     await pg.eval("LNK.c.s1={v:1,refs:[{d:'12',s:'A1.02',x:.3,y:.4,r:.008}],anc:[]};tkLnkLoad()"); await pg.sleep(400);
     await pg.eval("TKV.t={s:TKV.t.s,x:TKV.t.x,y:TKV.t.y};tkvT()"); await pg.sleep(200);
-    assert.ok(await pg.eval("!!document.querySelector('#tkBoard #lnkLayer .lnk[title=\"12/A1.02\"] .lnkgrip')"), 'the office sees the corner grip on a takeoff link');
+    await resizeOn(pg, '#tkBoard #lnkLayer .lnk[title="12/A1.02"]'); /* Resize in the marker's menu shows the grip on that marker */
     const before = JSON.parse(await pg.eval("JSON.stringify({x:LNK.c.s1.refs[0].x,y:LNK.c.s1.refs[0].y,ww:LNK.c.s1.refs[0].ww,hh:LNK.c.s1.refs[0].hh})"));
     const M = await pg.eval("Math.max(TKV.W,TKV.H)*TKV.t.s");
     const g = await centre(pg, '#tkBoard #lnkLayer .lnk[title="12/A1.02"] .lnkgrip');

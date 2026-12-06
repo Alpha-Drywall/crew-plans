@@ -650,10 +650,11 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 #lnkLayer.lkoff .lnk{pointer-events:none}
 #tkBoard #lnkLayer .lnk{position:absolute;left:0;top:0;border-radius:50%;padding:0;border:2px solid #1d4ed8;background:rgba(29,78,216,.14);transform-origin:0 0}
 .lnk.auto{border-style:dashed}
-.lnk.lsh-h{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
-.lnk.lsh-d{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-.lnk.lsh-t{clip-path:polygon(50% 0,100% 100%,0 100%)}
-.lnk.lsh-x{clip-path:polygon(29% 0,71% 0,100% 29%,100% 71%,71% 100%,29% 100%,0 71%,0 29%)}
+.lnk.lsh-h::before,.lnk.lsh-d::before,.lnk.lsh-t::before,.lnk.lsh-x::before{content:"";position:absolute;left:0;top:0;right:0;bottom:0;background:var(--lf);pointer-events:none}
+.lnk.lsh-h::before{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.lnk.lsh-d::before{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.lnk.lsh-t::before{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.lnk.lsh-x::before{clip-path:polygon(29% 0,71% 0,100% 29%,100% 71%,71% 100%,29% 100%,0 71%,0 29%)}
 .lnk.lsh-s,.lnk.lsh-r,#tkBoard #lnkLayer .lnk.lsh-s,#tkBoard #lnkLayer .lnk.lsh-r{border-radius:0}
 .lnkgrip{position:absolute;right:-14px;bottom:-14px;width:12px;height:12px;box-sizing:border-box;background:#fff;border:2px solid var(--lc,#1d4ed8);border-radius:3px;cursor:nwse-resize;touch-action:none}
 @media (max-width:1099px){#lnkFind .dsk{display:none}}
@@ -1942,7 +1943,8 @@ const WHATS_NEW=[
   {n:5,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.','Arrastra una burbuja de enlace para moverla, en modo enlace en los planos y en cuantificación. Undo la devuelve.']},
   {n:6,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Pick a link marker\'s shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).','Elige la forma y el color de la marca de un enlace al añadirlo (círculo, hexágono, rombo, cuadrado; azul, rojo, verde, naranja, morado).']},
   {n:7,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.','Más formas para las marcas de enlace (rectángulo, óvalo, triángulo, octágono). Arrastra la esquina de una marca en modo enlace para cambiar su tamaño; el siguiente enlace usa ese tamaño.']},
-  {n:8,d:'2026-12-06',aud:'office',area:['Takeoff','Cuantificación'],t:['Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.','Las marcas de enlace también se cambian de tamaño en cuantificación: arrastra la esquina de una marca. Leer enlace aquí ajusta el tamaño al detalle que encuentra.']}
+  {n:8,d:'2026-12-06',aud:'office',area:['Takeoff','Cuantificación'],t:['Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.','Las marcas de enlace también se cambian de tamaño en cuantificación: arrastra la esquina de una marca. Leer enlace aquí ajusta el tamaño al detalle que encuentra.']},
+  {n:9,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Resize any link marker, on the plans and in the takeoff: press and hold (or right-click) it, choose Resize, drag its corner, then tap anywhere else to finish.','Cambia el tamaño de cualquier marca de enlace, en los planos y en cuantificación: mantén presionada (o clic derecho) la marca, elige Cambiar tamaño, arrastra su esquina y toca en cualquier otro lugar para terminar.']},
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -11414,7 +11416,7 @@ function tkCtx(cx,cy,sub){
     if(sub==='run'){tkvUseItem(id);tkvPaint();return}
     tkvArmItem(id);tkvPaint()});
   $$('[data-c]',m).forEach(b=>b.onclick=()=>{const c=b.dataset.c;
-    if(c.indexOf('lnk')===0){tkCtxClose();const q=TKV&&TKV.ctxLnk;if(TKV)TKV.ctxLnk=null;if(q){if(c==='lnkadd')tkLnkAdd(q.p);else if(c==='lnkread')tkLnkReadHere(q.p);else if(c==='lnkpaste')tkLnkPaste(q.p);else if(c==='lnkcopy')lnkClipSet(q.r);else if(c==='lnkopen')tkLnkJump(q.r);else if(c.indexOf('lnkgo')===0)tkLnkJump(q.r.picks[+c.slice(5)]);else tkLnkDelete(q.r)}return}
+    if(c.indexOf('lnk')===0){tkCtxClose();const q=TKV&&TKV.ctxLnk;if(TKV)TKV.ctxLnk=null;if(q){if(c==='lnkadd')tkLnkAdd(q.p);else if(c==='lnkread')tkLnkReadHere(q.p);else if(c==='lnkpaste')tkLnkPaste(q.p);else if(c==='lnkcopy')lnkClipSet(q.r);else if(c==='lnkrsz')lnkRszStart(TKV.sh,q.i);else if(c==='lnkopen')tkLnkJump(q.r);else if(c.indexOf('lnkgo')===0)tkLnkJump(q.r.picks[+c.slice(5)]);else tkLnkDelete(q.r)}return}
     const subs={items:'items',runit:'run',mitem:'mark',lay:'lay'};if(subs[c]||(c==='count'&&eas.length>1)){tkCtx(cx,cy,subs[c]||'count');return}
     if(c==='back'){tkCtx(cx,cy);return}
     tkCtxClose();
@@ -12340,9 +12342,9 @@ function lnkPickMenu(x,y,opts){$$('.lnkmenu').forEach(m=>m.remove());
 }
 function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
   const gr=V.mode==='link'?{rows:sh,G:{}}:lnkGroupRefs((V.lnk&&V.lnk.refs)||[],sh,V.W,V.H,Math.max(V.W,V.H));V.lnkG=gr.G;
-  L.innerHTML=gr.rows.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+lnkMarkCls(V.lnk.refs[+r.i])+'" data-i="'+r.i+'"'+lnkMarkSty(V.lnk.refs[+r.i])+' aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'">'+(V.mode==="link"&&isAdminRole()&&r.i[0]!=='g'?'<i class="lnkgrip"></i>':'')+'</button>').join('');
+  L.innerHTML=gr.rows.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+lnkMarkCls(V.lnk.refs[+r.i])+(lnkRszOn(V.sh,r.i)?' rsz':'')+'" data-i="'+r.i+'"'+lnkMarkSty(V.lnk.refs[+r.i])+' aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'">'+(isAdminRole()&&r.i[0]!=='g'&&lnkRszOn(V.sh,r.i)?'<i class="lnkgrip"></i>':'')+'</button>').join('');
   /* office, link mode: drag the corner grip to resize, drag the bubble to move it */
-  $$('.lnkgrip',L).forEach(g=>g.addEventListener('pointerdown',e=>{e.stopPropagation();if(!V||V.mode!=='link'||!isAdminRole())return;const b=g.parentNode,k=b.dataset.i;lnkResizeBubble(e,b,()=>V.lnk.refs[+k],V.W,V.H,V.t.s,1,(r0,sz)=>lnkSizeBubble(V.sh,r0,sz))}));
+  $$('.lnkgrip',L).forEach(g=>g.addEventListener('pointerdown',e=>{e.stopPropagation();if(!V||!isAdminRole())return;const b=g.parentNode,k=b.dataset.i;b.dataset.moved='1';lnkResizeBubble(e,b,()=>V.lnk.refs[+k],V.W,V.H,V.t.s,1,(r0,sz)=>lnkSizeBubble(V.sh,r0,sz))}));
   $$('.lnk',L).forEach(b=>b.addEventListener('pointerdown',e=>{if(!V||V.mode!=='link'||!isAdminRole())return;e.stopPropagation();
     lnkDragBubble(e,b,()=>V.lnk.refs[+b.dataset.i],V.W,V.H,V.t.s,V.t.s,(r0,to)=>lnkMoveBubble(V.sh,r0,to))}));
   $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.dataset.moved){b.dataset.moved='';return}const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link'){if(G.picks)lnkPickMenu(e.clientX,e.clientY,G.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>lnkJump(p)})));else lnkJump({d:'',s:G.s})}return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkMenuAt(e.clientX,e.clientY,null,b);else lnkJump(r)});lnkPlace();lnkBackBtn()}
@@ -12354,9 +12356,9 @@ async function tkLnkLoad(){if(!TKV||!TKV.sh)return;const id=TKV.id,d=await lnkGe
 function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.lnk)return;const own=lnkOwn(TKV.sh);L.classList.remove('lkoff');
   const M=Math.max(TKV.W,TKV.H);const rows0=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>r.t&&(lnkKey(r.s)!==own||!!lnkLocalTarget(TKV.sh,TKV.lnk,r,TKV.W,TKV.H)));
   const gr=lnkGroupRefs(TKV.lnk.refs,rows0,TKV.W,TKV.H,M);TKV.lnkG=gr.G;const rows=gr.rows;
-  L.innerHTML=rows.map(r=>'<button class="lnk'+lnkMarkCls(TKV.lnk.refs[+r.i])+'" data-i="'+r.i+'"'+lnkMarkSty(TKV.lnk.refs[+r.i])+' aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'">'+(isAdminRole()&&r.i[0]!=='g'?'<i class="lnkgrip"></i>':'')+'</button>').join('');
+  L.innerHTML=rows.map(r=>'<button class="lnk'+lnkMarkCls(TKV.lnk.refs[+r.i])+(lnkRszOn(TKV.sh,r.i)?' rsz':'')+'" data-i="'+r.i+'"'+lnkMarkSty(TKV.lnk.refs[+r.i])+' aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'">'+(isAdminRole()&&r.i[0]!=='g'&&lnkRszOn(TKV.sh,r.i)?'<i class="lnkgrip"></i>':'')+'</button>').join('');
   /* office: drag the corner grip to resize the bubble (lnkResizeBubble); the grip is not a tap or a move */
-  $$('.lnkgrip',L).forEach(g=>g.addEventListener('pointerdown',e=>{e.stopPropagation();if(!TKV||!isAdminRole())return;const b=g.parentNode,k=b.dataset.i;lnkResizeBubble(e,b,()=>TKV.lnk.refs[+k],TKV.W,TKV.H,TKV.t.s,1/TKV.t.s,(r0,sz)=>lnkSizeBubble(TKV.sh,r0,sz))}));
+  $$('.lnkgrip',L).forEach(g=>g.addEventListener('pointerdown',e=>{e.stopPropagation();if(!TKV||!isAdminRole())return;const b=g.parentNode,k=b.dataset.i;b.dataset.moved='1';lnkResizeBubble(e,b,()=>TKV.lnk.refs[+k],TKV.W,TKV.H,TKV.t.s,1/TKV.t.s,(r0,sz)=>lnkSizeBubble(TKV.sh,r0,sz))}));
   /* a tap jumps to the detail; a long-press or right-click offers to remove the link (office). Links stay tappable in every tool,
      except while a shape is being drawn: then the tap adds a point as usual. The board ignores the tap that ends on a link (TKV.lnkHit). */
   $$('.lnk',L).forEach(b=>{let lp=0,held=false;const get=()=>b.dataset.i[0]==='g'?(TKV.lnkG||{})[b.dataset.i]:TKV.lnk&&TKV.lnk.refs[+b.dataset.i];
@@ -12375,10 +12377,10 @@ function tkLnkCtxRows(cx,cy,p,hit,dr,draw,add){
   if(!TKV||!TKV.sh||!isAdminRole()||TKV.sh.is_current===false)return false;
   const L=$('#tkBoard #lnkLayer'),refs=(TKV.lnk&&TKV.lnk.refs)||[];TKV.ctxLnk=null;
   const b=L?$$('.lnk',L).find(x=>{const r=x.getBoundingClientRect();return cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom}):null;
-  if(b){const k=b.dataset.i,r=k[0]==='g'?(TKV.lnkG||{})[k]:refs[+k];if(!r)return false;TKV.ctxLnk={r};
+  if(b){const k=b.dataset.i,r=k[0]==='g'?(TKV.lnkG||{})[k]:refs[+k];if(!r)return false;TKV.ctxLnk={r,i:+k};
     /* a group of numbers: one Open row per sheet it goes to; the group itself is not copied or removed here */
     if(r.picks){r.picks.forEach((p,j)=>add('lnkgo'+j,vl('Open ','Abrir ')+(p.d?p.d+'/':'')+p.s));return true}
-    add('lnkopen',vl('Open ','Abrir ')+(r.d?r.d+'/':'')+r.s);if(k[0]!=='g'){add('lnkcopy',vl('Copy link','Copiar enlace'));add('lnkdel',vl('Remove this link','Quitar este enlace'))}return true}
+    add('lnkopen',vl('Open ','Abrir ')+(r.d?r.d+'/':'')+r.s);if(k[0]!=='g'){add('lnkcopy',vl('Copy link','Copiar enlace'));add('lnkrsz',vl('Resize','Cambiar tamaño'));add('lnkdel',vl('Remove this link','Quitar este enlace'))}return true}
   if(hit||dr||draw)return false;
   TKV.ctxLnk={p:{x:r4(p.x/TKV.W),y:r4(p.y/TKV.H)}};add('lnkread',vl('Read link here','Leer enlace aquí'));if(LNK_CLIP)add('lnkpaste',vl('Paste link here: ','Pegar enlace aquí: ')+(LNK_CLIP.d?LNK_CLIP.d+'/':'')+LNK_CLIP.s);add('lnkadd',vl('Add link here','Añadir enlace aquí'));return true;
 }
@@ -12489,7 +12491,7 @@ function lnkMarkFrom(f){const o={};if(f&&f.sh&&f.sh!=='c')o.sh=f.sh;if(f&&f.col&
 function lnkBox(r){const h=num(r&&r.r)||.008;return {w:num(r&&r.ww)||h*2,h:num(r&&r.hh)||h*2}}
 function lnkMarkCls(r){return r&&r.sh&&r.sh!=='c'?' lsh-'+r.sh:''}
 function lnkMarkSty(r){if(!r||(!r.sh&&!r.col))return '';const c=(LNK_COLS.find(x=>x[0]===(r.col||'b'))||LNK_COLS[0])[2];
-  return r.sh&&r.sh!=='c'?' style="--lc:'+c+';border:0;background:'+c+'77"':' style="--lc:'+c+';border-color:'+c+';background:'+c+'22"'}
+  return r.sh&&['h','d','t','x'].includes(r.sh)?' style="--lc:'+c+';--lf:'+c+'77;border:0;background:none"':r.sh&&r.sh!=='c'?' style="--lc:'+c+';border:0;background:'+c+'77"':' style="--lc:'+c+';border-color:'+c+';background:'+c+'22"'}
 /* the shape and color picker, shown with a title; returns the marks (or null on Cancel) */
 async function lnkMarkPick(title,okLabel){const o=lnkMarkOpts(),L0=lnkLastGet();
   const f=await formBox(title,[{k:'sh',label:vl('Shape','Forma'),type:'select',options:o.shape,value:L0.sh},{k:'col',label:vl('Color','Color'),type:'select',options:o.col,value:L0.col}],okLabel);
@@ -12517,6 +12519,13 @@ function lnkResizeBubble(e,b,get,W,H,scale,layerK,onDrop){
     const sz={ww:r4(nw/(M*scale)),hh:r4(nh/(M*scale))};b.style.width=base;b.style.height=baseH;if(Math.abs(nw-w0)>1||Math.abs(nh-h0)>1)onDrop(r0,sz);else if(b.closest('#tkBoard'))tkLnkPlace();else lnkPlace()};
   window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
 }
+/* Resize: press and hold (or right-click) a marker and choose Resize. Only that marker shows its corner grip; drag the grip;
+   a tap anywhere else finishes. Works for every shape, on the plans and in the takeoff. */
+let LNK_RSZ=null;
+function lnkRszOn(sh,i){return !!LNK_RSZ&&!!sh&&LNK_RSZ.sid===sh.id&&LNK_RSZ.i===+i}
+function lnkRszStart(sh,i){LNK_RSZ={sid:sh.id,i:+i};lnkRszRedraw();document.removeEventListener('pointerdown',lnkRszEnd,true);setTimeout(()=>document.addEventListener('pointerdown',lnkRszEnd,true),0)}
+function lnkRszEnd(e){if(e.target.closest&&(e.target.closest('.lnkgrip')||e.target.closest('.lnkmenu')))return;document.removeEventListener('pointerdown',lnkRszEnd,true);LNK_RSZ=null;lnkRszRedraw()}
+function lnkRszRedraw(){const pl=$$('#lnkLayer').find(x=>!x.closest('#tkBoard')),tk=$('#tkBoard #lnkLayer');if(pl&&V&&V.W&&V.lnk)lnkBuild();if(tk&&TKV&&TKV.W&&TKV.lnk)tkLnkBuild()}
 /* the size is saved like a move: the same link (found by its spot), with Undo to the old size */
 async function lnkSizeBubble(sh,r0,sz){let nx;const old={ww:r0.ww,hh:r0.hh,r:r0.r};
   try{nx=await lnkSetFields(sh,{d:r0.d,s:r0.s,x:r0.x,y:r0.y},{ww:sz.ww,hh:sz.hh,r:r4(Math.max(sz.ww,sz.hh)/2)})}catch(e){toast(errMsg(e));return}
@@ -12641,7 +12650,7 @@ function lnkMenuAt(x,y,p,lk){
   const m=document.createElement('div');m.className='lnkmenu';m.setAttribute('role','menu');
   m.style.cssText='position:fixed;z-index:9000;background:#fff;color:#1d232b;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:6px;min-width:190px';
   const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:6px';b.onclick=()=>{m.remove();fn()};m.appendChild(b)};
-  if(lk){const r=V.lnk&&V.lnk.refs[+lk.dataset.i];add(vl('Open ','Abrir ')+(r?(r.d?r.d+'/':'')+r.s:''),()=>{if(r)lnkJump(r)});add(vl('Copy link','Copiar enlace'),()=>{if(r)lnkClipSet(r)});add(vl('Remove this link','Quitar este enlace'),()=>{if(r)lnkEdit(r)})}
+  if(lk){const r=V.lnk&&V.lnk.refs[+lk.dataset.i];add(vl('Open ','Abrir ')+(r?(r.d?r.d+'/':'')+r.s:''),()=>{if(r)lnkJump(r)});add(vl('Copy link','Copiar enlace'),()=>{if(r)lnkClipSet(r)});if(r)add(vl('Resize','Cambiar tamaño'),()=>lnkRszStart(V.sh,+lk.dataset.i));add(vl('Remove this link','Quitar este enlace'),()=>{if(r)lnkEdit(r)})}
   else{add(vl('Read link here','Leer enlace aquí'),()=>lnkReadHere(p));if(LNK_CLIP)add(vl('Paste link here: ','Pegar enlace aquí: ')+(LNK_CLIP.d?LNK_CLIP.d+'/':'')+LNK_CLIP.s,()=>lnkPasteHere(p));add(vl('Add link here','Añadir enlace aquí'),()=>lnkAdd({x:r4(p.x/V.W),y:r4(p.y/V.H)}))}
   document.body.appendChild(m);
   const w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';

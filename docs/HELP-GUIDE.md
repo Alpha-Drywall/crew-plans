@@ -134,12 +134,13 @@ Foremen and office only: view-only crew don't see this topic.
 
 ### What's new for office {#whatsnewoff}
 
-1. Takeoff: Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.
-2. Detail links: More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.
-3. Detail links: Pick a link marker's shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).
-4. Detail links: Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.
-5. Takeoff: Move marks with the arrow keys, right-click Delete works, the Record light is green / red, height labels are off by default.
-6. Adding links: Right-click or press and hold for Add / Read / Copy / Paste link, and save the exact view a link opens to.
+1. Detail links: Resize any link marker, on the plans and in the takeoff: press and hold (or right-click) it, choose Resize, drag its corner, then tap anywhere else to finish.
+2. Takeoff: Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.
+3. Detail links: More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.
+4. Detail links: Pick a link marker's shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).
+5. Detail links: Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.
+6. Takeoff: Move marks with the arrow keys, right-click Delete works, the Record light is green / red, height labels are off by default.
+7. Adding links: Right-click or press and hold for Add / Read / Copy / Paste link, and save the exact view a link opens to.
 
 ### Jobs home: App and Board {#jobshome}
 
