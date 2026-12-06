@@ -133,3 +133,24 @@ console.log('title block checks passed');
   ok('interior elevation markers: one to four sides link each number to its sheet, only when the legend names them');
 }
 console.log('interior elevation checks passed');
+
+// outside elevation markers: a circle with the sheet number inside and one letter at the pointer (Nordic 10A301 with B below, 10A302 with C at the right)
+// links to the sheet with no detail, only when the kinds name exterior_elevation
+{
+  const names = ['clamp', 'SHEET_NO', 'NOT_SHEET_NO', 'tbZone', 'textLines', 'LNK_DET', 'lnkKey', 'lnkSheetTok', 'lnkR4', 'lnkFind'];
+  const c6 = {}; c6.globalThis = c6;
+  vm.runInNewContext(names.map(grab).join('\n') + '\n;globalThis.f={lnkFind,lnkSheetTok}', c6);
+  const it = (s, x, y, size) => ({ s, x, y, dx: 1, dy: 0, w: s.length * size * 0.55, size });
+  const W = 2592, H = 1728;
+  const below = [it('10A301', 900, 600, 12), it('B', 904, 660, 12)];
+  const on = c6.f.lnkFind(below, W, H, ['exterior_elevation']).refs;
+  assert.ok(on.length === 1 && on[0].d === '' && on[0].s === c6.f.lnkSheetTok('10A301'), 'a sheet with a letter at the pointer below links to that sheet');
+  const right = [it('10A302', 900, 600, 12), it('C', 960, 604, 12)];
+  const r2 = c6.f.lnkFind(right, W, H, ['exterior_elevation']).refs;
+  assert.ok(r2.length === 1 && r2[0].s === c6.f.lnkSheetTok('10A302'), 'a letter at the right point links too');
+  assert.strictEqual(c6.f.lnkFind(below, W, H, ['detail']).refs.length, 0, 'not read unless the kinds name exterior_elevation');
+  const far = [it('10A301', 900, 600, 12), it('B', 904, 800, 12)];
+  assert.strictEqual(c6.f.lnkFind(far, W, H, ['exterior_elevation']).refs.length, 0, 'a letter far away is not the pointer');
+  ok('outside elevation markers link to their sheet at the pointer letter, only when the legend names them');
+}
+console.log('outside elevation checks passed');

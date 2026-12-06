@@ -11982,6 +11982,13 @@ function lnkFind(items,W,H,kinds){
       const comp=L.filter(c=>!used.has(c)&&/^(N|E|S|W|NORTH|EAST|SOUTH|WEST)$/.test(c.u)&&Math.abs(c.cx-b.cx)<b.size*1.5&&c.cy-b.cy>0&&c.cy-b.cy<b.size*4);
       if(!comp.length)return;used.add(b);comp.forEach(c=>used.add(c));
       add('',lnkSheetTok(b.u),b.cx,b.cy,Math.max(b.size*1.2,(b.a1-b.a0)*.6))})}
+  /* outside elevation markers, drawn as a circle with the sheet number inside and a single letter at the pointer (up, down, left or right):
+     the letter is the elevation, and it links to the sheet (only when the kinds name exterior_elevation) */
+  if(kinds&&kinds.includes('exterior_elevation')){
+    L.forEach(b=>{if(used.has(b)||out(b)||!lnkSheetTok(b.u))return;
+      const lt=L.filter(c=>!used.has(c)&&c!==b&&/^[A-Z]$/.test(c.u)&&!out(c)&&(()=>{const dx=c.cx-b.cx,dy=c.cy-b.cy,ax=Math.abs(dx),ay=Math.abs(dy);
+        return ay>b.size*.8&&ax<b.size*1.2&&ay<b.size*6?true:(ax>b.size*.8&&ay<b.size*1.2&&ax<b.size*6)})());
+      if(lt.length!==1)return;const c=lt[0];used.add(b);used.add(c);add('',lnkSheetTok(b.u),b.cx,b.cy,Math.max(b.size*1.2,(b.a1-b.a0)*.6))})}
   /* enlarged plan callouts (only when the legend or catalog names them): "AREA NAME  SEE DRAWING A101" on one line links to that sheet, with no detail */
   if(kinds&&kinds.includes('enlarged_plan')){
     L.forEach(l=>{if(used.has(l)||out(l))return;const m=/^SEE DRAWING\s+(\S+)$/.exec(l.u),s=m&&lnkSheetTok(m[1]);if(!s)return;used.add(l);add('',s,l.cx,l.cy,Math.max(l.size*1.4,(l.a1-l.a0)*.6))})}
