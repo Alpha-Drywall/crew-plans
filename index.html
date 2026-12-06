@@ -12115,31 +12115,45 @@ function lnkAnchor(s,d,data){if(!d||!data)return null;const D=lnkKey(d),own=lnkO
 /* the bubbles shown on the open sheet: refs to another sheet that is in this job */
 function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(V.sh),ed=V.mode==='link';
   return (V.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>ed||(r.t&&lnkKey(r.s)!==own))}
+/* the numbers around one sheet number (an elevation's arrow numbers) are one marker when they all go to the same sheet and sit close together:
+   one highlight on the group, and a tap opens that sheet. Not used while linking (each one can be edited). */
+function lnkGroupRefs(refs,list,W,H,M){const G={},rows=[],used=new Set();
+  list.forEach(a=>{if(used.has(a.i))return;const ra=refs[+a.i];
+    const mem=list.filter(b=>!used.has(b.i)&&(b.i===a.i||(lnkKey(refs[+b.i].s)===lnkKey(ra.s)&&Math.hypot((refs[+b.i].x-ra.x)*W,(refs[+b.i].y-ra.y)*H)<.035*M)));
+    mem.forEach(b=>used.add(b.i));
+    if(mem.length===1){rows.push(a);return}
+    const cx=mem.reduce((s,b)=>s+refs[+b.i].x,0)/mem.length,cy=mem.reduce((s,b)=>s+refs[+b.i].y,0)/mem.length;
+    const rad=Math.max(...mem.map(b=>Math.hypot((refs[+b.i].x-cx)*W,(refs[+b.i].y-cy)*H)+num(refs[+b.i].r)*M));
+    const key='g'+mem[0].i;G[key]={x:cx,y:cy,r:rad/M,s:ra.s,d:'',n:mem.length};rows.push({i:key,t:a.t,s:ra.s,d:'',n:mem.length})});
+  return {rows,G}}
 function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
-  L.innerHTML=sh.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
-  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const r=V.lnk.refs[+b.dataset.i];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
-function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(4,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
+  const gr=V.mode==='link'?{rows:sh,G:{}}:lnkGroupRefs(V.lnk.refs,sh,V.W,V.H,Math.max(V.W,V.H));V.lnkG=gr.G;
+  L.innerHTML=gr.rows.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
+  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link')lnkJump({d:'',s:G.s});return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
+function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=b.dataset.i[0]==='g'?(V.lnkG||{})[b.dataset.i]:V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(4,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
   b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
 async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
 /* the takeoff viewer shows the same bubbles on its sheet; drawn in sheet units inside the zoomed board, so they move with it */
 async function tkLnkLoad(){if(!TKV||!TKV.sh)return;const id=TKV.id,d=await lnkGet(TKV.sh);if(!TKV||TKV.id!==id)return;TKV.lnk=d||{v:1,refs:[],anc:[]};tkLnkBuild()}
 function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.lnk)return;const own=lnkOwn(TKV.sh);L.classList.remove('lkoff');
-  const M=Math.max(TKV.W,TKV.H);const rows=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>r.t&&lnkKey(r.s)!==own);
+  const M=Math.max(TKV.W,TKV.H);const rows0=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>r.t&&lnkKey(r.s)!==own);
+  const gr=lnkGroupRefs(TKV.lnk.refs,rows0,TKV.W,TKV.H,M);TKV.lnkG=gr.G;const rows=gr.rows;
   L.innerHTML=rows.map(r=>'<button class="lnk" data-i="'+r.i+'" aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
   /* a tap jumps to the detail; a long-press or right-click offers to remove the link (office). Links stay tappable in every tool,
      except while a shape is being drawn: then the tap adds a point as usual. The board ignores the tap that ends on a link (TKV.lnkHit). */
-  $$('.lnk',L).forEach(b=>{let lp=0,held=false;const get=()=>TKV.lnk&&TKV.lnk.refs[+b.dataset.i];
-    b.addEventListener('pointerdown',e=>{if(TKV.draft&&TKV.draft.length)return;e.stopPropagation();TKV.lnkHit=Date.now();held=false;clearTimeout(lp);lp=setTimeout(()=>{held=true;const r=get();if(r)tkLnkDelete(r)},650)});
+  $$('.lnk',L).forEach(b=>{let lp=0,held=false;const get=()=>b.dataset.i[0]==='g'?(TKV.lnkG||{})[b.dataset.i]:TKV.lnk&&TKV.lnk.refs[+b.dataset.i];
+    /* a group of numbers is one marker: a tap opens its sheet, and it is not removed (remove the numbers one by one from the link list) */
+    b.addEventListener('pointerdown',e=>{if(TKV.draft&&TKV.draft.length)return;e.stopPropagation();TKV.lnkHit=Date.now();held=false;clearTimeout(lp);lp=setTimeout(()=>{held=true;const r=get();if(r&&!r.n)tkLnkDelete(r)},650)});
     ['pointerup','pointercancel','pointerleave'].forEach(k=>b.addEventListener(k,()=>clearTimeout(lp)));
-    b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const r=get();if(r)tkLnkDelete(r)});
-    b.onclick=e=>{e.stopPropagation();if(held)return;const r=get();if(r)tkLnkJump(r)}});tkLnkPlace()}
+    b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const r=get();if(r&&!r.n)tkLnkDelete(r)});
+    b.onclick=e=>{e.stopPropagation();if(held)return;const r=get();if(r)tkLnkJump(r.n?{d:'',s:r.s}:r)}});tkLnkPlace()}
 /* remove one link from this sheet's links file (office only), same save path as the plans viewer */
 async function tkLnkDelete(r){if(!TKV||!TKV.sh)return;if(!isAdminRole())return toast(vl('Only the office can remove links.','Solo la oficina puede quitar enlaces.'));
   const sh=TKV.sh,v=TKV;if(!await confirmBox(vl('Remove the link '+(r.d?r.d+'/':'')+r.s+'?','¿Quitar el enlace '+(r.d?r.d+'/':'')+r.s+'?'),vl('Remove','Quitar')))return;
   try{const cur=await lnkGet(sh,true);if(!cur)return;const nx={...cur,refs:(cur.refs||[]).filter(x=>!(x.d===r.d&&x.s===r.s&&x.x===r.x&&x.y===r.y))};await lnkSave(sh,nx);toast(vl('Link removed.','Enlace quitado.'));if(TKV&&TKV===v)await tkLnkLoad()}catch(e){toast(errMsg(e))}}
 /* each highlight is the detected bubble's own size on the sheet, so it sits over the bubble at any zoom; a small minimum keeps it tappable */
 function tkLnkPlace(){if(!TKV||!TKV.W||!TKV.lnk)return;const L=$('#tkBoard #lnkLayer');if(!L)return;const s=TKV.t.s,M=Math.max(TKV.W,TKV.H);
-  $$('.lnk',L).forEach(b=>{const r=TKV.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(num(r.r)*M*2,4/s),x=clamp(num(r.x),0,1)*TKV.W,y=clamp(num(r.y),0,1)*TKV.H;
+  $$('.lnk',L).forEach(b=>{const r=b.dataset.i[0]==='g'?(TKV.lnkG||{})[b.dataset.i]:TKV.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(num(r.r)*M*2,4/s),x=clamp(num(r.x),0,1)*TKV.W,y=clamp(num(r.y),0,1)*TKV.H;
     b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
 /* go to the sheet the bubble points to, in the takeoff viewer; the full sheet for now (zoom to the detail comes next) */
 let TKLNKPEND=null;
