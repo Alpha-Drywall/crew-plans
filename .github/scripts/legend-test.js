@@ -107,3 +107,24 @@ console.log('callout checks passed');
   ok('title block: digit-first sheet numbers are read, plain numbers are not');
 }
 console.log('title block checks passed');
+
+// interior elevation 4-way markers: a sheet number with the elevation numbers above, below, left and right links each number to that sheet,
+// only when the kinds name interior_elevation (Canyon Creek 2-5/A-226A style)
+{
+  const names = ['clamp', 'SHEET_NO', 'NOT_SHEET_NO', 'tbZone', 'textLines', 'LNK_DET', 'lnkKey', 'lnkSheetTok', 'lnkR4', 'lnkFind'];
+  const c5 = {}; c5.globalThis = c5;
+  vm.runInNewContext(names.map(grab).join('\n') + '\n;globalThis.f={lnkFind,lnkSheetTok}', c5);
+  const it = (s, x, y, size) => ({ s, x, y, dx: 1, dy: 0, w: s.length * size * 0.55, size });
+  const W = 2592, H = 1728;
+  const four = [it('A-226A', 900, 600, 12), it('4', 904, 520, 12), it('5', 980, 604, 12), it('2', 904, 680, 12), it('3', 820, 604, 12)];
+  const on = c5.f.lnkFind(four, W, H, ['interior_elevation']);
+  assert.strictEqual(on.refs.length, 4, 'four elevation numbers around one sheet');
+  const want = c5.f.lnkSheetTok('A-226A');
+  assert.ok(on.refs.every(r => want && r.s === want), 'each number links to the sheet A-226A');
+  assert.strictEqual(JSON.stringify(on.refs.map(r => r.d).sort()), JSON.stringify(['2', '3', '4', '5']), 'numbers 2, 3, 4, 5 are the details');
+  assert.strictEqual(c5.f.lnkFind(four, W, H, ['detail']).refs.length, 0, 'not read unless the kinds name interior_elevation');
+  const two = [it('A-226A', 900, 600, 12), it('4', 904, 520, 12), it('5', 980, 604, 12)];
+  assert.strictEqual(c5.f.lnkFind(two, W, H, ['interior_elevation']).refs.length, 0, 'two numbers are not a 4-way marker');
+  ok('interior elevation 4-way markers link each number to its sheet only when the legend names them');
+}
+console.log('interior elevation checks passed');

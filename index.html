@@ -11978,6 +11978,13 @@ function lnkFind(items,W,H,kinds){
   /* enlarged plan callouts (only when the legend or catalog names them): "AREA NAME  SEE DRAWING A101" on one line links to that sheet, with no detail */
   if(kinds&&kinds.includes('enlarged_plan')){
     L.forEach(l=>{if(used.has(l)||out(l))return;const m=/^SEE DRAWING\s+(\S+)$/.exec(l.u),s=m&&lnkSheetTok(m[1]);if(!s)return;used.add(l);add('',s,l.cx,l.cy,Math.max(l.size*1.4,(l.a1-l.a0)*.6))})}
+  /* interior elevation 4-way markers (only when the legend or catalog names interior_elevation): a sheet number with the elevation numbers
+     around it, one each above, below, left and right (e.g. 2 / 3 A-226A / 4 / 5). Each number links to that sheet with its own number. */
+  if(kinds&&kinds.includes('interior_elevation')){
+    L.forEach(b=>{if(used.has(b)||out(b)||!lnkSheetTok(b.u))return;const R=b.size*10;
+      const nums=L.filter(c=>!used.has(c)&&c!==b&&/^\d{1,2}$/.test(c.u)&&!out(c)&&Math.hypot(c.cx-b.cx,c.cy-b.cy)<R&&Math.hypot(c.cx-b.cx,c.cy-b.cy)>b.size*1.2);
+      const dirs=new Set(nums.map(c=>{const dx=c.cx-b.cx,dy=c.cy-b.cy;return Math.abs(dx)>Math.abs(dy)?(dx>0?'R':'L'):(dy>0?'D':'U')}));
+      if(nums.length<3||dirs.size<3)return;used.add(b);nums.forEach(c=>{used.add(c);add(c.u,lnkSheetTok(b.u),c.cx,c.cy,Math.max(c.size*1.4,(c.a1-c.a0)*.6))})})}
   /* a detail title with only the number in the bubble: the number with a SCALE line beside it */
   const scales=L.filter(l=>/\bSCALE\b/.test(l.u));
   dets.forEach(a=>{if(used.has(a)||out(a))return;const ok=scales.some(s=>{const dx=s.cx-a.cx,dy=s.cy-a.cy;return dx>a.size*.8&&dx<a.size*45&&dy>-a.size*1.5&&dy<a.size*4});
