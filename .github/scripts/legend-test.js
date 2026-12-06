@@ -134,6 +134,26 @@ console.log('title block checks passed');
 }
 console.log('interior elevation checks passed');
 
+// exterior elevation numbers beside the sheet number (Nordic 20A201: 1 above 20A302, 1 below 20A304, 1 left of 20A301, 1 right of 20A303)
+{
+  const names = ['clamp', 'SHEET_NO', 'NOT_SHEET_NO', 'tbZone', 'textLines', 'LNK_DET', 'lnkKey', 'lnkSheetTok', 'lnkR4', 'lnkFind'];
+  const c6 = {}; c6.globalThis = c6;
+  vm.runInNewContext(names.map(grab).join('\n') + '\n;globalThis.f={lnkFind,lnkSheetTok}', c6);
+  const it = (s, x, y, size) => ({ s, x, y, dx: 1, dy: 0, w: s.length * size * 0.55, size });
+  const W = 2448, H = 1584;
+  const sides = [it('20A302', 940, 260, 12), it('1', 958, 300, 12), it('20A304', 940, 1200, 12), it('1', 958, 1150, 12),
+    it('20A301', 1700, 800, 12), it('1', 1680, 806, 12), it('20A303', 190, 800, 12), it('1', 260, 806, 12)];
+  const ex = c6.f.lnkFind(sides, W, H, ['exterior_elevation']);
+  assert.strictEqual(ex.refs.length, 4, 'one number on each of four sides of the building');
+  const sh = c6.f.lnkSheetTok('20A302');
+  assert.ok(ex.refs.every(r => r.d === '1'), 'each side links its number 1');
+  assert.strictEqual(JSON.stringify(ex.refs.map(r => r.s).sort()), JSON.stringify(['20A301', '20A302', '20A303', '20A304'].map(c6.f.lnkSheetTok).sort()), 'each side links its own sheet');
+  assert.ok(sh && ex.refs.some(r => r.s === sh), 'sheet 20A302 is linked');
+  assert.strictEqual(c6.f.lnkFind(sides, W, H, ['detail']).refs.length, 0, 'not read unless the kinds name an elevation');
+  ok('exterior elevation numbers: a number on each side of the sheet number links that sheet, only when the legend names exterior elevations');
+}
+console.log('exterior elevation number checks passed');
+
 // outside elevation markers: a circle with the sheet number inside and one letter at the pointer (Nordic 10A301 with B below, 10A302 with C at the right)
 // links to the sheet with no detail, only when the kinds name exterior_elevation
 {
