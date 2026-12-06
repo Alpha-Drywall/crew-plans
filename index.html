@@ -12119,17 +12119,28 @@ function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(
    one highlight on the group, and a tap opens that sheet. Not used while linking (each one can be edited). */
 function lnkGroupRefs(refs,list,W,H,M){const G={},rows=[],used=new Set();
   list.forEach(a=>{if(used.has(a.i))return;const ra=refs[+a.i];
-    const mem=list.filter(b=>!used.has(b.i)&&(b.i===a.i||(lnkKey(refs[+b.i].s)===lnkKey(ra.s)&&Math.hypot((refs[+b.i].x-ra.x)*W,(refs[+b.i].y-ra.y)*H)<.035*M)));
+    const mem=list.filter(b=>!used.has(b.i)&&(b.i===a.i||Math.hypot((refs[+b.i].x-ra.x)*W,(refs[+b.i].y-ra.y)*H)<.035*M));
     mem.forEach(b=>used.add(b.i));
     if(mem.length===1){rows.push(a);return}
     const cx=mem.reduce((s,b)=>s+refs[+b.i].x,0)/mem.length,cy=mem.reduce((s,b)=>s+refs[+b.i].y,0)/mem.length;
     const rad=Math.max(...mem.map(b=>Math.hypot((refs[+b.i].x-cx)*W,(refs[+b.i].y-cy)*H)+num(refs[+b.i].r)*M));
-    const key='g'+mem[0].i;G[key]={x:cx,y:cy,r:rad/M,s:ra.s,d:'',n:mem.length};rows.push({i:key,t:a.t,s:ra.s,d:'',n:mem.length})});
+    /* all to one sheet: a tap opens it; to several sheets: a tap shows a pick list of them */
+    const picks=[];mem.forEach(b=>{const p={d:refs[+b.i].d||'',s:refs[+b.i].s};if(!picks.some(q=>q.d===p.d&&lnkKey(q.s)===lnkKey(p.s)))picks.push(p)});
+    const one=picks.length===1;const key='g'+mem[0].i;G[key]={x:cx,y:cy,r:rad/M,s:ra.s,d:'',n:mem.length,picks:one?null:picks};rows.push({i:key,t:a.t,s:ra.s,d:'',n:mem.length})});
   return {rows,G}}
+/* a small list to choose from (several sheets for one marker): one tap on an option calls its fn */
+function lnkPickMenu(x,y,opts){$$('.lnkmenu').forEach(m=>m.remove());
+  const m=document.createElement('div');m.className='lnkmenu';m.setAttribute('role','menu');
+  m.style.cssText='position:fixed;z-index:9000;background:#fff;color:#1d232b;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:6px;min-width:190px';
+  opts.forEach(o=>{const b=document.createElement('button');b.type='button';b.textContent=o.label;b.style.cssText='display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:6px';b.onclick=()=>{m.remove();o.fn()};m.appendChild(b)});
+  document.body.appendChild(m);
+  const w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+  const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('pointerdown',close,true)}};setTimeout(()=>document.addEventListener('pointerdown',close,true),0);
+}
 function lnkBuild(){const L=$('#lnkLayer');if(!L||!V||!V.W)return;const sh=lnkShown();L.classList.toggle('lked',V.mode==='link');L.classList.toggle('lkoff',V.mode!=='pan'&&V.mode!=='link');
   const gr=V.mode==='link'?{rows:sh,G:{}}:lnkGroupRefs(V.lnk.refs,sh,V.W,V.H,Math.max(V.W,V.H));V.lnkG=gr.G;
   L.innerHTML=gr.rows.map(r=>'<button class="lnk'+(r.t?'':' none')+(lnkKey(r.s)===lnkOwn(V.sh)?' self':'')+(V.lnk.refs[+r.i]&&V.lnk.refs[+r.i].a?' auto':'')+'" data-i="'+r.i+'" aria-label="'+esc((r.d?vl('Detail ','Detalle ')+r.d+' '+vl('on','en')+' ':vl('Open ','Abrir '))+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'"></button>').join('');
-  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link')lnkJump({d:'',s:G.s});return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
+  $$('.lnk',L).forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.i;if(k[0]==='g'){const G=V.lnkG[k];if(G&&V.mode!=='link'){if(G.picks)lnkPickMenu(e.clientX,e.clientY,G.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>lnkJump(p)})));else lnkJump({d:'',s:G.s})}return}const r=V.lnk.refs[+k];if(!r)return;if(V.mode==='link')lnkEdit(r);else lnkJump(r)});lnkPlace();lnkBackBtn()}
 function lnkPlace(){if(!V||!V.W||!V.lnk)return;const M=Math.max(V.W,V.H);$$('#lnkLayer .lnk').forEach(b=>{const r=b.dataset.i[0]==='g'?(V.lnkG||{})[b.dataset.i]:V.lnk.refs[+b.dataset.i];if(!r)return;const d=Math.max(4,num(r.r)*M*V.t.s*2),x=clamp(num(r.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(r.y),0,1)*V.H*V.t.s+V.t.y;
   b.style.width=b.style.height=d+'px';b.style.transform='translate('+(x-d/2)+'px,'+(y-d/2)+'px)'})}
 async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)return;V.lnk=d||{v:1,refs:[],anc:[]};lnkBuild()}
@@ -12146,7 +12157,7 @@ function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.
     b.addEventListener('pointerdown',e=>{if(TKV.draft&&TKV.draft.length)return;e.stopPropagation();TKV.lnkHit=Date.now();held=false;clearTimeout(lp);lp=setTimeout(()=>{held=true;const r=get();if(r&&!r.n)tkLnkDelete(r)},650)});
     ['pointerup','pointercancel','pointerleave'].forEach(k=>b.addEventListener(k,()=>clearTimeout(lp)));
     b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const r=get();if(r&&!r.n)tkLnkDelete(r)});
-    b.onclick=e=>{e.stopPropagation();if(held)return;const r=get();if(r)tkLnkJump(r.n?{d:'',s:r.s}:r)}});tkLnkPlace()}
+    b.onclick=e=>{e.stopPropagation();if(held)return;const r=get();if(!r)return;if(r.picks)return lnkPickMenu(e.clientX,e.clientY,r.picks.map(p=>({label:(p.d?p.d+'/':'')+p.s,fn:()=>tkLnkJump(p)})));tkLnkJump(r.n?{d:'',s:r.s}:r)}});tkLnkPlace()}
 /* remove one link from this sheet's links file (office only), same save path as the plans viewer */
 async function tkLnkDelete(r){if(!TKV||!TKV.sh)return;if(!isAdminRole())return toast(vl('Only the office can remove links.','Solo la oficina puede quitar enlaces.'));
   const sh=TKV.sh,v=TKV;if(!await confirmBox(vl('Remove the link '+(r.d?r.d+'/':'')+r.s+'?','¿Quitar el enlace '+(r.d?r.d+'/':'')+r.s+'?'),vl('Remove','Quitar')))return;
