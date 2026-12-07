@@ -1,5 +1,5 @@
-// Movable link bubbles, with real mouse drags: a drag moves the bubble and saves its new spot; Undo puts it back;
-// a short press (under 6 px) does not move it. Plans in link mode (computer, 1440 px) and takeoff (phone, 390 px).
+// Movable link bubbles, with real mouse drags: a plain drag does not move a marker; after Move is chosen in its menu, a drag moves it
+// and saves its new spot; Undo puts it back; a short press (under 6 px) does not move it. Plans in link mode (computer, 1440 px) and takeoff (phone, 390 px).
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -19,6 +19,15 @@ const centre = async (pg, sel) => {
 const clickEl = async (pg, sel) => { const r = await centre(pg, sel); await pg.click(r[0], r[1]); };
 const undoBtn = async pg => { const r = await pg.eval(`(()=>{const b=[...document.querySelectorAll('#toasts button')].find(x=>/undo/i.test(x.textContent));if(!b)return null;const q=b.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2]})()`); assert.ok(r, 'an Undo button is showing'); await pg.click(r[0], r[1]); };
 
+/* choose Move in the marker's menu (right-click), as a person does; the marker can then be dragged */
+const moveOn = async (pg, bubbleSel) => {
+  await pg.eval(`(()=>{const e=document.querySelector(${JSON.stringify(bubbleSel)});const r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}))})()`);
+  /* the marker's own Move row comes right after its Resize row (the page also has a Move tool) */
+  const pick = "(()=>{const bs=[...document.querySelectorAll('button')];const i=bs.findIndex(x=>x.textContent.trim()==='Resize');return i>=0&&bs[i+1]&&bs[i+1].textContent.trim()==='Move'})()";
+  await pg.wait(pick, 8000);
+  await pg.eval("(()=>{const bs=[...document.querySelectorAll('button')];const i=bs.findIndex(x=>x.textContent.trim()==='Resize');bs[i+1].click()})()"); await pg.sleep(200);
+};
+
 async function plans(B, w) {
   const pg = await openApp(B, { width: w, height: w < 700 ? 844 : 900, app: html, mock: MOCK0, init: BASE_INIT + SEED });
   try {
@@ -30,6 +39,11 @@ async function plans(B, w) {
     await pg.eval("setMode('link')"); await pg.sleep(200);
     const sel = '#lnkLayer .lnk[title="12/A501"]';
     const before = JSON.parse(await pg.eval("JSON.stringify({x:LNK.c.js1.refs[0].x,y:LNK.c.js1.refs[0].y,k:V.W*V.t.s,h:V.H*V.t.s})"));
+    /* a plain drag, with no Move chosen, does not move the marker */
+    const cp = await centre(pg, sel); await pg.drag(cp[0], cp[1], cp[0] + 60, cp[1] + 30, 10); await pg.sleep(500);
+    const plain = JSON.parse(await pg.eval("JSON.stringify({x:LNK.c.js1.refs[0].x,y:LNK.c.js1.refs[0].y})"));
+    assert.ok(Math.abs(plain.x - before.x) < 1e-9 && Math.abs(plain.y - before.y) < 1e-9, 'a plain drag does not move the link');
+    await moveOn(pg, sel);
     /* a short press is a tap, not a move */
     const c0 = await centre(pg, sel); await pg.drag(c0[0], c0[1], c0[0] + 3, c0[1] + 2, 3); await pg.sleep(500);
     const still = JSON.parse(await pg.eval("JSON.stringify({x:LNK.c.js1.refs[0].x,y:LNK.c.js1.refs[0].y})"));
@@ -63,6 +77,9 @@ async function takeoff(B, w) {
     await pg.eval("TKV.t={s:TKV.t.s,x:TKV.t.x,y:TKV.t.y};tkvT()"); await pg.sleep(200);
     const sel = '#tkBoard #lnkLayer .lnk[title="12/A1.02"]';
     const before = JSON.parse(await pg.eval("JSON.stringify({x:LNK.c.s1.refs[0].x,y:LNK.c.s1.refs[0].y,k:TKV.W*TKV.t.s,h:TKV.H*TKV.t.s})"));
+    const cp = await centre(pg, sel); await pg.drag(cp[0], cp[1], cp[0] + 40, cp[1] + 20, 10); await pg.sleep(500);
+    assert.ok(Math.abs(await pg.eval("LNK.c.s1.refs[0].x") - before.x) < 1e-9, 'takeoff: a plain drag does not move the link');
+    await moveOn(pg, sel);
     const c1 = await centre(pg, sel); await pg.drag(c1[0], c1[1], c1[0] + 40, c1[1] + 20, 10); await pg.wait("Math.abs(LNK.c.s1.refs[0].x-" + before.x + ")>.0005", 8000); await pg.sleep(300);
     const after = JSON.parse(await pg.eval("JSON.stringify({x:LNK.c.s1.refs[0].x,y:LNK.c.s1.refs[0].y})"));
     const wantX = before.x + 40 / before.k, wantY = before.y + 20 / before.h;

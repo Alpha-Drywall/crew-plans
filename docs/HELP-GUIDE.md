@@ -134,13 +134,13 @@ Foremen and office only: view-only crew don't see this topic.
 
 ### What's new for office {#whatsnewoff}
 
-1. Detail links: Find links on existing sheets also finds wall tags and their wall-type labels, the same as when sheets are added.
-2. Detail links: Wall tags on the plans link to their wall type on the wall-types sheet (1A to its own type). They are found when sheets are added, like bubble links.
-3. Detail links: Resize any link marker, on the plans and in the takeoff: press and hold (or right-click) it, choose Resize, drag its corner, then tap anywhere else to finish.
-4. Detail links: A link you add by hand always shows on its sheet, even when its sheet is not in the job yet. A tap says the sheet is not in this job.
-5. Takeoff: Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.
-6. Detail links: More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.
-7. Detail links: Pick a link marker's shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).
+1. Detail links: Link markers no longer move by accident: press and hold (or right-click) a marker and choose Move, then drag it. A tap or a plain drag does not move it. Undo still puts it back.
+2. Detail links: Find links on existing sheets also finds wall tags and their wall-type labels, the same as when sheets are added.
+3. Detail links: Wall tags on the plans link to their wall type on the wall-types sheet (1A to its own type). They are found when sheets are added, like bubble links.
+4. Detail links: Resize any link marker, on the plans and in the takeoff: press and hold (or right-click) it, choose Resize, drag its corner, then tap anywhere else to finish.
+5. Detail links: A link you add by hand always shows on its sheet, even when its sheet is not in the job yet. A tap says the sheet is not in this job.
+6. Takeoff: Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.
+7. Detail links: More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.
 
 ### Jobs home: App and Board {#jobshome}
 
