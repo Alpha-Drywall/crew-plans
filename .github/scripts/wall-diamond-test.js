@@ -82,7 +82,7 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
   assert.strictEqual(r[0].d, '1');
   const r2 = run([diamond(400, 500, 12)], [lab('1', vx - 2, vy - 4), lab('B', vx + 2, vy + 4)]);
   assert.strictEqual(r2.length, 1, 'a number with a letter is found');
-  assert.strictEqual(r2[0].d, '1'); assert.strictEqual(r2[0].sfx, 'B');
+  assert.strictEqual(r2[0].d, '1B'); assert.strictEqual(r2[0].sfx, 'B');
   ok('a digit drawn more than once counts once; a number with a letter keeps its number and suffix');
 }
 /* the wall types the sheet lists: a tag outside that list is dropped */
@@ -91,6 +91,13 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
   const items = [lab('12', vx - 4, vy - 4)];
   assert.strictEqual(run([diamond(400, 500, 12)], items, ['1', '2', '3']).length, 0, 'a number not on the sheet is dropped');
   assert.strictEqual(run([diamond(400, 500, 12)], items, ['11', '12']).length, 1, 'a number on the sheet is kept');
+  /* a lettered tag links to its exact type when the sheet lists it, else to the number's type */
+  const [lx, ly] = at(400, 500);
+  const t1A = run([diamond(400, 500, 12)], [lab('1', lx - 2, ly - 4), lab('A', lx + 2, ly + 4)], ['1A', '1']);
+  assert.strictEqual(t1A[0].d, '1A', 'exact lettered type');
+  const t1B = run([diamond(400, 500, 12)], [lab('1', lx - 2, ly - 4), lab('B', lx + 2, ly + 4)], ['1', '1A']);
+  assert.strictEqual(t1B[0].d, '1', 'no 1B on the sheet: the number type');
+  ok('a lettered tag links to its exact type when listed, else to the number type');
   ok('only wall types the sheet lists are kept');
 }
 console.log(n + ' passed');

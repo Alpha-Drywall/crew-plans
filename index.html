@@ -12308,9 +12308,10 @@ function lnkDiamondFind(fns,args,OPS,tf,items,W,H,types){
     const inside=near.map(it=>it.s).join('').replace(/\s+/g,'').toUpperCase();
     /* a number, with an optional letter after it (1A is wall type 1): the number is the wall type */
     const m=/^(\d{1,2})([A-Z]?)$/.exec(inside);if(!m)continue;
-    if(types&&types.length&&!types.includes(m[1]))continue;
+    /* the wall type it points to: the exact label the sheet lists (1A is type 1A), else the number's type with the letter kept */
+    const full=m[1]+m[2];const lbl=types&&types.length?(types.includes(full)?full:(types.includes(m[1])?m[1]:null)):full;if(!lbl)continue;
     if(found.some(o=>Math.abs(o.cx-cx)<2&&Math.abs(o.cy-cy)<2))continue;
-    found.push({d:m[1],sfx:m[2],cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
+    found.push({d:lbl,sfx:m[2],cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
   return found;
 }
 async function lnkVector(page,vp){
