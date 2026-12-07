@@ -12664,6 +12664,17 @@ async function lnkFromFolder(){
 }
 /* the sheet numbers of THIS job (not the open list, which can belong to another job or not be loaded yet): a link only goes to one of them */
 async function lnkJobKeys(jid){try{const {data,error}=await sb.from('sheets').select('name,is_current').eq('job_id',jid);if(error||!data)return null;return new Set(data.filter(s=>s.is_current!==false).map(s=>lnkKey(sheetNo(s))))}catch(e){return null}}
+/* Find links adds to a sheet's links, it never drops saved ones: a saved link is kept unless a new one for the same code sits in the same spot */
+function lnkMergeRefs(oldRefs,newRefs){const out=newRefs.slice();for(const o of oldRefs||[]){if(out.some(n=>n.d===o.d&&n.s===o.s&&Math.hypot((n.x||0)-(o.x||0),(n.y||0)-(o.y||0))<Math.max(n.r||0,o.r||0)*2))continue;out.push(o)}return out}
+/* the job's wall-types sheet, read from the job folder when it wasn't in the picked files */
+async function lnkWallTypesFromFolder(jid){
+  const d=await pfCall({action:'plan_files',job_id:jid});const f=(d.files||[]).find(x=>/WALL\s*TYPE|TYPICAL\s+WALL/i.test(x.name||''));if(!f)return null;
+  const got=await pfFetchAll(jid,[f]);if(!got||!got.length)return null;
+  const lib=await loadPdfJs();const pdf=await lib.getDocument({data:new Uint8Array(await got[0].arrayBuffer()),isEvalSupported:false}).promise;
+  try{const page=await pdf.getPage(1),vp=page.getViewport({scale:1}),tc=await page.getTextContent();const labels=await lnkWallLabels(page);
+    const nm=await withTimeout(nameFromText(page,vp),15000).catch(()=>null);const num=(nm&&nm.num)||(/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?)/i.exec(f.name||'')||[])[1]||null;
+    return {num:num?String(num).toUpperCase():null,labels,anc:lnkWallAnchors(pageTextItems(tc,vp),vp.width,vp.height)}}
+  finally{try{pdf.destroy()}catch(e){}}}
 async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;const todo=[],wtL=[],diaL=[];let legRec=null,legSheet=null;
   try{const lib=await loadPdfJs(),cat=await lnkCatalog(),kd=await lnkKinds(jid),jk=await lnkJobKeys(jid);
     for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
@@ -12683,6 +12694,8 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
           todo.push({s,d,man,num:nm.num});}catch(e){nomatch++}}
       try{pdf.destroy()}catch(e){}}
   }catch(e){toast(errMsg(e))}finally{pb.close()}
+  /* the job's wall-types sheet is needed to match wall tags. When the picked files don't include it, read it from the job folder */
+  if(!wtL.length&&pfOk()){try{const w=await withTimeout(lnkWallTypesFromFolder(jid),60000);if(w){wtL.push({num:w.num,labels:w.labels});const ws=w.num?lnkTarget(w.num):null;if(ws){let t=todo.find(x=>x.s===ws);if(!t){t={s:ws,d:{v:1,refs:[],anc:[]},man:[],num:w.num};todo.push(t)}w.anc.forEach(a=>{if(!t.d.anc.some(o=>o.d===a.d))t.d.anc.push(a)})}}}catch(e){}}
   /* wall tags: each goes to the job's wall-types sheet and takes its exact label from that sheet's list */
   try{const wt=wtL[0];const wtNum=(wt&&wt.num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&/WALL\s*TYPE/i.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
     const list=wt&&wt.labels&&wt.labels.length?wt.labels:null;
@@ -12691,7 +12704,7 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
       t.d.refs.push({d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:'d',a:1})}}catch(e){}
   /* nothing is saved until the office confirms the whole list */
   if(todo.length){const nl=todo.reduce((a,t)=>a+t.d.refs.length,0);if(!(await confirmBox(vl('Save '+nl+' detail links on '+todo.length+' sheets? Check them on the sheet afterwards; you can remove any with 🔗 Link.','Guardar '+nl+' enlaces de detalle en '+todo.length+' hojas? Revísalos en la hoja después; puedes quitar cualquiera con 🔗 Enlace.'),vl('Save links','Guardar enlaces'),false)))return toast(vl('No links saved.','No se guardaron enlaces.'));
-    for(const t of todo){try{await lnkSave(t.s,{...t.d,refs:t.d.refs.concat(t.man)});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){failed++;saveErr=saveErr||e}}}
+    for(const t of todo){try{const cur=await lnkGet(t.s,true);const base=(cur&&cur.refs)||[];const anc=t.d.anc.concat((cur&&cur.anc||[]).filter(o=>!t.d.anc.some(n=>n.d===o.d)));await lnkSave(t.s,{...(cur||{}),v:1,refs:lnkMergeRefs(base,t.d.refs.concat(t.man)),anc});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){failed++;saveErr=saveErr||e}}}
   /* the job's legend, saved once (a reference file, not link data); a job that already has one keeps it */
   let legTxt='';if(legRec&&!(await lnkJobLegend(jid))){try{await lnkSaveLegend(jid,{...legRec,sheet:legSheet.id,saved:new Date().toISOString()});legTxt=' Legend read: '+legRec.kinds.join(', ')+'.'}catch(e){failed++;saveErr=saveErr||e}}
   if(legTxt&&!failed)toast(legTxt.trim());

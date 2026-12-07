@@ -199,3 +199,7 @@ jobs:
         run: node .github/scripts/fieldnav-test.js
       - name: Test What's new (the change list, the card shown once after an update with office lines only for office, Help What's new topics)
         run: node .github/scripts/whatsnew-test.js
+      - name: Test Find links keeps saved links (a saved link is never dropped by a new run; the same link found again is not duplicated)
+        run: node .github/scripts/linkmerge-test.js
+      - name: Test wall tags (diamonds with any short code the sheet lists, drawn as one path or four strokes, PLAN TYPE and TYPE labels)
+        run: node .github/scripts/wall-diamond-test.js
