@@ -134,13 +134,13 @@ Foremen and office only: view-only crew don't see this topic.
 
 ### What's new for office {#whatsnewoff}
 
-1. Detail links: Wall tags on the plans link to their wall type on the wall-types sheet (1A to its own type). They are found when sheets are added, like bubble links.
-2. Detail links: Resize any link marker, on the plans and in the takeoff: press and hold (or right-click) it, choose Resize, drag its corner, then tap anywhere else to finish.
-3. Detail links: A link you add by hand always shows on its sheet, even when its sheet is not in the job yet. A tap says the sheet is not in this job.
-4. Takeoff: Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.
-5. Detail links: More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.
-6. Detail links: Pick a link marker's shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).
-7. Detail links: Drag a link bubble to move it, in link mode on the plans and in the takeoff. Undo puts it back.
+1. Detail links: Find links on existing sheets also finds wall tags and their wall-type labels, the same as when sheets are added.
+2. Detail links: Wall tags on the plans link to their wall type on the wall-types sheet (1A to its own type). They are found when sheets are added, like bubble links.
+3. Detail links: Resize any link marker, on the plans and in the takeoff: press and hold (or right-click) it, choose Resize, drag its corner, then tap anywhere else to finish.
+4. Detail links: A link you add by hand always shows on its sheet, even when its sheet is not in the job yet. A tap says the sheet is not in this job.
+5. Takeoff: Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.
+6. Detail links: More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.
+7. Detail links: Pick a link marker's shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).
 
 ### Jobs home: App and Board {#jobshome}
 
