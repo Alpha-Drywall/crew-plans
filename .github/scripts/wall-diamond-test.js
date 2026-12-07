@@ -31,10 +31,10 @@ const diamond = (cx, cy, h) => poly([[cx, cy + h], [cx + h, cy], [cx, cy - h], [
 const flat = (cx, cy, h) => poly([[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]]);
 const lab = (s, x, y) => ({ s, x, y, dx: 1, dy: 0, w: s.length * 4, size: 8 });
 /* text as pageTextItems makes it: view x, view y (y down) of the tag centre */
-const run = (parts, items) => {
+const run = (parts, items, types) => {
   const fns = [], args = [];
   for (const p of parts) { fns.push(...p.f); args.push(...p.a) }
-  return lnkDiamondFind(fns, args, OPS, tf, items, W, H);
+  return lnkDiamondFind(fns, args, OPS, tf, items, W, H, types);
 };
 const at = (cx, cy) => [cx, H - cy]; /* view point of PDF point (cx, cy) */
 let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
@@ -73,5 +73,24 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
   const [vx, vy] = at(400, 500);
   assert.strictEqual(run([diamond(400, 500, 60)], [lab('7', vx - 2, vy - 4)]).length, 0, 'large diamond ignored');
   ok('a large diamond is ignored');
+}
+/* the same digit drawn three times on top of itself (bold) is one number; a letter after it is kept as a suffix */
+{
+  const [vx, vy] = at(400, 500);
+  const r = run([diamond(400, 500, 12)], [lab('1', vx - 2, vy - 4), lab('1', vx - 2, vy - 4), lab('1', vx - 2, vy - 4)]);
+  assert.strictEqual(r.length, 1, 'a digit drawn three times is found');
+  assert.strictEqual(r[0].d, '1');
+  const r2 = run([diamond(400, 500, 12)], [lab('1', vx - 2, vy - 4), lab('B', vx + 2, vy + 4)]);
+  assert.strictEqual(r2.length, 1, 'a number with a letter is found');
+  assert.strictEqual(r2[0].d, '1'); assert.strictEqual(r2[0].sfx, 'B');
+  ok('a digit drawn more than once counts once; a number with a letter keeps its number and suffix');
+}
+/* the wall types the sheet lists: a tag outside that list is dropped */
+{
+  const [vx, vy] = at(400, 500);
+  const items = [lab('12', vx - 4, vy - 4)];
+  assert.strictEqual(run([diamond(400, 500, 12)], items, ['1', '2', '3']).length, 0, 'a number not on the sheet is dropped');
+  assert.strictEqual(run([diamond(400, 500, 12)], items, ['11', '12']).length, 1, 'a number on the sheet is kept');
+  ok('only wall types the sheet lists are kept');
 }
 console.log(n + ' passed');

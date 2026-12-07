@@ -12288,7 +12288,7 @@ function lnkVecFind(fns,args,OPS,tf,items,W,H){
 }
 /* wall tags: a small square turned on its point (a diamond), drawn as one closed four-sided path, with its number inside.
    Returns the diamonds that hold a whole number 1 to 99; the caller decides which sheet's wall types they point to. */
-function lnkDiamondFind(fns,args,OPS,tf,items,W,H){
+function lnkDiamondFind(fns,args,OPS,tf,items,W,H,types){
   const subs=lnkVecSubs(fns,args,OPS,tf);const M=Math.max(W,H)||1,found=[];
   for(const s of subs){
     let p=s.pts;if(p.length===5&&Math.hypot(p[4][0]-p[0][0],p[4][1]-p[0][1])<0.5)p=p.slice(0,4);
@@ -12303,10 +12303,14 @@ function lnkDiamondFind(fns,args,OPS,tf,items,W,H){
     if(ok)for(const q of p){const dx=q[0]-cx,dy=q[1]-cy;if(Math.min(Math.abs(dx),Math.abs(dy))>Math.max(Math.abs(dx),Math.abs(dy))*0.12){ok=false;break}}
     if(!ok)continue;
     const r=(Math.max(...p.map(q=>Math.hypot(q[0]-cx,q[1]-cy))));
-    const inside=(items||[]).filter(it=>Math.hypot(it.x-cx,it.y-cy)<r*0.9).map(it=>it.s).join('').replace(/\s+/g,'').trim();
-    if(!/^\d{1,2}$/.test(inside))continue;
+    /* the same glyph can be drawn more than once on top of itself (bold text): one copy of each */
+    const seen=new Set();const near=(items||[]).filter(it=>Math.hypot(it.x-cx,it.y-cy)<r*0.9).filter(it=>{const k=it.s+'@'+Math.round(it.x)+','+Math.round(it.y);if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.y-b.y||a.x-b.x);
+    const inside=near.map(it=>it.s).join('').replace(/\s+/g,'').toUpperCase();
+    /* a number, with an optional letter after it (1A is wall type 1): the number is the wall type */
+    const m=/^(\d{1,2})([A-Z]?)$/.exec(inside);if(!m)continue;
+    if(types&&types.length&&!types.includes(m[1]))continue;
     if(found.some(o=>Math.abs(o.cx-cx)<2&&Math.abs(o.cy-cy)<2))continue;
-    found.push({d:inside,cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
+    found.push({d:m[1],sfx:m[2],cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
   return found;
 }
 async function lnkVector(page,vp){
