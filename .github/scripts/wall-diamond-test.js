@@ -15,8 +15,8 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 const ctx = {}; ctx.globalThis = ctx;
-vm.runInNewContext(['clamp', 'lnkR4', 'lnkVecSubs', 'lnkDiamondFind'].map(grab).join('\n') + '\n;globalThis.f={lnkDiamondFind}', ctx);
-const { lnkDiamondFind } = ctx.f;
+vm.runInNewContext(['clamp', 'lnkR4', 'lnkVecSubs', 'lnkDiamondFind', 'lnkWallAnchors'].map(grab).join('\n') + '\n;globalThis.f={lnkDiamondFind,lnkWallAnchors}', ctx);
+const { lnkDiamondFind, lnkWallAnchors } = ctx.f;
 const OPS = { save: 10, restore: 11, transform: 12, moveTo: 13, lineTo: 14, curveTo: 15, curveTo2: 16, curveTo3: 17, closePath: 18, rectangle: 19, constructPath: 91 };
 const W = 2592, H = 1728, tf = [1, 0, 0, -1, 0, H];
 /* a closed polygon of points (PDF points) as one constructPath */
@@ -64,9 +64,20 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
 /* a diamond with a letter, or no number, is not a wall tag */
 {
   const [vx, vy] = at(400, 500);
-  assert.strictEqual(run([diamond(400, 500, 12)], [lab('A7', vx - 2, vy - 4)]).length, 0, 'letter inside ignored');
+  assert.strictEqual(run([diamond(400, 500, 12)], [lab('AB', vx - 2, vy - 4)]).length, 0, 'two letters inside ignored');
   assert.strictEqual(run([diamond(400, 500, 12)], []).length, 0, 'empty diamond ignored');
-  ok('a diamond with a letter, or with nothing inside, is ignored');
+  ok('a diamond with two letters, or with nothing inside, is ignored');
+}
+/* letter-first codes (A1, C1) and letter-only codes (E) are wall tags when the sheet lists them */
+{
+  const [vx, vy] = at(400, 500);
+  const a1 = run([diamond(400, 500, 12)], [lab('A', vx - 4, vy - 4), lab('1', vx + 1, vy - 4)], ['A1', 'A2', 'E']);
+  assert.strictEqual(a1.length, 1, 'A1 found'); assert.strictEqual(a1[0].d, 'A1');
+  const e = run([diamond(400, 500, 12)], [lab('E', vx - 2, vy - 4)], ['A1', 'E']);
+  assert.strictEqual(e.length, 1, 'E found'); assert.strictEqual(e[0].d, 'E');
+  assert.strictEqual(run([diamond(400, 500, 12)], [lab('C', vx - 4, vy - 4), lab('1', vx + 1, vy - 4)], ['A1', 'E']).length, 0, 'C1 not on sheet dropped');
+  assert.strictEqual(run([diamond(400, 500, 12)], [lab('A', vx - 4, vy - 4), lab('1', vx + 1, vy - 4)]).length, 1, 'A1 kept with no list (raw)');
+  ok('letter-first and letter-only codes are kept when the sheet lists them, dropped when not');
 }
 /* a diamond that is too big (a room outline, not a tag) is ignored */
 {
@@ -99,5 +110,15 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
   assert.strictEqual(t1B[0].d, '1', 'no 1B on the sheet: the number type');
   ok('a lettered tag links to its exact type when listed, else to the number type');
   ok('only wall types the sheet lists are kept');
+}
+/* wall-type sheets that say PLAN TYPE A1 (not WALL TYPE 1) are anchored at each label */
+{
+  const w = (s, x, y) => ({ s, x, y });
+  const items = [w('PLAN', 100, 50), w('TYPE', 120, 50), w('A1', 140, 50), w('INTERIOR', 160, 50),
+    w('PLAN', 100, 90), w('TYPE', 120, 90), w('E', 140, 90), w('WALL', 160, 90)];
+  const a = lnkWallAnchors(items, W, H);
+  assert.strictEqual(JSON.stringify(a.map(o => o.d)), '["A1","E"]', 'both PLAN TYPE labels anchored');
+  assert.ok(Math.abs(a[0].x - 140 / W) < 0.001 && Math.abs(a[0].y - 50 / H) < 0.001, 'anchor at its own label');
+  ok('PLAN TYPE labels (A1, E) are anchored where drawn');
 }
 console.log(n + ' passed');

@@ -12323,11 +12323,13 @@ function lnkDiamondFind(fns,args,OPS,tf,items,W,H,types){
     const seen=new Set();const near=(items||[]).filter(it=>Math.hypot(it.x-cx,it.y-cy)<r*0.9).filter(it=>{const k=it.s+'@'+Math.round(it.x)+','+Math.round(it.y);if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.y-b.y||a.x-b.x);
     const inside=near.map(it=>it.s).join('').replace(/\s+/g,'').toUpperCase();
     /* a number, with an optional letter after it (1A is wall type 1): the number is the wall type */
-    const m=/^(\d{1,2})([A-Z]?)$/.exec(inside);if(!m)continue;
-    /* the wall type it points to: the exact label the sheet lists (1A is type 1A), else the number's type with the letter kept */
-    const full=m[1]+m[2];const lbl=types&&types.length?(types.includes(full)?full:(types.includes(m[1])?m[1]:null)):full;if(!lbl)continue;
+    /* number-first (1, 1A) or letter-first (A1, C1, E) codes: the job's wall-type labels decide which are wall tags */
+    const m=/^(\d{1,2}[A-Z]?|[A-Z]\d{0,2})$/.exec(inside);if(!m)continue;
+    /* the wall type it points to: the exact label the sheet lists (1A is type 1A, A1 is A1), else a number's type with its letter dropped */
+    const full=m[1];const num=/^\d/.test(full)?full.replace(/[A-Z]$/,''):null;
+    const lbl=types&&types.length?(types.includes(full)?full:(num&&types.includes(num)?num:null)):full;if(!lbl)continue;
     if(found.some(o=>Math.abs(o.cx-cx)<2&&Math.abs(o.cy-cy)<2))continue;
-    found.push({d:lbl,sfx:m[2],cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
+    found.push({d:lbl,sfx:/^\d/.test(full)?full.replace(/^\d+/,''):'',cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
   return found;
 }
 /* wall tags on one page: the raw diamonds (any number and letter), kept until the wall-types sheet's labels are known */
@@ -12338,12 +12340,12 @@ async function lnkDiaRaw(page,vp){
 /* the wall type labels a wall-types page lists, e.g. 1, 1A, 5B (from its own text) */
 async function lnkWallLabels(page){
   const tc=await page.getTextContent();const t=tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ');const out=new Set();
-  for(const m of t.matchAll(/WALL\s*TYPE\s*(\d{1,2}[A-Z]?)\b/gi))out.add(m[1].toUpperCase());return [...out]}
+  for(const m of t.matchAll(/(?:WALL|PLAN)\s*TYPE\s+(\d{1,2}[A-Z]?|[A-Z]\d{0,2})\b/gi))out.add(m[1].toUpperCase());return [...out]}
 /* wall-type anchors on a wall-types page: each "WALL TYPE n" (or 1A, 5B...) is anchored where its label is drawn, so tapping a tag zooms there */
 function lnkWallAnchors(items,W,H){
   const out=[];let s='';const at=[];
   for(const it of items){at.push(s.length);s+=it.s+' '}
-  for(const m of s.matchAll(/WALL\s*TYPE\s*(\d{1,2}[A-Z]?)\b/gi)){
+  for(const m of s.matchAll(/(?:WALL|PLAN)\s*TYPE\s+(\d{1,2}[A-Z]?|[A-Z]\d{0,2})\b/gi)){
     const lab=m[1].toUpperCase(),start=m.index+m[0].length-m[1].length;
     let k=0;while(k+1<at.length&&at[k+1]<=start)k++;
     const it=items[k];if(!it)continue;
