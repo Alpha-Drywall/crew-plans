@@ -7233,7 +7233,7 @@ async function addPlans(files,opt){
             /* wall tags: found now, linked to the wall-types sheet's own labels when the batch is saved */
             let dia=[];try{dia=await withTimeout(lnkDiaRaw(page,vp1),15000)}catch(e){}
             const isWT=/WALL\s*TYPE/i.test(name||'');const wl=isWT?await withTimeout(lnkWallLabels(page),15000).catch(()=>[]):null;
-            if(isWT)wtBatch.push({num:nm.num,labels:wl});
+            if(isWT){let wa=[];try{const tcw=await page.getTextContent();wa=lnkWallAnchors(pageTextItems(tcw,vp1),vp1.width,vp1.height)}catch(e){}wtBatch.push({num:nm.num,labels:wl,sid,anc:wa})}
             if(dia.length)diaQ.push({s:{id:sid,job_id:jid},dia});
             if(lk.refs.length||lk.anc.length)lnkQ.push({s:{id:sid,job_id:jid},lk})}catch(e){}
           if(slow){const sm=smaller[smaller.length-1];sm.name=name}
@@ -7261,6 +7261,8 @@ async function addPlans(files,opt){
   /* wall tags: go to the wall-types sheet of this batch, or of the job already; a lettered tag keeps its letter only if the sheet lists it */
   const wtNum=(wtBatch[0]&&wtBatch[0].num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&/WALL\s*TYPE/i.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
   const wtList=(wtBatch[0]&&wtBatch[0].labels)||null;
+  for(const w of wtBatch){if(!w.anc||!w.anc.length)continue;let q=lnkQ.find(x=>x.s.id===w.sid);if(!q){q={s:{id:w.sid,job_id:jid},lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}
+    for(const a of w.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push(a)}
   if(wtNum&&wtList&&wtList.length)for(const t of diaQ){for(const f of t.dia){const lbl=wtList&&wtList.length?(wtList.includes(f.d)?f.d:(wtList.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):null)):f.d;if(!lbl)continue;
     const lk=lnkQ.find(q=>q.s.id===t.s.id);const r={d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:'d',a:1};
     if(lk)lk.lk.refs.push(r);else lnkQ.push({s:t.s,lk:{v:1,refs:[r],anc:[]}})}}
@@ -12336,6 +12338,16 @@ async function lnkDiaRaw(page,vp){
 async function lnkWallLabels(page){
   const tc=await page.getTextContent();const t=tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ');const out=new Set();
   for(const m of t.matchAll(/WALL\s*TYPE\s*(\d{1,2}[A-Z]?)\b/gi))out.add(m[1].toUpperCase());return [...out]}
+/* wall-type anchors on a wall-types page: each "WALL TYPE n" (or 1A, 5B...) is anchored where its label is drawn, so tapping a tag zooms there */
+function lnkWallAnchors(items,W,H){
+  const out=[];let s='';const at=[];
+  for(const it of items){at.push(s.length);s+=it.s+' '}
+  for(const m of s.matchAll(/WALL\s*TYPE\s*(\d{1,2}[A-Z]?)\b/gi)){
+    const lab=m[1].toUpperCase(),start=m.index+m[0].length-m[1].length;
+    let k=0;while(k+1<at.length&&at[k+1]<=start)k++;
+    const it=items[k];if(!it)continue;
+    if(!out.some(o=>o.d===lab))out.push({d:lab,x:lnkR4(it.x/W),y:lnkR4(it.y/H)})}
+  return out}
 async function lnkVector(page,vp){
   const lib=window.pdfjsLib;if(!lib||!page.getOperatorList)return [];
   const ops=await page.getOperatorList();const tc=await page.getTextContent();
