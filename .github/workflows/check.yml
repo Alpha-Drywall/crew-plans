@@ -21,6 +21,8 @@ jobs:
         run: node .github/scripts/dashboard-test.js
       - name: Test the Jobs home (Jobs and Dashboard in one; App | Board remembered per device; Active / Needs attention / Done; KPI tiles = the Dashboard maths; Board values from the app; click-to-type cells write only labor.board with the updated_at check; Retention; old Dashboard links open Jobs; foremen unchanged)
         run: node .github/scripts/jobs-home-test.js
+      - name: Test the Board FOREMAN column (office people never shown as foreman; no known foreman stays blank)
+        run: node .github/scripts/board-foreman-test.js
       - name: "Test ‹ Back on office item pages (Jobs Board / App list, Bid list filters, bid panel ‹ Bid, Time cards: ‹ My time card and ‹ Daily report; scroll kept; phone / browser Back the same; fits at 820 px and on phones)"
         run: node .github/scripts/back-nav-test.js
       - name: Bid card Claude tag stays in its column

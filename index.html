@@ -3563,10 +3563,13 @@ function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mi
     '<input type="search" id="jobQ" class="jq" placeholder="Search jobs" aria-label="Search jobs" value="'+esc(S.jobQ||'')+'" autocomplete="off"><span class="muted small">Sort</span><select id="dSort" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;background:#fff">'+[['att','Needs attention']].concat(JOB_SORTS).map(o=>'<option value="'+o[0]+'"'+(o[0]===sm?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>';
   return h+'<div class="dgrid jhgrid"><div class="dmainc">'+(list.length?dashTable(list,R,S.jh?S.jh.report:null,wait):none)+'</div>'+dashSide(list,R,K)+'<div class="dfoot">'+dashFoot()+
     '<div class="muted small" style="text-align:center">'+(S.dash?'Loaded '+esc(fmtWhen(S.dash.at)):'Loading every job…')+(S.dashLoading&&S.dash?' · refreshing…':'')+'</div></div></div>'}
+/* a job member counts as the job's foreman on the Board only when he can edit (editor) and is not office: office logins (Ken opening a crew link on his own login) and
+   office people on a phone link ("JOSH", "tony", "Shayla") are left out, matched by user id or by name. No foreman found = blank cell, never a guess (Ken, Dec 7). */
+const jhIsFm=m=>!!(m&&m.role==='editor'&&String(m.name||'').trim()&&!isOfficeUser(m.user_id)&&!isOfficeName(m.name)&&nameKey(m.name)!=='me');
 /* extra reads for the Jobs home: who is foreman (editors) on each job, each job's newest daily report, and its first / last labor day (daily reports with hours, and time cards for Retention jobs) */
 async function jhLoad(){if(!homeTabs()||S.jhLoading)return;S.jhLoading=true;
   try{const [mem,lg]=await Promise.all([qAll(()=>sb.from('members').select('user_id,name,role,job_id').order('job_id').order('user_id')).catch(()=>[]),qAll(()=>sb.from('logs').select('id,job_id,date,hours').order('date').order('id')).catch(()=>[])]);
-    const fm={},report={},first={},labor={};(mem||[]).forEach(m=>{if(m&&m.role==='editor'&&m.name){const a=fm[m.job_id]=fm[m.job_id]||[];if(!a.includes(m.name))a.push(m.name)}});
+    const fm={},report={},first={},labor={};(mem||[]).forEach(m=>{if(jhIsFm(m)){const a=fm[m.job_id]=fm[m.job_id]||[];if(!a.some(n=>nameKey(n)===nameKey(m.name)))a.push(m.name)}});
     (lg||[]).forEach(l=>{if(!l||!l.date)return;const d=String(l.date).slice(0,10);if(!report[l.job_id]||d>report[l.job_id])report[l.job_id]=d;if(num(l.hours)>0){if(!first[l.job_id]||d<first[l.job_id])first[l.job_id]=d;if(!labor[l.job_id]||d>labor[l.job_id])labor[l.job_id]=d}});
     const rj=(S.jobs||[]).filter(j=>jhRetOn(j.id));
     if(rj.length){const cards=(S.dash&&S.dash.cards)||await tcAllRead().catch(()=>null);if(cards)rj.forEach(j=>{const K=tcJobKey(j);const ds=[...tcJobLive(cards,K[0],K[1],'').days].filter(d=>d<=tcToday()).sort();const d=ds[ds.length-1];if(d&&(!labor[j.id]||d>labor[j.id]))labor[j.id]=d})}
