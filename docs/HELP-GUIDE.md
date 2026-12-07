@@ -134,13 +134,13 @@ Foremen and office only: view-only crew don't see this topic.
 
 ### What's new for office {#whatsnewoff}
 
-1. Detail links: Find links redoes the automatic links on each sheet: a wall tag or keynote that is no longer found is removed, so links do not pile up. Links you placed or moved by hand are kept.
-2. Detail links: Keynote tags on the interior elevation sheets (like the diamonds on A7.0) are read from the sheet's KEY NOTE legend. Tap one to read its text. They are not linked to wall types.
-3. Detail links: Find links keeps the links already saved on a sheet. A new run adds to them instead of replacing them, so a run without the wall-types sheet no longer drops wall tags.
-4. Detail links: Wall tags with letter codes work (A1, C1, E) when the wall-types sheet lists them, including "PLAN TYPE" labels and tags drawn as separate lines.
-5. Detail links: Link markers no longer move by accident: press and hold (or right-click) a marker and choose Move, then drag it. A tap or a plain drag does not move it. Undo still puts it back.
-6. Detail links: Find links on existing sheets also finds wall tags and their wall-type labels, the same as when sheets are added.
-7. Detail links: Wall tags on the plans link to their wall type on the wall-types sheet (1A to its own type). They are found when sheets are added, like bubble links.
+1. Detail links: Wall tags can be hexagons as well as diamonds. A hexagon with a wall type from the wall-types list for that sheet is a wall tag and links to that type, both when the sheet is added and with Find links. Room numbers in hexagons are not wall tags.
+2. Detail links: Find links redoes the automatic links on each sheet: a wall tag or keynote that is no longer found is removed, so links do not pile up. Links you placed or moved by hand are kept.
+3. Detail links: Keynote tags on the interior elevation sheets (like the diamonds on A7.0) are read from the sheet's KEY NOTE legend. Tap one to read its text. They are not linked to wall types.
+4. Detail links: Find links keeps the links already saved on a sheet. A new run adds to them instead of replacing them, so a run without the wall-types sheet no longer drops wall tags.
+5. Detail links: Wall tags with letter codes work (A1, C1, E) when the wall-types sheet lists them, including "PLAN TYPE" labels and tags drawn as separate lines.
+6. Detail links: Link markers no longer move by accident: press and hold (or right-click) a marker and choose Move, then drag it. A tap or a plain drag does not move it. Undo still puts it back.
+7. Detail links: Find links on existing sheets also finds wall tags and their wall-type labels, the same as when sheets are added.
 
 ### Jobs home: App and Board {#jobshome}
 
