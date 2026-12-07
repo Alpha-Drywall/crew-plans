@@ -7274,7 +7274,7 @@ async function addPlans(files,opt){
   for(const t of diaQ){const leg=lnkKeynoteFor(legends,t.num);if(!leg)continue;let lk=lnkQ.find(q=>q.s.id===t.s.id);if(!lk){lk={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(lk)}lk.lk.refs.push(...lnkKeynoteRefs(leg,t.num,t.dia))}
   if(knRead.length)try{await lnkSaveKeynotes(jid,legends)}catch(e){}
   if(wtNum&&wtList&&wtList.length)for(const t of diaQ){if(lnkKeynoteFor(legends,t.num))continue;for(const f of t.dia){const lbl=wtList&&wtList.length?(wtList.includes(f.d)?f.d:(wtList.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):null)):f.d;if(!lbl)continue;
-    const lk=lnkQ.find(q=>q.s.id===t.s.id);const r={d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:'d',a:1};
+    const lk=lnkQ.find(q=>q.s.id===t.s.id);const r={d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:f.sh||'d',a:1};
     if(lk)lk.lk.refs.push(r);else lnkQ.push({s:t.s,lk:{v:1,refs:[r],anc:[]}})}}
   if(lnkQ.length){const nl=lnkQ.reduce((a,t)=>a+t.lk.refs.length,0);if(await confirmBox('Save '+nl+' detail links on '+lnkQ.length+' new sheet'+(lnkQ.length>1?'s':'')+'? You can check them on the sheet afterwards.','Save links',false)){for(const t of lnkQ){try{await lnkSave(t.s,t.lk)}catch(e){}}}}
   if(added){toast('Added '+added+' sheet'+(added>1?'s':'')+'.');loadSheets()}
@@ -12314,6 +12314,24 @@ function lnkVecFind(fns,args,OPS,tf,items,W,H){
 /* wall tags: a small square turned on its point (a diamond), drawn as one closed four-sided path, with its number inside.
    Returns the diamonds that hold a whole number 1 to 99; the caller decides which sheet's wall types they point to. */
 /* a tag outline is often drawn as four separate line strokes, not one closed path: join strokes whose ends meet into four-sided loops */
+/* outlines drawn as separate strokes: the closed loops of exactly n strokes-ends (a hexagon is 6, a diamond 4, a triangle 3) */
+function lnkJoinCycles(subs,n){
+  const nodes=[],cells=new Map(),adj=[];const T=0.8;
+  const node=(p)=>{const cx=Math.floor(p[0]/2),cy=Math.floor(p[1]/2);
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const L=cells.get((cx+dx)+','+(cy+dy))||[];
+      for(const i of L)if(Math.hypot(nodes[i][0]-p[0],nodes[i][1]-p[1])<=T)return i}
+    nodes.push(p);adj.push(new Set());const k=cx+','+cy;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(nodes.length-1);return nodes.length-1};
+  for(const s of subs){if(s.pts.length!==2)continue;const a=s.pts[0],b=s.pts[1];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<2||L>60)continue;
+    const i=node(a),j=node(b);if(i!==j){adj[i].add(j);adj[j].add(i)}}
+  const out=[],seen=new Set();let budget=20000;
+  for(let a=0;a<nodes.length;a++){
+    const path=[a];const on=new Set([a]);
+    const walk=()=>{if(--budget<0)return;const last=path[path.length-1];
+      if(path.length===n){if(adj[last].has(a)){const key=path.slice().sort((x,y)=>x-y).join(',');if(!seen.has(key)){seen.add(key);out.push(path.map(i=>nodes[i]))}}return}
+      for(const b of adj[last]){if(b<=a||on.has(b))continue;path.push(b);on.add(b);walk();path.pop();on.delete(b)}};
+    walk()}
+  return out;
+}
 function lnkJoinQuads(subs){
   const nodes=[],cells=new Map(),adj=[];const T=0.8;
   const node=(p)=>{const cx=Math.floor(p[0]/2),cy=Math.floor(p[1]/2);
@@ -12353,7 +12371,19 @@ function lnkDiamondFind(fns,args,OPS,tf,items,W,H,types){
     const full=m[1];const num=/^\d+[A-Z]$/.test(full)?full.slice(0,-1):null;
     const lbl=types&&types.length?(types.includes(full)?full:(num&&types.includes(num)?num:null)):full;if(!lbl)continue;
     if(found.some(o=>Math.abs(o.cx-cx)<2&&Math.abs(o.cy-cy)<2))continue;
-    found.push({d:lbl,sfx:/^\d/.test(full)?full.replace(/^\d+/,''):'',cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
+    found.push({d:lbl,sfx:/^\d/.test(full)?full.replace(/^\d+/,''):'',cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000,sh:'d'})}
+  /* hexagon tags, drawn as six strokes: a regular six-sided loop with its code inside (room numbers in hexagons are dropped by the wall-type list) */
+  for(const hp of lnkJoinCycles(subs,6)){
+    const cx=hp.reduce((a,q)=>a+q[0],0)/6,cy=hp.reduce((a,q)=>a+q[1],0)/6;
+    const rads=hp.map(q=>Math.hypot(q[0]-cx,q[1]-cy));const r=Math.max(...rads),rmin=Math.min(...rads);
+    if(r<6||r>30||rmin<r*0.8)continue;
+    const seen=new Set();const near=(items||[]).filter(it=>Math.hypot(it.x-cx,it.y-cy)<r*0.9).filter(it=>{const k=it.s+'@'+Math.round(it.x)+','+Math.round(it.y);if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.y-b.y||a.x-b.x);
+    const inside=near.map(it=>it.s).join('').replace(/\s+/g,'').toUpperCase();
+    const m=/^([A-Z0-9][A-Z0-9.\-]{0,7})$/.exec(inside);if(!m)continue;
+    const full=m[1];const num=/^\d+[A-Z]$/.test(full)?full.slice(0,-1):null;
+    const lbl=types&&types.length?(types.includes(full)?full:(num&&types.includes(num)?num:null)):null;if(!lbl)continue;
+    if(found.some(o=>Math.abs(o.cx-cx)<2&&Math.abs(o.cy-cy)<2))continue;
+    found.push({d:lbl,sfx:/^\d/.test(full)?full.replace(/^\d+/,''):'',cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000,sh:'h'})}
   return found;
 }
 /* wall tags on one page: the raw diamonds (any number and letter), kept until the wall-types sheet's labels are known */
@@ -12701,7 +12731,7 @@ function lnkKeynoteRead(items,dia,ownNum){
 /* the legend that applies to a sheet: its own, or one whose APPLY TO line names it */
 function lnkKeynoteFor(legends,num){const k=lnkKey(num);if(!k)return null;return (legends||[]).find(l=>l.from===k||(l.sheets||[]).includes(k))||null}
 /* keynote links for a sheet's diamonds: a diamond, its code, and the legend's text for that code (shown on tap) */
-function lnkKeynoteRefs(leg,num,dia){return (dia||[]).filter(f=>f.d).map(f=>({d:f.d,s:num,x:f.x,y:f.y,r:f.rr,sh:'d',a:1,kn:(leg.codes&&leg.codes[f.d])||''}))}
+function lnkKeynoteRefs(leg,num,dia){return (dia||[]).filter(f=>f.d&&f.sh!=='h').map(f=>({d:f.d,s:num,x:f.x,y:f.y,r:f.rr,sh:'d',a:1,kn:(leg.codes&&leg.codes[f.d])||''}))}
 function lnkMergeLegends(a,b){const out=(a||[]).map(l=>({...l}));for(const l of b||[]){const i=out.findIndex(o=>o.from===l.from);if(i>=0)out[i]={...out[i],codes:{...out[i].codes,...l.codes},sheets:[...new Set([...(out[i].sheets||[]),...(l.sheets||[])])]};else out.push(l)}return out}
 const LNK_JOBKN={};
 /* the job's keynote legends (a reference file beside its legend.json, not link data) */
@@ -12742,7 +12772,7 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
     if(knRead.length)try{await lnkSaveKeynotes(jid,legends)}catch(e){}
     if(wtNum&&list)for(const q of diaL)if(!lnkKeynoteFor(legends,q.num))for(const f of q.dia){const lbl=list.includes(f.d)?f.d:(list.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):null);if(!lbl)continue;
       let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}
-      t.d.refs.push({d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:'d',a:1})}}catch(e){}
+      t.d.refs.push({d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:f.sh||'d',a:1})}}catch(e){}
   /* nothing is saved until the office confirms the whole list */
   if(todo.length){const nl=todo.reduce((a,t)=>a+t.d.refs.length,0);if(!(await confirmBox(vl('Save '+nl+' detail links on '+todo.length+' sheets? Check them on the sheet afterwards; you can remove any with 🔗 Link.','Guardar '+nl+' enlaces de detalle en '+todo.length+' hojas? Revísalos en la hoja después; puedes quitar cualquiera con 🔗 Enlace.'),vl('Save links','Guardar enlaces'),false)))return toast(vl('No links saved.','No se guardaron enlaces.'));
     for(const t of todo){try{const cur=await lnkGet(t.s,true);const base=(cur&&cur.refs)||[];const anc=t.d.anc.concat((cur&&cur.anc||[]).filter(o=>!t.d.anc.some(n=>n.d===o.d)));await lnkSave(t.s,{...(cur||{}),v:1,refs:lnkMergeRefs(base,t.d.refs.concat(t.man)),anc});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){failed++;saveErr=saveErr||e}}}

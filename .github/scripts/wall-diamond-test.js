@@ -15,7 +15,7 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 const ctx = {}; ctx.globalThis = ctx;
-vm.runInNewContext(['clamp', 'lnkR4', 'lnkVecSubs', 'lnkJoinQuads', 'lnkDiamondFind', 'lnkWallAnchors'].map(grab).join('\n') + '\n;globalThis.f={lnkDiamondFind,lnkWallAnchors}', ctx);
+vm.runInNewContext(['clamp', 'lnkR4', 'lnkVecSubs', 'lnkJoinQuads', 'lnkJoinCycles', 'lnkDiamondFind', 'lnkWallAnchors'].map(grab).join('\n') + '\n;globalThis.f={lnkDiamondFind,lnkWallAnchors}', ctx);
 const { lnkDiamondFind, lnkWallAnchors } = ctx.f;
 const OPS = { save: 10, restore: 11, transform: 12, moveTo: 13, lineTo: 14, curveTo: 15, curveTo2: 16, curveTo3: 17, closePath: 18, rectangle: 19, constructPath: 91 };
 const W = 2592, H = 1728, tf = [1, 0, 0, -1, 0, H];
@@ -137,5 +137,15 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
   const f = run(strokes([[388, 488], [412, 488], [412, 512], [388, 512]]).parts, [lab('C1', vx - 4, vy - 4)], ['C1']);
   assert.strictEqual(f.length, 0, 'flat square of strokes ignored');
   ok('a diamond drawn as four separate strokes is found; a flat square of strokes is ignored');
+}
+/* hexagon tags (six strokes): a code on the wall-type list is a wall tag with the hexagon shape; a room number is not */
+{
+  const hex = (cx, cy, r) => { const pts = []; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]) } return strokes(pts).parts };
+  const [vx, vy] = at(400, 500);
+  const h = run(hex(400, 500, 12), [lab('C1', vx - 4, vy - 4)], ['C1', 'A1']);
+  assert.strictEqual(h.length, 1, 'hexagon with a listed code found'); assert.strictEqual(h[0].d, 'C1'); assert.strictEqual(h[0].sh, 'h');
+  const room = run(hex(400, 500, 12), [lab('A107', vx - 8, vy - 4)], ['C1', 'A1']);
+  assert.strictEqual(room.length, 0, 'a room number in a hexagon is not a wall tag');
+  ok('a hexagon tag with a listed code is a wall tag (shape h); a room number in a hexagon is not');
 }
 console.log(n + ' passed');
