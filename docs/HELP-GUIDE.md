@@ -10,8 +10,9 @@ Who sees what in the app: view-only crew see Field topics; foremen see Field and
 
 ### What's new {#whatsnew}
 
-1. Plans: Sharper sheets, and bubbles keep their size when you zoom.
-2. Detail links: More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.
+1. Time cards: New cost code 124 Out-of-town travel (gas, hotel) on time cards.
+2. Plans: Sharper sheets, and bubbles keep their size when you zoom.
+3. Detail links: More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.
 
 ### Find and view plans {#plans}
 
@@ -83,7 +84,7 @@ Foremen and office only: view-only crew don't see this topic.
 3. App view: tap a worker, then on each day tap + Line and pick the job, the code and the hours (8, 10, 12 or type). Up to 3 lines a day. Same as copies the day before.
 4. Form view looks like the printed card. Tap a day to fill it in, then Done. Switch views at the top; the phone remembers.
 5. Job: pick it from the list (names start with the job number), 1 - Office, Vacation, Off, or Other job… to type the Job #.
-6. Codes: 001 Office, 112 Framing, 122 Hanging, 132 Finishing, 142 Misc / Clean / Sup / Layout, 152 Acoustical, 162 Insulation, 172 Extra work.
+6. Codes: 001 Office, 112 Framing, 122 Hanging, 124 Out-of-town travel (gas, hotel), 132 Finishing, 142 Misc / Clean / Sup / Layout, 152 Acoustical, 162 Insulation, 172 Extra work.
 7. When the period is done tap Submit time cards. You can fix it and Submit again until payroll.
 
 ### Daily report {#daily}
