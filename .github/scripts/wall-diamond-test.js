@@ -64,9 +64,9 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
 /* a diamond with a letter, or no number, is not a wall tag */
 {
   const [vx, vy] = at(400, 500);
-  assert.strictEqual(run([diamond(400, 500, 12)], [lab('AB', vx - 2, vy - 4)]).length, 0, 'two letters inside ignored');
+  assert.strictEqual(run([diamond(400, 500, 12)], [lab('AB', vx - 2, vy - 4)], ['A1', '1']).length, 0, 'a code the sheet does not list is dropped');
   assert.strictEqual(run([diamond(400, 500, 12)], []).length, 0, 'empty diamond ignored');
-  ok('a diamond with two letters, or with nothing inside, is ignored');
+  ok('a diamond with a code the sheet does not list, or with nothing inside, is ignored');
 }
 /* letter-first codes (A1, C1) and letter-only codes (E) are wall tags when the sheet lists them */
 {
@@ -77,7 +77,13 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
   assert.strictEqual(e.length, 1, 'E found'); assert.strictEqual(e[0].d, 'E');
   assert.strictEqual(run([diamond(400, 500, 12)], [lab('C', vx - 4, vy - 4), lab('1', vx + 1, vy - 4)], ['A1', 'E']).length, 0, 'C1 not on sheet dropped');
   assert.strictEqual(run([diamond(400, 500, 12)], [lab('A', vx - 4, vy - 4), lab('1', vx + 1, vy - 4)]).length, 1, 'A1 kept with no list (raw)');
+  /* any code format: a dash or dot inside the code, and a mixed code, are matched the same way */
+  const w = run([diamond(400, 500, 12)], [lab('W-04', vx - 6, vy - 4)], ['W-04', 'W-05']);
+  assert.strictEqual(w.length, 1, 'W-04 found'); assert.strictEqual(w[0].d, 'W-04');
+  const d = run([diamond(400, 500, 12)], [lab('092900.A', vx - 2, vy - 4)], ['092900.A']);
+  assert.strictEqual(d.length, 1, 'dotted code found'); assert.strictEqual(d[0].d, '092900.A');
   ok('letter-first and letter-only codes are kept when the sheet lists them, dropped when not');
+  ok('codes with a dash or dot (W-04, 092900.A) match the same way');
 }
 /* a diamond that is too big (a room outline, not a tag) is ignored */
 {

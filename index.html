@@ -12323,10 +12323,10 @@ function lnkDiamondFind(fns,args,OPS,tf,items,W,H,types){
     const seen=new Set();const near=(items||[]).filter(it=>Math.hypot(it.x-cx,it.y-cy)<r*0.9).filter(it=>{const k=it.s+'@'+Math.round(it.x)+','+Math.round(it.y);if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.y-b.y||a.x-b.x);
     const inside=near.map(it=>it.s).join('').replace(/\s+/g,'').toUpperCase();
     /* a number, with an optional letter after it (1A is wall type 1): the number is the wall type */
-    /* number-first (1, 1A) or letter-first (A1, C1, E) codes: the job's wall-type labels decide which are wall tags */
-    const m=/^(\d{1,2}[A-Z]?|[A-Z]\d{0,2})$/.exec(inside);if(!m)continue;
-    /* the wall type it points to: the exact label the sheet lists (1A is type 1A, A1 is A1), else a number's type with its letter dropped */
-    const full=m[1];const num=/^\d/.test(full)?full.replace(/[A-Z]$/,''):null;
+    /* any short code: letters, numbers or a mix, with dashes or dots (1, 1A, A1, E, W-04). The job's wall-type labels decide which are wall tags */
+    const m=/^([A-Z0-9][A-Z0-9.\-]{0,7})$/.exec(inside);if(!m)continue;
+    /* the wall type it points to: the exact label the sheet lists (1A is type 1A, A1 is A1), else a number's type with its letter dropped; with no list, the code as drawn */
+    const full=m[1];const num=/^\d+[A-Z]$/.test(full)?full.slice(0,-1):null;
     const lbl=types&&types.length?(types.includes(full)?full:(num&&types.includes(num)?num:null)):full;if(!lbl)continue;
     if(found.some(o=>Math.abs(o.cx-cx)<2&&Math.abs(o.cy-cy)<2))continue;
     found.push({d:lbl,sfx:/^\d/.test(full)?full.replace(/^\d+/,''):'',cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
