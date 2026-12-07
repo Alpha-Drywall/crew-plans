@@ -361,8 +361,8 @@ t('Turn in for: the migration is idempotent, adds the columns and keeps RLS on o
 t('Cost code: the MATERIAL codes (labor code minus 1), blank first, Spanish labels; time cards keep the labor codes', () => {
   assert.deepStrictEqual(J(T.expCcOpts().map(o => o[0])), ['001', '111', '121', '131', '141', '151', '161', '171']);
   assert.deepStrictEqual(J(T.expCcOpts().map(o => o[1])), ['001 Office', '111 Framing', '121 Hanging / Board', '131 Finishing', '141 Misc / Clean / Sup', '151 Acoustical', '161 Insulation', '171 Extra work']);
-  assert.deepStrictEqual(J(T.TC_CODES.map(o => o[0])), ['001', '112', '122', '132', '142', '152', '162', '172'], 'time cards still use the labor codes');
-  T.TC_CODES.forEach(o => { if (o[0] !== '001') assert.ok(T.expCcOpts().some(x => +x[0] === +o[0] - 1), o[0] + ' has its material code (minus 1) on receipts'); });
+  assert.deepStrictEqual(J(T.TC_CODES.map(o => o[0])), ['001', '112', '122', '124', '132', '142', '152', '162', '172'], 'time cards still use the labor codes');
+  T.TC_CODES.forEach(o => { if (o[0] !== '001' && o[0] !== '124') assert.ok(T.expCcOpts().some(x => +x[0] === +o[0] - 1), o[0] + ' has its material code (minus 1) on receipts'); });
   T.expCcOpts().forEach(o => assert.ok(o[0] === '001' || !T.TC_CODES.some(x => x[0] === o[0]), o[0] + ' is not a labor code'));
   assert.ok(!html.includes('expCcOpts=()=>TC_CODES'), 'receipts do not reuse the time card list');
   assert.strictEqual(T.expCcName('141'), '141 Misc / Clean / Sup');
