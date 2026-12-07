@@ -12305,10 +12305,25 @@ function lnkVecFind(fns,args,OPS,tf,items,W,H){
 }
 /* wall tags: a small square turned on its point (a diamond), drawn as one closed four-sided path, with its number inside.
    Returns the diamonds that hold a whole number 1 to 99; the caller decides which sheet's wall types they point to. */
+/* a tag outline is often drawn as four separate line strokes, not one closed path: join strokes whose ends meet into four-sided loops */
+function lnkJoinQuads(subs){
+  const nodes=[],cells=new Map(),adj=[];const T=0.8;
+  const node=(p)=>{const cx=Math.floor(p[0]/2),cy=Math.floor(p[1]/2);
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const L=cells.get((cx+dx)+','+(cy+dy))||[];
+      for(const i of L)if(Math.hypot(nodes[i][0]-p[0],nodes[i][1]-p[1])<=T)return i}
+    nodes.push(p);adj.push(new Set());const k=cx+','+cy;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(nodes.length-1);return nodes.length-1};
+  for(const s of subs){if(s.pts.length!==2)continue;const a=s.pts[0],b=s.pts[1];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<3||L>60)continue;
+    const i=node(a),j=node(b);if(i!==j){adj[i].add(j);adj[j].add(i)}}
+  const out=[],seen=new Set();
+  for(let a=0;a<nodes.length;a++)for(const b of adj[a])for(const c of adj[b]){if(c===a)continue;for(const d of adj[c]){if(d===a||d===b||!adj[d].has(a))continue;
+    const key=[a,b,c,d].sort((x,y)=>x-y).join(',');if(seen.has(key))continue;seen.add(key);out.push([nodes[a],nodes[b],nodes[c],nodes[d]])}}
+  return out;
+}
 function lnkDiamondFind(fns,args,OPS,tf,items,W,H,types){
   const subs=lnkVecSubs(fns,args,OPS,tf);const M=Math.max(W,H)||1,found=[];
-  for(const s of subs){
-    let p=s.pts;if(p.length===5&&Math.hypot(p[4][0]-p[0][0],p[4][1]-p[0][1])<0.5)p=p.slice(0,4);
+  const polys=subs.filter(s=>s.pts.length>=4).map(s=>s.pts).concat(lnkJoinQuads(subs));
+  for(const pp of polys){
+    let p=pp;if(p.length===5&&Math.hypot(p[4][0]-p[0][0],p[4][1]-p[0][1])<0.5)p=p.slice(0,4);
     if(p.length!==4)continue;
     const cx=p.reduce((a,q)=>a+q[0],0)/4,cy=p.reduce((a,q)=>a+q[1],0)/4;
     const side=[0,1,2,3].map(i=>Math.hypot(p[(i+1)%4][0]-p[i][0],p[(i+1)%4][1]-p[i][1]));
@@ -12324,11 +12339,13 @@ function lnkDiamondFind(fns,args,OPS,tf,items,W,H,types){
     const seen=new Set();const near=(items||[]).filter(it=>Math.hypot(it.x-cx,it.y-cy)<r*0.9).filter(it=>{const k=it.s+'@'+Math.round(it.x)+','+Math.round(it.y);if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.y-b.y||a.x-b.x);
     const inside=near.map(it=>it.s).join('').replace(/\s+/g,'').toUpperCase();
     /* a number, with an optional letter after it (1A is wall type 1): the number is the wall type */
-    const m=/^(\d{1,2})([A-Z]?)$/.exec(inside);if(!m)continue;
-    /* the wall type it points to: the exact label the sheet lists (1A is type 1A), else the number's type with the letter kept */
-    const full=m[1]+m[2];const lbl=types&&types.length?(types.includes(full)?full:(types.includes(m[1])?m[1]:null)):full;if(!lbl)continue;
+    /* any short code: letters, numbers or a mix, with dashes or dots (1, 1A, A1, E, W-04). The job's wall-type labels decide which are wall tags */
+    const m=/^([A-Z0-9][A-Z0-9.\-]{0,7})$/.exec(inside);if(!m)continue;
+    /* the wall type it points to: the exact label the sheet lists (1A is type 1A, A1 is A1), else a number's type with its letter dropped; with no list, the code as drawn */
+    const full=m[1];const num=/^\d+[A-Z]$/.test(full)?full.slice(0,-1):null;
+    const lbl=types&&types.length?(types.includes(full)?full:(num&&types.includes(num)?num:null)):full;if(!lbl)continue;
     if(found.some(o=>Math.abs(o.cx-cx)<2&&Math.abs(o.cy-cy)<2))continue;
-    found.push({d:lbl,sfx:m[2],cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
+    found.push({d:lbl,sfx:/^\d/.test(full)?full.replace(/^\d+/,''):'',cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
   return found;
 }
 /* wall tags on one page: the raw diamonds (any number and letter), kept until the wall-types sheet's labels are known */
@@ -12339,12 +12356,12 @@ async function lnkDiaRaw(page,vp){
 /* the wall type labels a wall-types page lists, e.g. 1, 1A, 5B (from its own text) */
 async function lnkWallLabels(page){
   const tc=await page.getTextContent();const t=tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ');const out=new Set();
-  for(const m of t.matchAll(/WALL\s*TYPE\s*(\d{1,2}[A-Z]?)\b/gi))out.add(m[1].toUpperCase());return [...out]}
+  for(const m of t.matchAll(/(?:(?:WALL|PLAN)\s*)?TYPE\s+(\d{1,2}[A-Z]?|[A-Z]\d{0,2})\b/gi))out.add(m[1].toUpperCase());return [...out]}
 /* wall-type anchors on a wall-types page: each "WALL TYPE n" (or 1A, 5B...) is anchored where its label is drawn, so tapping a tag zooms there */
 function lnkWallAnchors(items,W,H){
   const out=[];let s='';const at=[];
   for(const it of items){at.push(s.length);s+=it.s+' '}
-  for(const m of s.matchAll(/WALL\s*TYPE\s*(\d{1,2}[A-Z]?)\b/gi)){
+  for(const m of s.matchAll(/(?:(?:WALL|PLAN)\s*)?TYPE\s+(\d{1,2}[A-Z]?|[A-Z]\d{0,2})\b/gi)){
     const lab=m[1].toUpperCase(),start=m.index+m[0].length-m[1].length;
     let k=0;while(k+1<at.length&&at[k+1]<=start)k++;
     const it=items[k];if(!it)continue;
