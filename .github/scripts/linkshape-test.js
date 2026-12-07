@@ -19,6 +19,14 @@ const fillAdd = async (pg, to) => {
   await pg.eval(`(()=>{const f=document.querySelector('.mwrap form');f.querySelector('[name="to"]').value=${JSON.stringify(to)};f.requestSubmit()})()`);
 };
 
+/* Resize from the marker's menu (right-click), so its corner grip shows */
+const resizeOn = async (pg, bubbleSel) => {
+  await pg.eval(`(()=>{const e=document.querySelector(${JSON.stringify(bubbleSel)});const r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}))})()`);
+  await pg.wait("[...document.querySelectorAll('.lnkmenu button,button')].some(x=>x.textContent.trim()==='Resize')", 8000);
+  await pg.eval("[...document.querySelectorAll('.lnkmenu button,button')].find(x=>x.textContent.trim()==='Resize').click()");
+  await pg.wait(`!!document.querySelector(${JSON.stringify(bubbleSel + ' .lnkgrip')})`, 8000); await pg.sleep(200);
+};
+
 (async () => {
   const B = await launch();
   if (!B) { console.log('no Chrome found: browser checks skipped'); console.log(n + ' passed'); return; }
@@ -37,7 +45,7 @@ const fillAdd = async (pg, to) => {
     ok('rectangle and triangle are drawn in their shapes, at their own width and height');
 
     await pg.eval("setMode('link')"); await pg.sleep(200);
-    assert.ok(await pg.eval("!!document.querySelector('#lnkLayer .lnk[title=\"12/A501\"] .lnkgrip')"), 'in link mode the corner grip shows on a bubble');
+    await resizeOn(pg, '#lnkLayer .lnk[title="12/A501"]'); /* Resize in the marker's menu shows the grip on that marker */
     const before = JSON.parse(await pg.eval("JSON.stringify({ww:LNK.c.js1.refs[0].ww,hh:LNK.c.js1.refs[0].hh})"));
     const M = await pg.eval("Math.max(V.W,V.H)*V.t.s");
     /* drag the grip 40 px right and 10 px down: the rectangle gets wider and taller */
