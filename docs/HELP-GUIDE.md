@@ -134,13 +134,13 @@ Foremen and office only: view-only crew don't see this topic.
 
 ### What's new for office {#whatsnewoff}
 
-1. Detail links: Door tags link to their row on the door schedule. Any tag whose number is in that job's door schedule counts (pill, oval, hexagon, box or plain text; 106A, 1001A, 200...), when sheets are added and with Find links. Room numbers and elevation letters are left out; plain numbers like 3 count only in a number-over-type tag.
-2. Detail links: Wall tags can be hexagons as well as diamonds. A hexagon with a wall type from the wall-types list for that sheet is a wall tag and links to that type, both when the sheet is added and with Find links. Room numbers in hexagons are not wall tags.
-3. Detail links: Find links redoes the automatic links on each sheet: a wall tag or keynote that is no longer found is removed, so links do not pile up. Links you placed or moved by hand are kept.
-4. Detail links: Keynote tags on the interior elevation sheets (like the diamonds on A7.0) are read from the sheet's KEY NOTE legend. Tap one to read its text. They are not linked to wall types.
-5. Detail links: Find links keeps the links already saved on a sheet. A new run adds to them instead of replacing them, so a run without the wall-types sheet no longer drops wall tags.
-6. Detail links: Wall tags with letter codes work (A1, C1, E) when the wall-types sheet lists them, including "PLAN TYPE" labels and tags drawn as separate lines.
-7. Detail links: Link markers no longer move by accident: press and hold (or right-click) a marker and choose Move, then drag it. A tap or a plain drag does not move it. Undo still puts it back.
+1. Detail links: Window and storefront tags link to their type on the window sheet (WINDOW TYPE - A, SF05...), when sheets are added and with Find links. A single letter counts only in a hexagon or box, so grid bubbles and wall tags are left out.
+2. Detail links: Door tags link to their row on the door schedule. Any tag whose number is in that job's door schedule counts (pill, oval, hexagon, box or plain text; 106A, 1001A, 200...), when sheets are added and with Find links. Room numbers and elevation letters are left out; plain numbers like 3 count only in a number-over-type tag.
+3. Detail links: Wall tags can be hexagons as well as diamonds. A hexagon with a wall type from the wall-types list for that sheet is a wall tag and links to that type, both when the sheet is added and with Find links. Room numbers in hexagons are not wall tags.
+4. Detail links: Find links redoes the automatic links on each sheet: a wall tag or keynote that is no longer found is removed, so links do not pile up. Links you placed or moved by hand are kept.
+5. Detail links: Keynote tags on the interior elevation sheets (like the diamonds on A7.0) are read from the sheet's KEY NOTE legend. Tap one to read its text. They are not linked to wall types.
+6. Detail links: Find links keeps the links already saved on a sheet. A new run adds to them instead of replacing them, so a run without the wall-types sheet no longer drops wall tags.
+7. Detail links: Wall tags with letter codes work (A1, C1, E) when the wall-types sheet lists them, including "PLAN TYPE" labels and tags drawn as separate lines.
 
 ### Jobs home: App and Board {#jobshome}
 
