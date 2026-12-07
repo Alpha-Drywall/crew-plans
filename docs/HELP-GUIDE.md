@@ -10,8 +10,9 @@ Who sees what in the app: view-only crew see Field topics; foremen see Field and
 
 ### What's new {#whatsnew}
 
-1. Plans: Sharper sheets, and bubbles keep their size when you zoom.
-2. Detail links: More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.
+1. Receipts: Turning in a receipt with a photo saves again. Turned in now shows only after the office really has it; if it could not be saved you see why and can try again.
+2. Plans: Sharper sheets, and bubbles keep their size when you zoom.
+3. Detail links: More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.
 
 ### Find and view plans {#plans}
 
