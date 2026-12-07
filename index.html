@@ -1946,6 +1946,7 @@ const WHATS_NEW=[
   {n:8,d:'2026-12-06',aud:'office',area:['Takeoff','Cuantificación'],t:['Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.','Las marcas de enlace también se cambian de tamaño en cuantificación: arrastra la esquina de una marca. Leer enlace aquí ajusta el tamaño al detalle que encuentra.']},
   {n:9,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['A link you add by hand always shows on its sheet, even when its sheet is not in the job yet. A tap says the sheet is not in this job.','Un enlace que añades a mano siempre se muestra en su hoja, aunque su hoja aún no esté en el trabajo. Al tocarlo, avisa que la hoja no está en este trabajo.']},
   {n:10,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Resize any link marker, on the plans and in the takeoff: press and hold (or right-click) it, choose Resize, drag its corner, then tap anywhere else to finish.','Cambia el tamaño de cualquier marca de enlace, en los planos y en cuantificación: mantén presionada (o clic derecho) la marca, elige Cambiar tamaño, arrastra su esquina y toca en cualquier otro lugar para terminar.']},
+  {n:11,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags on the plans link to their wall type on the wall-types sheet (1A to its own type). They are found when sheets are added, like bubble links.','Las etiquetas de muro de los planos se enlazan a su tipo de muro en la hoja de tipos de muro (1A a su propio tipo). Se encuentran al agregar hojas, como los enlaces de burbuja.']}
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -7194,7 +7195,7 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>re
 /* opt.auto (the alphaPlans page function, no one at the screen): every page of each PDF is added without the page picker, and new / revised sheets are sorted
    the way Check the new sheets would suggest and saved without asking. Returns {added, made} either way. */
 async function addPlans(files,opt){
-  opt=opt||{};const lnkQ=[];const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
+  opt=opt||{};const lnkQ=[];const diaQ=[];const wtBatch=[];const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
   const pending=curSheets().length>0;const allMade=[];const taken=new Set(pending?[]:S.sheets.map(s=>String(s.name||'').toLowerCase()));const toCheck=[];const smaller=[];
   const pb=progressBox('Starting…');let added=0,skippedThumbs=0;const failed=[];
   try{
@@ -7228,7 +7229,13 @@ async function addPlans(files,opt){
           const sid=await storeSheet(jid,c,name,++order,pending,{rev:rv.ord||1,rev_label:rv.label||null,rev_date:rv.date,pw:Math.round(vp1.width/72*100)/100,ph:Math.round(vp1.height/72*100)/100,...(stx?{scale_text:stx}:{})});added++;
           c.width=c.height=0;c=null;/* the picture is stored: free its memory before the slower text steps, so long batches don't run out */
           if(slow)pb.set('Reading detail bubbles, page '+i+'…');
-          try{const lk=await withTimeout(lnkFromPage(page,vp1,true),15000);if(lk.refs.length||lk.anc.length)lnkQ.push({s:{id:sid,job_id:jid},lk})}catch(e){}
+          try{const lk=await withTimeout(lnkFromPage(page,vp1,true),15000);
+            /* wall tags: found now, linked to the wall-types sheet's own labels when the batch is saved */
+            let dia=[];try{dia=await withTimeout(lnkDiaRaw(page,vp1),15000)}catch(e){}
+            const isWT=/WALL\s*TYPE/i.test(name||'');const wl=isWT?await withTimeout(lnkWallLabels(page),15000).catch(()=>[]):null;
+            if(isWT){let wa=[];try{const tcw=await page.getTextContent();wa=lnkWallAnchors(pageTextItems(tcw,vp1),vp1.width,vp1.height)}catch(e){}wtBatch.push({num:nm.num,labels:wl,sid,anc:wa})}
+            if(dia.length)diaQ.push({s:{id:sid,job_id:jid},dia});
+            if(lk.refs.length||lk.anc.length)lnkQ.push({s:{id:sid,job_id:jid},lk})}catch(e){}
           if(slow){const sm=smaller[smaller.length-1];sm.name=name}
           const rec={id:sid,num:nm.num,title:nm.title,ocrTitle:!!nm.ocrTitle,cands:nm.cands,name,rev:rv,fp,file:file.name,page:i,check:!nm.num,w,h,small:slow};made.push(rec);allMade.push(rec);
          }finally{if(c)c.width=c.height=0;if(page)try{page.cleanup()}catch(e){}}
@@ -7251,6 +7258,14 @@ async function addPlans(files,opt){
   if(toCheck.length)toast(toCheck.length+' page'+(toCheck.length>1?'s':'')+" had no readable sheet number, so "+(toCheck.length>1?'they are':'it is')+' named '+toCheck.slice(0,3).join(', ')+(toCheck.length>3?'…':'')+'. Tap ✎ to name '+(toCheck.length>1?'them':'it')+'.');
   if(pending&&allMade.length){if(opt.auto){const pc=progressBox('Comparing with the sheets you already have…');try{await classifyNew(allMade)}finally{pc.close()}await commitNew(allMade,allMade.map(x=>x.pick))}else await checkNewSheets(allMade);return {added,made:allMade,failed}}
   /* detail links found on the new sheets are saved only after one confirm */
+  /* wall tags: go to the wall-types sheet of this batch, or of the job already; a lettered tag keeps its letter only if the sheet lists it */
+  const wtNum=(wtBatch[0]&&wtBatch[0].num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&/WALL\s*TYPE/i.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
+  const wtList=(wtBatch[0]&&wtBatch[0].labels)||null;
+  for(const w of wtBatch){if(!w.anc||!w.anc.length)continue;let q=lnkQ.find(x=>x.s.id===w.sid);if(!q){q={s:{id:w.sid,job_id:jid},lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}
+    for(const a of w.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push(a)}
+  if(wtNum&&wtList&&wtList.length)for(const t of diaQ){for(const f of t.dia){const lbl=wtList&&wtList.length?(wtList.includes(f.d)?f.d:(wtList.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):null)):f.d;if(!lbl)continue;
+    const lk=lnkQ.find(q=>q.s.id===t.s.id);const r={d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:'d',a:1};
+    if(lk)lk.lk.refs.push(r);else lnkQ.push({s:t.s,lk:{v:1,refs:[r],anc:[]}})}}
   if(lnkQ.length){const nl=lnkQ.reduce((a,t)=>a+t.lk.refs.length,0);if(await confirmBox('Save '+nl+' detail links on '+lnkQ.length+' new sheet'+(lnkQ.length>1?'s':'')+'? You can check them on the sheet afterwards.','Save links',false)){for(const t of lnkQ){try{await lnkSave(t.s,t.lk)}catch(e){}}}}
   if(added){toast('Added '+added+' sheet'+(added>1?'s':'')+'.');loadSheets()}
   return {added,made:allMade,failed};
@@ -12237,7 +12252,8 @@ async function lnkKinds(jobId){const j=await lnkJobLegend(jobId);if(j)return {sr
 async function lnkSaveLegend(jobId,rec){const p=jobId+'/legend.json',txt=JSON.stringify(rec);try{await lnkPut(p,txt)}catch(e){if(!/exist|duplicate|409/i.test(String((e&&(e.message||e.error||e.statusCode))||'')))throw e;const r=await rmFiles([p]);if(r&&r.error)throw r.error;await lnkPut(p,txt)}LNK_JOBLEG[jobId]=rec}
 /* vector bubbles: a detail bubble in a CAD sheet is a circle drawn as open arcs with a short horizontal line through its middle; the number and sheet are the text inside it.
    Works on the sheet's drawing operators (no picture reading), so it finds bubbles whose text layer is fine but missed by the text reader. Coordinates in points at scale 1. */
-function lnkVecFind(fns,args,OPS,tf,items,W,H){
+/* the drawn sub-paths of a page, in page-view points (tf maps PDF points to view points); shared by the bubble and diamond finders */
+function lnkVecSubs(fns,args,OPS,tf){
   const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
   const tp=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
   let ctm=[1,0,0,1,0,0];const stk=[],subs=[];let cur=null,pen=null;
@@ -12259,9 +12275,13 @@ function lnkVecFind(fns,args,OPS,tf,items,W,H){
         else if(p===OPS.rectangle){const x=co[c],y=co[c+1],w=co[c+2],h=co[c+3];c+=4;cur={pts:[tp(ctm,x,y),tp(ctm,x+w,y),tp(ctm,x+w,y+h),tp(ctm,x,y+h)],closed:true};subs.push(cur)}
       }}
   }
+  return subs.map(s=>({pts:s.pts.map(q=>tp(tf,q[0],q[1])),closed:s.closed}));
+}
+function lnkVecFind(fns,args,OPS,tf,items,W,H){
+  const subs=lnkVecSubs(fns,args,OPS,tf);
   /* to page-view points (scale 1), flat list for the circle test */
-  const P=[];for(const s of subs)for(const q of s.pts)P.push(tp(tf,q[0],q[1]));
-  const segs=[];for(const s of subs)if(s.pts.length===2){const a=tp(tf,s.pts[0][0],s.pts[0][1]),b=tp(tf,s.pts[1][0],s.pts[1][1]);segs.push([a[0],a[1],b[0],b[1]])}
+  const P=[];for(const s of subs)for(const q of s.pts)P.push(q);
+  const segs=[];for(const s of subs)if(s.pts.length===2){const a=s.pts[0],b=s.pts[1];segs.push([a[0],a[1],b[0],b[1]])}
   const M=Math.max(W,H)||1,found=[];
   for(const [x0,y0,x1,y1] of segs){
     if(Math.abs(y0-y1)>0.05)continue;const L=Math.abs(x1-x0);if(L<28||L>60)continue;
@@ -12281,6 +12301,53 @@ function lnkVecFind(fns,args,OPS,tf,items,W,H){
     refs.push({d:m[1],s,x:lnkR4(b.cx/W),y:lnkR4(b.cy/H),r:Math.round(clamp(b.r/M,.001,.05)*100000)/100000,a:1})}
   return refs;
 }
+/* wall tags: a small square turned on its point (a diamond), drawn as one closed four-sided path, with its number inside.
+   Returns the diamonds that hold a whole number 1 to 99; the caller decides which sheet's wall types they point to. */
+function lnkDiamondFind(fns,args,OPS,tf,items,W,H,types){
+  const subs=lnkVecSubs(fns,args,OPS,tf);const M=Math.max(W,H)||1,found=[];
+  for(const s of subs){
+    let p=s.pts;if(p.length===5&&Math.hypot(p[4][0]-p[0][0],p[4][1]-p[0][1])<0.5)p=p.slice(0,4);
+    if(p.length!==4)continue;
+    const cx=p.reduce((a,q)=>a+q[0],0)/4,cy=p.reduce((a,q)=>a+q[1],0)/4;
+    const side=[0,1,2,3].map(i=>Math.hypot(p[(i+1)%4][0]-p[i][0],p[(i+1)%4][1]-p[i][1]));
+    const L=Math.min(...side),Lx=Math.max(...side);
+    if(L<12||Lx>50||Lx/L>1.25)continue;
+    /* right angles at every corner */
+    let ok=true;for(let i=0;i<4&&ok;i++){const a=p[i],b=p[(i+1)%4],c=p[(i+2)%4];const u=[a[0]-b[0],a[1]-b[1]],v=[c[0]-b[0],c[1]-b[1]];const cs=(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)||1);if(Math.abs(cs)>0.15)ok=false}
+    /* on its point: the corners sit on the horizontal and vertical through the centre (a square drawn flat is not a wall tag) */
+    if(ok)for(const q of p){const dx=q[0]-cx,dy=q[1]-cy;if(Math.min(Math.abs(dx),Math.abs(dy))>Math.max(Math.abs(dx),Math.abs(dy))*0.12){ok=false;break}}
+    if(!ok)continue;
+    const r=(Math.max(...p.map(q=>Math.hypot(q[0]-cx,q[1]-cy))));
+    /* the same glyph can be drawn more than once on top of itself (bold text): one copy of each */
+    const seen=new Set();const near=(items||[]).filter(it=>Math.hypot(it.x-cx,it.y-cy)<r*0.9).filter(it=>{const k=it.s+'@'+Math.round(it.x)+','+Math.round(it.y);if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.y-b.y||a.x-b.x);
+    const inside=near.map(it=>it.s).join('').replace(/\s+/g,'').toUpperCase();
+    /* a number, with an optional letter after it (1A is wall type 1): the number is the wall type */
+    const m=/^(\d{1,2})([A-Z]?)$/.exec(inside);if(!m)continue;
+    /* the wall type it points to: the exact label the sheet lists (1A is type 1A), else the number's type with the letter kept */
+    const full=m[1]+m[2];const lbl=types&&types.length?(types.includes(full)?full:(types.includes(m[1])?m[1]:null)):full;if(!lbl)continue;
+    if(found.some(o=>Math.abs(o.cx-cx)<2&&Math.abs(o.cy-cy)<2))continue;
+    found.push({d:lbl,sfx:m[2],cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
+  return found;
+}
+/* wall tags on one page: the raw diamonds (any number and letter), kept until the wall-types sheet's labels are known */
+async function lnkDiaRaw(page,vp){
+  const lib=window.pdfjsLib;if(!lib||!page.getOperatorList)return [];
+  const ops=await page.getOperatorList();const tc=await page.getTextContent();
+  return lnkDiamondFind(ops.fnArray,ops.argsArray,lib.OPS,vp.transform,pageTextItems(tc,vp),vp.width,vp.height,null)}
+/* the wall type labels a wall-types page lists, e.g. 1, 1A, 5B (from its own text) */
+async function lnkWallLabels(page){
+  const tc=await page.getTextContent();const t=tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ');const out=new Set();
+  for(const m of t.matchAll(/WALL\s*TYPE\s*(\d{1,2}[A-Z]?)\b/gi))out.add(m[1].toUpperCase());return [...out]}
+/* wall-type anchors on a wall-types page: each "WALL TYPE n" (or 1A, 5B...) is anchored where its label is drawn, so tapping a tag zooms there */
+function lnkWallAnchors(items,W,H){
+  const out=[];let s='';const at=[];
+  for(const it of items){at.push(s.length);s+=it.s+' '}
+  for(const m of s.matchAll(/WALL\s*TYPE\s*(\d{1,2}[A-Z]?)\b/gi)){
+    const lab=m[1].toUpperCase(),start=m.index+m[0].length-m[1].length;
+    let k=0;while(k+1<at.length&&at[k+1]<=start)k++;
+    const it=items[k];if(!it)continue;
+    if(!out.some(o=>o.d===lab))out.push({d:lab,x:lnkR4(it.x/W),y:lnkR4(it.y/H)})}
+  return out}
 async function lnkVector(page,vp){
   const lib=window.pdfjsLib;if(!lib||!page.getOperatorList)return [];
   const ops=await page.getOperatorList();const tc=await page.getTextContent();
