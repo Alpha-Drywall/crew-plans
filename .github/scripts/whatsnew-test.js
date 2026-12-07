@@ -72,7 +72,7 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
         const c = await pg.wait(card, 8000);
         /* newest area first; lines 5 to 7 (move, marker shape and color, size) and 9 (resize) are in Detail links */
         /* newest first; the card shows the newest 6 lines (10 to 15, all Detail links), so Takeoff and Plans are not on the card; they are still in Help */
-        assert.deepStrictEqual(c.areas, ['Time cards', 'Detail links']); /* 19 = time card code 124 */
+        assert.deepStrictEqual(c.areas, ['Time cards', 'Detail links']); /* 20 = time card code 124 */
         assert.strictEqual(c.lines, 6); /* the card shows at most 6 lines (the rest is the "more" count) */
         assert.ok(/See all in Help/.test(c.text) && /Got it/.test(c.text));
         const r = await pg.eval("(()=>{const r=document.getElementById('newBox').getBoundingClientRect();return {l:r.left,r:r.right,b:r.bottom,w:innerWidth,h:innerHeight}})()");
