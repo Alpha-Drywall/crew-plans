@@ -100,7 +100,7 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
         assert.deepStrictEqual(pg.errors, [], 'no page errors');
       } finally { await pg.close(); }
     });
-    await t('field (view-only crew, phone): only the "all" lines (Receipts, Plans, Detail links), never takeoff or office lines; Help shows only the field topic', async () => {
+    await t('field (view-only crew, phone): only the "all" lines, never takeoff or office lines; Help shows only the field topic', async () => {
       const pg = await openApp(B, { width: 390, height: 800, app: html, mock: MOCK, init: BASE_INIT + FRESH("localStorage.setItem('acv.viewAs','viewer');") });
       try {
         await pg.wait("typeof S!=='undefined'&&S.viewAs==='viewer'", 15000);
