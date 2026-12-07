@@ -71,8 +71,8 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
         await pg.wait(READY, 15000);
         const c = await pg.wait(card, 8000);
         /* newest area first; lines 5 to 7 (move, marker shape and color, size) and 9 (resize) are in Detail links */
-        /* newest first; the card shows the newest 6 lines, so the oldest area (Adding links) is not on the card; it is still in Help */
-        assert.deepStrictEqual(c.areas, ['Detail links', 'Takeoff']);
+        /* newest first; the card shows the newest 6 lines (10 to 15, all Detail links), so Takeoff and Plans are not on the card; they are still in Help */
+        assert.deepStrictEqual(c.areas, ['Detail links']);
         assert.strictEqual(c.lines, 6); /* the card shows at most 6 lines (the rest is the "more" count) */
         assert.ok(/See all in Help/.test(c.text) && /Got it/.test(c.text));
         const r = await pg.eval("(()=>{const r=document.getElementById('newBox').getBoundingClientRect();return {l:r.left,r:r.right,b:r.bottom,w:innerWidth,h:innerHeight}})()");
@@ -84,7 +84,7 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
         assert.strictEqual(await pg.eval(card), null, 'no card once seen');
         await pg.eval("localStorage.setItem('acv.newSeen.office','3');location.reload()"); await pg.sleep(300); await pg.wait(READY, 15000);
         const c2 = await pg.wait(card, 8000);
-        assert.deepStrictEqual(c2.areas, ['Detail links', 'Takeoff'], 'only the lines not seen yet (4 to 10, newest first; the card shows six)');
+        assert.deepStrictEqual(c2.areas, ['Detail links'], 'only the lines not seen yet (4 to 15, newest first; the card shows six)');
         assert.deepStrictEqual(pg.errors, [], 'no page errors');
       } finally { await pg.close(); }
     });
