@@ -95,7 +95,7 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
         await pg.eval("document.querySelector('[data-newhelp]').click()");
         const open = await pg.wait("document.getElementById('helpSheet')&&[...document.querySelectorAll('#helpSheet .helpc.open')].map(e=>e.dataset.hid)", 4000);
         assert.deepStrictEqual(open, ['whatsnew', 'whatsnewoff']);
-        assert.ok(await pg.eval("/Wall tags on the plans/.test(document.getElementById('helpSheet').textContent)&&/Resize any link marker/.test(document.getElementById('helpSheet').textContent)"));
+        assert.ok(await pg.eval("/Wall tags on the plans/.test(document.getElementById('helpSheet').textContent)&&/redoes the automatic links/.test(document.getElementById('helpSheet').textContent)"));
         assert.strictEqual(await pg.eval("document.getElementById('newBox')"), null);
         assert.deepStrictEqual(pg.errors, [], 'no page errors');
       } finally { await pg.close(); }
