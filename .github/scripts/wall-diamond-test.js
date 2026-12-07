@@ -15,7 +15,7 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 const ctx = {}; ctx.globalThis = ctx;
-vm.runInNewContext(['clamp', 'lnkR4', 'lnkVecSubs', 'lnkDiamondFind', 'lnkWallAnchors'].map(grab).join('\n') + '\n;globalThis.f={lnkDiamondFind,lnkWallAnchors}', ctx);
+vm.runInNewContext(['clamp', 'lnkR4', 'lnkVecSubs', 'lnkJoinQuads', 'lnkDiamondFind', 'lnkWallAnchors'].map(grab).join('\n') + '\n;globalThis.f={lnkDiamondFind,lnkWallAnchors}', ctx);
 const { lnkDiamondFind, lnkWallAnchors } = ctx.f;
 const OPS = { save: 10, restore: 11, transform: 12, moveTo: 13, lineTo: 14, curveTo: 15, curveTo2: 16, curveTo3: 17, closePath: 18, rectangle: 19, constructPath: 91 };
 const W = 2592, H = 1728, tf = [1, 0, 0, -1, 0, H];
@@ -29,6 +29,8 @@ function poly(pts, close = true) {
 /* a diamond (square on its point) centred at (cx, cy) in PDF points, half-diagonal h */
 const diamond = (cx, cy, h) => poly([[cx, cy + h], [cx + h, cy], [cx, cy - h], [cx - h, cy]]);
 const flat = (cx, cy, h) => poly([[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]]);
+/* the same outline drawn as separate strokes, one per side (how many CAD tags are drawn) */
+const strokes = pts => ({ parts: pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return { f: [OPS.constructPath], a: [[[OPS.moveTo, OPS.lineTo], [p[0], p[1], q[0], q[1]]]] } }) });
 const lab = (s, x, y) => ({ s, x, y, dx: 1, dy: 0, w: s.length * 4, size: 8 });
 /* text as pageTextItems makes it: view x, view y (y down) of the tag centre */
 const run = (parts, items, types) => {
@@ -126,5 +128,14 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
   assert.strictEqual(JSON.stringify(a.map(o => o.d)), '["A1","E"]', 'both PLAN TYPE labels anchored');
   assert.ok(Math.abs(a[0].x - 140 / W) < 0.001 && Math.abs(a[0].y - 50 / H) < 0.001, 'anchor at its own label');
   ok('PLAN TYPE labels (A1, E) are anchored where drawn');
+}
+/* a tag drawn as four separate strokes (one per side) is found; a flat square drawn as strokes is not */
+{
+  const [vx, vy] = at(400, 500);
+  const d = run(strokes([[400, 512], [412, 500], [400, 488], [388, 500]]).parts, [lab('C1', vx - 4, vy - 4)], ['C1', 'A1']);
+  assert.strictEqual(d.length, 1, 'diamond drawn as four strokes found'); assert.strictEqual(d[0].d, 'C1');
+  const f = run(strokes([[388, 488], [412, 488], [412, 512], [388, 512]]).parts, [lab('C1', vx - 4, vy - 4)], ['C1']);
+  assert.strictEqual(f.length, 0, 'flat square of strokes ignored');
+  ok('a diamond drawn as four separate strokes is found; a flat square of strokes is ignored');
 }
 console.log(n + ' passed');
