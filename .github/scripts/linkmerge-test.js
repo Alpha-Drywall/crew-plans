@@ -1,4 +1,4 @@
-// Find links merges into a sheet's saved links; it never drops a saved link. Checks the merge rule itself
+// Find links redoes the automatic links on each sheet it reads and keeps hand links (m:1). Checks the merge rule itself
 // (lnkMergeRefs) with the same loader as the other link tests.
 const fs = require('fs');
 const vm = require('vm');
@@ -20,40 +20,43 @@ const { lnkMergeRefs } = ctx.f;
 let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
 const ref = (d, s, x, y, extra = {}) => ({ d, s, x, y, r: 0.01, ...extra });
 
-/* a saved wall tag the new run did not find is kept */
+/* a saved automatic link the new run did not find is removed (the run redoes automatic links) */
 {
-  const old = [ref('A1', 'A7.1', 0.5, 0.5, { sh: 'd', a: 1 })];
-  const out = lnkMergeRefs(old, []);
-  assert.strictEqual(out.length, 1, 'saved tag kept when the run found nothing');
-  ok('a saved wall tag the new run did not find is kept');
+  const old = [ref('1', '1', 0.5, 0.5, { sh: 'd', a: 1 })];
+  assert.strictEqual(lnkMergeRefs(old, []).length, 0, 'automatic link not found again is removed');
+  ok('a saved automatic link the new run does not find is removed');
 }
-/* a hand-placed link (m:1) is kept */
+/* an old wall-tag link and the keynote found at the same diamond: only the keynote is left */
+{
+  const old = [ref('1', '1', 0.5, 0.5, { sh: 'd', a: 1 })];
+  const fresh = [ref('092900.A', 'A7.0', 0.5002, 0.5, { sh: 'd', a: 1, kn: 'Eye wash' })];
+  const out = lnkMergeRefs(old, fresh);
+  assert.strictEqual(out.length, 1, 'one link at the diamond');
+  assert.strictEqual(out[0].kn, 'Eye wash');
+  ok('a keynote found at a diamond replaces the old automatic wall-tag link there');
+}
+/* a hand-placed link (m:1) is kept, even when the new run finds nothing */
 {
   const old = [ref('3', 'A5.1', 0.2, 0.2, { m: 1 })];
-  assert.strictEqual(lnkMergeRefs(old, []).length, 1, 'manual link kept');
-  ok('a hand-placed link is kept');
+  assert.strictEqual(lnkMergeRefs(old, []).length, 1, 'hand link kept');
+  ok('a hand-placed link is kept when the run finds nothing');
 }
-/* the same link found again is not doubled; the new copy wins */
+/* an automatic find on the same spot as a hand link is dropped: the hand link wins */
 {
-  const old = [ref('A1', 'A7.1', 0.5, 0.5, { sh: 'd', a: 1, old: true })];
+  const old = [ref('3', 'A5.1', 0.5, 0.5, { m: 1 })];
+  const fresh = [ref('092900.A', 'A7.0', 0.5, 0.5, { sh: 'd', a: 1, kn: 'x' })];
+  const out = lnkMergeRefs(old, fresh);
+  assert.strictEqual(out.length, 1, 'only the hand link');
+  assert.strictEqual(out[0].m, 1);
+  ok('an automatic find on a spot with a hand link is dropped; the hand link stays');
+}
+/* an automatic link found again is kept once (no pile-up), and a hand link elsewhere is kept beside it */
+{
+  const old = [ref('A1', 'A7.1', 0.5, 0.5, { sh: 'd', a: 1 }), ref('3', 'A5.1', 0.2, 0.2, { m: 1 })];
   const fresh = [ref('A1', 'A7.1', 0.5001, 0.5, { sh: 'd', a: 1 })];
   const out = lnkMergeRefs(old, fresh);
-  assert.strictEqual(out.length, 1, 'no duplicate');
-  assert.strictEqual(out[0].old, undefined, 'new copy kept');
-  ok('the same link found again is not duplicated, and the new copy is kept');
-}
-/* a new link is added alongside the saved ones */
-{
-  const old = [ref('1', 'A7.1', 0.1, 0.1, { m: 1 })];
-  const fresh = [ref('A2', 'A7.1', 0.7, 0.7, { sh: 'd', a: 1 })];
-  assert.strictEqual(lnkMergeRefs(old, fresh).length, 2, 'new and saved both kept');
-  ok('a new link is added next to the saved ones');
-}
-/* the same code at a different spot is a second tag, not a duplicate */
-{
-  const old = [ref('C1', 'A2.3', 0.2, 0.2, { sh: 'd', a: 1 })];
-  const fresh = [ref('C1', 'A2.3', 0.8, 0.8, { sh: 'd', a: 1 })];
-  assert.strictEqual(lnkMergeRefs(old, fresh).length, 2, 'two tags of one code at two spots kept');
-  ok('the same code at two spots stays as two links');
+  assert.strictEqual(out.length, 2, 'one automatic plus the hand link');
+  assert.strictEqual(out.filter(r => r.a).length, 1, 'automatic link not doubled');
+  ok('an automatic link found again is kept once; hand links elsewhere stay');
 }
 console.log(n + ' passed');
