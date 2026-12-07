@@ -1956,7 +1956,8 @@ const WHATS_NEW=[
   {n:18,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags can be hexagons as well as diamonds. A hexagon with a wall type from the wall-types list for that sheet is a wall tag and links to that type, both when the sheet is added and with Find links. Room numbers in hexagons are not wall tags.','Las etiquetas de muro pueden ser hexágonos además de rombos. Un hexágono con un tipo de muro de la lista de tipos de la hoja es una etiqueta de muro y se enlaza a ese tipo, al agregar la hoja y con Buscar enlaces. Los números de cuarto en hexágonos no son etiquetas de muro.']},
   {n:19,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Door tags link to their row on the door schedule. Any tag whose number is in that job\'s door schedule counts (pill, oval, hexagon, box or plain text; 106A, 1001A, 200...), when sheets are added and with Find links. Room numbers and elevation letters are left out; plain numbers like 3 count only in a number-over-type tag.','Las etiquetas de puerta se enlazan a su fila en la tabla de puertas. Cuenta cualquier etiqueta cuyo número esté en la tabla de puertas del trabajo (píldora, óvalo, hexágono, caja o texto; 106A, 1001A, 200...), al agregar hojas y con Buscar enlaces. Los números de cuarto y las letras de elevación no cuentan; números sueltos como 3 cuentan solo en una etiqueta de número sobre tipo.']},
   {n:20,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Window and storefront tags link to their type on the window sheet (WINDOW TYPE - A, SF05...), when sheets are added and with Find links. A single letter counts only in a hexagon or box, so grid bubbles and wall tags are left out.','Las etiquetas de ventana y de escaparate se enlazan a su tipo en la hoja de ventanas (WINDOW TYPE - A, SF05...), al agregar hojas y con Buscar enlaces. Una letra sola cuenta solo en un hexágono o caja, así que las burbujas de ejes y las etiquetas de muro no cuentan.']},
-  {n:21,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags in boxes, pills or circles (B3, D6...) link to the wall-types sheet too, and wall types listed in a WALL TYPE column are read. Grid bubbles like B.3 are left out.','Las etiquetas de muro en cajas, píldoras o círculos (B3, D6...) también se enlazan a la hoja de tipos de muro, y se leen los tipos en una columna WALL TYPE. Las burbujas de ejes como B.3 no cuentan.']}
+  {n:21,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags in boxes, pills or circles (B3, D6...) link to the wall-types sheet too, and wall types listed in a WALL TYPE column are read. Grid bubbles like B.3 are left out.','Las etiquetas de muro en cajas, píldoras o círculos (B3, D6...) también se enlazan a la hoja de tipos de muro, y se leen los tipos en una columna WALL TYPE. Las burbujas de ejes como B.3 no cuentan.']},
+  {n:22,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Elevation markers drawn as a box with the sheet number and a small pointer (A200 with 4 next to the arrow) link to that view, when sheets are added and with Find links.','Los marcadores de elevación dibujados como una caja con el número de hoja y una flecha pequeña (A200 con 4 junto a la flecha) se enlazan a esa vista, al agregar hojas y con Buscar enlaces.']}
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -12445,7 +12446,30 @@ function lnkWallAnchors(items,W,H){
 async function lnkVector(page,vp){
   const lib=window.pdfjsLib;if(!lib||!page.getOperatorList)return [];
   const ops=await page.getOperatorList();const tc=await page.getTextContent();
-  return lnkVecFind(ops.fnArray,ops.argsArray,lib.OPS,vp.transform,pageTextItems(tc,vp),vp.width,vp.height)}
+  const items=pageTextItems(tc,vp),out=lnkVecFind(ops.fnArray,ops.argsArray,lib.OPS,vp.transform,items,vp.width,vp.height);
+  try{const subs=lnkVecSubs(ops.fnArray,ops.argsArray,lib.OPS,vp.transform);for(const b of lnkBoxRefs(items,subs,vp.width,vp.height))if(!out.some(o=>o.d===b.d&&o.s===b.s&&Math.hypot(o.x-b.x,o.y-b.y)<.01))out.push(b)}catch(e){}
+  return out}
+/* an elevation marker drawn as a box holding the sheet number, with a small pointer triangle on one side and the view number just outside it
+   (AJC Architects: A200 over a triangle with 4 under it). The triangle is what makes it a marker: a boxed room number has none. */
+function lnkBoxRefs(items,subs,W,H){const its=(items||[]).filter(o=>o&&o.s),M=Math.max(W,H)||1,out=[];
+  const isTri=t=>{if(!t.closed&&t.pts.length<4)return false;const u=[];for(const q of t.pts)if(!u.some(o=>Math.hypot(o[0]-q[0],o[1]-q[1])<.5))u.push(q);return u.length===3};
+  const rest=(subs||[]).filter(t=>!isTri(t)),tris=(subs||[]).filter(isTri)
+    .map(t=>{const xs=t.pts.map(q=>q[0]),ys=t.pts.map(q=>q[1]);return {x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}});
+  for(const it of its){const sheet=lnkSheetTok(it.s);if(!sheet)continue;const sz=it.size||8,w=it.w||sheet.length*sz*0.55,[cx,cy]=lnkTxtMid(it);
+    const o=lnkShapeAt(rest,cx-w/2-sz*0.55,cy-sz*0.95,cx+w/2+sz*0.55,cy+sz*0.95,null);if(!o||o.k!=='r'||o.split||!(o.x0<cx-w/2&&o.x1>cx+w/2&&o.y0<cy-sz*0.4&&o.y1>cy+sz*0.4))continue;
+    const bh=o.y1-o.y0,near=(a,lo,hi)=>a>=lo-1.5&&a<=hi+1.5;
+    /* a small triangle touching the outside of one edge */
+    /* a small triangle on one edge (its strokes may have widened the box to its tip) */
+    const e=(a,b)=>Math.abs(a-b)<2,inY=t=>t.y0>=o.y0-1&&t.y1<=o.y1+1,inX=t=>t.x0>=o.x0-1&&t.x1<=o.x1+1;
+    const tri=tris.find(t=>{const m=Math.max(t.x1-t.x0,t.y1-t.y0);return m<bh*0.6&&m>bh*0.12&&(
+      ((e(t.x0,o.x0)||e(t.x1,o.x0)||e(t.x1,o.x1)||e(t.x0,o.x1))&&inY(t))||((e(t.y0,o.y0)||e(t.y1,o.y0)||e(t.y1,o.y1)||e(t.y0,o.y1))&&inX(t)))});
+    if(!tri)continue;const tx=(tri.x0+tri.x1)/2,ty=(tri.y0+tri.y1)/2;
+    /* the view number: a short number just past the triangle, outside the box */
+    const v=its.filter(q=>q!==it&&/^\d{1,2}[A-Z]?$/.test(q.s.trim())).map(q=>({q,m:lnkTxtMid(q)})).filter(z=>!(z.m[0]>o.x0&&z.m[0]<o.x1&&z.m[1]>o.y0&&z.m[1]<o.y1)&&Math.hypot(z.m[0]-tx,z.m[1]-ty)<bh*1.1)
+      .sort((a,b)=>Math.hypot(a.m[0]-tx,a.m[1]-ty)-Math.hypot(b.m[0]-tx,b.m[1]-ty))[0];
+    if(!v)continue;const bw=o.x1-o.x0;
+    out.push({d:v.q.s.trim().toUpperCase(),s:sheet,x:lnkR4((o.x0+o.x1)/2/W),y:lnkR4((o.y0+o.y1)/2/H),r:Math.round(clamp(Math.max(bw,bh)/2/M,.001,.05)*100000)/100000,sh:'r',ww:Math.round(clamp(bw/M,.001,.1)*10000)/10000,hh:Math.round(clamp(bh/M,.001,.1)*10000)/10000,a:1})}
+  return out}
 
 async function lnkFromPage(page,vp,vec,kinds){const tc=await page.getTextContent();const d=lnkFind(pageTextItems(tc,vp),vp.width,vp.height,kinds);if(vec){let b=[];try{b=await lnkVector(page,vp)}catch(e){}b.forEach(x=>{if(!d.refs.some(o=>o.d===x.d&&o.s===x.s&&Math.hypot(o.x-x.x,o.y-x.y)<Math.max(o.r,x.r)*2))d.refs.push(x)})}return d}
 /* read a sheet's links: memory, then the server (online), then this device's offline copy */
