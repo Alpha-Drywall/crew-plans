@@ -12237,7 +12237,8 @@ async function lnkKinds(jobId){const j=await lnkJobLegend(jobId);if(j)return {sr
 async function lnkSaveLegend(jobId,rec){const p=jobId+'/legend.json',txt=JSON.stringify(rec);try{await lnkPut(p,txt)}catch(e){if(!/exist|duplicate|409/i.test(String((e&&(e.message||e.error||e.statusCode))||'')))throw e;const r=await rmFiles([p]);if(r&&r.error)throw r.error;await lnkPut(p,txt)}LNK_JOBLEG[jobId]=rec}
 /* vector bubbles: a detail bubble in a CAD sheet is a circle drawn as open arcs with a short horizontal line through its middle; the number and sheet are the text inside it.
    Works on the sheet's drawing operators (no picture reading), so it finds bubbles whose text layer is fine but missed by the text reader. Coordinates in points at scale 1. */
-function lnkVecFind(fns,args,OPS,tf,items,W,H){
+/* the drawn sub-paths of a page, in page-view points (tf maps PDF points to view points); shared by the bubble and diamond finders */
+function lnkVecSubs(fns,args,OPS,tf){
   const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
   const tp=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
   let ctm=[1,0,0,1,0,0];const stk=[],subs=[];let cur=null,pen=null;
@@ -12259,9 +12260,13 @@ function lnkVecFind(fns,args,OPS,tf,items,W,H){
         else if(p===OPS.rectangle){const x=co[c],y=co[c+1],w=co[c+2],h=co[c+3];c+=4;cur={pts:[tp(ctm,x,y),tp(ctm,x+w,y),tp(ctm,x+w,y+h),tp(ctm,x,y+h)],closed:true};subs.push(cur)}
       }}
   }
+  return subs.map(s=>({pts:s.pts.map(q=>tp(tf,q[0],q[1])),closed:s.closed}));
+}
+function lnkVecFind(fns,args,OPS,tf,items,W,H){
+  const subs=lnkVecSubs(fns,args,OPS,tf);
   /* to page-view points (scale 1), flat list for the circle test */
-  const P=[];for(const s of subs)for(const q of s.pts)P.push(tp(tf,q[0],q[1]));
-  const segs=[];for(const s of subs)if(s.pts.length===2){const a=tp(tf,s.pts[0][0],s.pts[0][1]),b=tp(tf,s.pts[1][0],s.pts[1][1]);segs.push([a[0],a[1],b[0],b[1]])}
+  const P=[];for(const s of subs)for(const q of s.pts)P.push(q);
+  const segs=[];for(const s of subs)if(s.pts.length===2){const a=s.pts[0],b=s.pts[1];segs.push([a[0],a[1],b[0],b[1]])}
   const M=Math.max(W,H)||1,found=[];
   for(const [x0,y0,x1,y1] of segs){
     if(Math.abs(y0-y1)>0.05)continue;const L=Math.abs(x1-x0);if(L<28||L>60)continue;
@@ -12280,6 +12285,29 @@ function lnkVecFind(fns,args,OPS,tf,items,W,H){
     const s=m&&lnkSheetTok(m[2]);if(!s)continue;
     refs.push({d:m[1],s,x:lnkR4(b.cx/W),y:lnkR4(b.cy/H),r:Math.round(clamp(b.r/M,.001,.05)*100000)/100000,a:1})}
   return refs;
+}
+/* wall tags: a small square turned on its point (a diamond), drawn as one closed four-sided path, with its number inside.
+   Returns the diamonds that hold a whole number 1 to 99; the caller decides which sheet's wall types they point to. */
+function lnkDiamondFind(fns,args,OPS,tf,items,W,H){
+  const subs=lnkVecSubs(fns,args,OPS,tf);const M=Math.max(W,H)||1,found=[];
+  for(const s of subs){
+    let p=s.pts;if(p.length===5&&Math.hypot(p[4][0]-p[0][0],p[4][1]-p[0][1])<0.5)p=p.slice(0,4);
+    if(p.length!==4)continue;
+    const cx=p.reduce((a,q)=>a+q[0],0)/4,cy=p.reduce((a,q)=>a+q[1],0)/4;
+    const side=[0,1,2,3].map(i=>Math.hypot(p[(i+1)%4][0]-p[i][0],p[(i+1)%4][1]-p[i][1]));
+    const L=Math.min(...side),Lx=Math.max(...side);
+    if(L<12||Lx>50||Lx/L>1.25)continue;
+    /* right angles at every corner */
+    let ok=true;for(let i=0;i<4&&ok;i++){const a=p[i],b=p[(i+1)%4],c=p[(i+2)%4];const u=[a[0]-b[0],a[1]-b[1]],v=[c[0]-b[0],c[1]-b[1]];const cs=(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)||1);if(Math.abs(cs)>0.15)ok=false}
+    /* on its point: the corners sit on the horizontal and vertical through the centre (a square drawn flat is not a wall tag) */
+    if(ok)for(const q of p){const dx=q[0]-cx,dy=q[1]-cy;if(Math.min(Math.abs(dx),Math.abs(dy))>Math.max(Math.abs(dx),Math.abs(dy))*0.12){ok=false;break}}
+    if(!ok)continue;
+    const r=(Math.max(...p.map(q=>Math.hypot(q[0]-cx,q[1]-cy))));
+    const inside=(items||[]).filter(it=>Math.hypot(it.x-cx,it.y-cy)<r*0.9).map(it=>it.s).join('').replace(/\s+/g,'').trim();
+    if(!/^\d{1,2}$/.test(inside))continue;
+    if(found.some(o=>Math.abs(o.cx-cx)<2&&Math.abs(o.cy-cy)<2))continue;
+    found.push({d:inside,cx,cy,r,x:lnkR4(cx/W),y:lnkR4(cy/H),rr:Math.round(clamp(r/M,.001,.05)*100000)/100000})}
+  return found;
 }
 async function lnkVector(page,vp){
   const lib=window.pdfjsLib;if(!lib||!page.getOperatorList)return [];

@@ -1,0 +1,77 @@
+// Wall tags: a diamond (a square turned on its point) with a whole number inside is found by lnkDiamondFind. Checks use synthetic
+// drawing operators in PDF points (y up). Squares drawn flat, tags with no number, and tags with a letter are not wall tags.
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const html = fs.readFileSync('index.html', 'utf8');
+const src = (html.match(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/) || [])[1];
+const lines = src.split('\n');
+function grab(name) {
+  const re = new RegExp('^(?:async )?(?:function ' + name + '\\(|const ' + name + '=)');
+  const i = lines.findIndex(l => re.test(l));
+  if (i < 0) throw new Error('not found in index.html: ' + name);
+  let j = i + 1;
+  if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
+  return lines.slice(i, j).join('\n');
+}
+const ctx = {}; ctx.globalThis = ctx;
+vm.runInNewContext(['clamp', 'lnkR4', 'lnkVecSubs', 'lnkDiamondFind'].map(grab).join('\n') + '\n;globalThis.f={lnkDiamondFind}', ctx);
+const { lnkDiamondFind } = ctx.f;
+const OPS = { save: 10, restore: 11, transform: 12, moveTo: 13, lineTo: 14, curveTo: 15, curveTo2: 16, curveTo3: 17, closePath: 18, rectangle: 19, constructPath: 91 };
+const W = 2592, H = 1728, tf = [1, 0, 0, -1, 0, H];
+/* a closed polygon of points (PDF points) as one constructPath */
+function poly(pts, close = true) {
+  const pops = [OPS.moveTo], co = [pts[0][0], pts[0][1]];
+  for (let i = 1; i < pts.length; i++) { pops.push(OPS.lineTo); co.push(pts[i][0], pts[i][1]) }
+  if (close) pops.push(OPS.closePath);
+  return { f: [OPS.constructPath], a: [[pops, co]] };
+}
+/* a diamond (square on its point) centred at (cx, cy) in PDF points, half-diagonal h */
+const diamond = (cx, cy, h) => poly([[cx, cy + h], [cx + h, cy], [cx, cy - h], [cx - h, cy]]);
+const flat = (cx, cy, h) => poly([[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]]);
+const lab = (s, x, y) => ({ s, x, y, dx: 1, dy: 0, w: s.length * 4, size: 8 });
+/* text as pageTextItems makes it: view x, view y (y down) of the tag centre */
+const run = (parts, items) => {
+  const fns = [], args = [];
+  for (const p of parts) { fns.push(...p.f); args.push(...p.a) }
+  return lnkDiamondFind(fns, args, OPS, tf, items, W, H);
+};
+const at = (cx, cy) => [cx, H - cy]; /* view point of PDF point (cx, cy) */
+let n = 0; const ok = name => { n++; console.log('ok - ' + name) };
+
+/* a diamond with 7 inside is found, at its centre */
+{
+  const [vx, vy] = at(400, 500);
+  const r = run([diamond(400, 500, 12)], [lab('7', vx - 2, vy - 4)]);
+  assert.strictEqual(r.length, 1, 'one diamond found: ' + JSON.stringify(r));
+  assert.strictEqual(r[0].d, '7');
+  assert.ok(Math.abs(r[0].cx - vx) < 0.01 && Math.abs(r[0].cy - vy) < 0.01, 'centre is the diamond centre');
+  ok('a diamond with a number inside is found, with its number and centre');
+}
+/* a five-point path (the closing point repeated) is still a diamond */
+{
+  const [vx, vy] = at(300, 300);
+  const r = run([poly([[300, 312], [312, 300], [300, 288], [288, 300], [300, 312]])], [lab('3', vx - 2, vy - 4)]);
+  assert.strictEqual(r.length, 1, 'closed with a repeated point still found');
+  ok('a diamond drawn with its first point repeated is found');
+}
+/* a square drawn flat is not a wall tag */
+{
+  const [vx, vy] = at(400, 500);
+  assert.strictEqual(run([flat(400, 500, 12)], [lab('7', vx - 2, vy - 4)]).length, 0, 'flat square ignored');
+  ok('a square drawn flat (not on its point) is ignored');
+}
+/* a diamond with a letter, or no number, is not a wall tag */
+{
+  const [vx, vy] = at(400, 500);
+  assert.strictEqual(run([diamond(400, 500, 12)], [lab('A7', vx - 2, vy - 4)]).length, 0, 'letter inside ignored');
+  assert.strictEqual(run([diamond(400, 500, 12)], []).length, 0, 'empty diamond ignored');
+  ok('a diamond with a letter, or with nothing inside, is ignored');
+}
+/* a diamond that is too big (a room outline, not a tag) is ignored */
+{
+  const [vx, vy] = at(400, 500);
+  assert.strictEqual(run([diamond(400, 500, 60)], [lab('7', vx - 2, vy - 4)]).length, 0, 'large diamond ignored');
+  ok('a large diamond is ignored');
+}
+console.log(n + ' passed');
