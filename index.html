@@ -1944,7 +1944,8 @@ const WHATS_NEW=[
   {n:6,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Pick a link marker\'s shape and color when you add it (circle, hexagon, diamond, square; blue, red, green, orange, purple).','Elige la forma y el color de la marca de un enlace al añadirlo (círculo, hexágono, rombo, cuadrado; azul, rojo, verde, naranja, morado).']},
   {n:7,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['More shapes for link markers (rectangle, oval, triangle, octagon). Drag the corner of a marker in link mode to resize it; the next link uses that size.','Más formas para las marcas de enlace (rectángulo, óvalo, triángulo, octágono). Arrastra la esquina de una marca en modo enlace para cambiar su tamaño; el siguiente enlace usa ese tamaño.']},
   {n:8,d:'2026-12-06',aud:'office',area:['Takeoff','Cuantificación'],t:['Link markers can be resized in the takeoff too: drag the corner of a marker. Read link here fits the detail it finds.','Las marcas de enlace también se cambian de tamaño en cuantificación: arrastra la esquina de una marca. Leer enlace aquí ajusta el tamaño al detalle que encuentra.']},
-  {n:9,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Resize any link marker, on the plans and in the takeoff: press and hold (or right-click) it, choose Resize, drag its corner, then tap anywhere else to finish.','Cambia el tamaño de cualquier marca de enlace, en los planos y en cuantificación: mantén presionada (o clic derecho) la marca, elige Cambiar tamaño, arrastra su esquina y toca en cualquier otro lugar para terminar.']},
+  {n:9,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['A link you add by hand always shows on its sheet, even when its sheet is not in the job yet. A tap says the sheet is not in this job.','Un enlace que añades a mano siempre se muestra en su hoja, aunque su hoja aún no esté en el trabajo. Al tocarlo, avisa que la hoja no está en este trabajo.']},
+  {n:10,d:'2026-12-06',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Resize any link marker, on the plans and in the takeoff: press and hold (or right-click) it, choose Resize, drag its corner, then tap anywhere else to finish.','Cambia el tamaño de cualquier marca de enlace, en los planos y en cuantificación: mantén presionada (o clic derecho) la marca, elige Cambiar tamaño, arrastra su esquina y toca en cualquier otro lugar para terminar.']},
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -12316,7 +12317,7 @@ function lnkAnchor(s,d,data){if(!d||!data)return null;const D=lnkKey(d),own=lnkO
    returns that title's spot, or null when the detail's title is not located here or the bubble is the title itself */
 function lnkLocalTarget(sh,data,r,W,H){if(!sh||!data||!r||!r.d||lnkKey(r.s)!==lnkOwn(sh)||!W)return null;const D=lnkKey(r.d);const a=(data.anc||[]).find(x=>lnkKey(x.d)===D);if(!a)return null;const M=Math.max(W,H);if(Math.hypot((num(a.x)-num(r.x))*W,(num(a.y)-num(r.y))*H)<.03*M)return null;return a}
 function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(V.sh),ed=V.mode==='link';
-  return (V.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>ed||(r.t&&(lnkKey(r.s)!==own||!!lnkLocalTarget(V.sh,V.lnk,r,V.W,V.H))))}
+  return (V.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>ed||((r.t||r.m)&&(lnkKey(r.s)!==own||!!r.m||!!lnkLocalTarget(V.sh,V.lnk,r,V.W,V.H))))}
 /* the numbers around one sheet number (an elevation's arrow numbers) are one marker when they all go to the same sheet and sit close together:
    one highlight on the group, and a tap opens that sheet. Not used while linking (each one can be edited). */
 function lnkGroupRefs(refs,list,W,H,M){const G={},rows=[],used=new Set();
@@ -12354,7 +12355,7 @@ async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)re
 /* the takeoff viewer shows the same bubbles on its sheet; drawn in sheet units inside the zoomed board, so they move with it */
 async function tkLnkLoad(){if(!TKV||!TKV.sh)return;const id=TKV.id,d=await lnkGet(TKV.sh);if(!TKV||TKV.id!==id)return;TKV.lnk=d||{v:1,refs:[],anc:[]};tkLnkBuild()}
 function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.lnk)return;const own=lnkOwn(TKV.sh);L.classList.remove('lkoff');
-  const M=Math.max(TKV.W,TKV.H);const rows0=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>r.t&&(lnkKey(r.s)!==own||!!lnkLocalTarget(TKV.sh,TKV.lnk,r,TKV.W,TKV.H)));
+  const M=Math.max(TKV.W,TKV.H);const rows0=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>(r.t||r.m)&&(lnkKey(r.s)!==own||!!r.m||!!lnkLocalTarget(TKV.sh,TKV.lnk,r,TKV.W,TKV.H)));
   const gr=lnkGroupRefs(TKV.lnk.refs,rows0,TKV.W,TKV.H,M);TKV.lnkG=gr.G;const rows=gr.rows;
   L.innerHTML=rows.map(r=>'<button class="lnk'+lnkMarkCls(TKV.lnk.refs[+r.i])+(lnkRszOn(TKV.sh,r.i)?' rsz':'')+'" data-i="'+r.i+'"'+lnkMarkSty(TKV.lnk.refs[+r.i])+' aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'">'+(isAdminRole()&&r.i[0]!=='g'&&lnkRszOn(TKV.sh,r.i)?'<i class="lnkgrip"></i>':'')+'</button>').join('');
   /* office: drag the corner grip to resize the bubble (lnkResizeBubble); the grip is not a tap or a move */
