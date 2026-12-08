@@ -61,4 +61,29 @@ assert.strictEqual((h.match(/data-lfk=/g) || []).length, 7);
 assert.ok(/data-lfk="wall" >/.test(h) && /data-lfk="door" checked/.test(h), 'wall unchecked, door checked');
 assert.ok(/All on/.test(h) && /All off/.test(h));
 ok('the panel lists the 7 kinds with counts and All on / All off');
-console.log('1..' + n);
+
+/* phone takeoff: More has Links on/off, which opens the checkboxes (Ken Dec 7: no way to reach them on the phone) */
+const path = require('path');
+const { launch, openApp, BASE_INIT } = require('./browser.js');
+(async () => {
+  const B = await launch();
+  if (!B) { if (process.env.CI) throw new Error('Chrome not found (set CHROME=...)'); console.log('skip - no Chrome here'); console.log('1..' + n); return; }
+  const F = path.join(__dirname, 'fixtures'), BID = '22222222-2222-4222-8222-222222222222';
+  const pg = await openApp(B, { width: 390, height: 844, app: html, mock: fs.readFileSync(path.join(F, 'mock-supabase.js'), 'utf8'), init: BASE_INIT + fs.readFileSync(path.join(F, 'seed-office.js'), 'utf8') });
+  const CLEAN = "document.querySelectorAll('.mwrap:not(.tcshw),.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())";
+  try {
+    await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN);
+    await pg.eval("lsSet('crewplans.bidView','all');homeGo('bids')"); await pg.sleep(300);
+    await pg.eval("document.querySelector('.hsec [data-bpane=tk]').click()"); await pg.wait("!!document.querySelector('[data-tkp=\"" + BID + "\"]')");
+    await pg.eval("document.querySelector('[data-tkp=\"" + BID + "\"]').click()"); await pg.wait("!!document.querySelector('#tkv')&&TKV&&TKV.W>0&&TK&&TK.loaded", 10000); await pg.sleep(300);
+    await pg.eval("TKV.lnk={v:1,refs:[{d:'12',s:'A501',x:.3,y:.3,r:.008,a:1,m:1}],anc:[]};" + CLEAN);
+    await pg.eval("document.querySelector('#tkMore').click()"); await pg.sleep(300);
+    const r = await pg.eval("(()=>{const b=document.querySelector('#tkLkShow');const r=b&&b.getBoundingClientRect();return r&&r.width>0?[r.left+r.width/2,r.top+r.height/2]:null})()");
+    assert.ok(r, 'Links on/off is in More on the phone');
+    await pg.click(r[0], r[1]); await pg.sleep(400);
+    assert.strictEqual(await pg.eval("document.querySelectorAll('.mwrap [data-lfk]').length"), 7, 'it opens the 7 checkboxes');
+    assert.deepStrictEqual(pg.errors, []);
+    ok('phone takeoff: More > Links on/off opens the checkboxes');
+  } finally { await pg.close(); await B.close(); }
+  console.log('1..' + n);
+})().catch(e => { console.error(e); process.exit(1); });
