@@ -29,6 +29,9 @@ const file = (name, lastModified = '2026-01-01T00:00:00Z', folder = '') => ({ na
     ['E6.01 - PANEL SCHEDULES.pdf', 'other'], ['P1.01 - PLUMBING.pdf', 'other'], ['C101 - SITE PLAN.pdf', 'other'],
     ['ADDENDUM 2 - A101.pdf', 'other'], ['A-ADDENDUM 3.pdf', 'other'], ['Project specifications.pdf', 'other'],
     ['Bid form.pdf', 'other'], ['Site photo 01.pdf', 'other'], ['Mechanical schedules.pdf', 'other'],
+    /* MSA Elko (Dec 8): the sheet number decides, not the words after it */
+    ['S1.2 - ROOF FRAMING PLAN.pdf', 'struct'], ['S1.0 - FOUNDATION PLAN.pdf', 'struct'], ['G1.0 - EXITING PLAN, CODE ANALYSIS.pdf', 'struct'],
+    ['G1.0 - SHEET SPECIFICATIONS.pdf', 'struct'], ['A2.5 - ENLARGED RESTROOM PLANS, ACCESSORIES SCHEDULE.pdf', 'arch'], ['A5.2 - ENLARGED REFLECTED CEILING PLAN - AREA B.pdf', 'arch'],
   ];
   for (const [name, want] of cases) assert.strictEqual(pfGroup(file(name)), want, name);
   ok('file names land in architectural, structural and general, or other');
@@ -64,3 +67,9 @@ const file = (name, lastModified = '2026-01-01T00:00:00Z', folder = '') => ({ na
 }
 
 console.log(n + ' pfrank tests passed');
+/* the folder dialog has one Select all, not two (MSA Elko screenshot, Dec 8) */
+{
+  const fs2 = require('fs');const h = fs2.readFileSync('index.html', 'utf8');const i = h.indexOf('async function lnkFromFolder(');const body = h.slice(i, h.indexOf('\nasync function ', i + 10));
+  assert.strictEqual((body.match(/<input type="checkbox" data-all>/g) || []).length, 1, 'one Select all box');
+  console.log('ok - the folder dialog has one Select all');
+}

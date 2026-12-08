@@ -13303,7 +13303,10 @@ async function lnkEdit(r){if(!V||!isAdminRole())return;const sh=V.sh,v=V;if(!awa
    (S-, G-, full set), then everything else (MEP, civil, landscape, specs, addenda, photos). Newest first inside a group; files picked
    before for this job go to the top. */
 function pfGroup(f){const n=String(f.name||'').replace(/\.pdf$/i,'').trim().toUpperCase();
-  if(/ADDEND|SPEC|SUBMITT|BID\s*FORM|PHOTO|\bMECH|\bELEC|PLUMB|\bCIVIL|LANDSCAP|IRRIG|FIRE\s*PROT|^(M|E|P|C|L|FP|FA|MP|EP|PL)[-. ]?\d/.test(n))return 'other';
+  if(/ADDEND|BID\s*FORM|PHOTO/.test(n))return 'other';
+  /* a sheet number at the front says the discipline, whatever words follow (MSA Elko: S1.2 - ROOF FRAMING PLAN is structural, G1.0 - SHEET SPECIFICATIONS general) */
+  if(/^(S|G)[-. ]?\d/.test(n))return 'struct';if(/^A[-. ]?\d/.test(n))return 'arch';
+  if(/SPEC|SUBMITT|\bMECH|\bELEC|PLUMB|\bCIVIL|LANDSCAP|IRRIG|FIRE\s*PROT|^(M|E|P|C|L|FP|FA|MP|EP|PL)[-. ]?\d/.test(n))return 'other';
   if(/^A[-. ]?\d|^A$|\bARCH|PERMIT|\bIFC\b|\bCD\b|\bPLANS?\b/.test(n))return 'arch';
   if(/^(S|G)[-. ]?\d|STRUCT|GENERAL|FULL\s*SET|COMPLETE\s*SET/.test(n))return 'struct';
   return 'other'}
@@ -13323,13 +13326,13 @@ async function lnkFromFolder(){
   const files=d.files||[];
   if(!files.length){b.innerHTML='<p>'+esc(vl('No PDF files in ','No hay archivos PDF en ')+(d.folder||''))+'</p>';return}
   b.innerHTML='<p class="muted small" style="margin-top:0">'+esc(d.folder||'')+'</p><p class="muted small">'+vl('Pick the plan set(s). Pages that match a sheet in this job are read; the rest are skipped.','Escoge los planos. Las páginas que coinciden con una hoja de este trabajo se leen; el resto se omite.')+'</p>'+
-    '<label style="display:flex;gap:10px;align-items:center;padding:6px 2px"><input type="checkbox" data-all> <b>'+vl('Select all','Seleccionar todo')+'</b></label>'+
     '<input type="search" data-q placeholder="'+esc(vl('Search files or folders','Buscar archivos o carpetas'))+'" style="width:100%;box-sizing:border-box;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px">'+
     '<label style="display:flex;gap:10px;align-items:center;padding:6px 2px"><input type="checkbox" data-all> <b>'+vl('Select all','Seleccionar todo')+'</b></label>'+
     '<div data-list style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">'+pfRank(files,pfPickData(jid).used).map(g=>'<div data-h style="padding:6px 10px;font-weight:600;background:rgba(127,127,127,.12)">'+esc(vl(g.t[0],g.t[1]))+'</div>'+g.f.map(f=>{const i=files.indexOf(f),dt=pfDate(f.lastModified),fo=f.folder||'';return '<label data-txt="'+esc((f.name+' '+fo).toLowerCase())+'" style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line)"><input type="checkbox" data-i="'+i+'"'+(pfPickData(jid).last.includes(f.path||f.name)?' checked':'')+' style="margin-top:3px"><span style="min-width:0;flex:1"><b style="word-break:break-word">'+esc(f.name)+'</b><span class="muted small" style="display:block;word-break:break-word">'+esc(fo||vl('(top folder)','(carpeta principal)'))+(dt?' · '+esc(dt):'')+'</span></span></label>'}).join('')).join('')+'</div>';
   const sel=()=>$$('input[data-i]',m).filter(x=>x.checked).map(x=>files[+x.dataset.i]);
   $$('input[data-i]',m).forEach(x=>x.onchange=()=>{ok.disabled=!sel().length});
-  const allBox=$('[data-all]',m);if(allBox)allBox.onchange=()=>{$$('input[data-i]',m).forEach(x=>x.checked=allBox.checked);ok.disabled=!sel().length};
+  /* one Select all, over the list; while searching it picks only the files shown */
+  const allBox=$('[data-all]',m);if(allBox)allBox.onchange=()=>{$$('input[data-i]',m).filter(x=>{const r=x.closest('[data-txt]');return !r||r.style.display!=='none'}).forEach(x=>x.checked=allBox.checked);ok.disabled=!sel().length};
   const q=$('[data-q]',m);if(q)q.oninput=()=>{const s=q.value.trim().toLowerCase();$$('[data-txt]',m).forEach(r=>{r.style.display=!s||r.dataset.txt.includes(s)?'':'none'});
     $$('[data-h]',m).forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&!n.hasAttribute('data-h')){if(n.style.display!=='none')any=true;n=n.nextElementSibling}h.style.display=any||!s?'':'none'})};
   ok.disabled=!sel().length;
