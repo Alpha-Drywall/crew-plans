@@ -12260,7 +12260,7 @@ function syncTools(){
 function hint(){const h=$('#hint');if(!h||!V.W)return;const p=phase(V.phase).n;
   h.textContent={pan:'Drag to move · pinch to zoom · tap a pin to open it',straight:'Drag along a wall for a straight '+p+' line (snaps level/plumb) · two fingers to move',line:'Draw along walls to mark them '+p+' · two fingers to move',box:'Drag a box over a finished area ('+p+') · two fingers to move',pin:'Tap the plan where you want a pin',erase:'Tap a highlight or area to erase it',link:vl('Tap a detail bubble to link it to its sheet · tap a blue link to remove it','Toca una burbuja de detalle para enlazarla a su hoja · toca un enlace azul para quitarlo'),tk:vl('Tap a gray wall or area to mark it '+p+' done · drag along a wall for part of it · hold for the whole wall · tap a done piece to take it back','Toca un muro o área gris para marcarlo '+p+' · arrastra por el muro para una parte · mantén para todo el muro · toca una parte hecha para quitarla'),select:'Tap markups or pins to select them, then copy or move them to '+pcName(pcOther(V.layer))+' · right-click a markup for the same'}[V.mode];h.style.display='block'}
 function fit(){if(!V||!V.W)return;const r=V.stage.getBoundingClientRect();const s=Math.min(r.width/V.W,r.height/V.H)*.97;V.minS=s*.6;V.t={s,x:(r.width-V.W*s)/2,y:(r.height-V.H*s)/2};applyT()}
-function applyT(){V.board.style.transform='translate('+V.t.x+'px,'+V.t.y+'px) scale('+V.t.s+')';placePins()}
+function applyT(){V.board.style.transform='translate('+V.t.x+'px,'+V.t.y+'px) scale('+V.t.s+')';placePins();if(TPG&&tpOn()&&tpRowsHere().length)debounce('tpz',tpDraw,150)}/* done marks keep their minimum width after a zoom */
 function toImg(cx,cy){const r=V.stage.getBoundingClientRect();return {x:(cx-r.left-V.t.x)/V.t.s,y:(cy-r.top-V.t.y)/V.t.s}}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
@@ -12530,20 +12530,22 @@ function tpDraw(){const g=$('#tpG');if(!g)return;if(!tpOn()||!TPG||!TPG.ok||!V.W
     if(!pert)h=h.slice(0,h0)+'<g opacity=".25">'+h.slice(h0)+'</g>'})}/* not this stage's item (no batts in a frame): faded, still tappable */
   /* done = the wall itself is covered in gray (one gray layer however many stages, so it reads as done), with a thin stage-color stripe down the middle;
      two stages on one segment sit side by side inside the gray, never off the wall */
-  const hBase=h.length;const shapes={};base.forEach(s=>shapes[s.id]=s);let dots='',gray='';const vis=tpRowsHere().filter(r=>!S.hidden.has(r.stage));
+  const hBase=h.length;const shapes={};base.forEach(s=>shapes[s.id]=s);let dots='',gray='',halo='';const u=Math.max(sw,2/(V.t.s||1));/* done marks never thinner than ~4 screen px, however far out you zoom */const vis=tpRowsHere().filter(r=>!S.hidden.has(r.stage));
   const segSt={};vis.forEach(r=>{const k=tpKey(r.shape,r.seg),L=segSt[k]||(segSt[k]=[]);if(!L.includes(r.stage))L.push(r.stage)});Object.values(segSt).forEach(L=>L.sort((a,b)=>stIdx(a)-stIdx(b)));
   vis.sort((a,b)=>stIdx(a.stage)-stIdx(b.stage)).forEach(r=>{const s=shapes[r.shape];if(!s)return;const p=PHASES.find(x=>x.k===r.stage)||{k:r.stage,c:'#64748b'};const i=stIdx(r.stage);
     const lk=r.period?' stroke-dasharray="'+(sw*1.6).toFixed(1)+' '+(sw*.9).toFixed(1)+'"':'',op=r.period?'.55':'.85';
     if(s.k==='line'&&r.seg!=null){const sg=tpSegs(s,W,H)[r.seg];if(!sg)return;const a=clamp(num(r.a,0),0,1),b=clamp(num(r.b,1),0,1);
       if(V.mode==='tk'&&!r.period&&r.stage===V.phase&&canWrite())[a,b].forEach((f,k)=>{if((k===0&&f<=0)||(k===1&&f>=1))return;const q=tpAt(sg,f);dots+='<circle class="tpdot" cx="'+q.x.toFixed(1)+'" cy="'+q.y.toFixed(1)+'" r="'+(sw*1.3).toFixed(1)+'" fill="#fff" stroke="'+p.c+'" stroke-width="'+(sw*.6).toFixed(1)+'"/>'});
-      const P=[];for(let k=0;k<=12;k++)P.push(tpAt(sg,a+(b-a)*k/12));const L2=segSt[tpKey(r.shape,r.seg)]||[r.stage],j=Math.max(0,L2.indexOf(r.stage)),off=(j-(L2.length-1)/2)*sw*1.5;
-      gray+='<polyline points="'+P.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ')+'" fill="none" stroke="#6b7280" stroke-width="'+(sw*Math.max(4.5,L2.length*1.5+1.5)).toFixed(1)+'" stroke-linecap="butt"/>';
+      const P=[];for(let k=0;k<=12;k++)P.push(tpAt(sg,a+(b-a)*k/12));const L2=segSt[tpKey(r.shape,r.seg)]||[r.stage],j=Math.max(0,L2.indexOf(r.stage)),off=(j-(L2.length-1)/2)*u*2.4;
+      gray+='<polyline points="'+P.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ')+'" fill="none" stroke="#6b7280" stroke-width="'+(u*Math.max(5,L2.length*2.4+2)).toFixed(1)+'" stroke-linecap="butt"/>';
       const pts=P.map((q,k)=>{const n=P[Math.min(k+1,P.length-1)],o=P[Math.max(k-1,0)],dx=n.x-o.x,dy=n.y-o.y,L=Math.hypot(dx,dy)||1;return (q.x-dy/L*off).toFixed(1)+','+(q.y+dx/L*off).toFixed(1)}).join(' ');
-      h+='<polyline points="'+pts+'" fill="none" stroke="'+p.c+'" stroke-opacity="'+(r.period?.6:1)+'" stroke-width="'+(sw*1.4).toFixed(1)+'" stroke-linecap="butt"'+lk+'/>'}
+      /* a white edge under the stripe, so it shows on heavy black walls (Dalling's exterior walls) as well as on white paper */
+      halo+='<polyline points="'+pts+'" fill="none" stroke="#fff" stroke-opacity=".95" stroke-width="'+(u*3.2).toFixed(1)+'" stroke-linecap="butt"/>';
+      h+='<polyline points="'+pts+'" fill="none" stroke="'+p.c+'" stroke-opacity="'+(r.period?.6:1)+'" stroke-width="'+(u*2).toFixed(1)+'" stroke-linecap="butt"'+lk+'/>'}
     else if(s.k==='poly'){let q='';for(let k=0;k+1<s.p.length;k+=2)q+=(s.p[k]*W).toFixed(1)+','+(s.p[k+1]*H).toFixed(1)+' ';if(!gray.includes('data-a="'+esc(s.id)+'"'))gray+='<polygon data-a="'+esc(s.id)+'" points="'+q+'" fill="#6b7280" fill-opacity=".5"/>';h+='<polygon points="'+q+'" fill="url(#tph-'+esc(p.k)+')" fill-opacity="'+op+'" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.6).toFixed(1)+'"'+lk+'/>'}
     else if(s.k==='count')h+='<circle cx="'+(s.p[0]*W).toFixed(1)+'" cy="'+(s.p[1]*H).toFixed(1)+'" r="'+(sw*(2.2+i*.9)).toFixed(1)+'" fill="none" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.7).toFixed(1)+'"'+lk+'/>'});
   /* the gray goes under the stripes and above the gray takeoff lines (Takeoff mode), so h is split at the end of the takeoff drawing */
-  g.innerHTML=h.slice(0,hBase)+'<g opacity=".55">'+gray+'</g>'+h.slice(hBase)+dots}
+  g.innerHTML=h.slice(0,hBase)+'<g opacity=".55">'+gray+'</g>'+halo+h.slice(hBase)+dots}
 /* Takeoff mode on: load (once per sheet open) and say what's missing */
 async function tpMode(){if(!V)return;if(!TPG||TPG.job!==S.job.id||!TPG.ok){const h=$('#hint');if(h){h.textContent=vl('Loading the takeoff…','Cargando la cuantificación…');h.style.display='block'}await tpLoad(S.job.id)}
   if(!V)return;const T=TPG;if(!T||T.need){const m=modal('<h2>'+vl('Takeoff progress needs a one-time setup','El avance en la cuantificación necesita una configuración')+'</h2><p>'+(isAdminRole()?'Run docs/takeoff-progress.sql once in Supabase (SQL Editor), then reopen this sheet.':vl('Ask the office to turn this on.','Pide a la oficina que lo active.'))+'</p><div class="mbtns"><button class="btn" data-x>OK</button></div>');$('[data-x]',m).onclick=()=>m.close();setMode('pan');return}
