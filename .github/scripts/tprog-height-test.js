@@ -1,0 +1,67 @@
+// Partial-height progress (Ken, Dec 8): a Height setting in 📐 Takeoff mode (Full / up to __ ft / from __ ft to the top) that stays set;
+// a done piece then covers only that band (z0..z1 feet) and counts by area: 0-10 ft of a 17 ft wall = 10/17. Overlaps count once.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+const html = fs.readFileSync('index.html', 'utf8');
+let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
+const lines = html.split('\n');
+const grab = name => { const re = new RegExp('^(async )?function ' + name + '\\(|^const ' + name + '='); const i = lines.findIndex(l => re.test(l)); if (i < 0) throw new Error(name);
+  let j = i + 1; if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++; return lines.slice(i, j).join('\n'); };
+const names = ['num', 'clamp', 'tpUnion', 'tpZr', 'tpFrac'];
+const ctx = {}; vm.createContext(ctx); vm.runInContext(names.map(grab).join('\n') + '\n;this.X={' + names.join(',') + '}', ctx); const X = ctx.X;
+const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6, (m || '') + ' ' + a + ' vs ' + b);
+near(X.tpFrac([{ a: 0, b: 1 }], 17), 1, 'full row');
+near(X.tpFrac([{ a: 0, b: 1, z0: 0, z1: 10 }], 17), 10 / 17, '0-10 of 17');
+near(X.tpFrac([{ a: 0, b: 1, z0: 0, z1: 10 }, { a: 0, b: 1, z0: 10, z1: 17 }], 17), 1, 'two bands make the whole wall');
+near(X.tpFrac([{ a: 0, b: 1, z0: 0, z1: 10 }, { a: 0, b: .5, z0: 5, z1: 17 }], 17), (10 / 17) + .5 * (7 / 17), 'overlap counted once');
+near(X.tpFrac([{ a: 0, b: 1, z0: 0, z1: 10 }], 0), 1, 'no wall height: full');
+near(X.tpFrac([{ a: 0, b: 1, z0: 0, z1: 10 }], 17, 10 / 17, 1), 0, 'band 10-top not covered by 0-10');
+near(X.tpFrac([{ a: 0, b: .5 }, { a: .5, b: 1 }], 10), 1, 'old full-height rows unchanged');
+ok('coverage counts by area (length x height), overlaps once; no height = full; old rows unchanged');
+(async () => {
+  const { launch, openApp, BASE_INIT } = require('./browser.js');
+  const MOCK = fs.readFileSync(path.join(__dirname, 'fixtures', 'mock-supabase.js'), 'utf8'), SEED = fs.readFileSync(path.join(__dirname, 'fixtures', 'seed-office.js'), 'utf8');
+  const J0 = '11111111-1111-4111-8111-111111111111';
+  const RPC = ";(function(){const cc=window.supabase.createClient;window.supabase.createClient=function(){const c=cc.apply(this,arguments);const r=c.rpc;c.rpc=async(n,a)=>n==='takeoff_progress_base'?{data:window.__tpBase,error:null}:r(n,a);return c}})();";
+  const BASE = "window.__tpBase={items:[{id:'i1',n:1,code:'EW1 GYP32 HT17',desc:'Ext wall',unit:'LF',h:17}],shapes:[{id:'s1',item:'i1',sheet:'js1',k:'line',p:[.1,.2,.5,.2]}],scales:{js1:{fpp:.02}}};";
+  let B; try { B = await launch(); } catch (e) { console.log('no browser here: skipped'); return; }
+  const pg = await openApp(B, { width: 1280, height: 900, app: html, mock: MOCK + RPC, init: BASE_INIT + BASE + SEED + "localStorage.removeItem('acv.tpZ');localStorage.removeItem('acv.tpLbl');" });
+  try {
+    await pg.wait("typeof S!=='undefined'&&S.jobsLoaded", 15000); await pg.eval("document.querySelectorAll('.mwrap,.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())");
+    await pg.eval("homeGo('jobs');openJob('" + J0 + "')"); await pg.wait("S.view==='job'&&S.loaded.sheets"); await pg.eval("S.tab='progress';render()"); await pg.sleep(300);
+    await pg.eval("openSheet('js1','progress')"); await pg.wait("V&&V.W>0"); await pg.eval("setMode('tk')"); await pg.wait("TPG&&TPG.ok&&V.mode==='tk'"); await pg.sleep(200);
+    assert.ok(/Height: Full/.test(await pg.eval("document.querySelector('#tpZ').textContent")));
+    await pg.eval("document.querySelector('#tpZ').click()"); await pg.wait("!!document.querySelector('.mwrap select')");
+    await pg.eval("(()=>{const m=document.querySelector('.mwrap');m.querySelector('select').value='up';m.querySelector('input[name=ft]').value='10';m.querySelector('form').requestSubmit()})()");
+    await pg.wait("/0–10'/.test(document.querySelector('#tpZ').textContent)", 3000);
+    ok('the Height box sets "up to 10 ft" and the button shows it');
+    const tape = await pg.eval("(PHASES.find(p=>/tape/.test(p.k))||PHASES[0]).k");
+    await pg.eval("V.phase='" + tape + "'");
+    const scr = (x, y) => pg.eval(`(()=>{const r=V.stage.getBoundingClientRect();return [r.left+V.t.x+${x}*V.W*V.t.s,r.top+V.t.y+${y}*V.H*V.t.s]})()`);
+    const [x, y] = await scr(.3, .2);
+    await pg.click(x, y); await pg.wait("(window.__db.takeoff_progress||[]).length===1", 5000);
+    const r1 = await pg.eval("window.__db.takeoff_progress[0]"); assert.strictEqual(r1.z0, 0); assert.strictEqual(r1.z1, 10);
+    assert.ok(await pg.eval("[...document.querySelectorAll('#tpG text')].some(t=>/up to 10'/.test(t.textContent))"), 'label on the mark');
+    ok('a tap marks 0–10 ft of the 17 ft wall, labeled on the sheet');
+    await pg.eval("document.querySelector('#tpLbl').click()"); await pg.sleep(100);
+    assert.ok(!(await pg.eval("document.querySelectorAll('#tpG text').length")), 'labels hidden');
+    await pg.eval("document.querySelector('#tpLbl').click()"); await pg.sleep(100);
+    assert.ok(await pg.eval("document.querySelectorAll('#tpG text').length===1"), 'labels back');
+    ok('the Labels button hides and shows the height labels');
+    const pct = () => pg.eval(`tpTotals(TPG.base,TPG.rows,Object.fromEntries(S.sheets.map(s=>[s.id,s])),PHASES).stages.find(s=>s.k==='${tape}').items[0]`);
+    let it = await pct(); assert.ok(Math.abs(it.done / it.total - 10 / 17) < 1e-6, 'tape done = 10/17: ' + it.done + '/' + it.total);
+    ok('Totals count it by area: 10/17 of the wall');
+    await pg.eval("localStorage.setItem('acv.tpZ',JSON.stringify({m:'from',ft:10}))"); await pg.sleep(300);
+    await pg.click(x, y); await pg.wait("(window.__db.takeoff_progress||[]).length===2", 5000);
+    const r2 = await pg.eval("window.__db.takeoff_progress[1]"); assert.strictEqual(r2.z0, 10); assert.strictEqual(r2.z1, 17);
+    it = await pct(); assert.ok(Math.abs(it.done / it.total - 1) < 1e-6, 'whole wall now');
+    ok('from 10 ft to the top on the same spot adds the upper part; together they are the whole wall');
+    await pg.sleep(300); await pg.click(x, y); await pg.wait("(window.__db.takeoff_progress||[]).length===1", 5000);
+    assert.strictEqual(await pg.eval("window.__db.takeoff_progress[0].z1"), 10);
+    ok('tapping again takes back only the part in the Height band (10 ft to top); 0–10 ft stays');
+    assert.deepStrictEqual(pg.errors, []);
+  } finally { await pg.close(); await B.close(); }
+  console.log(n + ' passed');
+})().catch(e => { console.error(e); process.exit(1); });
