@@ -7298,9 +7298,9 @@ async function addPlans(files,opt){
             const isWT=LNK_WT_NAME.test(name||'');const wl=isWT?await withTimeout(lnkWallLabels(page,vp1),15000).catch(()=>[]):null;
             if(isWT){let wa=[];try{const tcw=await page.getTextContent();wa=lnkWallAnchors(pageTextItems(tcw,vp1),vp1.width,vp1.height)}catch(e){}wtBatch.push({num:nm.num,labels:wl,sid,anc:wa})}
             if(dia.length){try{const kr=lnkKeynoteRead(pageTextItems(await page.getTextContent(),vp1),dia,nm.num);if(kr)knRead.push(kr)}catch(e){}}
-            if(dia.length)diaQ.push({s:{id:sid,job_id:jid},dia,num:nm.num});
+            if(dia.length)diaQ.push({s:{id:sid,job_id:jid},dia,num:nm.num,rcp:lnkIsRcp(name)});
             /* door tags: the door schedule's numbers, and every tag on the page, matched when the batch is saved */
-            try{const dp=await withTimeout(lnkDoorPage(page,vp1),15000);if(dp.sched&&nm.num)drSched.push({num:nm.num,sid,...dp.sched});if(dp.win&&nm.num)wnSched.push({num:nm.num,sid,...dp.win});if(dp.leg&&!drLeg)drLeg=dp.leg;if(dp.raw.length)drQ.push({s:{id:sid,job_id:jid},raw:dp.raw,num:nm.num})}catch(e){}
+            try{const dp=await withTimeout(lnkDoorPage(page,vp1),15000);if(dp.sched&&nm.num)drSched.push({num:nm.num,sid,...dp.sched});if(dp.win&&nm.num)wnSched.push({num:nm.num,sid,...dp.win});if(dp.leg&&!drLeg)drLeg=dp.leg;if(dp.raw.length)drQ.push({s:{id:sid,job_id:jid},raw:dp.raw,num:nm.num,rcp:lnkIsRcp(name)})}catch(e){}
             if(lk.refs.length||lk.anc.length)lnkQ.push({s:{id:sid,job_id:jid},lk})}catch(e){}
           if(slow){const sm=smaller[smaller.length-1];sm.name=name}
           const rec={id:sid,num:nm.num,title:nm.title,ocrTitle:!!nm.ocrTitle,cands:nm.cands,name,rev:rv,fp,file:file.name,page:i,check:!nm.num,w,h,small:slow};made.push(rec);allMade.push(rec);
@@ -7331,25 +7331,25 @@ async function addPlans(files,opt){
     for(const a of w.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push(a)}
   /* keynote sheets: their diamonds are keynotes with the legend's text, and are never matched as wall tags */
   const legends=lnkMergeLegends(await lnkJobKeynotes(jid).catch(()=>[]),knRead);
-  for(const t of diaQ){const leg=lnkKeynoteFor(legends,t.num);if(!leg)continue;let lk=lnkQ.find(q=>q.s.id===t.s.id);if(!lk){lk={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(lk)}lk.lk.refs.push(...lnkKeynoteRefs(leg,t.num,t.dia))}
+  for(const t of diaQ){const leg=lnkKeynoteFor(legends,t.num);if(!leg)continue;if(t.rcp)t.dia=lnkRcpKeynotes(t.dia);let lk=lnkQ.find(q=>q.s.id===t.s.id);if(!lk){lk={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(lk)}lk.lk.refs.push(...lnkKeynoteRefs(leg,t.num,t.dia))}
   if(knRead.length)try{await lnkSaveKeynotes(jid,legends)}catch(e){}
-  if(wtNum&&wtList&&wtList.length)for(const t of diaQ){if(lnkKeynoteFor(legends,t.num))continue;for(const f of t.dia){const lbl=wtList&&wtList.length?(wtList.includes(f.d)?f.d:(wtList.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):lnkWallCode(f.d,wtList,'s'))):f.d;if(!lbl)continue;
+  if(wtNum&&wtList&&wtList.length)for(const t of diaQ){if(lnkKeynoteFor(legends,t.num)||t.rcp)continue;for(const f of t.dia){const lbl=wtList&&wtList.length?(wtList.includes(f.d)?f.d:(wtList.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):lnkWallCode(f.d,wtList,'s'))):f.d;if(!lbl)continue;
     const lk=lnkQ.find(q=>q.s.id===t.s.id);const r={d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:f.sh||'d',a:1};
     if(lk)lk.lk.refs.push(r);else lnkQ.push({s:t.s,lk:{v:1,refs:[r],anc:[]}})}}
   /* door tags: each code the job's door schedule lists links to its row on that sheet (the schedule in this batch, else the one in the job folder) */
   let drOld=null;
   try{let ds=drSched[0]||null;if(!ds&&drQ.length&&pfOk()){const f=await withTimeout(lnkDoorSchedFromFolder(jid),60000).catch(()=>null);if(f){ds=f;const t=lnkTarget(f.num);if(t)drOld={s:t,anc:f.anc}}}
     if(ds){if(ds.sid){let q=lnkQ.find(x=>x.s.id===ds.sid);if(!q){q={s:{id:ds.sid,job_id:jid},lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}for(const a of ds.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push(a)}
-      for(const t of drQ){const refs=lnkDoorMatch(t.raw,ds,t.num,ds.num,drLeg);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
+      for(const t of drQ){if(t.rcp)continue;const refs=lnkDoorMatch(t.raw,ds,t.num,ds.num,drLeg);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
   /* window tags: each window/storefront type on the job's window sheet (in this batch, else in the job folder) */
   let wnOld=null;
   try{let ws=wnSched.sort((a,b)=>b.codes.length-a.codes.length)[0]||null;if(!ws&&drQ.length&&pfOk()){const f=await withTimeout(lnkWinSchedFromFolder(jid),60000).catch(()=>null);if(f){ws=f;const t=lnkTarget(f.num);if(t)wnOld={s:t,anc:f.anc.map(a=>({d:a.d,x:a.x,y:a.y}))}}}
     const dc=drSched[0]?drSched[0].codes:[];
     if(ws){if(ws.sid){let q=lnkQ.find(x=>x.s.id===ws.sid);if(!q){q={s:{id:ws.sid,job_id:jid},lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}for(const a of ws.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push({d:a.d,x:a.x,y:a.y})}
-      for(const t of drQ){const refs=lnkWinMatch(t.raw,ws,t.num,ws.num,dc);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
+      for(const t of drQ){if(t.rcp)continue;const refs=lnkWinMatch(t.raw,ws,t.num,ws.num,dc);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
   /* wall tags in boxes, pills or circles (the diamonds were matched above); keynote sheets are left out */
   try{if(wtNum&&wtList&&wtList.length){const oth=(drSched[0]?drSched[0].codes:[]).concat(wnSched[0]?wnSched[0].codes:[]);
-    for(const t of drQ){if(lnkKeynoteFor(legends,t.num))continue;const refs=lnkWallBoxMatch(t.raw,wtList,wtNum,t.num,oth);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}
+    for(const t of drQ){if(lnkKeynoteFor(legends,t.num)||t.rcp)continue;const refs=lnkWallBoxMatch(t.raw,wtList,wtNum,t.num,oth);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}
       q.lk.refs.push(...refs.filter(r=>!q.lk.refs.some(o=>Math.hypot(o.x-r.x,o.y-r.y)<.004)))}}}catch(e){}
   if(lnkQ.length){const nl=lnkQ.reduce((a,t)=>a+t.lk.refs.length,0);if(await confirmBox('Save '+nl+' detail links on '+lnkQ.length+' new sheet'+(lnkQ.length>1?'s':'')+'? You can check them on the sheet afterwards.','Save links',false)){for(const t of lnkQ){try{await lnkSave(t.s,t.lk)}catch(e){}}
     /* a door schedule sheet already in the job gets its row anchors added (its own links are kept) */
@@ -13029,16 +13029,25 @@ function lnkDoorMatch(raw,sched,num,schedNum,leg){if(!sched||!sched.codes||!sche
     .map(f=>({d:f.d,s:schedNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','d','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,dt:1}))}
 /* wall tags drawn as a box, pill, circle or hexagon (Maverik: B3 in a box): a code the wall-types sheet lists, with a letter and a number, inside its
    outline. Grid bubbles (B.3) are not wall tags. Diamonds are read by the diamond reader; plain numbers are left to it too (a numbered box is often a keynote or room). Door and window codes stay theirs. */
+/* a reflected ceiling plan: its small diamonds and boxed letters are light fixture and ceiling types drawn on the tile grid (Midvale A2.1),
+   never door, window or wall tags; only keynotes with a number (N8, 3) are kept there */
+function lnkIsRcp(t){return /\bRCP\b|REFLECTED\s+CEILING|CEILING\s+PLAN/i.test(String(t||''))}
+function lnkRcpKeynotes(dia){return (dia||[]).filter(f=>/\d/.test(f.d||''))}
 /* the wall type a tag means: the code itself (B3), else its type before a subtype or modifier (C.4 -> C, A1-S -> A1, A6A -> A6, B5K -> B5 -> B, AB1 -> AB).
    Cuts only after a letter that a digit follows, or before a dash / dot, so FEC-1 never becomes F. Grid bubbles (circles) never match a bare letter or a cut code. */
 function lnkWallCode(code,list,sh){const L=new Map((list||[]).map(w=>[lnkKey(w),w])),c=String(code||'').toUpperCase().replace(/\s+/g,'');if(!c||!/[A-Z]/.test(c))return null;
   const ok=k=>L.has(k)&&/[A-Z]/.test(k)&&(/\d/.test(k)||sh==='r'||sh==='s');
+  /* E2 is not wall type E when the list numbers its E types (E1): the list would say E2 */
+  const fam=k=>/^[A-Z]+$/.test(k)&&[...L.keys()].some(w=>w!==k&&new RegExp('^'+k+'\\d').test(w));
   if(!/[.\-]/.test(c)&&ok(lnkKey(c)))return L.get(lnkKey(c));if(sh==='c')return null;
   let b=c.split(/[.\-]/)[0];if(!b||!/^[A-Z0-9]+$/.test(b))return null;
-  for(;;){if(b!==c&&ok(lnkKey(b)))return L.get(lnkKey(b));const m=/^(.*?)([A-Z]+|\d+)$/.exec(b);if(!m||!m[1])return null;
+  for(;;){if(b!==c&&ok(lnkKey(b))&&!fam(lnkKey(b)))return L.get(lnkKey(b));const m=/^(.*?)([A-Z]+|\d+)$/.exec(b);if(!m||!m[1])return null;
     if(/[A-Z]$/.test(m[1])&&/^[A-Z]/.test(m[2]))return null;if(/^\d{3,}$/.test(m[2]))return null;b=m[1]}}
 function lnkWallBoxMatch(raw,wtList,wtNum,num,other){if(!wtNum||!wtList||!wtList.length||lnkKey(num)===lnkKey(wtNum))return [];const oth=new Set((other||[]).map(lnkKey));
-  return (raw||[]).filter(f=>f.boxed&&!f.bot&&['r','o','c','h','s'].includes(f.k)&&!oth.has(lnkKey(f.d)))
+  /* a numbered series on the plan that the wall list mostly lacks (equipment E1, E2, E4 ... E10 on Midvale A1.2) is not wall tags, even where one number (E1) is also a type */
+  const L=new Set(wtList.map(lnkKey)),ser={};for(const f of raw||[]){const m=/^([A-Z]{1,3})-?(\d{1,2})$/.exec(String(f.d||'').toUpperCase());if(m&&f.boxed){(ser[m[1]]=ser[m[1]]||new Set()).add(m[1]+m[2])}}
+  const bad=new Set(Object.keys(ser).filter(p=>ser[p].size>=4&&[...ser[p]].filter(c=>L.has(c)).length*2<ser[p].size));
+  return (raw||[]).filter(f=>f.boxed&&!f.bot&&['r','o','c','h','s'].includes(f.k)&&!oth.has(lnkKey(f.d))&&!bad.has((/^([A-Z]{1,3})-?\d/.exec(String(f.d||'').toUpperCase())||[])[1]))
     .map(f=>({f,w:lnkWallCode(f.d,wtList,f.sh)})).filter(o=>o.w)
     .map(({f,w})=>({d:w,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,wb:1}))}
 /* window tags: a window, storefront or curtain wall tag links to its type on the job's window sheet. Codes can be letters (A, J1),
@@ -13101,10 +13110,10 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
           /* wall tags and wall-type anchors, read the same way as on upload */
           let dia=[],wl=[];try{dia=await withTimeout(lnkDiaRaw(page,vp),15000);wl=await withTimeout(lnkWallLabels(page,vp),15000)}catch(e){}
           if(wl.length){try{const tcw=await page.getTextContent();lnkWallAnchors(pageTextItems(tcw,vp),vp.width,vp.height).forEach(a=>{if(!d.anc.some(o=>o.d===a.d))d.anc.push(a)})}catch(e){}wtL.push({num:nm.num,labels:wl})}
-          if(dia.length)diaL.push({s,num:nm.num,dia});
+          if(dia.length)diaL.push({s,num:nm.num,dia,rcp:lnkIsRcp(nm.title)||lnkIsRcp(s.name)});
           if(dia.length){try{const kr=lnkKeynoteRead(pageTextItems(await page.getTextContent(),vp),dia,nm.num);if(kr)knRead.push(kr)}catch(e){}}
           /* door tags, read the same way as on upload */
-          try{const dp=await withTimeout(lnkDoorPage(page,vp),15000);if(dp.sched)drS.push({s,num:nm.num,...dp.sched});if(dp.win)wnS.push({s,num:nm.num,...dp.win});if(dp.leg&&!drLeg)drLeg=dp.leg;if(dp.raw.length)drL.push({s,num:nm.num,raw:dp.raw})}catch(e){}
+          try{const dp=await withTimeout(lnkDoorPage(page,vp),15000);if(dp.sched)drS.push({s,num:nm.num,...dp.sched});if(dp.win)wnS.push({s,num:nm.num,...dp.win});if(dp.leg&&!drLeg)drLeg=dp.leg;if(dp.raw.length)drL.push({s,num:nm.num,raw:dp.raw,rcp:lnkIsRcp(nm.title)||lnkIsRcp(s.name)})}catch(e){}
           page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
           if(!d.refs.length&&!d.anc.length&&!man.length&&!((old&&old.refs)||[]).length&&!dia.length){nolinks++;continue}
           /* a link only goes to a sheet in this job: electrical tags such as E02 read like sheet numbers, so they are dropped here (when the job's sheet list is loaded) */
@@ -13119,32 +13128,32 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
     const list=wt&&wt.labels&&wt.labels.length?wt.labels:null;
     /* keynote sheets: their diamonds are keynotes with the legend's text, and are never matched as wall tags */
     const legends=lnkMergeLegends(await lnkJobKeynotes(jid).catch(()=>[]),knRead);
-    for(const q of diaL){const leg=lnkKeynoteFor(legends,q.num);if(!leg)continue;let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}t.d.refs.push(...lnkKeynoteRefs(leg,q.num,q.dia))}
+    for(const q of diaL){const leg=lnkKeynoteFor(legends,q.num);if(!leg)continue;if(q.rcp)q.dia=lnkRcpKeynotes(q.dia);let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}t.d.refs.push(...lnkKeynoteRefs(leg,q.num,q.dia))}
     if(knRead.length)try{await lnkSaveKeynotes(jid,legends)}catch(e){}
-    if(wtNum&&list)for(const q of diaL)if(!lnkKeynoteFor(legends,q.num))for(const f of q.dia){const lbl=list.includes(f.d)?f.d:(list.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):lnkWallCode(f.d,list,'s'));if(!lbl)continue;
+    if(wtNum&&list)for(const q of diaL)if(!lnkKeynoteFor(legends,q.num)&&!q.rcp)for(const f of q.dia){const lbl=list.includes(f.d)?f.d:(list.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):lnkWallCode(f.d,list,'s'));if(!lbl)continue;
       let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}
       t.d.refs.push({d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:f.sh||'d',a:1})}}catch(e){}
   /* door tags: the job's door schedule (in the picked files, else from the job folder) decides which codes are doors; its rows are the anchors */
   try{let ds=drS[0]||null;if(!ds&&drL.length&&pfOk()){const f=await withTimeout(lnkDoorSchedFromFolder(jid),60000).catch(()=>null);if(f){const t=lnkTarget(f.num);if(t)ds={s:t,...f}}}
     const tOf=(s,num)=>{let t=todo.find(x=>x.s===s);if(!t){t={s,d:{v:1,refs:[],anc:[]},man:[],num};todo.push(t)}return t};
     if(ds){had.dt=true;const t=tOf(ds.s,ds.num);for(const a of ds.anc)if(!t.d.anc.some(o=>o.d===a.d))t.d.anc.push(a);
-      for(const q of drL){const refs=lnkDoorMatch(q.raw,ds,q.num,ds.num,drLeg);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
+      for(const q of drL){if(q.rcp)continue;const refs=lnkDoorMatch(q.raw,ds,q.num,ds.num,drLeg);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
   /* window tags: the job's window types (titles on the window sheet in the picked files, else from the job folder); door numbers stay doors */
   try{let ws=wnS.sort((a,b)=>b.codes.length-a.codes.length)[0]||null;if(!ws&&drL.length&&pfOk()){const f=await withTimeout(lnkWinSchedFromFolder(jid),60000).catch(()=>null);if(f){const t=lnkTarget(f.num);if(t)ws={s:t,...f}}}
     const dc=drS[0]?drS[0].codes:[];
     if(ws){had.wn=true;const tOf=(s,num)=>{let t=todo.find(x=>x.s===s);if(!t){t={s,d:{v:1,refs:[],anc:[]},man:[],num};todo.push(t)}return t};
       const t=tOf(ws.s,ws.num);for(const a of ws.anc)if(!t.d.anc.some(o=>o.d===a.d))t.d.anc.push({d:a.d,x:a.x,y:a.y});
-      for(const q of drL){const refs=lnkWinMatch(q.raw,ws,q.num,ws.num,dc);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
+      for(const q of drL){if(q.rcp)continue;const refs=lnkWinMatch(q.raw,ws,q.num,ws.num,dc);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
   /* wall tags in boxes, pills or circles (the diamonds were matched above); keynote sheets are left out */
   try{const wt=wtL[0];const wtNum=(wt&&wt.num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&LNK_WT_NAME.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
     const list=wt&&wt.labels&&wt.labels.length?wt.labels:null;
     if(wtNum&&list&&drL.length){had.wb=true;const legends=lnkMergeLegends(await lnkJobKeynotes(jid).catch(()=>[]),knRead);const oth=(drS[0]?drS[0].codes:[]).concat(wnS[0]?wnS[0].codes:[]);
-      for(const q of drL){if(lnkKeynoteFor(legends,q.num))continue;const refs=lnkWallBoxMatch(q.raw,list,wtNum,q.num,oth);if(!refs.length)continue;let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}
+      for(const q of drL){if(lnkKeynoteFor(legends,q.num)||q.rcp)continue;const refs=lnkWallBoxMatch(q.raw,list,wtNum,q.num,oth);if(!refs.length)continue;let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}
         t.d.refs.push(...refs.filter(r=>!t.d.refs.some(o=>Math.hypot(o.x-r.x,o.y-r.y)<.004)))}}}catch(e){}
   /* nothing is saved until the office confirms the whole list */
   if(todo.length){const nl=todo.reduce((a,t)=>a+t.d.refs.length,0);if(!(await confirmBox(vl('Save '+nl+' detail links on '+todo.length+' sheets? Check them on the sheet afterwards; you can remove any with 🔗 Link.','Guardar '+nl+' enlaces de detalle en '+todo.length+' hojas? Revísalos en la hoja después; puedes quitar cualquiera con 🔗 Enlace.'),vl('Save links','Guardar enlaces'),false)))return toast(vl('No links saved.','No se guardaron enlaces.'));
     for(const t of todo){try{const cur=await lnkGet(t.s,true);const anc=t.d.anc.concat((cur&&cur.anc||[]).filter(o=>!t.d.anc.some(n=>n.d===o.d)));/* a kind this run had no source for (no door schedule, window sheet or wall types found) keeps the sheet's saved links of that kind */
-      await lnkSave(t.s,{...(cur||{}),v:1,refs:lnkMergeRefs(cur&&cur.refs,t.d.refs.concat(lnkKeepKinds(cur&&cur.refs,had))),anc});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){failed++;saveErr=saveErr||e}}}
+      await lnkSave(t.s,{...(cur||{}),v:1,refs:lnkMergeRefs(cur&&cur.refs,t.d.refs.concat(lnkKeepKinds(cur&&cur.refs,lnkIsRcp(t.s&&t.s.name)?{dt:true,wn:true,wb:true}:had))),anc});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){failed++;saveErr=saveErr||e}}}
   /* the job's legend, saved once (a reference file, not link data); a job that already has one keeps it */
   let legTxt='';if(legRec&&!(await lnkJobLegend(jid))){try{await lnkSaveLegend(jid,{...legRec,sheet:legSheet.id,saved:new Date().toISOString()});legTxt=' Legend read: '+legRec.kinds.join(', ')+'.'}catch(e){failed++;saveErr=saveErr||e}}
   if(legTxt&&!failed)toast(legTxt.trim());
