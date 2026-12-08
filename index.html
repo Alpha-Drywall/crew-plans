@@ -6903,7 +6903,8 @@ async function downloadJob(){
    Pages are the sheet's real size when known (pw / ph inches), so a print is to scale. A detail bubble whose sheet is also in the PDF becomes a tappable link.
    One page is drawn at a time and its pictures are let go before the next (phone memory). */
 const SHARE_MB=20;
-const shareMbEach=big=>big?2.5:.8;
+/* MB a page, from the stored picture's pixels at the chosen size (Dalling, 3600 x 2400: about 0.75 MB at Email size) */
+const shareMbEach=(s,big)=>{const W=+s.w||3600,H=+s.h||2400,k=Math.min(1,(big?8000:3600)/Math.max(W,H,1));return W*H*k*k/8.64e6*(big?.95:.75)};
 function sharePts(sh,W,H){let L=+sh.pw>0&&+sh.ph>0?Math.max(+sh.pw,+sh.ph)*72:0;if(!(L>=360&&L<=14400))L=2592;const s=L/Math.max(W,H,1);return [Math.round(W*s*100)/100,Math.round(H*s*100)/100]}
 function sharePdfBox(){
   const job=S.job;if(!job)return;const list=plOrder(curSheets());if(!list.length){toast(vl('No sheets yet.','Todavía no hay hojas.'));return}
@@ -6916,7 +6917,7 @@ function sharePdfBox(){
     '<div data-sp style="max-height:40vh;overflow:auto;border:1px solid #ccc;border-radius:8px;padding:2px 10px">'+list.map(s=>'<label style="display:flex;gap:8px;align-items:center;padding:6px 0" data-n="'+esc(String(s.name||'').toUpperCase())+'"><input type="checkbox" value="'+esc(s.id)+'">'+esc(s.name||'Sheet')+'</label>').join('')+'</div>'+
     '<p class="small muted" data-est style="margin:6px 0 0"></p><div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" data-go disabled>'+vl('Make PDF','Hacer PDF')+'</button></div>');
   const boxes=()=>$$('[data-sp] input',m),picked=()=>boxes().filter(b=>b.checked).map(b=>b.value),val=nm=>($('input[name="'+nm+'"]:checked',m)||{}).value;
-  const est=()=>{const n=picked().length,mb=n*shareMbEach(val('sps')==='p');$('[data-go]',m).disabled=!n;
+  const est=()=>{const ids=new Set(picked()),n=ids.size,big=val('sps')==='p',mb=list.filter(s=>ids.has(s.id)).reduce((a,s)=>a+shareMbEach(s,big),0);$('[data-go]',m).disabled=!n;
     $('[data-est]',m).textContent=!n?vl('No pages picked yet.','No hay hojas escogidas.'):n+vl(n>1?' pages':' page',n>1?' hojas':' hoja')+vl(' · about ',' · aprox. ')+(mb<1?'1':Math.round(mb))+' MB'+(mb>SHARE_MB?vl('. Too big for most email: pick fewer pages or Email size.','. Muy grande para correo: escoge menos hojas o Tamaño para correo.'):'')};
   $('[data-sp]',m).onchange=est;$$('input[type=radio]',m).forEach(r=>r.onchange=est);
   $('[data-sq]',m).oninput=e=>{const q=e.target.value.trim().toUpperCase();$$('[data-sp] label',m).forEach(l=>{l.style.display=!q||l.dataset.n.includes(q)?'':'none'})};
@@ -6956,7 +6957,7 @@ async function sharePdfMake(sheets,k,big,links){
     let nl=0;lk.forEach(x=>{const to=pageOf[x.to];if(!to)return;pdf.setPage(x.pg);pdf.link(x.x,x.y,x.w,x.h,{pageNumber:to});nl++});
     pb.set(vl('Writing the file…','Escribiendo el archivo…'));
     const blob=pdf.output('blob'),name=fileSafe(job.name)+' - '+(k==='tk'?'Takeoff':k==='marks'?'Plans with markups':'Plans')+' '+today()+'.pdf';
-    pb.close();return shareResult(new File([blob],name,{type:'application/pdf'}),Object.keys(pageOf).length,skipped,nl);
+    pb.close();return shareResult(new File([blob],name,{type:'application/pdf'}),pdf.getNumberOfPages(),skipped,nl);
   }catch(e){pb.close();toast(vl("Couldn't make the PDF: ",'No se pudo hacer el PDF: ')+errMsg(e))}
 }
 function shareResult(file,n,skipped,nl){
