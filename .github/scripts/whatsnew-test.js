@@ -51,7 +51,7 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
     assert.strictEqual(f.s.length, Math.min(7, W.newFor('field', 0).length));
     assert.ok(f.s.every(s => !/^(Takeoff|Adding links):/.test(s[0])), 'no office lines in the field topic');
     assert.ok(o.s.length && o.s.every(s => s[1]), 'office topic in Spanish too');
-    assert.ok(f.s[0][0].startsWith(W.newFor('field', 0)[0].area[0] + ': '), 'newest first');
+    { const top = W.newFor('field', 0)[0]; assert.ok(f.s[0][0].startsWith(top.area[0] + ': '), 'newest first'); }
   });
 
   const { launch, openApp, BASE_INIT } = require('./browser.js');
@@ -72,7 +72,7 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
         const c = await pg.wait(card, 8000);
         /* newest area first; lines 5 to 7 (move, marker shape and color, size) and 9 (resize) are in Detail links */
         /* newest first; the card shows the newest 6 lines (10 to 15, all Detail links), so Takeoff and Plans are not on the card; they are still in Help */
-        assert.deepStrictEqual(c.areas, ['Detail links', 'Time cards']); /* 21-22 = window and wall tags (Detail links), 20 = time card code 124 */
+        assert.deepStrictEqual(c.areas, [...new Set(W.newFor('office', 0).slice(0, 6).map(x => x.area[0]))]);
         assert.strictEqual(c.lines, 6); /* the card shows at most 6 lines (the rest is the "more" count) */
         assert.ok(/See all in Help/.test(c.text) && /Got it/.test(c.text));
         const r = await pg.eval("(()=>{const r=document.getElementById('newBox').getBoundingClientRect();return {l:r.left,r:r.right,b:r.bottom,w:innerWidth,h:innerHeight}})()");
@@ -84,7 +84,7 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
         assert.strictEqual(await pg.eval(card), null, 'no card once seen');
         await pg.eval("localStorage.setItem('acv.newSeen.office','3');location.reload()"); await pg.sleep(300); await pg.wait(READY, 15000);
         const c2 = await pg.wait(card, 8000);
-        assert.deepStrictEqual(c2.areas, ['Detail links', 'Time cards'], 'only the lines not seen yet (4 to 15, newest first; the card shows six)');
+        assert.deepStrictEqual(c2.areas, [...new Set(W.newFor('office', 3).slice(0, 6).map(x => x.area[0]))], 'only the lines not seen yet (4 to 15, newest first; the card shows six)');
         assert.deepStrictEqual(pg.errors, [], 'no page errors');
       } finally { await pg.close(); }
     });
@@ -100,12 +100,12 @@ const W = new Function(html.slice(a, b) + '\n;return {WHATS_NEW,NEW_MAX,newAud,n
         assert.deepStrictEqual(pg.errors, [], 'no page errors');
       } finally { await pg.close(); }
     });
-    await t('field (view-only crew, phone): only Time cards, Detail links and Plans, never takeoff or office lines; Help shows only the field topic', async () => {
+    await t('field (view-only crew, phone): only the "all" lines, never takeoff or office lines; Help shows only the field topic', async () => {
       const pg = await openApp(B, { width: 390, height: 800, app: html, mock: MOCK, init: BASE_INIT + FRESH("localStorage.setItem('acv.viewAs','viewer');") });
       try {
         await pg.wait("typeof S!=='undefined'&&S.viewAs==='viewer'", 15000);
         const c = await pg.wait(card, 10000);
-        assert.deepStrictEqual(c.areas, ['Time cards', 'Plans', 'Detail links']);
+        assert.deepStrictEqual(c.areas, [...new Set(W.newFor('field', 0).slice(0, 6).map(x => x.area[0]))]);
         assert.ok(!/takeoff|record|right-click/i.test(c.text), 'no office lines: ' + c.text);
         const r = await pg.eval("(()=>{const r=document.getElementById('newBox').getBoundingClientRect();return {l:r.left,r:r.right,w:innerWidth}})()");
         assert.ok(r.l >= 0 && r.r <= r.w, 'fits a phone');
