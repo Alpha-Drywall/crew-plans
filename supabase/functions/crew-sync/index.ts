@@ -92,6 +92,19 @@ export function parseMasterQuotes(values: unknown[][]): MqItem[] | null {
   }
   return uc < 0 || !out.length ? null : out;
 }
+/** "Current Avg Prices" tab of the bid sheet (Material | UOM | Avg Unit Price): the fallback price for an item that isn't on MASTER QUOTES. */
+export function parseAvgPrices(values: unknown[][]): MqItem[] | null {
+  const S = (v: unknown) => String(v ?? '').trim();
+  let mc = -1, uc = -1, pc = -1;
+  const out: MqItem[] = [];
+  for (const row of values || []) {
+    const r = (row || []) as unknown[];
+    if (mc < 0) { const lc = r.map((v) => S(v).toLowerCase()); mc = lc.indexOf('material'); uc = lc.indexOf('uom'); pc = lc.findIndex((t) => /^avg/.test(t)); if (mc < 0 || uc < 0 || pc < 0) mc = -1; continue; }
+    const n = S(r[mc]), u = S(r[uc]).toUpperCase(), p = num(r[pc]);
+    if (n && u && p > 0) out.push({ n: n.slice(0, 80), u: u.slice(0, 10), p: Math.round(p * 10000) / 10000, q: 0, sec: 'AVG' });
+  }
+  return out.length ? out : null;
+}
 /** The newest bid sheet in a list of files (not a template, not the "ORIGINAL BID" copy). */
 export function pickBidSheet(files: any[]) {
   return files.filter((f) => f.file && /\.xls[xm]$/i.test(f.name) && /bid\s*sheet/i.test(f.name) && !/template|original/i.test(f.name))
@@ -103,10 +116,15 @@ export async function readMasterQuotes(g: Graph, folder: string, top?: any[]) {
   let f = pickBidSheet(files);
   if (!f) for (const d of files.filter((x: any) => x.folder && /bid/i.test(x.name))) { f = pickBidSheet(await g.children(folder + '/' + d.name)); if (f) break; }
   if (!f) return null;
-  const tab = (await g.sheets(f.id)).find((n: string) => /^master\s*quotes?$/i.test(n.trim()));
+  const names = await g.sheets(f.id);
+  const tab = names.find((n: string) => /^master\s*quotes?$/i.test(n.trim()));
   if (!tab) return null;
   const items = parseMasterQuotes(await g.used(f.id, tab));
-  return items ? { file: f.name, at: new Date().toISOString(), items } : null;
+  if (!items) return null;
+  const at = names.find((n: string) => /^current\s*avg/i.test(n.trim()));
+  let avg: MqItem[] | null = null;
+  if (at) try { avg = parseAvgPrices(await g.used(f.id, at)); } catch { /* the fallback prices are optional */ }
+  return { file: f.name, at: new Date().toISOString(), items, ...(avg ? { avg } : {}) };
 }
 
 /** "Daily Report – 11/18/2026 – 328 DALLING HANGAR – Humberto Garcia" (+ a file-safe version) */

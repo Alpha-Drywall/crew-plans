@@ -19,7 +19,7 @@ const names = ['num', 'clamp', 'esc', 'money', 'f0', 'isAdminRole', 'canEditLabo
   'PCT_SKIP', 'pctGroupName', 'pctCode', 'HRS_CODES', 'lineCode', 'hoursByCode', 'BILL_MAT', 'billHoursPct', 'billMonth', 'billAdd', 'billSel', 'billMonthText',
   'r2', 'laborCut', 'billCut', 'billHoursByCode', 'billHrsNote', 'billKey', 'billPcts', 'billCtx', 'billDraft', 'BILL_VIEW_K', 'billView', 'billToggleHtml', 'billingCard',
   'tpBillOk', 'billHrsOff', 'MAT_CODES', 'matLineCode', 'billCostPct', 'billMat', 'billMatTab', 'billCostNote', 'billCostCell',
-  'MAT_UNITS', 'matUnit', 'mqThk', 'mqKind', 'mqLineCode', 'mqQty', 'mqPrice', 'billDlvPct', 'billDlvNote', 'billDlvCell', 'billMq'];
+  'MAT_UNITS', 'matUnit', 'mqThk', 'mqKind', 'mqName', 'mqLineCode', 'mqQty', 'mqPrice', 'billDlvPct', 'billDlvNote', 'billDlvCell', 'billMq'];
 const S = { loaded: {}, role: 'admin' };
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { S, Math, Date, String, Number, Set, Object, Array, RegExp, isFinite, parseFloat, who: id => 'U', fmtWhen: v => String(v), lsGet: () => null, vl: en => en });
 const J = x => JSON.parse(JSON.stringify(x));
@@ -47,6 +47,18 @@ t('PO line code from COST CODE, else from its words', () => {
   assert.strictEqual(T.mqLineCode({ item: 'R-19 UNFACED' }), '161');
   assert.strictEqual(T.mqLineCode({ item: 'PAPER TAPE 500\'' }), '131');
   assert.strictEqual(T.mqLineCode({ item: '5/8 GYP 4x12' }), '121');
+  assert.strictEqual(T.mqLineCode({ code: '111', item: 'SIMPSON HOLD-DOWN KIT' }), '141', 'hardware is Misc whatever the PO code');
+  assert.strictEqual(T.mqLineCode({ code: '111', item: 'STIFFCLIP AL' }), '141');
+  assert.strictEqual(T.mqLineCode({ code: '111', item: 'L2x2x16GA ANGLE 10\'' }), '141');
+  assert.strictEqual(T.mqLineCode({ code: '121', item: 'METAL CORNER BEAD 10\'' }), '131', 'bead is Finishing');
+  assert.strictEqual(T.mqLineCode({ code: '121', item: '#6x1-1/4" BUGLE DRILL PT' }), '121', 'screws keep their code');
+});
+t('an item not on MASTER QUOTES takes the Current Avg Prices price (Simpson model, clips, exact name)', () => {
+  const avg = [{ n: 'Simpson S/HDU4', u: 'EA', p: 30 }, { n: 'STIFFCLIP AL', u: 'EA', p: 2.5 }, { n: '362S162-43', u: 'LF', p: 9 }];
+  const P = J(T.mqPrice([{ id: 'a', item: 'SIMPSON HDU4 HOLD DOWN', unit: 'EA', got: 2 }, { id: 'b', item: 'STIFFCLIP AL', unit: 'EA', got: 10 },
+    { id: 'c', item: '362S162-43 STUD 10\'', unit: 'PCS', got: 1 }, { id: 'd', item: 'SIMPSON RCKW3', unit: 'EA', got: 1 }], [{ n: '362S162-43', u: 'LF', p: 2 }], avg));
+  assert.deepStrictEqual(P.map(x => [x.code, x.dol, x.avg]), [['141', 60, true], ['141', 25, true], ['111', 20, false], ['141', 0, false]], 'MASTER QUOTES wins when it has the item');
+  assert.strictEqual(P[3].price, null);
 });
 t('delivered qty in the quote unit: pieces × length = LF, sheets × 4x12 = SF, same unit as is, else none', () => {
   assert.strictEqual(T.mqQty({ item: '362S162-43 STUD 10\'', unit: '' }, 16, 'LF'), 160);
@@ -62,7 +74,7 @@ const Q = [{ n: '362S162-43', u: 'LF', p: 2 }, { n: '362T125-43', u: 'LF', p: 1 
 const PO = [
   { id: 'a', item: '362S162-43 STUD 10\'', unit: 'PCS', code: '111', qty: 100, got: 50 },
   { id: 'b', item: '362T125-43 TRACK 10\'', unit: 'PCS', code: '111', qty: 20, got: 20 },
-  { id: 'c', item: 'SIMPSON HOLD-DOWN KIT', unit: 'EA', code: '111', qty: 10, got: 4 },
+  { id: 'c', item: '1000S162-43 HDR', unit: 'EA', code: '111', qty: 10, got: 4 },
   { id: 'd', item: '5/8" TYPE X GYP 4x12', unit: 'SHT', code: '121', qty: 100, got: 25 },
   { id: 'e', item: 'R-13 UNFACED', unit: 'SF', code: '161', qty: 500, got: 0 }];
 const M = { '111': { est: 4000, act: 0 }, '121': { est: 1200, act: 0 }, '161': { est: 200, act: 0 } };
@@ -72,7 +84,7 @@ t('% delivered = delivered $ (cost-weighted, not piece count) ÷ Est. Cost; item
   const L = [{ n: 'Framing Material' }, { n: 'Drywall Material' }, { n: 'Insulation Material' }, { n: 'Framing Labor' }];
   const f = J(T.billDlvPct(L[0], M, L, P));
   assert.strictEqual(f.dol, 50 * 10 * 2 + 20 * 10 * 1); assert.strictEqual(f.pct, 30);
-  assert.deepStrictEqual(f.miss, ['SIMPSON HOLD-DOWN KIT']);
+  assert.deepStrictEqual(f.miss, ['1000S162-43 HDR']);
   const d = J(T.billDlvPct(L[1], M, L, P)); assert.strictEqual(d.dol, 25 * 48 * 0.5); assert.strictEqual(d.pct, 50);
   assert.strictEqual(J(T.billDlvPct(L[2], M, L, P)).pct, 0, 'nothing delivered yet');
   assert.strictEqual(T.billDlvPct(L[3], M, L, P), null, 'labor: none');
@@ -105,15 +117,17 @@ t('crew-sync: MASTER QUOTES parsed from the bid sheet (unit price right after UO
   const ts = fs.readFileSync('supabase/functions/crew-sync/index.ts', 'utf8');
   let js = ts.slice(ts.indexOf('export type MqItem'), ts.indexOf('/** Read MASTER QUOTES'));
   js = 'const num = (v) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(/[$,\\s]/g, "")); return isFinite(n) ? n : 0; };\n' +
-    js.replace(/^export type .*$/m, '').replace(/^export /gm, '').replace(/\(values: unknown\[\]\[\]\): MqItem\[\] \| null/, '(values)')
-      .replace(/\(v: unknown\)/g, '(v)').replace(/const out: MqItem\[\]/, 'const out').replace(/as unknown\[\]/g, '').replace(/files: any\[\]/, 'files');
-  const X = vm.runInNewContext(js + '\n;({parseMasterQuotes, pickBidSheet})', { parseFloat, isFinite, String, Math });
+    js.replace(/^export type .*$/m, '').replace(/^export /gm, '').replace(/\(values: unknown\[\]\[\]\): MqItem\[\] \| null/g, '(values)')
+      .replace(/\(v: unknown\)/g, '(v)').replace(/const out: MqItem\[\]/g, 'const out').replace(/as unknown\[\]/g, '').replace(/files: any\[\]/, 'files');
+  const X = vm.runInNewContext(js + '\n;({parseMasterQuotes, parseAvgPrices, pickBidSheet})', { parseFloat, isFinite, String, Math });
   const V = [['PROJECT NAME:', 'TEST JOB'], ['MATERIALS QUOTE'], ['FRAMING', 'AMOUNT', 'UOM', 'VENDOR A', 'EXT', 'VENDOR B'],
     [' 362S162-43 ', ' 1,000 ', ' LF ', ' 1.500 ', ' 1,500 ', ' 1.6 '], [' 250CST250-18 ', 62, 'LF', ' -   ', '-'], ['', '', '', '', 9999],
     [' BOARD / SHEATHING / INSULATION '], [' 5/8" DRYWALL ', 9000, 'SF', 0.4], [' R-13 ', 1000, 'SF', 0.45], [' TOTAL MATERIAL ', '', '', '', 1], ['AFTER', 1, 'LF', 9]];
   const R = J(X.parseMasterQuotes(V));
   assert.deepStrictEqual(R, [{ n: '362S162-43', u: 'LF', p: 1.5, q: 1000, sec: 'FRAMING' }, { n: '5/8" DRYWALL', u: 'SF', p: 0.4, q: 9000, sec: 'BOARD / SHEATHING / INSULATION' }, { n: 'R-13', u: 'SF', p: 0.45, q: 1000, sec: 'BOARD / SHEATHING / INSULATION' }]);
   assert.strictEqual(X.parseMasterQuotes([['nothing']]), null);
+  assert.deepStrictEqual(J(X.parseAvgPrices([['Snapshot'], [], ['Category', 'Subcategory', 'Material', 'UOM', 'Avg Unit Price', 'Min'], ['', '', 'STIFFCLIP AL', 'EA', 2.4206, 1.8], ['', '', 'NO PRICE', 'EA', '']])),
+    [{ n: 'STIFFCLIP AL', u: 'EA', p: 2.4206, q: 0, sec: 'AVG' }]);
   const f = X.pickBidSheet([{ file: {}, name: 'JOB BID SHEET-ORIGINAL BID.xlsx', lastModifiedDateTime: '2026-12' }, { file: {}, name: 'JOB BID SHEET.xlsx', lastModifiedDateTime: '2026-11' }, { file: {}, name: 'BID SHEET TEMPLATE.xlsx', lastModifiedDateTime: '2026-12' }]);
   assert.strictEqual(f.name, 'JOB BID SHEET.xlsx');
   assert.ok(/if \(mq \|\| old\) \(labor\.cost_dollars as any\)\.mq = mq \|\| old;/.test(ts), 'a failed read keeps the last good quotes');
