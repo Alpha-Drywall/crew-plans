@@ -105,6 +105,8 @@ jobs:
         run: node .github/scripts/psbar-test.js
       - name: Test takeoff batch 2 (drag a whole side of an area, Up / Down picks items, Bring to front / Send to back)
         run: node .github/scripts/tkedit2-test.js
+      - name: Test takeoff light bulbs stay off (changing sheets, jumping by link or item, reopening the takeoff)
+        run: node .github/scripts/tkbulb-test.js
       - name: Test saved takeoff versions and the job file (save frozen copy, read-only view, restore with undo, download / load job file, setup message)
         run: node .github/scripts/tkver-test.js
       - name: Test the takeoff job file in the job's SharePoint folder (crew-sync TAKEOFF FILES save / list / get, fallback download, load from the folder)
@@ -209,6 +211,8 @@ jobs:
         run: node .github/scripts/linkcycle-test.js
       - name: Test keynotes (a sheet's own KEY NOTE legend makes its diamonds keynotes with the legend text, not wall tags; the APPLY TO sheets get the same rule)
         run: node .github/scripts/keynote-test.js
+      - name: Test keynote markers show in every mode, and Find links keeps door and window tags it could not re-check
+        run: node .github/scripts/keynote-show-test.js
       - name: Test door tags (any code in the job's door schedule, in a pill, hexagon, box or plain text; room numbers, elevation letters and the title block left out)
         run: node .github/scripts/door-tag-test.js
       - name: Test window tags (WINDOW TYPE and storefront titles on the window sheet; letters only in a hexagon or box, never grid circles, wall-tag diamonds or door numbers)
