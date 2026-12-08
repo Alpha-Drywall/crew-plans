@@ -146,6 +146,19 @@ const ROWS = [
         assert.ok(await pg.eval("window.__calls.includes('job_overhead:upsert')&&window.__db.job_overhead.some(r=>r.year===2025&&r.rate===0.1)"), 'saved to job_overhead');
       });
     });
+    await t('office: PM / Estimator pick list on a job: office names, Save writes job_results.pm, Not set clears it, the row label follows', async () => {
+      await withApp(1280, MOCK0, async pg => {
+        await pg.eval(SEEDJR + "lsSet('acv.jrYear','2024');lsSet('acv.jobsView','results');S.jr=null;homeGo('jobs')"); await pg.wait("!!document.querySelector('[data-jrj=\"903\"]')");
+        await clickEl(pg, '[data-jrj="903"]'); await pg.wait("!!document.querySelector('[data-jrpm=\"903\"]')");
+        const opts = await pg.eval("[...document.querySelector('[data-jrpm=\"903\"]').options].map(o=>o.value)");
+        const names = await pg.eval("[...new Set((S.office||[]).map(o=>o.name).filter(Boolean))].sort()");
+        assert.deepStrictEqual(opts, [''].concat(names), 'Not set + office names'); assert.ok(names.length > 0);
+        await pg.eval("{const s=document.querySelector('[data-jrpm=\"903\"]');s.value=" + JSON.stringify(names[0]) + ";s.onchange()}");
+        await pg.wait("window.__db.job_results.find(r=>r.job_no==='903').pm===" + JSON.stringify(names[0]) + "&&document.querySelector('[data-jrj=\"903\"] .jrwho').textContent.includes(" + JSON.stringify(names[0]) + ")");
+        await pg.eval("{const s=document.querySelector('[data-jrpm=\"903\"]');s.value='';s.onchange()}");
+        await pg.wait("window.__db.job_results.find(r=>r.job_no==='903').pm===null&&!document.querySelector('[data-jrj=\"903\"] .jrwho')");
+      });
+    });
     await t('office: table not set up yet -> one-time setup message, no error', async () => {
       const mock = MOCK0.replace("const t=db[table]=db[table]||[];", "if(table==='job_results')return {data:null,error:{code:'PGRST205',message:'Could not find the table public.job_results in the schema cache'}};const t=db[table]=db[table]||[];");
       assert.notStrictEqual(mock, MOCK0);

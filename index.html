@@ -3665,7 +3665,7 @@ async function jrLoad(force){if(S.jrBusy||(S.jr&&!force))return;S.jrBusy=true;
   try{const [a,b]=await Promise.all([sb.from('job_results').select('*').order('job_no'),sb.from('job_overhead').select('year,rate,note')]);
     if(a.error)throw a.error;const oh={};((b&&!b.error&&b.data)||[]).forEach(o=>oh[o.year]=jrNum(o.rate));
     const est={};try{awardedAll(pipeAll(),today(),S.office||[],awLocalGet).rows.forEach(r=>{if(r.num)est[r.num]=(est[r.num]||[]).concat(r.lines.map(l=>l.name))})}catch(e){}
-    const rows=(a.data||[]).map(r=>{const j=(S.jobs||[]).find(x=>dupJobNo(x)===r.job_no);return {...r,who:jrWho(r.pm||(j&&j.pm?pmName(j.pm):''),est[r.job_no])}});
+    const rows=(a.data||[]).map(r=>{const j=(S.jobs||[]).find(x=>dupJobNo(x)===r.job_no);return {...r,ests:est[r.job_no]||[],apm:j&&j.pm?pmName(j.pm):'',who:jrWho(r.pm||(j&&j.pm?pmName(j.pm):''),est[r.job_no])}});
     S.jr={rows,oh,setup:false}}
   catch(e){S.jr={rows:[],oh:{},setup:jrNeedSetup(e),err:jrNeedSetup(e)?'':String(e&&e.message||e)}}
   finally{S.jrBusy=false}if(jhView()==='results')render()}
@@ -3683,7 +3683,15 @@ function jrDetail(r,k){const line=(l,b,a)=>{const o=b?(a-b)/b:null;return '<tr><
     line(vl('Travel','Viaje'),jrNum(r.bid_travel),jrNum(r.travel))+line(vl('Other','Otro'),jrNum(r.bid_other),jrNum(r.other))+
     (r.bid_cost!=null?line(vl('Total cost','Costo total'),jrNum(r.bid_cost),k.cost):'')+'</tbody></table>'+
     (cs?'<details class="jrcodes"><summary>'+vl('Cost codes','Códigos de costo')+'</summary><table class="jrtab"><tbody>'+head+cs+'</tbody></table></details>':'')+
-    (r.note?'<div class="small muted">'+esc(r.note)+'</div>':'')+'</div>'}
+    (r.note?'<div class="small muted">'+esc(r.note)+'</div>':'')+jrPmPick(r)+'</div>'}
+/* PM / estimator pick list (office): office names, plus the saved name if it is not one of them; blank = not set */
+function jrPmPick(r){const nm=[...new Set((S.office||[]).map(o=>String(o.name||'').trim()).filter(Boolean).concat(r.pm?[r.pm]:[]))].sort();
+  return '<label class="jrsel jrpm"><span>'+vl('PM / Estimator','PM / Estimador')+'</span><select data-jrpm="'+esc(r.job_no)+'"><option value="">'+esc(vl('Not set','Sin asignar'))+'</option>'+
+    nm.map(v=>'<option'+(v===r.pm?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'}
+async function jrPmSave(no,pm){const r=(S.jr&&S.jr.rows||[]).find(x=>x.job_no===no);if(!r)return;const v=String(pm||'').trim()||null;
+  const {error}=await sb.from('job_results').update({pm:v,updated_at:new Date().toISOString()}).eq('job_no',no);
+  if(error){toast(vl('Couldn’t save the PM: ','No se pudo guardar el PM: ')+(error.message||error));render();return}
+  r.pm=v;r.who=jrWho(v||r.apm,r.ests);render()}
 function jrHtml(){if(!homeTabs())return '';const J=S.jr;if(!J){jrLoad();return '<div class="empty">'+vl('Loading job results…','Cargando resultados…')+'</div>'}
   if(J.setup)return '<div class="empty"><b>'+vl('Job results need a one-time setup','Los resultados necesitan una configuración única')+'</b>'+vl('Run docs/job-results.sql once in Supabase, then load the past jobs.','Ejecuta docs/job-results.sql una vez en Supabase y luego carga los trabajos pasados.')+'</div>';
   if(J.err)return '<div class="card small" style="background:#fff4f2">'+vl('Couldn’t load job results: ','No se pudieron cargar los resultados: ')+esc(J.err)+'</div>';
@@ -3732,6 +3740,7 @@ async function jrOhSave(){const msg=$('#jrOhMsg'),rows=jrOhRows($$('[data-jroh]'
   rows.forEach(r=>S.jr.oh[r.year]=r.rate);S.jrOhOpen=false;render()}
 function jrBind(){const oe=$('#jrOhEd');if(oe)oe.onclick=()=>{S.jrOhOpen=true;render()};const ox=$('#jrOhX');if(ox)ox.onclick=()=>{S.jrOhOpen=false;render()};
   const os=$('#jrOhSave');if(os)os.onclick=jrOhSave;
+  $$('[data-jrpm]').forEach(s=>s.onchange=()=>jrPmSave(s.dataset.jrpm,s.value));
   $$('[data-jry]').forEach(b=>b.onclick=()=>{lsSet(JR_YEAR,b.dataset.jry);S.jrOpen=null;render()});
   [['jrType','type'],['jrSize','size'],['jrGc','gc'],['jrPm','pm']].forEach(([id,k])=>{const s=$('#'+id);if(s)s.onchange=()=>{S.jrF=Object.assign({},S.jrF||{},{[k]:s.value});render()}});
   const g=$('#jrGroup');if(g)g.onchange=()=>{lsSet(JR_GROUP,g.value||null);render()};
