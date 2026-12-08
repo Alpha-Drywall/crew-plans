@@ -127,6 +127,8 @@ const base = X.tpBase({
   try {
     const pg = await open('office');
     try {
+      await pg.wait("V.mode==='tk'&&TPG&&TPG.ok", 5000);
+      ok('browser: a progress sheet with takeoff on it opens in Takeoff mode for the office / foremen');
       const btns = await pg.eval("[...document.querySelectorAll('#modeRow [data-mode=tk],#tpTot')].map(b=>b.id||b.dataset.mode).join()");
       assert.strictEqual(btns, 'tk,tpTot');
       await pg.eval("document.querySelector('#modeRow [data-mode=tk]').click()"); await pg.wait("V.mode==='tk'&&TPG&&TPG.ok");
@@ -158,6 +160,7 @@ const base = X.tpBase({
     try {
       const b = await pv.eval("[...document.querySelectorAll('#modeRow [data-mode=tk],#tpTot')].map(b=>b.id||b.dataset.mode).join()");
       assert.strictEqual(b, 'tpTot', 'view-only crew: Totals only');
+      await pv.sleep(500); assert.strictEqual(await pv.eval('V.mode'), 'pan', 'view-only crew stays on Move');
       ok('browser: view-only crew gets Σ Totals but no Takeoff button');
     } finally { await pv.close(); }
     const pn = await open('office', 'window.__tpNeed=1;');

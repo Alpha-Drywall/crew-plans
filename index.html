@@ -12223,7 +12223,9 @@ async function loadSheetData(){
   if(!V)return;const id=V.id,ly=V.layer;
   try{const [mk,pn]=await Promise.all([qAll(()=>marksQ(id,ly)),qAll(()=>pinsQ(id,ly))]);
     if(!V||V.id!==id)return;V.marks=mk;V.pins=pn;drawMarks();buildPins();carryNote()}catch(e){toast(errMsg(e))}
-  if(ly==='progress'&&S.job){const jid=S.job.id;tpLoad(jid).then(()=>{if(V&&V.id===id)drawMarks()})}
+  if(ly==='progress'&&S.job){const jid=S.job.id;tpLoad(jid).then(()=>{if(!V||V.id!==id)return;
+    /* a sheet with takeoff on it opens in 📐 Takeoff (once per opening; freehand highlighting stays one tap away) */
+    if(!V.tkAuto&&V.mode==='pan'&&canWrite()&&$('#modeRow [data-mode="tk"]')&&TPG&&TPG.ok&&TPG.base.shapes.some(s=>String(s.sheet)===String(id))){V.tkAuto=1;setMode('tk')}else drawMarks()})}
 }
 function onResize(){if(V&&V.W)placePins()}
 function switchSheet(id){const ly=V&&V.layer;closeSheet(true);openSheet(id,ly)}
