@@ -11,6 +11,10 @@ export const LABOR_MAP: [string, RegExp][] = [
 ];
 // job-cost key -> app Labor tab key
 export const APP_KEY: Record<string, string> = { '112': '112', '122': '122', '132': '132', '142': '142c', '161': '161', '172': '172' };
+// job-cost material codes (Billing "% from cost" on material pay app lines): 111 Framing, 121 Drywall, 131 Finishing, 141 Misc, 151 Acoustical, 161 Insulation material
+export const MAT_MAP: [string, RegExp][] = [
+  ['111', /^111\b/], ['121', /^121\b/], ['131', /^131\b/], ['141', /^141\b/], ['151', /^151\b/], ['161', /^161\b/],
+];
 
 const num = (v: unknown) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
 
@@ -25,7 +29,7 @@ export function tabDate(name: string): string | null {
 }
 
 /** Read one dated job-cost tab: Est. Cost / Act. Cost per labor code. */
-export function parseCostTab(values: unknown[][]): Record<string, { est: number; act: number }> | null {
+export function parseCostTab(values: unknown[][], map: [string, RegExp][] = LABOR_MAP): Record<string, { est: number; act: number }> | null {
   let estC = -1, actC = -1;
   for (let r = 0; r < Math.min(values.length, 8) && (estC < 0 || actC < 0); r++) {
     (values[r] || []).forEach((v, c) => { const t = String(v ?? '').trim().toLowerCase(); if (t === 'est. cost') estC = c; if (t === 'act. cost') actC = c; });
@@ -35,7 +39,7 @@ export function parseCostTab(values: unknown[][]): Record<string, { est: number;
   for (const row of values) {
     const lab = (row || []).map((v) => String(v ?? '').trim()).find((t) => /^\d{3}\b/.test(t));
     if (!lab) continue;
-    for (const [k, re] of LABOR_MAP) if (re.test(lab) && !out[k]) out[k] = { est: num(row[estC]), act: num(row[actC]) };
+    for (const [k, re] of map) if (re.test(lab) && !out[k]) out[k] = { est: num(row[estC]), act: num(row[actC]) };
   }
   return Object.keys(out).length ? out : null;
 }
@@ -60,7 +64,8 @@ export function buildLabor(sheets: { name: string; values: unknown[][] }[], rate
     rate: r,
     hpd: num((prev as any).hpd) || 10,
     cost: { as_of: last.date, file, tab: last.name, history },
-    cost_dollars: { tab: last.name, codes: last.codes },
+    // mat: material Est. / Act. Cost from the newest tab (office only, like codes); null when that tab has no material rows
+    cost_dollars: { tab: last.name, codes: last.codes, mat: parseCostTab((dated.find((s) => s.name === last.name) || { values: [] }).values, MAT_MAP), date: last.date },
     source: { ...((prev as any).source || {}), cost_file: file, synced_at: new Date().toISOString() },
   };
 }
