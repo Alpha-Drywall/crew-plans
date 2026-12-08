@@ -7667,6 +7667,27 @@ function hoursDone(lines,H,C){const h=H||{};const ls=(lines||[]).filter(l=>!PCT_
   if(ls.length){const rs=ls.map(l=>({v:num(l.v),p:billHoursPct(l,h,lines)})).filter(r=>r.p!=null);if(!rs.length)return null;
     const tw=rs.reduce((a,r)=>a+r.v,0);return Math.round(tw>0?rs.reduce((a,r)=>a+r.v*r.p,0)/tw:rs.reduce((a,r)=>a+r.p,0)/rs.length)}
   const ks=Object.keys(h).filter(k=>HRS_CODES.includes(k));if(!ks.length)return null;const tb=ks.reduce((a,k)=>a+h[k].bh,0);return Math.round(ks.reduce((a,k)=>a+h[k].bh*h[k].pct,0)/tb)}
+/* ===== Billing "% from takeoff" (office): each pay app labor line's stage(s) from its trade word, % = done vs total on the takeoff (Progress → 📐 Takeoff), weighted by surface:
+   walls by wall SF (LF x height; LF when no height), areas by SF; doors and other counts only when a stage has nothing else. Shown next to % from hours for the PM to confirm, never filled in.
+   Job-wide: a trade with lines in more than one area (Bldg A / Bldg B) gets the same % on each, marked "whole job". Material lines and Mobilization / Submittals: none. ===== */
+const TP_LINE_ST=[['insul','insulation'],['sheath','sheathing'],['block','blocking'],['acoustic|\\bact\\b|ceiling tile','act'],['door|\\bframes\\b','frames'],['finish|tap(e|ing)','tape,finish'],['hang|board|drywall|gyp','board'],['framing|frame(?!s)|stud','framing']];
+function tpLineStages(n,keys){const s=String(n||'');if(!s||BILL_MAT.test(s)||PCT_SKIP.test(s))return null;const g=(pctGroupName(s)||s).toLowerCase();let best=null,at=-1;
+  TP_LINE_ST.forEach(([re,st])=>{const r=new RegExp(re,'g');let m;while((m=r.exec(g)))if(m.index>at){at=m.index;best=st}});if(!best)return null;
+  const ks=best.split(',').filter(k=>!keys||keys.includes(k));return ks.length?ks:null}
+/* % per stage from tpTotals: {k:{pct,done,total,u}} */
+function tpStagePcts(R){const o={};((R&&R.stages)||[]).forEach(s=>{let d=0,t=0,u='SF';s.items.forEach(r=>{if(r.unit==='EA')return;if(r.unit==='LF'){if(r.wsf>0){d+=r.wsfDone;t+=r.wsf}else{d+=r.done;t+=r.total}}else{d+=r.done;t+=r.total}});
+    if(!(t>0)){const e=s.items.filter(r=>r.unit==='EA');d=e.reduce((a,r)=>a+r.done,0);t=e.reduce((a,r)=>a+r.total,0);u='EA'}
+    if(t>0)o[s.k]={pct:Math.min(100,Math.round(d/t*100)),done:d,total:t,u}});return o}
+function tpLinePct(line,P,lines){const st=tpLineStages(line&&line.n,Object.keys(P||{}));if(!st)return null;const xs=st.map(k=>P[k]).filter(Boolean);if(!xs.length)return null;
+  const d=xs.reduce((a,x)=>a+x.done,0),t=xs.reduce((a,x)=>a+x.total,0);const multi=(lines||[]).filter(l=>{const o=tpLineStages(l&&l.n,Object.keys(P));return o&&o.join()===st.join()}).length>1;
+  return {pct:t>0?Math.min(100,Math.round(d/t*100)):0,done:d/xs.length,total:t/xs.length,u:xs[0].u,multi}}/* two stages (tape + finish) on one surface: show that surface once */
+/* read once per Billing load; null = no takeoff progress (no setup, no takeoff or nothing marked) */
+async function tpBillLoad(id){try{const T=await tpLoad(id);if(jobId()!==id)return;if(!T.ok||!T.base.shapes.length||!T.rows.length){S.billTk=null;return}
+    let L=S.loaded.sheets?S.sheets:null;if(!L)try{L=await qAll(()=>sb.from('sheets').select('id,w,h,name').eq('job_id',id).order('id'))}catch(e){L=[]}if(jobId()!==id)return;const sheets={};(L||[]).forEach(s=>sheets[s.id]=s);
+    S.billTk={job:id,P:tpStagePcts(tpTotals(T.base,T.rows,sheets,PHASES))};if($('#billCard'))render()}catch(e){S.billTk=null}}
+const tpBillOk=()=>!!(S.billTk&&S.job&&S.billTk.job===S.job.id);
+function tpBillCell(r,lines){if(!tpBillOk())return '–';const x=tpLinePct(r.l,S.billTk.P,lines);if(!x)return '–';
+  return x.pct+'%<div class="muted small" style="white-space:normal;min-width:88px">'+Math.round(x.done).toLocaleString('en-US')+' of '+Math.round(x.total).toLocaleString('en-US')+' '+(x.u==='EA'?'EA':'SF')+(x.multi?' · whole job':'')+'</div>'}
 /* ===== Billing tab (office only): this month’s % per pay app line. "% from hours" = hours used on each cost code vs. budgeted hours, for reference; the PM types the %s and confirms ===== */
 /* Office: Billing and Labor live under one top tab, Money, with a Billing | Labor switch under the tabs. Foremen keep their Labor tab. */
 const moneySeg=()=>'<div class="msw"><button data-money="billing">Billing</button><button data-money="labor">Labor</button></div>';
@@ -7675,7 +7696,8 @@ const billTabOk=()=>!!(isAdminRole()&&S.isAdmin&&!S.asUser&&!S.viewAs&&!isPracti
 async function billTcRead(L){const cost=laborCost(L);if(!cost||!S.job)return null;
   try{const cards=(await tcAllRead())||[];const K=tcJobKey(S.job);return tcJobSplit(cards,K[0],K[1],billCut(cost))}catch(e){return null}}
 async function loadBilling(){const id=jobId();if(!id||!isAdminRole())return;S.billEdit=null;try{const [d]=await Promise.all([q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle()),S.loaded.labor||S.laborLoading?null:loadLabor()]);if(jobId()!==id)return;const L=(d&&d.labor)||{};S.billing=L.billing||null;
-    const T=await billTcRead(L);if(jobId()!==id)return;S.billTc=T}catch(e){S.billing=null}S.loaded.billing=true;if(S.tab==='billing')render()}
+    const T=await billTcRead(L);if(jobId()!==id)return;S.billTc=T}catch(e){S.billing=null}S.loaded.billing=true;if(S.tab==='billing')render();
+  if(S.billing&&Array.isArray(S.billing.lines)&&S.billing.lines.length)tpBillLoad(id)}
 const billMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 /* the month shown on the Billing card: this month unless the office stepped back or ahead (‹ ›); limited to 24 months back and next month */
 const billAdd=(p,n)=>{const [y,m]=String(p).split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -7713,9 +7735,9 @@ function billingCard(){const B=S.billing;
       '<div id="payForm">'+payFormHtml(X,S.job)+'</div>'
     :'<div class="muted small" style="margin:2px 0 8px">% from hours = time card hours on each cost code vs. the job’s budgeted hours, for reference (labor lines only; type the material %s yourself). Type this month’s % for each line, then '+(ed?'Confirm.':'the job’s PM confirms.')+' Never below last month.</div>'+
     (!now?'':!S.loaded.labor?'<div class="muted small" style="margin:-4px 0 8px">Loading hours…</div>':noHrs?'<div class="small" style="margin:-4px 0 8px;padding:6px 8px;border-radius:8px;background:#fff4e5;color:#9a3412">No budget hours on the Labor tab yet, so there’s no % from hours. Last month’s % is filled in.</div>':'')+
-    '<div style="overflow-x:auto"><table class="ltab" id="billTab"><thead><tr><th>Line</th><th>Scheduled</th><th>Last billed</th><th>% from hours</th><th>This month %</th><th>To date</th></tr></thead><tbody>'+
-    rows.map(r=>'<tr><td>'+esc(r.l.n)+'</td><td>'+money(r.l.v)+'</td><td>'+r2(r.last)+'%</td><td>'+(r.crew==null?'–':r.crew+'%')+(r.code&&H[r.code]?'<div class="muted small" style="white-space:normal;min-width:88px">'+esc(billHrsNote(r.code,H[r.code]))+'</div>':'')+(r.crew!=null&&r.crew<r.last?' <span class="muted small">(below last)</span>':'')+'</td><td>'+(ed?'<input data-bp="'+r.i+'" type="number" inputmode="decimal" min="0" max="100" step="any" value="'+r2(r.val)+'" style="width:70px;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:right">':r2(r.val)+'%')+'</td><td data-bd="'+r.i+'">'+money(num(r.l.v)*r.val/100)+'</td></tr>').join('')+
-    '</tbody><tfoot><tr><th>Total</th><th>'+money(tot)+'</th><th></th><th></th><th></th><th data-btot></th></tr></tfoot></table></div>')+
+    '<div style="overflow-x:auto"><table class="ltab" id="billTab"><thead><tr><th>Line</th><th>Scheduled</th><th>Last billed</th><th>% from hours</th>'+(typeof tpBillOk==='function'&&tpBillOk()?'<th>% from takeoff</th>':'')+'<th>This month %</th><th>To date</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>'+esc(r.l.n)+'</td><td>'+money(r.l.v)+'</td><td>'+r2(r.last)+'%</td><td>'+(r.crew==null?'–':r.crew+'%')+(r.code&&H[r.code]?'<div class="muted small" style="white-space:normal;min-width:88px">'+esc(billHrsNote(r.code,H[r.code]))+'</div>':'')+(r.crew!=null&&r.crew<r.last?' <span class="muted small">(below last)</span>':'')+'</td>'+(typeof tpBillOk==='function'&&tpBillOk()?'<td data-btk="'+r.i+'">'+tpBillCell(r,X.B.lines)+'</td>':'')+'<td>'+(ed?'<input data-bp="'+r.i+'" type="number" inputmode="decimal" min="0" max="100" step="any" value="'+r2(r.val)+'" style="width:70px;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:right">':r2(r.val)+'%')+'</td><td data-bd="'+r.i+'">'+money(num(r.l.v)*r.val/100)+'</td></tr>').join('')+
+    '</tbody><tfoot><tr><th>Total</th><th>'+money(tot)+'</th><th></th><th></th>'+(typeof tpBillOk==='function'&&tpBillOk()?'<th></th>':'')+'<th></th><th data-btot></th></tr></tfoot></table></div>'+(typeof tpBillOk==='function'&&tpBillOk()?'<div class="muted small" style="margin-top:4px">% from takeoff = walls and areas marked done on the Progress sheets (📐 Takeoff) vs the whole takeoff, for reference. Check it against the field before you confirm.</div>':''))+
     '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="grow muted small" data-bthis></span>'+(ed?'<button class="btn sm primary" id="billOk">'+(mine?'Update':'Confirm')+' for '+esc(billMonthText(cur))+'</button>':'')+'</div>'+
     (hist.length?'<div class="muted small" style="margin-top:6px">Confirmed: '+hist.map(h=>'<a href="#" data-bgo="'+esc(h.period)+'">'+esc(billMonthText(h.period))+'</a>'+(h.from?' ('+esc(h.from)+')':h.by?' ('+esc(who(h.by))+')':'')).join(', ')+'</div>':'')+'</div>'}
 function bindBilling(){const B=S.billing;if(!B||!B.lines||!$('#billCard')||!($('#billTab')||$('#payForm')))return;
