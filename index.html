@@ -12461,7 +12461,7 @@ function tpDistSeg(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;const t=L?cl
 function tpDistPiece(p,s){if(!s.g)return tpDistSeg(p,s.a,s.b);let d=Infinity,q=s.a;for(let k=1;k<=16;k++){const r=tpAt(s,k/16);d=Math.min(d,tpDistSeg(p,q,r));q=r}return d}
 function tpInPoly(p,pts){let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside}return inside}
 /* what a tap at pt (pixels) hits on sheet sid: the nearest wall segment within tol, else a count, else the smallest area around it. {sh,seg} (seg null = whole area / count) or null */
-function tpHit(base,sid,pt,W,H,tol){const L=((base&&base.shapes)||[]).filter(s=>String(s.sheet)===String(sid));let best=null,bd=Infinity;
+function tpHit(base,sid,pt,W,H,tol,ok){const L=((base&&base.shapes)||[]).filter(s=>String(s.sheet)===String(sid)&&(!ok||ok(s)));let best=null,bd=Infinity;
   L.filter(s=>s.k==='line').forEach(s=>tpSegs(s,W,H).forEach((g,i)=>{const d=tpDistPiece(pt,g);if(d<=tol&&d<bd){bd=d;best={sh:s,seg:i}}}));if(best)return best;
   L.filter(s=>s.k==='count').forEach(s=>{const d=Math.hypot(s.p[0]*W-pt.x,s.p[1]*H-pt.y);if(d<=tol*1.6&&d<bd){bd=d;best={sh:s,seg:null}}});if(best)return best;
   let ba=Infinity;L.filter(s=>s.k==='poly'&&!s.deduct&&s.p.length>=6).forEach(s=>{const P=[];for(let i=0;i+1<s.p.length;i+=2)P.push({x:s.p[i]*W,y:s.p[i+1]*H});if(!tpInPoly(pt,P))return;const a=tkAreaPx(s.p,W,H,s.arc);if(a<ba){ba=a;best={sh:s,seg:null}}});
@@ -12475,7 +12475,21 @@ const tpKey=(shape,seg)=>shape+'|'+(seg==null?'':seg);
 function tpPieceQty(sh,seg,sheet,scale){if(!sh)return null;if(sh.k==='count')return 1;const fpp=scale&&+scale.fpp;if(!(fpp>0)||!sheet||!(sheet.w>0)||!(sheet.h>0))return null;
   if(sh.k==='poly')return tkAreaPx(sh.p,sheet.w,sheet.h,sh.arc)*fpp*fpp;const S2=tpSegs(sh,sheet.w,sheet.h);if(seg==null)return S2.reduce((a,s)=>a+s.len,0)*fpp;return S2[seg]?S2[seg].len*fpp:null}
 /* Σ Totals: per stage, done vs total per item (unit LF / SF / EA) and per unit; LF walls also give wall SF (x height). sheets = {id:{w,h,name}} */
-function tpTotals(base,rows,sheets,stages){const B=base||tpBase(null),items={};B.items.forEach(i=>items[i.id]=i);const shapes={};B.shapes.forEach(s=>shapes[s.id]=s);
+/* which progress stages an item belongs to, read from its takeoff code (Ken's tags: 362S162 studs, GYP / G / HH / FT board, R13 / SB / INS batts,
+   DG / PLY / OSB sheathing, HMDF frames, ACT). null = the code doesn't say, so it counts under every stage. One item can be in several stages. */
+function tpItemStages(it){if(!it)return null;const c=' '+String(it.code||'').toUpperCase().replace(/[\/,;]+/g,' ')+' ',d=' '+String(it.desc||'').toUpperCase()+' ';
+  if(/\bHMDFS?\b|\bHM\b|DOOR FRAMES?|\bSET FRAMES?\b/.test(c))return ['frames'];
+  if(/\bACT\b|ACOUSTICAL|CEILING TILE/.test(c))return ['act'];
+  const only=/GYP ONLY|BOARD ONLY|BY OTHERS/.test(c+d);const o=[];
+  if(!only&&/\d{3}(?:S|T|U|CH|VS|F)\d{0,3}|\b2X\d|\bSTUDS?\b|\bJOISTS?\b|\bRAFTERS?\b|\bOPNG|\bOPENINGS?\b|\bBKG\b|\bHAT\b|\s\(?\d?\)?C?RC\b|\bTRACK\b|\bFH\d|\bBR\d/.test(c))o.push('framing','blocking','layout');
+  if(/\bR-?\d{2}\b|\bINS\d*\b|\bSB\d*\b|\bSAB\b|\bSNDX|\bBATTS?\b|\bSOUND\b/.test(c))o.push('insulation');
+  if(/\bDG\d|\bDNS|PLY|\bOSB|SHEATH|T&G/.test(c))o.push('sheathing');
+  if(/\bGYP|\bG\d+\b|\bHH\d|\bFT\d|\bGWB|DRYWALL|\bSL\d|\bLINER|\bMR\d|\bTB\d|\bCMNT|\bCLG\b/.test(c))o.push('board','tape','finish','suspended-gyp-ceilings');
+  return o.length?o:null}
+/* does item it belong to stage k? stages the rules above don't know (custom scope) take every item */
+const TP_KNOWN=['framing','blocking','layout','insulation','sheathing','board','tape','finish','frames','act'];
+function tpPert(it,k){if(!k||!TP_KNOWN.includes(k))return true;const o=tpItemStages(it);return !o||o.includes(k)}
+function tpTotals(base,rows,sheets,stages,all){const B=base||tpBase(null),items={};B.items.forEach(i=>items[i.id]=i);const shapes={};B.shapes.forEach(s=>shapes[s.id]=s);
   const noScale=new Set(),tot={};/* item id -> {qty,wsf} totals of every piece */
   const pieces=[];/* {sh,seg,qty,h} */
   B.shapes.forEach(sh=>{const it=items[sh.item];if(!it)return;const sheet=sheets[sh.sheet],sc=B.scales[sh.sheet];const h=+sh.h>0?+sh.h:+it.h>0?+it.h:0;
@@ -12488,7 +12502,7 @@ function tpTotals(base,rows,sheets,stages){const B=base||tpBase(null),items={};B
   const out=ks.map(k=>{const st=(stages||[]).find(s=>s.k===k)||{k,n:k,c:'#64748b'};const di={};
     pieces.forEach(p=>{if(p.qty<0)return;const f=Math.min(1,tpFrac(by[k+'#'+tpKey(p.sh.id,p.seg)]||[]));if(!f)return;const d=di[p.sh.item]||(di[p.sh.item]={qty:0,wsf:0});d.qty+=p.qty*f;if(p.sh.k==='line')d.wsf+=p.qty*f*p.h});
     const its=Object.keys(tot).map(id=>{const it=items[id],t=tot[id],d=di[id]||{qty:0,wsf:0};const q=Math.max(0,t.qty);
-      return {id,n:it.n,code:it.code||'',desc:it.desc||'',unit:it.unit||'LF',done:Math.min(d.qty,q),total:q,wsf:t.wsf,wsfDone:Math.min(d.wsf,t.wsf),pct:q>0?Math.min(100,Math.round(d.qty/q*100)):0}}).filter(r=>r.total>0).sort((a,b)=>num(a.n)-num(b.n));
+      return {id,n:it.n,code:it.code||'',desc:it.desc||'',unit:it.unit||'LF',done:Math.min(d.qty,q),total:q,wsf:t.wsf,wsfDone:Math.min(d.wsf,t.wsf),pct:q>0?Math.min(100,Math.round(d.qty/q*100)):0}}).filter(r=>r.total>0&&(all||r.done>0||tpPert(items[r.id],k))).sort((a,b)=>num(a.n)-num(b.n));
     const units={};its.forEach(r=>{const u=units[r.unit]||(units[r.unit]={done:0,total:0});u.done+=r.done;u.total+=r.total});
     const w=its.reduce((a,r)=>a+r.wsf,0),wd=its.reduce((a,r)=>a+r.wsfDone,0);
     return {k,n:st.n,c:st.c,items:its,units,wsf:w,wsfDone:wd,any:its.some(r=>r.done>0)}});
@@ -12501,14 +12515,15 @@ function tpDraw(){const g=$('#tpG');if(!g)return;if(!tpOn()||!TPG||!TPG.ok||!V.W
   const M=Math.max(V.W,V.H),W=V.W,H=V.H,sw=.0035*M,base=TPG.base.shapes.filter(s=>String(s.sheet)===String(V.id));let h='';
   const stIdx=k=>{const i=PHASES.findIndex(p=>p.k===k);return i<0?PHASES.length:i},nSt=Math.max(1,PHASES.length);
   h+='<defs>'+PHASES.map((p,i)=>'<pattern id="tph-'+esc(p.k)+'" patternUnits="userSpaceOnUse" width="'+(sw*3).toFixed(1)+'" height="'+(sw*3).toFixed(1)+'" patternTransform="rotate('+(45+i*40)+')"><line x1="0" y1="0" x2="0" y2="'+(sw*3).toFixed(1)+'" stroke="'+p.c+'" stroke-width="'+(sw*.9).toFixed(1)+'"/></pattern>').join('')+'</defs>';
-  if(V.mode==='tk'){const c='#334155';base.forEach(s=>{
+  if(V.mode==='tk'){const c='#334155',its={};TPG.base.items.forEach(i=>its[i.id]=i);base.forEach(s=>{const h0=h.length,pert=tpPert(its[s.item],V.phase);
     if(s.k==='line'){let q='';for(let i=0;i+1<s.p.length;i+=2)q+=(s.p[i]*W).toFixed(1)+','+(s.p[i+1]*H).toFixed(1)+' ';
       tpSegs(s,W,H).forEach(sg=>{if(sg.g){let d='';for(let k=0;k<=16;k++){const r=tpAt(sg,k/16);d+=r.x.toFixed(1)+','+r.y.toFixed(1)+' '}h+='<polyline points="'+d+'" fill="none" stroke="'+c+'" stroke-opacity=".55" stroke-width="'+(sw*.5).toFixed(1)+'"/>'}
         else h+='<line x1="'+sg.a.x.toFixed(1)+'" y1="'+sg.a.y.toFixed(1)+'" x2="'+sg.b.x.toFixed(1)+'" y2="'+sg.b.y.toFixed(1)+'" stroke="'+c+'" stroke-opacity=".55" stroke-width="'+(sw*.5).toFixed(1)+'"/>';
         h+='<circle cx="'+sg.a.x.toFixed(1)+'" cy="'+sg.a.y.toFixed(1)+'" r="'+(sw*.55).toFixed(1)+'" fill="'+c+'" fill-opacity=".55"/>'});
       const n=s.p.length;if(n>=4)h+='<circle cx="'+(s.p[n-2]*W).toFixed(1)+'" cy="'+(s.p[n-1]*H).toFixed(1)+'" r="'+(sw*.55).toFixed(1)+'" fill="'+c+'" fill-opacity=".55"/>'}
     else if(s.k==='poly'){let q='';for(let i=0;i+1<s.p.length;i+=2)q+=(s.p[i]*W).toFixed(1)+','+(s.p[i+1]*H).toFixed(1)+' ';h+='<polygon points="'+q+'" fill="'+c+'" fill-opacity="'+(s.deduct?'0':'.05')+'" stroke="'+c+'" stroke-opacity=".5" stroke-width="'+(sw*.4).toFixed(1)+'" stroke-dasharray="'+(sw*1.5).toFixed(1)+' '+(sw).toFixed(1)+'"/>'}
-    else h+='<circle cx="'+(s.p[0]*W).toFixed(1)+'" cy="'+(s.p[1]*H).toFixed(1)+'" r="'+(sw*1.6).toFixed(1)+'" fill="none" stroke="'+c+'" stroke-opacity=".6" stroke-width="'+(sw*.4).toFixed(1)+'"/>'})}
+    else h+='<circle cx="'+(s.p[0]*W).toFixed(1)+'" cy="'+(s.p[1]*H).toFixed(1)+'" r="'+(sw*1.6).toFixed(1)+'" fill="none" stroke="'+c+'" stroke-opacity=".6" stroke-width="'+(sw*.4).toFixed(1)+'"/>';
+    if(!pert)h=h.slice(0,h0)+'<g opacity=".25">'+h.slice(h0)+'</g>'})}/* not this stage's item (no batts in a frame): faded, still tappable */
   /* done = the wall itself is covered in gray (one gray layer however many stages, so it reads as done), with a thin stage-color stripe down the middle;
      two stages on one segment sit side by side inside the gray, never off the wall */
   const hBase=h.length;const shapes={};base.forEach(s=>shapes[s.id]=s);let dots='',gray='';const vis=tpRowsHere().filter(r=>!S.hidden.has(r.stage));
@@ -12549,7 +12564,7 @@ function tpPress(p){const T=TPG;if(!T||!T.ok||!canWrite()||!V)return null;const 
   let bd=tol*1.2,end=null;T.rows.forEach(r=>{if(r.period||r.stage!==V.phase||r.seg==null||String(r.sheet_id)!==String(V.id))return;const sh=shapes[r.shape];if(!sh||sh.k!=='line')return;const g=tpSegs(sh,V.W,V.H)[+r.seg];if(!g)return;
     [['a',num(r.a,0)],['b',num(r.b,1)]].forEach(([k,f])=>{if((k==='a'&&f<=0)||(k==='b'&&f>=1))return;const q=tpAt(g,f),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;end={r,k,sh}}})});
   if(end)return {type:'tpend',row:end.r,k:end.k,sh:end.sh,a0:num(end.r.a,0),b0:num(end.r.b,1)};
-  const h=tpHit(T.base,V.id,p,V.W,V.H,tol);if(!h||h.seg==null)return null;const pr=tpProj(h.sh,p,V.W,V.H);return {type:'tpdrag',sh:h.sh,seg:h.seg,s0:pr.s,s1:pr.s}}
+  const h=tpHitSt(T,p,tol);if(!h||h.seg==null)return null;const pr=tpProj(h.sh,p,V.W,V.H);return {type:'tpdrag',sh:h.sh,seg:h.seg,s0:pr.s,s1:pr.s}}
 /* the live fill while dragging */
 function tpLive(g){const c=phase(V.phase).c,M=Math.max(V.W,V.H),sw=.0035*M;const segs=tpSegs(g.sh,V.W,V.H);let h='';
   const pcs=g.type==='tpend'?[{seg:+g.row.seg,a:num(g.row.a,0),b:num(g.row.b,1)}]:tpRange(g.s0,g.s1,segs.length);
@@ -12579,9 +12594,11 @@ async function tpRelease(g,cancel){const l=$('#liveG');if(l)l.innerHTML='';tpMag
     toast(phase(r.stage).n+' '+vl('piece changed','parte cambiada'),{label:vl('Undo','Deshacer'),fn:async()=>{if(await run(sb.from('takeoff_progress').update({a:g.a0,b:g.b0}).eq('id',r.id))){r.a=g.a0;r.b=g.b0;if(V===v)drawMarks()}}});return}
   const pcs=tpRange(g.s0,g.s1,tpSegs(g.sh,1,1).length);if(!pcs.length)return;await tpAdd(g.sh,pcs)}
 /* a tap (hold = whole wall) in Takeoff mode */
+/* the stage's own items first (a batts tap never lands on a frame), then anything, so nothing is unmarkable */
+function tpHitSt(T,p,tol){const its={};T.base.items.forEach(i=>its[i.id]=i);return tpHit(T.base,V.id,p,V.W,V.H,tol,s=>tpPert(its[s.item],V.phase))||tpHit(T.base,V.id,p,V.W,V.H,tol)}
 const tpTol=()=>Math.max((V.touch?22:12)/V.t.s,.003*Math.max(V.W,V.H));/* a finger needs more room than a mouse */
 async function tpTap(p,hold){const T=TPG;if(!T||!T.ok||!canWrite())return;const tol=tpTol();
-  const h=tpHit(T.base,V.id,p,V.W,V.H,tol);if(!h){toast(vl('No takeoff wall or area there. Zoom in and tap right on the gray line.','No hay muro ni área ahí. Acerca y toca la línea gris.'));return}
+  const h=tpHitSt(T,p,tol);if(!h){toast(vl('No takeoff wall or area there. Zoom in and tap right on the gray line.','No hay muro ni área ahí. Acerca y toca la línea gris.'));return}
   const st=V.phase,on=seg=>T.rows.filter(r=>r.shape===h.sh.id&&r.stage===st&&(r.seg==null?null:+r.seg)===seg);const cur=h.seg==null?on(null):tpCovering(T.rows,h.sh.id,h.seg,st,tpProj(h.sh,p,V.W,V.H).f);
   if(hold){if(cur.length){tpInfo(h,cur);return}
     if(h.sh.k==='line'){const n=tpSegs(h.sh,1,1).length,todo=[];for(let i=0;i<n;i++)if(tpFrac(on(i))<1-1e-6)todo.push(i);await tpAdd(h.sh,todo);return}}
@@ -12609,16 +12626,17 @@ function tpInfo(h,rows){const T=TPG,it=T.base.items.find(i=>String(i.id)===Strin
 async function tpTotalsBox(){const jid=S.job&&S.job.id;if(!jid)return;const pb=progressBox(vl('Adding up the takeoff…','Sumando la cuantificación…'));let T;try{T=await tpLoad(jid)}finally{pb.close()}
   if(T.need){toast(isAdminRole()?'Takeoff progress needs docs/takeoff-progress.sql run once in Supabase.':vl('Ask the office to turn on takeoff progress.','Pide a la oficina que active el avance.'));return}
   if(T.err){toast(T.err);return}if(!T.base.shapes.length){toast(vl('This job has no takeoff yet.','Este trabajo aún no tiene cuantificación.'));return}
-  const sheets={};(S.sheets||[]).forEach(s=>sheets[s.id]=s);const R=tpTotals(T.base,T.rows,sheets,PHASES);
+  const sheets={};(S.sheets||[]).forEach(s=>sheets[s.id]=s);const R=tpTotals(T.base,T.rows,sheets,PHASES,!!S.tpAll);
   const ut=(u,x)=>u==='LF'?Math.round(x).toLocaleString('en-US')+' LF':Math.round(x).toLocaleString('en-US')+' '+u;
   const bar=(pct,c)=>'<div style="height:8px;border-radius:4px;background:#e5e7eb;overflow:hidden;margin:4px 0 2px"><div style="height:100%;width:'+clamp(pct,0,100)+'%;background:'+c+'"></div></div>';
-  let h='<h2>'+vl('Takeoff progress','Avance de la cuantificación')+'</h2><p class="small muted" style="margin-top:0">'+vl('Done vs the takeoff, by stage. Walls by length, ceilings by area.','Hecho contra la cuantificación, por etapa. Muros por largo, techos por área.')+'</p>';
+  let h='<h2>'+vl('Takeoff progress','Avance de la cuantificación')+'</h2><p class="small muted" style="margin-top:0">'+vl('Done vs the takeoff, by stage. Walls by length, ceilings by area.','Hecho contra la cuantificación, por etapa. Muros por largo, techos por área.')+' '+vl('Each stage lists only its own items (batts: R-13, SB…; board and tape: GYP…).','Cada etapa muestra solo sus partidas.')+'</p><label class="small" style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" id="tpAll"'+(S.tpAll?' checked':'')+'> '+vl('Show all items under every stage','Mostrar todas las partidas en cada etapa')+'</label>';
   R.stages.forEach(s=>{const us=Object.keys(s.units);const main=s.units.LF||s.units.SF||s.units[us[0]]||{done:0,total:0};const pct=main.total>0?Math.round(main.done/main.total*100):0;
     h+='<details class="tpst" style="margin:8px 0;border:1px solid #e5e7eb;border-radius:8px;padding:6px 8px"'+(s.any?' open':'')+'><summary style="cursor:pointer"><b style="color:'+s.c+'">'+esc(s.n)+'</b> <b>'+pct+'%</b> <span class="small muted">'+us.map(u=>ut(u,s.units[u].done)+' / '+ut(u,s.units[u].total)).join(' · ')+(s.wsf>0?' · '+Math.round(s.wsfDone).toLocaleString('en-US')+' / '+Math.round(s.wsf).toLocaleString('en-US')+' '+vl('wall SF','SF de muro'):'')+'</span>'+bar(pct,s.c)+'</summary>'+
       s.items.map(r=>'<div class="small" style="display:flex;gap:6px;justify-content:space-between;padding:2px 0;border-top:1px solid #f1f5f9"><span>'+esc([r.n?'#'+r.n:'',r.code,r.desc].filter(Boolean).join(' '))+'</span><span style="white-space:nowrap">'+ut(r.unit,r.done)+' / '+ut(r.unit,r.total)+' · <b>'+r.pct+'%</b></span></div>').join('')+'</details>'});
   if(R.noScale.length)h+='<p class="small muted">'+vl('Not counted (sheet has no takeoff scale)','Sin contar (hoja sin escala)')+': '+esc(R.noScale.map(id=>(sheets[id]&&sheets[id].name)||'sheet').join(', '))+'</p>';
   if(R.orphans)h+='<p class="small" style="color:#b45309">'+R.orphans+' '+vl('marked pieces no longer match the takeoff (it was changed after they were marked).','partes marcadas ya no coinciden con la cuantificación.')+'</p>';
-  const m=modal(h+'<div class="mbtns"><button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');$('[data-x]',m).onclick=()=>m.close()}
+  const m=modal(h+'<div class="mbtns"><button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');$('[data-x]',m).onclick=()=>m.close();
+  const ab=$('#tpAll',m);if(ab)ab.onchange=()=>{S.tpAll=ab.checked;m.close();tpTotalsBox()}}
 function buildPins(){
   const L=$('#pinLayer');if(!L||!V||!V.W)return;
   L.innerHTML=visiblePins().map(p=>{const k=pinKind(p.kind);return '<button class="pin '+k.k+(p.status==='done'?' done':'')+'" data-id="'+esc(p.id)+'" aria-label="'+esc(k.n)+'"'+(p.from_rev?' style="outline:2px dashed #ea580c;outline-offset:2px" title="From Rev '+num(p.from_rev,1)+'"':'')+'>'+(p.status==='done'?'✓':k.i)+'</button>'}).join('');
