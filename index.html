@@ -3665,6 +3665,11 @@ const jrPmOf=r=>(r.who||'').split(/[,(]/)[0].trim();
 function jrCanon(n,office){const t=String(n||'').trim();if(!t)return '';const lc=x=>String(x||'').trim().toLowerCase(),w=x=>lc(x).split(/\s+/),f=w(t);
   const hit=[...new Set((office||[]).map(o=>String(o||'').trim()).filter(Boolean))].filter(o=>{const g=w(o);return lc(o)===lc(t)||(g[0]===f[0]&&(g.length===1||f.length===1))});
   return hit.length===1?hit[0]:t}
+/* office names with full names where the saved results know one: office "Ken" + a job saved as "Ken VanSickle" -> "Ken VanSickle"
+   (only when exactly one full name has that first name) */
+function jrFullNames(office,seen){const lc=x=>String(x||'').trim().toLowerCase(),fw=x=>lc(x).split(/\s+/)[0];
+  const full=[...new Set((seen||[]).map(x=>String(x||'').trim()).filter(x=>/\s/.test(x)))];
+  return [...new Set((office||[]).map(o=>String(o||'').trim()).filter(Boolean).map(o=>{if(/\s/.test(o))return o;const m=full.filter(x=>fw(x)===lc(o)),u=[...new Set(m.map(lc))];return u.length===1?(m.find(x=>x!==lc(x))||m[0]):o}))].sort()}
 /* who bid it: the saved estimator, else the app's awarded-bid estimator, else the PM (the PM bids ~99% of jobs) */
 const jrBidOf=r=>String(r.est||'').trim()||String((r.ests||[])[0]||'').trim()||jrPmOf(r);
 /* by = 'ran' (PM) or 'bid' (estimator) */
@@ -3685,9 +3690,9 @@ async function jrLoad(force){if(S.jrBusy||(S.jr&&!force))return;S.jrBusy=true;
   try{const [a,b]=await Promise.all([sb.from('job_results').select('*').order('job_no'),sb.from('job_overhead').select('year,rate,note')]);
     if(a.error)throw a.error;const oh={};((b&&!b.error&&b.data)||[]).forEach(o=>oh[o.year]=jrNum(o.rate));
     const est={};try{awardedAll(pipeAll(),today(),S.office||[],awLocalGet).rows.forEach(r=>{if(r.num)est[r.num]=(est[r.num]||[]).concat(r.lines.map(l=>l.name))})}catch(e){}
-    const on=(S.office||[]).map(o=>o.name),cn=n=>jrCanon(n,on);Object.keys(est).forEach(k=>est[k]=est[k].map(cn));
+    const on=jrFullNames((S.office||[]).map(o=>o.name),(a.data||[]).flatMap(r=>[r.pm,r.est]).concat(Object.values(est).flat())),cn=n=>jrCanon(n,on);Object.keys(est).forEach(k=>est[k]=est[k].map(cn));
     const rows=(a.data||[]).map(r=>({...r,pm:cn(r.pm)||null,est:cn(r.est)||null})).map(r=>{const j=(S.jobs||[]).find(x=>dupJobNo(x)===r.job_no);return {...r,ests:est[r.job_no]||[],apm:j&&j.pm?cn(pmName(j.pm)):'',who:jrWho(r.pm||(j&&j.pm?cn(pmName(j.pm)):''),r.est?[r.est]:est[r.job_no])}});
-    S.jr={rows,oh,setup:false}}
+    S.jr={rows,oh,setup:false,names:on,me:cn(pmName(S.myOfficeId))}}
   catch(e){S.jr={rows:[],oh:{},setup:jrNeedSetup(e),err:jrNeedSetup(e)?'':String(e&&e.message||e)}}
   finally{S.jrBusy=false}if(jhView()==='results')render()}
 const jrMoney=v=>(v<0?'-':'')+money(Math.abs(v));
@@ -3706,7 +3711,7 @@ function jrDetail(r,k){const line=(l,b,a)=>{const o=b?(a-b)/b:null;return '<tr><
     (cs?'<details class="jrcodes"><summary>'+vl('Cost codes','Códigos de costo')+'</summary><table class="jrtab"><tbody>'+head+cs+'</tbody></table></details>':'')+
     (r.note?'<div class="small muted">'+esc(r.note)+'</div>':'')+jrPmPick(r)+'</div>'}
 /* PM / estimator pick list (office): office names, plus the saved name if it is not one of them; blank = not set */
-function jrPmPick(r){const nm=f=>[...new Set((S.office||[]).map(o=>String(o.name||'').trim()).filter(Boolean).concat(r[f]?[r[f]]:[]))].sort();
+function jrPmPick(r){const nm=f=>[...new Set(((S.jr&&S.jr.names)||[]).concat(r[f]?[r[f]]:[]))].sort();
   const one=(f,l,blank)=>'<label class="jrsel jrpm"><span>'+l+'</span><select data-jrpm="'+esc(r.job_no)+'" data-jrf="'+f+'"><option value="">'+esc(blank)+'</option>'+
     nm(f).map(v=>'<option'+(v===r[f]?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
   return '<div class="jrpms">'+one('pm',vl('Ran by (PM)','Dirigido por (PM)'),vl('Not set','Sin asignar'))+one('est',vl('Bid by','Ofertado por'),vl('Same as PM','Igual que el PM'))+'</div>'}
@@ -3721,7 +3726,7 @@ function jrHtml(){if(!homeTabs())return '';const J=S.jr;if(!J){jrLoad();return '
   if(!J.rows.length)return '<div class="empty"><b>'+vl('No job results loaded yet','Aún no hay resultados')+'</b></div>';
   const all=J.rows,done=all.filter(r=>r.status!=='open'),years=[...new Set(done.map(r=>r.year).filter(Boolean))].sort();
   let y=lsGet(JR_YEAR)||'';if(y!=='all'&&!years.includes(+y))y=String(years[years.length-1]||'all');
-  const by=lsGet(JR_BY)==='bid'?'bid':'ran',PP=jrPeople(all,pmName(S.myOfficeId),lsGet(JR_WHO)||'',by);
+  const by=lsGet(JR_BY)==='bid'?'bid':'ran',PP=jrPeople(all,J.me||pmName(S.myOfficeId),lsGet(JR_WHO)||'',by);
   const F=Object.assign({type:'',size:'',gc:''},S.jrF||{},{y,pm:PP.pick,by}),ohOf=yr=>J.oh[yr]||0,uniq=k=>[...new Set(done.map(r=>k==='pm'?(r.who||'').split(/[,(]/)[0].trim():r[k]||'').filter(Boolean))].sort();
   const rows=jrFilter(done,F),T=jrSum(rows,ohOf),ohY=F.y==='all'?null:J.oh[F.y],thisYr=new Date().getFullYear();
   const chips='<div class="chips jryr">'+years.map(v=>[String(v),v+(v===thisYr?vl(' so far',' hasta hoy'):'')]).concat([['all',vl('All years','Todos')]]).map(([k,l])=>'<button class="chip'+(F.y===k?' on':'')+'" data-jry="'+k+'" aria-pressed="'+(F.y===k)+'">'+esc(l)+'</button>').join('')+'</div>'+

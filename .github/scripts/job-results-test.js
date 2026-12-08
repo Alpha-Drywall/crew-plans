@@ -21,7 +21,7 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' + name); };
-const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrPmOf', 'jrCanon', 'jrBidOf', 'jrPerson', 'jrWhoOk', 'jrPeople', 'jrGroups', 'jrNeedSetup', 'jrOhRows'];
+const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrPmOf', 'jrCanon', 'jrFullNames', 'jrBidOf', 'jrPerson', 'jrWhoOk', 'jrPeople', 'jrGroups', 'jrNeedSetup', 'jrOhRows'];
 const F = (() => { const c = { Math, Number, String, Set, Object, Array, vl: (a) => a }; vm.runInNewContext(NAMES.map(grab).join('\n') + '\n;globalThis.__f={' + NAMES.join(',') + '}', Object.assign(c, { globalThis: c })); return c.__f; })();
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, (m || '') + ' ' + a + ' vs ' + b);
 // made-up jobs
@@ -71,6 +71,7 @@ const ROWS = [
     const off = ['Ken', 'Josh', 'Shayla', 'Rob Henstra'];
     assert.deepStrictEqual(['Ken VanSickle', 'ken', 'KEN', 'Josh Carlson', 'Rob', 'rob henstra', 'Tony M', '', null].map(n => F.jrCanon(n, off)), ['Ken', 'Ken', 'Ken', 'Josh', 'Rob Henstra', 'Rob Henstra', 'Tony M', '', '']);
     assert.strictEqual(F.jrCanon('Ken Smith', ['Ken VanSickle']), 'Ken Smith', 'two different full names stay apart');
+    assert.deepStrictEqual(Array.from(F.jrFullNames(['Ken', 'Josh', 'Shayla', 'Rob Henstra', 'Tom'], ['Ken VanSickle', 'Josh Carlson', 'josh', null, 'Tom A', 'Tom B'])), ['Josh Carlson', 'Ken VanSickle', 'Rob Henstra', 'Shayla', 'Tom'], 'office first names get the one full name seen; two Toms stay Tom');
     assert.strictEqual(F.jrCanon('Ken', ['Ken VanSickle', 'Ken Smith']), 'Ken', 'ambiguous first name stays');
   });
   await t('person chips: All, Mine (my own name), each other first name, No PM; a saved pick that is gone falls back to All', async () => {
@@ -200,11 +201,11 @@ const ROWS = [
           { job_no: '913', name: 'TEST C', status: 'done', year: 2025, pm: 'Josh Carlson', est: 'ken vansickle', contract: 1000, cost: 950 }];
         await pg.eval("window.__db.job_results=" + JSON.stringify(rows) + ";lsSet('acv.jrYear','2025');lsSet('acv.jrWho',null);lsSet('acv.jrBy',null);lsSet('acv.jobsView','results');S.jr=null;homeGo('jobs')");
         await pg.wait("document.querySelectorAll('.jrhd').length===3");
-        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jrw]')].map(b=>b.dataset.jrw+'='+b.textContent)"), ['=All', 'Ken=Mine', 'Josh=Josh']);
-        await clickEl(pg, '[data-jrw="Ken"]'); await pg.wait("document.querySelectorAll('.jrhd').length===2");
+        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jrw]')].map(b=>b.dataset.jrw+'='+b.textContent)"), ['=All', 'Ken VanSickle=Mine', 'Josh Carlson=Josh']);
+        await clickEl(pg, '[data-jrw="Ken VanSickle"]'); await pg.wait("document.querySelectorAll('.jrhd').length===2");
         await clickEl(pg, '[data-jrby=bid]'); await pg.wait("document.querySelectorAll('.jrhd').length===3", 5000);
         await clickEl(pg, '[data-jrj="911"]'); await pg.wait("!!document.querySelector('[data-jrpm=\"911\"]')");
-        assert.strictEqual(await pg.eval("document.querySelector('[data-jrpm=\"911\"]').value"), 'Ken');
+        assert.strictEqual(await pg.eval("document.querySelector('[data-jrpm=\"911\"]').value"), 'Ken VanSickle', 'full name in the pick list');
         assert.strictEqual(await pg.eval("[...document.querySelector('[data-jrpm=\"911\"]').options].filter(o=>/^ken/i.test(o.value)).length"), 1, 'no second Ken in the list');
         await pg.eval("lsSet('acv.jrWho',null);lsSet('acv.jrBy',null)");
       });
