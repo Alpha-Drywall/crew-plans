@@ -1791,6 +1791,8 @@ const idbGet=(s,k)=>idbDo(s,'readonly',st=>st.get(k)).catch(()=>undefined);
 const idbPut=(s,v,k)=>idbDo(s,'readwrite',st=>k===undefined?st.put(v):st.put(v,k)).catch(()=>undefined);
 const idbDel=(s,k)=>idbDo(s,'readwrite',st=>st.delete(k)).then(()=>true,()=>false);
 const myOps=()=>{const me=S.me&&S.me.id;return OFF.ops.filter(o=>!me||o.sub===me)};
+/* what a queued op saves: the storage path of a file, else the row id (insert / upsert / update by id); lets a screen wait for its own save (receipts) */
+const opKey=op=>String((op&&(op.path||(op.rows&&op.rows[0]&&op.rows[0].id)||((op.filters||[]).find(f=>f[0]==='id')||[])[1]))||'');
 const idbAll=s=>idbDo(s,'readonly',st=>st.getAll()).catch(()=>[]);
 OFF.ready=idbAll('outbox').then(a=>{OFF.ops=(a||[]).sort((x,y)=>x.n-y.n);netPill()}).catch(()=>{});
 function jwtSub(h){try{const t=(h.get('authorization')||'').split(' ')[1];return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub||'anon'}catch(e){return 'anon'}}
@@ -1956,8 +1958,9 @@ const WHATS_NEW=[
   {n:18,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags can be hexagons as well as diamonds. A hexagon with a wall type from the wall-types list for that sheet is a wall tag and links to that type, both when the sheet is added and with Find links. Room numbers in hexagons are not wall tags.','Las etiquetas de muro pueden ser hexágonos además de rombos. Un hexágono con un tipo de muro de la lista de tipos de la hoja es una etiqueta de muro y se enlaza a ese tipo, al agregar la hoja y con Buscar enlaces. Los números de cuarto en hexágonos no son etiquetas de muro.']},
   {n:19,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Door tags link to their row on the door schedule. Any tag whose number is in that job\'s door schedule counts (pill, oval, hexagon, box or plain text; 106A, 1001A, 200...), when sheets are added and with Find links. Room numbers and elevation letters are left out; plain numbers like 3 count only in a number-over-type tag.','Las etiquetas de puerta se enlazan a su fila en la tabla de puertas. Cuenta cualquier etiqueta cuyo número esté en la tabla de puertas del trabajo (píldora, óvalo, hexágono, caja o texto; 106A, 1001A, 200...), al agregar hojas y con Buscar enlaces. Los números de cuarto y las letras de elevación no cuentan; números sueltos como 3 cuentan solo en una etiqueta de número sobre tipo.']},
   {n:20,d:'2026-12-07',aud:'all',area:['Time cards','Tarjetas de tiempo'],t:['New cost code 124 Out-of-town travel (gas, hotel) on time cards.','Nuevo código 124 Viaje fuera de la ciudad (gasolina, hotel) en las tarjetas de tiempo.']},
-  {n:21,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Window and storefront tags link to their type on the window sheet (WINDOW TYPE - A, SF05...), when sheets are added and with Find links. A single letter counts only in a hexagon or box, so grid bubbles and wall tags are left out.','Las etiquetas de ventana y de escaparate se enlazan a su tipo en la hoja de ventanas (WINDOW TYPE - A, SF05...), al agregar hojas y con Buscar enlaces. Una letra sola cuenta solo en un hexágono o caja, así que las burbujas de ejes y las etiquetas de muro no cuentan.']},
-  {n:22,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags in boxes, pills or circles (B3, D6...) link to the wall-types sheet too, and wall types listed in a WALL TYPE column are read. Grid bubbles like B.3 are left out.','Las etiquetas de muro en cajas, píldoras o círculos (B3, D6...) también se enlazan a la hoja de tipos de muro, y se leen los tipos en una columna WALL TYPE. Las burbujas de ejes como B.3 no cuentan.']}
+  {n:21,d:'2026-12-07',aud:'all',area:['Receipts','Recibos'],t:['Turning in a receipt with a photo saves again. Turned in now shows only after the office really has it; if it could not be saved you see why and can try again.','Entregar un recibo con foto ya se guarda otra vez. Entregado sale solo cuando la oficina ya lo tiene; si no se pudo guardar, te dice por qué y puedes intentar otra vez.']},
+  {n:22,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Window and storefront tags link to their type on the window sheet (WINDOW TYPE - A, SF05...), when sheets are added and with Find links. A single letter counts only in a hexagon or box, so grid bubbles and wall tags are left out.','Las etiquetas de ventana y de escaparate se enlazan a su tipo en la hoja de ventanas (WINDOW TYPE - A, SF05...), al agregar hojas y con Buscar enlaces. Una letra sola cuenta solo en un hexágono o caja, así que las burbujas de ejes y las etiquetas de muro no cuentan.']},
+  {n:23,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags in boxes, pills or circles (B3, D6...) link to the wall-types sheet too, and wall types listed in a WALL TYPE column are read. Grid bubbles like B.3 are left out.','Las etiquetas de muro en cajas, píldoras o círculos (B3, D6...) también se enlazan a la hoja de tipos de muro, y se leen los tipos en una columna WALL TYPE. Las burbujas de ejes como B.3 no cuentan.']}
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -2196,13 +2199,13 @@ async function flushOutbox(){
       if(res.status>=500||res.status===401||res.status===408||res.status===429){
         op.tries=(op.tries||0)+1;
         if(op.tries<8){await idbPut('outbox',op);if(res.status===401){try{await sb.auth.refreshSession()}catch(e){}}break}
-        let t='';try{t=await res.text()}catch(e){}fails.push({label:failLabel(op),status:res.status,reason:failReason(t),gaveUp:true,at:Date.now()});
-      }else if(!res.ok&&res.status!==409){let t='';try{t=await res.text()}catch(e){}if(!/Duplicate|already exists|23505/i.test(t))fails.push({label:failLabel(op),status:res.status,reason:failReason(t),at:Date.now()})}
+        let t='';try{t=await res.text()}catch(e){}fails.push({label:failLabel(op),status:res.status,reason:failReason(t),gaveUp:true,at:Date.now(),key:opKey(op)});
+      }else if(!res.ok&&res.status!==409){let t='';try{t=await res.text()}catch(e){}if(!/Duplicate|already exists|23505/i.test(t))fails.push({label:failLabel(op),status:res.status,reason:failReason(t),at:Date.now(),key:opKey(op)})}
       if(!(await idbDel('outbox',op.n))){OFF.db=null;break}
       OFF.ops=OFF.ops.filter(o=>o.n!==op.n);sent++;netPill();
     }
   }finally{OFF.flushing=false;netPill()}
-  if(fails.length){failLogAdd(fails);toast(failToastMsg(fails));const tt=$('#toast');if(tt){clearTimeout(toastT);toastT=setTimeout(()=>tt.style.display='none',10000)}}
+  if(fails.length){OFF.failed=(OFF.failed||[]).concat(fails).slice(-40);failLogAdd(fails);toast(failToastMsg(fails));const tt=$('#toast');if(tt){clearTimeout(toastT);toastT=setTimeout(()=>tt.style.display='none',10000)}}
   else if(sent&&!myOps().length&&OFF.hadOffline){OFF.hadOffline=false;toast('All changes synced.')}
   if(sent){if(S.job)reloadJob();if(V)loadSheetData();if(S.view==='exp')expLoad()}
 }
@@ -3632,7 +3635,7 @@ function bindJobsHome(){
   jhLoadAll()}
 /* ===== Expenses: anyone signed in (office, foreman, crew) turns in a receipt from their phone: photo + a few fields, one tap. Nobody approves it; it is just turned in.
    My receipts: your own, by month, edit / delete for EXP_EDIT_DAYS days, then locked. All receipts (office only): filters, totals, flags, QuickBooks CSV / Excel / PDF.
-   Data: table expenses + photos at files/expenses/<user id>/<id>.jpg (private; signed URLs). The SQL is docs/expenses.sql; until it is run the screen says it needs setup.
+   Data: table expenses + photos at files/<user id>/expenses/<id>.jpg (private; signed URLs). The SQL is docs/expenses.sql + docs/expenses-photo-path.sql; until it is run the screen says it needs setup.
    Offline: the row and photo go through the same outbox as daily reports. Practice mode and View as are read-only here. ===== */
 const EXP_CATS=['Gas','Materials','Meals','Lodging','Tools','Other'];
 const EXP_CAT_ES={Gas:'Gasolina',Materials:'Materiales',Meals:'Comidas',Lodging:'Hospedaje',Tools:'Herramientas',Other:'Otro'};
@@ -3810,6 +3813,18 @@ function expBindForm(root,st,old,done){const f=$('form',root);if(!f)return;
   if(rmb)rmb.onclick=()=>{const k=expRemovePhoto(st,old);show();if(k==='saved')toast(vl('Photo removed.','Foto quitada.'),{fn:()=>{if(!st.rm)return;st.rm=false;if(root.isConnected)show()}})};
   const cb=$('[data-expcancel]',root);if(cb)cb.onclick=()=>expLeave(false);
   f.onsubmit=e=>{e.preventDefault();expSubmit(root,st,old,done)}}
+/* Saves go through the phone's outbox, which answers "saved" at once. With signal, a receipt waits (up to EXP_SETTLE_MS) until the server took its photo / row,
+   so "Turned in" only shows once it is really saved; a refusal throws (nothing more is sent) instead of looking saved. Returns '' (saved) or 'pending' (still queued: slow or no signal). */
+const EXP_SETTLE_MS=20000;
+function expRefusedMsg(f){const r=String(f&&f.reason||'');
+  if(/expenses_check|expenses_receipt_path_ok|check constraint|row[- ]level security|policy|23514|42501/i.test(r)||f.status===403)
+    return vl('Receipts can’t save yet: the database needs a one-time update (tell Ken: docs/expenses-photo-path.sql). Nothing was turned in.','Los recibos todavía no se pueden guardar: la base de datos necesita una actualización (avísale a Ken: docs/expenses-photo-path.sql). No se entregó nada.');
+  return vl('The receipt wasn’t saved','El recibo no se guardó')+' (HTTP '+(f.status||'?')+(r?': '+r:'')+'). '+vl('Nothing was turned in. Try again.','No se entregó nada. Inténtalo otra vez.')}
+async function expSettled(key,ms){if(!key||isPractice()||navigator.onLine===false||!OFF.online)return 'pending';
+  const t0=Date.now(),lim=ms||EXP_SETTLE_MS;OFF.failed=(OFF.failed||[]).filter(x=>x.key!==key);
+  while(myOps().some(o=>opKey(o)===key)){if(Date.now()-t0>lim||navigator.onLine===false)return 'pending';await new Promise(r=>setTimeout(r,300))}/* the outbox flushes on its own as soon as a change is queued */
+  const f=OFF.failed.find(x=>x.key===key);
+  if(f){const e=new Error(expRefusedMsg(f));e.expRefused=true;throw e}return ''}
 async function expSubmit(root,st,old,done){
   if(EXP.busy)return;if(!expAccess(S).submit){toast(expRoMsg());return}
   if(EXP.setup===false){toast(vl('Expenses needs setup (tell Ken).','Gastos necesita configuración (avísale a Ken).'));return}
@@ -3819,19 +3834,20 @@ async function expSubmit(root,st,old,done){
   const go=$('[data-expgo]',root),lab=go?go.textContent:'';EXP.busy=true;if(go){go.disabled=true;go.textContent=vl('Saving…','Guardando…')}
   /* the photo goes under <user id>/expenses/: the files bucket's upload rule reads the first folder as the user's id, so the old expenses/<user>/ path was refused and no photo ever saved */
   try{const id=old?old.id:uuid();let path=expReceiptPath(old,st,null);
-    if(st.file){const blob=st.blob||await expShrink(st.file);path=expReceiptPath(old,st,S.me.id+'/expenses/'+id+(old?'-'+Date.now().toString(36):'')+'.jpg');await putFile(path,blob);S.urls[path]=URL.createObjectURL(blob)}
+    if(st.file){const blob=st.blob||await expShrink(st.file);path=expReceiptPath(old,st,S.me.id+'/expenses/'+id+(old?'-'+Date.now().toString(36):'')+'.jpg');await putFile(path,blob);await expSettled(path);S.urls[path]=URL.createObjectURL(blob)}
     const job=v.job_id?expJobs().find(j=>j.id===v.job_id)||(old&&old.job_id===v.job_id?{id:old.job_id,name:old.job_name}:null):null;
     const row=Object.assign({date:v.date,amount:String(v.amount||'').trim()?expAmt(v.amount).v:null,vendor:String(v.vendor||'').trim(),category:v.category||'Other',paid_with:v.paid_with,job_id:job?job.id:null,job_name:job?String(job.name||'').slice(0,160):'',note:v.note,receipt_path:path},expWho(v,S.me.id,myName(),old),expCcCol(v,old));
     if(old)await q(sb.from('expenses').update(Object.assign({},row,{updated_at:new Date().toISOString()})).eq('id',old.id));
     else await q(sb.from('expenses').insert(Object.assign({id,user_id:S.me.id},row)));
+    const late=await expSettled(id);
     lsSet('crewplans.expCat',v.category);lsSet('crewplans.expPaid',v.paid_with);lsSet('crewplans.expJob',v.job_id||null);if(!myName())lsSet('crewplans.expName',v.name);
     if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';st.rm=false;
     const saved=Object.assign({id,user_id:S.me.id,created_at:old?old.created_at:null},old||{},row);
     const rs=(EXP.rows||[]).filter(x=>x.id!==id);rs.unshift(saved);EXP.rows=rs;if(EXP.all){const al=EXP.all.filter(x=>x.id!==id);al.unshift(saved);EXP.all=al}
-    const off=navigator.onLine===false||!OFF.online;
+    const off=navigator.onLine===false||!OFF.online||late==='pending';
     if(!off)expNudge();
     if(done)done(saved,off);
-  }catch(e){toast(expNeedsSetupCostCode(e)?(EXP.cols.cost_code=false,expCcSetupMsg()):v.for&&expNeedsSetupOnBehalf(e)?expForSetupMsg():errMsg(e))}
+  }catch(e){toast(e&&e.expRefused?e.message:expNeedsSetupCostCode(e)?(EXP.cols.cost_code=false,expCcSetupMsg()):v.for&&expNeedsSetupOnBehalf(e)?expForSetupMsg():errMsg(e));if(e&&e.expRefused){const tt=$('#toast');if(tt){clearTimeout(toastT);toastT=setTimeout(()=>tt.style.display='none',12000)}}}
   finally{EXP.busy=false;if(go&&go.isConnected){go.disabled=false;go.textContent=lab}}}
 function expRowHtml(r,who){const fl=expFlags(r),lk=!expEditable(r,S.me&&S.me.id)&&r.user_id===(S.me&&S.me.id);
   return '<button type="button" class="exprow" data-exo="'+esc(r.id)+'">'+(r.receipt_path?'<img data-path="'+esc(r.receipt_path)+'" alt="">':'<span class="expnoimg" title="No photo">🧾</span>')+
