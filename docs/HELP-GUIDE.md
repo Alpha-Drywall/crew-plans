@@ -137,13 +137,13 @@ Foremen and office only: view-only crew don't see this topic.
 
 ### What's new for office {#whatsnewoff}
 
-1. Detail links: Elevation markers drawn as a box with the sheet number and a small pointer (A200 with 4 next to the arrow) link to that view, when sheets are added and with Find links.
-2. Detail links: Wall tags in boxes, pills or circles (B3, D6...) link to the wall-types sheet too, and wall types listed in a WALL TYPE column are read. Grid bubbles like B.3 are left out.
-3. Detail links: Window and storefront tags link to their type on the window sheet (WINDOW TYPE - A, SF05...), when sheets are added and with Find links. A single letter counts only in a hexagon or box, so grid bubbles and wall tags are left out.
-4. Detail links: Door tags link to their row on the door schedule. Any tag whose number is in that job's door schedule counts (pill, oval, hexagon, box or plain text; 106A, 1001A, 200...), when sheets are added and with Find links. Room numbers and elevation letters are left out; plain numbers like 3 count only in a number-over-type tag.
-5. Detail links: Wall tags can be hexagons as well as diamonds. A hexagon with a wall type from the wall-types list for that sheet is a wall tag and links to that type, both when the sheet is added and with Find links. Room numbers in hexagons are not wall tags.
-6. Detail links: Find links redoes the automatic links on each sheet: a wall tag or keynote that is no longer found is removed, so links do not pile up. Links you placed or moved by hand are kept.
-7. Detail links: Keynote tags on the interior elevation sheets (like the diamonds on A7.0) are read from the sheet's KEY NOTE legend. Tap one to read its text. They are not linked to wall types.
+1. Receipts: A receipt the office could not file (for example an old one whose photo never saved) is filed again after it is edited, and editing a receipt many times no longer stops it being filed. The filed copy in the Receipts folder is now a PDF with the date, store, amount, person, job, cost code and card or reimburse printed above the photo.
+2. Detail links: Elevation markers drawn as a box with the sheet number and a small pointer (A200 with 4 next to the arrow) link to that view, when sheets are added and with Find links.
+3. Detail links: Wall tags in boxes, pills or circles (B3, D6...) link to the wall-types sheet too, and wall types listed in a WALL TYPE column are read. Grid bubbles like B.3 are left out.
+4. Detail links: Window and storefront tags link to their type on the window sheet (WINDOW TYPE - A, SF05...), when sheets are added and with Find links. A single letter counts only in a hexagon or box, so grid bubbles and wall tags are left out.
+5. Detail links: Door tags link to their row on the door schedule. Any tag whose number is in that job's door schedule counts (pill, oval, hexagon, box or plain text; 106A, 1001A, 200...), when sheets are added and with Find links. Room numbers and elevation letters are left out; plain numbers like 3 count only in a number-over-type tag.
+6. Detail links: Wall tags can be hexagons as well as diamonds. A hexagon with a wall type from the wall-types list for that sheet is a wall tag and links to that type, both when the sheet is added and with Find links. Room numbers in hexagons are not wall tags.
+7. Detail links: Find links redoes the automatic links on each sheet: a wall tag or keynote that is no longer found is removed, so links do not pile up. Links you placed or moved by hand are kept.
 
 ### Jobs home: App and Board {#jobshome}
 

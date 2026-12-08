@@ -1962,7 +1962,8 @@ const WHATS_NEW=[
   {n:22,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Window and storefront tags link to their type on the window sheet (WINDOW TYPE - A, SF05...), when sheets are added and with Find links. A single letter counts only in a hexagon or box, so grid bubbles and wall tags are left out.','Las etiquetas de ventana y de escaparate se enlazan a su tipo en la hoja de ventanas (WINDOW TYPE - A, SF05...), al agregar hojas y con Buscar enlaces. Una letra sola cuenta solo en un hexágono o caja, así que las burbujas de ejes y las etiquetas de muro no cuentan.']},
   {n:23,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags in boxes, pills or circles (B3, D6...) link to the wall-types sheet too, and wall types listed in a WALL TYPE column are read. Grid bubbles like B.3 are left out.','Las etiquetas de muro en cajas, píldoras o círculos (B3, D6...) también se enlazan a la hoja de tipos de muro, y se leen los tipos en una columna WALL TYPE. Las burbujas de ejes como B.3 no cuentan.']},
   {n:24,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Elevation markers drawn as a box with the sheet number and a small pointer (A200 with 4 next to the arrow) link to that view, when sheets are added and with Find links.','Los marcadores de elevación dibujados como una caja con el número de hoja y una flecha pequeña (A200 con 4 junto a la flecha) se enlazan a esa vista, al agregar hojas y con Buscar enlaces.']},
-  {n:25,d:'2026-12-08',aud:'all',area:['Receipts','Recibos'],t:['iPhone photos (HEIC) picked from photos on a computer or Android phone now convert and save. Before, many showed "Couldn\'t read that photo" and needed a screenshot.','Las fotos de iPhone (HEIC) escogidas de las fotos en una computadora o un teléfono Android ahora se convierten y se guardan. Antes, muchas decían "Couldn\'t read that photo" y necesitaban una captura de pantalla.']}
+  {n:25,d:'2026-12-08',aud:'office',area:['Receipts','Recibos'],t:['A receipt the office could not file (for example an old one whose photo never saved) is filed again after it is edited, and editing a receipt many times no longer stops it being filed. The filed copy in the Receipts folder is now a PDF with the date, store, amount, person, job, cost code and card or reimburse printed above the photo.','Un recibo que la oficina no pudo archivar (por ejemplo uno viejo cuya foto nunca se guardó) se archiva otra vez después de editarlo, y editar un recibo muchas veces ya no impide que se archive. La copia en la carpeta Receipts ahora es un PDF con la fecha, tienda, cantidad, persona, trabajo, código de costo y tarjeta o reembolso arriba de la foto.']},
+  {n:26,d:'2026-12-08',aud:'all',area:['Receipts','Recibos'],t:['iPhone photos (HEIC) picked from photos on a computer or Android phone now convert and save. Before, many showed "Couldn\'t read that photo" and needed a screenshot.','Las fotos de iPhone (HEIC) escogidas de las fotos en una computadora o un teléfono Android ahora se convierten y se guardan. Antes, muchas decían "Couldn\'t read that photo" y necesitaban una captura de pantalla.']}
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -3852,7 +3853,7 @@ async function expSubmit(root,st,old,done){
     const late=await expSettled(id);
     lsSet('crewplans.expCat',v.category);lsSet('crewplans.expPaid',v.paid_with);lsSet('crewplans.expJob',v.job_id||null);if(!myName())lsSet('crewplans.expName',v.name);
     if(st.url)URL.revokeObjectURL(st.url);st.file=null;st.url='';st.rm=false;
-    const saved=Object.assign({id,user_id:S.me.id,created_at:old?old.created_at:null},old||{},row);
+    const saved=Object.assign({id,user_id:S.me.id,created_at:old?old.created_at:null},old||{},row,old?{updated_at:new Date().toISOString()}:{});
     const rs=(EXP.rows||[]).filter(x=>x.id!==id);rs.unshift(saved);EXP.rows=rs;if(EXP.all){const al=EXP.all.filter(x=>x.id!==id);al.unshift(saved);EXP.all=al}
     const off=navigator.onLine===false||!OFF.online||late==='pending';
     if(!off)expNudge();
@@ -3924,7 +3925,8 @@ function bindExp(){
 let expNudgeT=0;function expNudge(ms){if(S.asUser||navigator.onLine===false)return;clearTimeout(expNudgeT);
   expNudgeT=setTimeout(()=>{sb.functions.invoke('crew-sync',{body:{action:'receipts'}}).catch(()=>{})},ms||1200)}
 /** One line under a receipt: where it was filed and whether the office got it in Teams ('' when there's nothing to say yet). */
-function expFilingText(f,r){if(!f)return r&&r.created_at?vl('Filing to the office…','Enviando a la oficina…'):'';const out=[];
+/* f = the receipt's expense_filing row. A receipt changed after the server last tried (r.updated_at newer than f.updated_at) shows "Filing…", not the old error: the server tries it again */
+function expFilingText(f,r){if(!f||(r&&r.updated_at&&f.updated_at&&String(r.updated_at)>String(f.updated_at)&&(f.file_error||f.teams_error)))return r&&r.created_at?vl('Filing to the office…','Enviando a la oficina…'):'';const out=[];
   if(f.file_error)out.push('⚠ '+vl('Not filed yet: ','Aún no archivado: ')+f.file_error);else if(f.filed_at)out.push('✓ '+vl('Filed in ','Archivado en ')+(f.file_folder||'Receipts')+(f.file_name?' / '+f.file_name:''));
   if(f.teams_error)out.push('⚠ Teams: '+f.teams_error);else if(f.teams_sent_at)out.push('✓ '+vl('Sent to the office in Teams','Enviado a la oficina por Teams'));
   return out.join(' · ')}

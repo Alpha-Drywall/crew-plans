@@ -411,25 +411,27 @@ export async function fileReceipts(g: Graph, db: RcptDb, now = new Date().toISOS
     if (!todo.file && !todo.teams) continue;
     let bytes: Uint8Array | null = null;
     if (todo.file) {
-      const tries = (Number(f.file_tries) || 0) + 1;
+      const tries = Rcpt.rcptTries(r, f, 'file') + 1;
       try {
         bytes = await db.photo(r.receipt_path);
-        const folder = Rcpt.rcptFolder(r), name = Rcpt.rcptFileName(r);
+        // the filed copy is a PDF: the info strip (date, store, amount, person, job, cost code, card / reimburse, note) over the photo; a photo that isn't a readable JPEG is filed as is
+        const pdf: Uint8Array | null = Rcpt.rcptPdf(r, bytes), up = pdf || bytes, ctype = pdf ? 'application/pdf' : 'image/jpeg';
+        const folder = Rcpt.rcptFolder(r), name = Rcpt.rcptFileName(r, pdf ? 'pdf' : 'jpg');
         let item: any = null;
         if (f.file_item && f.file_folder === folder) {
           try {
-            item = await g.req('PUT', `/drives/${dr}/items/${f.file_item}/content`, bytes, { 'Content-Type': 'image/jpeg' });
+            item = await g.req('PUT', `/drives/${dr}/items/${f.file_item}/content`, up, { 'Content-Type': ctype });
             if (item && item.name !== name) item = await g.req('PATCH', `/drives/${dr}/items/${f.file_item}?@microsoft.graph.conflictBehavior=rename`, { name });
           } catch (e) { if (!/-> 404/.test(String((e as Error).message))) throw e; item = null; }
         }
-        if (!item) item = await g.req('PUT', `/drives/${dr}/root:/${encPath(folder + '/' + name)}:/content?@microsoft.graph.conflictBehavior=rename`, bytes, { 'Content-Type': 'image/jpeg' });
-        Object.assign(f, { filed_at: now, filed_ver: r.updated_at, file_item: item.id, file_folder: folder, file_name: item.name, file_url: item.webUrl, file_error: null, file_tries: tries });
+        if (!item) item = await g.req('PUT', `/drives/${dr}/root:/${encPath(folder + '/' + name)}:/content?@microsoft.graph.conflictBehavior=rename`, up, { 'Content-Type': ctype });
+        Object.assign(f, { filed_at: now, filed_ver: r.updated_at, file_item: item.id, file_folder: folder, file_name: item.name, file_url: item.webUrl, file_error: null, file_tries: 0 });
         await db.setFiling(r.id, f); res.filed = folder + '/' + item.name;
       } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); f.file_tries = tries; f.file_error = msg; await db.setFiling(r.id, f); res.error = msg; out.push(res); continue; }
       todo = Rcpt.rcptTodo(r, f, { to, since });
     }
     if (todo.teams) {
-      const tries = (Number(f.teams_tries) || 0) + 1;
+      const tries = Rcpt.rcptTries(r, f, 'teams') + 1;
       try {
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new Error('Teams address looks wrong: ' + to);
         if (!chat) chat = await teamsChat(g, to);
