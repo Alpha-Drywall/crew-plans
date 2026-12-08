@@ -756,7 +756,7 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 /* Daily report: Form view / App view switch, and Form view laid out like the paper daily report */
 .drhd{align-items:center;gap:8px;flex-wrap:wrap}
 .jr{max-width:1100px;margin:0 auto;padding:0 2px 24px}.jrnote{margin:2px 2px 8px}
-.jryr{margin:0 0 8px;flex-wrap:wrap}.jrsels,.jrgw{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.jryr,.jrwhoc{margin:0 0 8px;flex-wrap:wrap}.jrsels,.jrgw{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .jrsel{display:flex;flex-direction:column;font-size:12px;color:var(--mut,#667085);gap:2px}.jrsel select{min-height:32px;max-width:200px}
 .jrtiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 6px}
 .jrtile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.jrtl{font-size:12px;color:#667085}
@@ -3634,7 +3634,7 @@ function jhBoardHtml(main,ret,wait){const ed=homeTabs()&&!S.listLoading;
     '<div class="muted small jbnote">'+vl('Same columns and order as JOB BOARD.xlsx. Click a cell to type in it; clear it to go back to what the app knows. Click a project to open the job.','Mismas columnas y orden que JOB BOARD.xlsx. Haz clic en una celda para escribir; bórrala para volver a lo que sabe la app. Haz clic en un proyecto para abrir el trabajo.')+(wait?' '+vl('Loading…','Cargando…'):'')+'</div></section>'+
     '<section class="jbret card"><h3 class="jbh">'+vl('Retention','Retención')+'</h3><div class="lscroll">'+tbl(JB_RCOLS,ret,'jbr',vl('No jobs in retention. Move one there from its ⋯ job menu.','No hay trabajos en retención. Muévelo desde el menú ⋯ del trabajo.'))+'</div></section></div>'}
 /* Job results (Jobs -> Results, office only): finished jobs, bid vs final, from job_results (one row per job number). Profit = contract - cost, before office overhead. */
-const JR_YEAR='acv.jrYear',JR_GROUP='acv.jrGroup';
+const JR_YEAR='acv.jrYear',JR_GROUP='acv.jrGroup',JR_WHO='acv.jrWho';
 const jrNum=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
 const jrPct=(a,b)=>b?a/b:null;
 const jrPctS=v=>v==null?'–':(v*100).toFixed(1).replace(/\.0$/,'')+'%';
@@ -3657,7 +3657,15 @@ function jrWho(pm,ests){const p=String(pm||'').trim(),k=s=>s.toLowerCase().split
   const u=[...new Set(e)];return p?(u.length?p+' (est. '+u.join(', ')+')':p):u.join(', ')}
 /* filter: f = {y:'2025'|'all', type, size, gc, pm}; open jobs never count in results */
 function jrFilter(rows,f){return rows.filter(r=>r.status!=='open'&&(f.y==='all'||String(r.year)===String(f.y))&&
-  (!f.type||r.type===f.type)&&(!f.size||r.size===f.size)&&(!f.gc||(r.gc||'')===f.gc)&&(!f.pm||(r.who||'').split(/[,(]/)[0].trim()===f.pm))}
+  (!f.type||r.type===f.type)&&(!f.size||r.size===f.size)&&(!f.gc||(r.gc||'')===f.gc)&&jrWhoOk(r,f.pm))}
+/* person chip: '' = all, '@none' = no PM name, else the PM / estimator name (first name before any "(est." part) */
+const jrPmOf=r=>(r.who||'').split(/[,(]/)[0].trim();
+function jrWhoOk(r,pm){return !pm||(pm==='@none'?!jrPmOf(r):jrPmOf(r).toLowerCase()===String(pm).toLowerCase())}
+/* person chips: All, Mine (my own name, if any of my jobs are here), each other name, No PM; saved pick falls back to All */
+function jrPeople(done,me,saved){const ns=[...new Set(done.map(jrPmOf).filter(Boolean))].sort(),lc=s=>String(s||'').toLowerCase();
+  const mine=me&&ns.find(n=>lc(n)===lc(me)),out=[['',vl('All','Todos')]];if(mine)out.push([mine,vl('Mine','Míos')]);
+  ns.filter(n=>n!==mine).forEach(n=>out.push([n,n.split(/\s+/)[0]]));if(done.some(r=>!jrPmOf(r)))out.push(['@none',vl('No PM','Sin PM')]);
+  return {chips:out,pick:out.some(c=>c[0]===saved)?saved:''}}
 /* groups for the "Group by" table: [{k, rows}] largest contract first */
 function jrGroups(rows,key){const g={};rows.forEach(r=>{let k=String(r[key]||'').trim();if(key==='who')k=k.split(/[,(]/)[0].trim();k=k||'(not set)';(g[k]=g[k]||[]).push(r)});
   return Object.keys(g).map(k=>({k,rows:g[k]})).sort((a,b)=>b.rows.reduce((s,r)=>s+jrNum(r.contract),0)-a.rows.reduce((s,r)=>s+jrNum(r.contract),0))}
@@ -3701,11 +3709,13 @@ function jrHtml(){if(!homeTabs())return '';const J=S.jr;if(!J){jrLoad();return '
   if(!J.rows.length)return '<div class="empty"><b>'+vl('No job results loaded yet','Aún no hay resultados')+'</b></div>';
   const all=J.rows,done=all.filter(r=>r.status!=='open'),years=[...new Set(done.map(r=>r.year).filter(Boolean))].sort();
   let y=lsGet(JR_YEAR)||'';if(y!=='all'&&!years.includes(+y))y=String(years[years.length-1]||'all');
-  const F=Object.assign({type:'',size:'',gc:'',pm:''},S.jrF||{},{y}),ohOf=yr=>J.oh[yr]||0,uniq=k=>[...new Set(done.map(r=>k==='pm'?(r.who||'').split(/[,(]/)[0].trim():r[k]||'').filter(Boolean))].sort();
+  const PP=jrPeople(all,pmName(S.myOfficeId),lsGet(JR_WHO)||'');
+  const F=Object.assign({type:'',size:'',gc:''},S.jrF||{},{y,pm:PP.pick}),ohOf=yr=>J.oh[yr]||0,uniq=k=>[...new Set(done.map(r=>k==='pm'?(r.who||'').split(/[,(]/)[0].trim():r[k]||'').filter(Boolean))].sort();
   const rows=jrFilter(done,F),T=jrSum(rows,ohOf),ohY=F.y==='all'?null:J.oh[F.y],thisYr=new Date().getFullYear();
-  const chips='<div class="chips jryr">'+years.map(v=>[String(v),v+(v===thisYr?vl(' so far',' hasta hoy'):'')]).concat([['all',vl('All years','Todos')]]).map(([k,l])=>'<button class="chip'+(F.y===k?' on':'')+'" data-jry="'+k+'" aria-pressed="'+(F.y===k)+'">'+esc(l)+'</button>').join('')+'</div>';
+  const chips='<div class="chips jryr">'+years.map(v=>[String(v),v+(v===thisYr?vl(' so far',' hasta hoy'):'')]).concat([['all',vl('All years','Todos')]]).map(([k,l])=>'<button class="chip'+(F.y===k?' on':'')+'" data-jry="'+k+'" aria-pressed="'+(F.y===k)+'">'+esc(l)+'</button>').join('')+'</div>'+
+    '<div class="chips jrwhoc" role="group" aria-label="'+esc(vl('PM / Estimator','PM / Estimador'))+'">'+PP.chips.map(([k,l])=>'<button class="chip'+(F.pm===k?' on':'')+'" data-jrw="'+esc(k)+'" aria-pressed="'+(F.pm===k)+'"'+(k&&k[0]!=='@'?' title="'+esc(k)+'"':'')+'>'+esc(l)+'</button>').join('')+'</div>';
   const sels='<div class="jrsels">'+jrSel('jrType',vl('Type','Tipo'),uniq('type'),F.type)+jrSel('jrSize',vl('Size','Tamaño'),['Under $50k','$50k-$250k','$250k-$1M','Over $1M'].filter(s=>uniq('size').includes(s)),F.size)+
-    jrSel('jrGc','GC',uniq('gc'),F.gc)+jrSel('jrPm',vl('PM / Estimator','PM / Estimador'),uniq('pm'),F.pm)+'</div>';
+    jrSel('jrGc','GC',uniq('gc'),F.gc)+'</div>';
   const tile=(l,v,s,c)=>'<div class="jrtile"><div class="jrtl">'+esc(l)+'</div><div class="jrtv '+(c||'')+'">'+v+'</div><div class="jrts">'+s+'</div></div>';
   const tiles='<div class="jrtiles">'+tile(vl('Contract','Contrato'),moneyK(T.contract),T.n+' '+vl(T.n===1?'job':'jobs',T.n===1?'trabajo':'trabajos'))+
     tile(vl('Job profit','Ganancia'),jrPctS(T.pct),jrMoney(T.profit),jrCls(T.profit))+tile(vl('Bid','Oferta'),jrPctS(T.bidPct),vl('what we bid','lo ofertado'))+
@@ -3721,7 +3731,7 @@ function jrHtml(){if(!homeTabs())return '';const J=S.jr;if(!J){jrLoad();return '
   const gsel='<label class="jrsel"><span>'+vl('Group by','Agrupar por')+'</span><select id="jrGroup">'+gopts.map(([k,l])=>'<option value="'+k+'"'+(k===gk?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';
   const grp=gk?'<table class="jrtab jrgrp"><tbody><tr><th></th><th>'+vl('Jobs','Trabajos')+'</th><th>'+vl('Contract','Contrato')+'</th><th>'+vl('Profit','Ganancia')+'</th><th>'+vl('Bid','Oferta')+'</th><th>'+vl('Labor','M. obra')+'</th></tr>'+
     jrGroups(rows,gk).map(g=>{const t=jrSum(g.rows,ohOf);return '<tr><td>'+esc(g.k)+'</td><td>'+t.n+'</td><td>'+moneyK(t.contract)+'</td><td class="'+jrCls(t.profit)+'">'+jrPctS(t.pct)+'</td><td>'+jrPctS(t.bidPct)+'</td><td class="'+jrOCls(t.laborOver)+'">'+jrOverS(t.laborOver)+'</td></tr>'}).join('')+'</tbody></table>':'';
-  const op=all.filter(r=>r.status==='open'),opn=op.length?'<h3 class="jrh">'+vl('Still open','Aún abiertos')+' <span class="small muted">'+vl('(not in the numbers above)','(no está en los números de arriba)')+'</span></h3>'+
+  const op=all.filter(r=>r.status==='open'&&jrWhoOk(r,F.pm)),opn=op.length?'<h3 class="jrh">'+vl('Still open','Aún abiertos')+' <span class="small muted">'+vl('(not in the numbers above)','(no está en los números de arriba)')+'</span></h3>'+
     op.map(r=>{const sp=jrPct(jrNum(r.cost),jrNum(r.bid_cost)),bl=jrPct(jrNum(r.billed),jrNum(r.contract)),hot=sp!=null&&bl!=null&&sp>bl+.05;
       return '<div class="jrop"><span class="jrnm"><b>'+esc(r.job_no)+'</b> '+esc(r.name)+(r.who?'<span class="jrwho"> · '+esc(r.who)+'</span>':'')+'</span><span class="small'+(hot?' jrr':'')+'">'+vl('Spent ','Gastado ')+'<b>'+jrPctS(sp)+'</b>'+vl(' of budget',' del presupuesto')+'</span><span class="small">'+vl('Billed ','Facturado ')+'<b>'+jrPctS(bl)+'</b></span></div>'}).join(''):'';
   return '<div class="jr"><div class="small muted jrnote">'+vl('Office only. Job profit before office overhead, from each job’s QuickBooks Job Cost sheet. Each job counts in the year most of its cost was spent.','Solo oficina. Ganancia del trabajo antes de gastos de oficina, de la hoja de costos de QuickBooks. Cada trabajo cuenta en el año en que se gastó la mayor parte.')+'</div>'+
@@ -3745,7 +3755,8 @@ function jrBind(){const oe=$('#jrOhEd');if(oe)oe.onclick=()=>{S.jrOhOpen=true;re
   const os=$('#jrOhSave');if(os)os.onclick=jrOhSave;
   $$('[data-jrpm]').forEach(s=>s.onchange=()=>jrPmSave(s.dataset.jrpm,s.value));
   $$('[data-jry]').forEach(b=>b.onclick=()=>{lsSet(JR_YEAR,b.dataset.jry);S.jrOpen=null;render()});
-  [['jrType','type'],['jrSize','size'],['jrGc','gc'],['jrPm','pm']].forEach(([id,k])=>{const s=$('#'+id);if(s)s.onchange=()=>{S.jrF=Object.assign({},S.jrF||{},{[k]:s.value});render()}});
+  $$('[data-jrw]').forEach(b=>b.onclick=()=>{lsSet(JR_WHO,b.dataset.jrw||null);S.jrOpen=null;render()});
+  [['jrType','type'],['jrSize','size'],['jrGc','gc']].forEach(([id,k])=>{const s=$('#'+id);if(s)s.onchange=()=>{S.jrF=Object.assign({},S.jrF||{},{[k]:s.value});render()}});
   const g=$('#jrGroup');if(g)g.onchange=()=>{lsSet(JR_GROUP,g.value||null);render()};
   $$('[data-jrj]').forEach(b=>b.onclick=()=>{S.jrOpen=S.jrOpen===b.dataset.jrj?null:b.dataset.jrj;render()});
   const rf=$('#jrRef');if(rf)rf.onclick=()=>{rf.disabled=true;jrLoad(true)}}

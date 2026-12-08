@@ -21,8 +21,8 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' + name); };
-const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrGroups', 'jrNeedSetup', 'jrOhRows'];
-const F = (() => { const c = { Math, Number, String, Set, Object, Array }; vm.runInNewContext(NAMES.map(grab).join('\n') + '\n;globalThis.__f={' + NAMES.join(',') + '}', Object.assign(c, { globalThis: c })); return c.__f; })();
+const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrPmOf', 'jrWhoOk', 'jrPeople', 'jrGroups', 'jrNeedSetup', 'jrOhRows'];
+const F = (() => { const c = { Math, Number, String, Set, Object, Array, vl: (a) => a }; vm.runInNewContext(NAMES.map(grab).join('\n') + '\n;globalThis.__f={' + NAMES.join(',') + '}', Object.assign(c, { globalThis: c })); return c.__f; })();
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, (m || '') + ' ' + a + ' vs ' + b);
 // made-up jobs
 const ROWS = [
@@ -65,6 +65,14 @@ const ROWS = [
     assert.deepStrictEqual(f({ y: '2026' }), [], 'open job not in its year'); assert.deepStrictEqual(f({ type: 'School' }), ['901', '903']);
     assert.deepStrictEqual(f({ gc: 'GC One' }), ['901']); assert.deepStrictEqual(f({ pm: 'Lee' }), ['902'], 'PM filter uses the PM, not the est. note');
     assert.deepStrictEqual(f({ size: 'Under $50k' }), ['902']);
+    assert.deepStrictEqual(f({ pm: '@none' }), ['903'], 'No PM chip'); assert.deepStrictEqual(f({ pm: 'pat' }), ['901'], 'name match ignores case');
+  });
+  await t('person chips: All, Mine (my own name), each other first name, No PM; a saved pick that is gone falls back to All', async () => {
+    const p = F.jrPeople(ROWS, 'Pat', 'Lee');
+    assert.deepStrictEqual(Array.from(p.chips, c => c.join('=')), ['=All', 'Pat=Mine', 'Lee=Lee', '@none=No PM']); assert.strictEqual(p.pick, 'Lee');
+    assert.deepStrictEqual(Array.from(F.jrPeople(ROWS, 'Sam Jones', 'Gone').chips, c => c[1]), ['All', 'Lee', 'Pat', 'No PM'], 'no Mine when I have no jobs here');
+    assert.strictEqual(F.jrPeople(ROWS, '', 'Gone').pick, '');
+    assert.deepStrictEqual(Array.from(F.jrPeople([{ who: 'Kim Long (est. Pat)' }], '', '').chips, c => c.join('=')), ['=All', 'Kim Long=Kim'], 'first name on the chip, est. note ignored, no No PM when all named');
   });
   await t('Group by: blank goes to (not set), biggest contract first, PM group ignores the est. note', async () => {
     const g = F.jrGroups(ROWS.slice(0, 3), 'gc'); assert.deepStrictEqual(g.map(x => x.k + ':' + x.rows.length), ['GC One:1', '(not set):1', 'GC Two:1']);
@@ -128,8 +136,16 @@ const ROWS = [
         await pg.eval("{const s=document.querySelector('#jrType');s.value='';s.onchange();const g=document.querySelector('#jrGroup');g.value='gc';g.onchange()}"); await pg.wait("!!document.querySelector('.jrgrp')");
         assert.strictEqual(await pg.eval("document.querySelectorAll('.jrgrp tr').length"), 4, 'header + 3 GC groups');
         await pg.eval("lsSet('acv.jrGroup',null)");
+        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jrw]')].map(b=>b.textContent+(b.classList.contains('on')?'*':''))"), ['All*', 'Lee', 'Pat', 'No PM'], 'person chips, All by default');
+        await clickEl(pg, '[data-jrw="Pat"]'); await pg.wait("document.querySelectorAll('.jrhd').length===1&&lsGet('acv.jrWho')==='Pat'");
+        assert.strictEqual(await pg.eval("document.querySelectorAll('.jrtv')[0].textContent"), '$100K', 'tiles follow the person');
+        assert.strictEqual(await pg.eval("document.querySelectorAll('.jrop').length"), 1, 'Pat still has the open job');
+        await clickEl(pg, '[data-jrw="Lee"]'); await pg.wait("document.querySelectorAll('.jrhd').length===1&&document.querySelectorAll('.jrop').length===0");
+        await clickEl(pg, '[data-jrw="@none"]'); await pg.wait("document.querySelector('.jrhd').dataset.jrj==='903'");
         await pg.eval('location.reload()'); await pg.sleep(300); await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN);
         await pg.eval(SEEDJR + "jrLoad(true);homeGo('jobs')"); await pg.wait("!!document.querySelector('.jr .jrrow')&&!!document.querySelector('.pgrow [data-jhv=results].on')");
+        assert.ok(await pg.eval("document.querySelector('[data-jrw=\"@none\"]').classList.contains('on')"), 'person pick kept after a reload');
+        await clickEl(pg, '[data-jrw=""]'); await pg.wait("document.querySelectorAll('.jrhd').length===3&&!lsGet('acv.jrWho')");
         await clickEl(pg, '.pgrow [data-jhv=app]'); await pg.wait("lsGet('acv.jobsView')==='app'&&!document.querySelector('.jr')");
       });
     });
