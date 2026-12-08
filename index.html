@@ -822,6 +822,9 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .tcp-emp{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:3px 0 6px;min-width:0}
 .tcp-nm{background:#ff0;padding:0 8px;font-weight:700;min-width:0;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tcp-tt{text-decoration:underline;white-space:nowrap}
+.tcp-co{text-align:right;font-weight:700;margin:-4px 2px 4px}
+.tcsub{color:var(--accent,#1f5fbf);font-weight:600}
+.tcwf:has(.tcwsub){flex-wrap:wrap}.tcwsub{max-width:190px}@media(max-width:699px){.tcwf .tcwsub{flex:1 1 100%;max-width:none}}
 .tcp-g{border:1px solid #000}
 .tcp-r{display:grid;grid-template-columns:15% 10% minmax(0,1fr) 12% 12% 12%}
 .tcp-h{border-bottom:2px solid #000}
@@ -4150,6 +4153,14 @@ async function downloadLabor(){
 const TC={start:'',card:null,list:[],open:-1,saveT:0,loading:false,force:false,roster:[]};
 const tcKey=n=>String(n||'').trim().toLowerCase();
 const tcRoster=n=>(TC.roster||[]).find(r=>tcKey(r.name)===tcKey(n));
+/** Works for: a worker is Alpha ('') or a sub's company. Set once on the crew list (crew_roster.works_for); a card can override it per worker (w.sub, '' = Alpha). Office only. */
+const tcShowSub=()=>!!S.isAdmin;
+const tcSubTag=n=>String(n||'').replace(/\b(llc|inc|co|corp|company|the)\b\.?/gi,' ').split(/[^A-Za-z0-9]+/).filter(Boolean).map(x=>x[0].toUpperCase()).join('.');
+const tcSubOf=w=>{if(!w)return '';if(typeof w.sub==='string')return w.sub.trim();const r=tcRoster(w.name);return String((r&&r.works_for)||'').trim()};
+const tcStampSubs=c=>{((c&&c.workers)||[]).forEach(w=>{if(typeof w.sub!=='string'){const s=tcSubOf(w);if(s)w.sub=s}})};
+const tcSubList=()=>{const m=new Map();const add=v=>{v=String(v||'').trim();if(v&&!m.has(v.toLowerCase()))m.set(v.toLowerCase(),v)};(TC.roster||[]).forEach(r=>add(r.works_for));[TC.card].concat(TC.list||[]).forEach(c=>((c&&c.workers)||[]).forEach(w=>add(w.sub)));return [...m.values()].sort((a,b)=>a.localeCompare(b))};
+const tcSubOpts=cur=>{cur=String(cur||'').trim();const l=tcSubList();if(cur&&!l.some(x=>x.toLowerCase()===cur.toLowerCase()))l.push(cur);return '<option value=""'+(cur?'':' selected')+'>Alpha</option>'+l.map(x=>'<option value="'+esc(x)+'"'+(x.toLowerCase()===cur.toLowerCase()?' selected':'')+'>'+esc(x)+'</option>').join('')+'<option value="__new">+ New sub…</option>'};
+async function tcAskSub(){const f=await formBox('New sub',[{k:'n',label:'Sub company name',req:true,ph:'e.g. Alvarez Construction'}],'Add','Shows on their time cards as the company name plus its initials, like (A.C).');return f?String(f.n||'').trim().slice(0,60):null}
 /* office people never go on the crew list. Office users = the office logins (S.office from office_names: the admins list, PMs included), matched by name with case, accents and punctuation ignored. */
 const nameKey=n=>String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function isOfficeName(n){const k=nameKey(n);return !!k&&(S.office||[]).some(o=>o&&nameKey(o.name)===k)}
@@ -4453,6 +4464,13 @@ function tcWorkerCard(c,i,mine,wide,money){
   }
   return h+'</div>'}
 /** App view: your own card, then My crew (folds up). */
+/** Office only: add the Works for tag, the per-card Works for pick and the paper card's (A.C) + company after the time card is drawn. */
+function tcSubDecorate(c){if(!tcShowSub()||!c)return;
+  $$('[data-w]').forEach(el=>{const w=c.workers[+el.dataset.w],s=tcSubOf(w),m=$('.tcwh .muted',el);if(w&&s&&m&&!$('.tcsub',m))m.insertAdjacentHTML('beforeend',' · <span class="tcsub">Sub: '+esc(s)+'</span>')});
+  $$('.tcwf').forEach(f=>{const n=$('input[data-name]',f);if(!n||$('[data-wsub]',f))return;const i=+n.dataset.name;if(c.workers[i])f.insertAdjacentHTML('beforeend',tcSubSel(i,c.workers[i]))});
+  tcSubPaper(c)}
+function tcSubPaper(c){const p=$('#tcPaper');if(!p||!c||!tcShowSub())return;const s=tcSubOf(c.workers[+p.dataset.i]),nm=$('.tcp-nm',p),e=$('.tcp-emp',p);if(!s||!nm||!e||$('.tcp-co',p))return;nm.textContent+=' ('+tcSubTag(s)+')';e.insertAdjacentHTML('afterend','<div class="tcp-co">'+esc(s)+'</div>')}
+function tcSubSel(i,w){return tcShowSub()?'<label class="field tcwsub"><span>Works for</span><select data-wsub="'+i+'">'+tcSubOpts(tcSubOf(w))+'</select></label>':''}
 function tcAppWorkers(c,mine,wide,money){const o=tcOwnIdx(c),crew=tcCrewIdx(c),open=tcCrewOpen(crew.length);let h='';
   if(o>=0)h+=tcWorkerCard(c,o,mine,wide,money);
   if(wide&&!open)return h;
@@ -4540,7 +4558,7 @@ function tcSideHtml(c,mine,money){const tot=Math.round(c.workers.reduce((a,w)=>a
     (mine&&S.isAdmin&&tcBankUser()&&c.workers[0]?'<div class="tcsbank">'+tcBankBox(c,c.workers[0])+'</div>':'')+'<div class="tcsdens">'+densChip('tc')+'</div></div>'}
 /** After a change that doesn't redraw the page: redraw the printed card and the side panel's hours by code. */
 function tcLiveRefresh(){const c=TC.card;if(!c)return;const p=$('#tcPaper');
-  if(p){const i=+p.dataset.i;p.innerHTML=tcPaperHtml(c,i,tcSeeMoney(),S.jobs);tcBindPaper();const o=$('#tcFW option[value="'+i+'"]'),w=c.workers[i];if(o&&w)o.textContent=(w.name||'New worker')+' · '+tcWHrs(w)+' hrs'}
+  if(p){const i=+p.dataset.i;p.innerHTML=tcPaperHtml(c,i,tcSeeMoney(),S.jobs);tcSubPaper(c);tcBindPaper();const o=$('#tcFW option[value="'+i+'"]'),w=c.workers[i];if(o&&w)o.textContent=(w.name||'New worker')+' · '+tcWHrs(w)+' hrs'}
   const b=$('#tcByCode');if(b)b.innerHTML=tcSideCodes(c)}
 function tcBody(){
   let h='';
@@ -4589,9 +4607,12 @@ function tcCrewList(c){
   const done=rows.filter(r=>r.card&&r.card.status==='submitted').length;
   let h='<div class="tcall" style="margin-top:18px"><b>Crew time cards</b> <span class="muted small">'+done+' of '+rows.length+' submitted</span>';
   h+=rows.length?'<div class="tcrows">'+rows.map(r=>{const x=r.card;const [st,cl]=tcCardStatus(x);const hrs=x?(x.workers||[]).reduce((a,w)=>a+tcWHrs(w),0):0;
-    return '<div class="tcrow'+(x&&x.id===c.id?' on':'')+'"'+(x?' data-tc="'+esc(x.id)+'"':'')+'><div class="grow"><b>'+esc(r.name)+'</b><div class="muted small">'+(x?(x.workers||[]).length+' workers · '+Math.round(hrs*100)/100+' hrs':'Nothing entered yet')+'</div></div><span class="tcst'+cl+'">'+st+'</span>'+(x?'<span class="chev">›</span>':'')+'</div>'}).join('')+'</div>':'<div class="muted small" style="padding:8px 2px">No foremen yet. They show up here once they make their login.</div>';
-  return h+'</div>';
+    return '<div class="tcrow'+(x&&x.id===c.id?' on':'')+'"'+(x?' data-tc="'+esc(x.id)+'"':'')+'><div class="grow"><b>'+esc(r.name)+'</b><div class="muted small">'+(x?(x.workers||[]).length+' workers'+(()=>{const n=(x.workers||[]).filter(w=>tcSubOf(w)).length;return n?' ('+n+' sub)':''})()+' · '+Math.round(hrs*100)/100+' hrs':'Nothing entered yet')+'</div></div><span class="tcst'+cl+'">'+st+'</span>'+(x?'<span class="chev">›</span>':'')+'</div>'}).join('')+'</div>':'<div class="muted small" style="padding:8px 2px">No foremen yet. They show up here once they make their login.</div>';
+  return h+tcSubSummary(rows.map(r=>r.card).filter(Boolean))+'</div>';
 }
+/** Office: who worked for each sub this pay period (all foremen's cards), so payroll and sub work orders can split them out. */
+function tcSubSummary(cards){const by=new Map();cards.forEach(x=>(x.workers||[]).forEach(w=>{const s=tcSubOf(w);if(!s)return;const k=s.toLowerCase();const e=by.get(k)||{s,names:[],hrs:0};e.names.push(w.name||'?');e.hrs+=tcWHrs(w);by.set(k,e)}));
+  if(!by.size)return '';return '<div class="tcsubs" style="margin-top:12px"><b>Works for a sub</b>'+[...by.values()].sort((a,b)=>a.s.localeCompare(b.s)).map(e=>'<div class="tcrow"><div class="grow"><b>'+esc(e.s)+' ('+esc(tcSubTag(e.s))+')</b><div class="muted small">'+esc(e.names.join(', '))+' · '+Math.round(e.hrs*100)/100+' hrs</div></div></div>').join('')+'</div>'}
 function tcAddWorkers(c){
   const on=new Set(c.workers.map(w=>tcKey(w.name)));const avail=(TC.roster||[]).filter(r=>!on.has(tcKey(r.name)));const pick=new Set();
   const m=modal('<h2>Add workers</h2>'+(avail.length?'<p class="muted small" style="margin:-4px 0 8px">Tap everyone on your crew this pay period.</p><div class="chips tcpick">'+avail.map((r,i)=>'<button type="button" class="chip" data-p="'+i+'">'+esc(r.name)+'</button>').join('')+'</div>':'<p class="muted small">Nobody on the crew list yet. Add names below and they\'ll be on the list next time.</p>')+
@@ -4602,13 +4623,16 @@ function tcAddWorkers(c){
     const add=[...pick].map(i=>avail[i]).map(r=>({name:r.name,rate:r.rate==null?'':String(r.rate),days:{}}));
     if(nn&&!on.has(tcKey(nn))&&!add.some(w=>tcKey(w.name)===tcKey(nn))){const r=tcRoster(nn);add.push({name:r?r.name:nn,rate:r&&r.rate!=null?String(r.rate):'',days:{}});if(!r)tcRosterSave(nn)}
     if(!add.length){m.close();return}
-    m.close();c.workers.push(...add);TC.open=add.length===1?c.workers.length-1:-1;if(TC.open>=0)TC.fw=TC.open;tcCrewSet(true);tcChanged(true);toast(add.length===1?add[0].name+' added.':add.length+' workers added.')};
+    m.close();c.workers.push(...add);tcStampSubs(c);TC.open=add.length===1?c.workers.length-1:-1;if(TC.open>=0)TC.fw=TC.open;tcCrewSet(true);tcChanged(true);toast(add.length===1?add[0].name+' added.':add.length+' workers added.')};
 }
 async function tcRosterPanel(){
   try{TC.roster=crewOnly(await q(sb.from('crew_roster').select('*').eq('active',true).order('name')))}catch(e){toast(errMsg(e));return}
-  const m=modal('<h2>Crew list & rates</h2><p class="muted small" style="margin:-4px 0 8px">Everyone picks workers from this list. Rates set here fill in on the time cards. Office people are left off.</p><div data-rl></div><div class="mbtns"><button class="btn" data-x>Done</button><button class="btn primary" data-addr>+ Add person</button></div>');
-  const draw=()=>{$('[data-rl]',m).innerHTML=TC.roster.length?TC.roster.map((r,i)=>'<div class="prow2"><div class="grow"><b>'+esc(r.name)+'</b></div><input data-rr="'+i+'" inputmode="decimal" placeholder="$/hr" value="'+esc(r.rate==null?'':String(r.rate))+'" style="width:80px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;text-align:right"><button class="ico" data-rx="'+i+'" aria-label="Remove">✕</button></div>').join(''):'<p class="muted">Nobody on the list yet.</p>';
+  const m=modal('<h2>Crew list & rates</h2><p class="muted small" style="margin:-4px 0 8px">Everyone picks workers from this list. Rates set here fill in on the time cards. Office people are left off.'+(tcShowSub()?' Works for: Alpha, or the sub they work for. It fills in on their time cards.':'')+'</p><div data-rl></div><div class="mbtns"><button class="btn" data-x>Done</button><button class="btn primary" data-addr>+ Add person</button></div>');
+  const draw=()=>{$('[data-rl]',m).innerHTML=TC.roster.length?TC.roster.map((r,i)=>'<div class="prow2"><div class="grow"><b>'+esc(r.name)+'</b></div>'+(tcShowSub()?'<select data-rs="'+i+'" aria-label="Works for" title="Works for" style="max-width:150px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:4px 6px">'+tcSubOpts(r.works_for)+'</select>':'')+'<input data-rr="'+i+'" inputmode="decimal" placeholder="$/hr" value="'+esc(r.rate==null?'':String(r.rate))+'" style="width:80px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;text-align:right"><button class="ico" data-rx="'+i+'" aria-label="Remove">✕</button></div>').join(''):'<p class="muted">Nobody on the list yet.</p>';
     $$('[data-rr]',m).forEach(el=>el.onchange=async()=>{const r=TC.roster[+el.dataset.rr];const v=el.value.trim();if(v&&!isFinite(+v)){toast('Rate must be a number.');return}r.rate=v?+v:null;await run(sb.from('crew_roster').update({rate:r.rate}).eq('id',r.id));if(TC.card){tcRefreshRates();TC.force=true;render()}});
+    $$('[data-rs]',m).forEach(el=>el.onchange=async()=>{const r=TC.roster[+el.dataset.rs];let v=el.value;if(v==='__new'){v=await tcAskSub();if(v==null){draw();return}}
+      if(TC.roster.length&&!TC.roster.some(x=>'works_for' in x)){toast('Works for needs a one-time database step first (docs/crew-roster-works-for.sql).');draw();return}
+      if(!await run(sb.from('crew_roster').update({works_for:v||null}).eq('id',r.id))){draw();return}r.works_for=v||null;draw();if(TC.card){TC.force=true;render()}});
     $$('[data-rx]',m).forEach(el=>el.onclick=async()=>{const ix=+el.dataset.rx,r=TC.roster[ix];if(!await run(sb.from('crew_roster').update({active:false}).eq('id',r.id)))return;TC.roster.splice(ix,1);draw();
       toast('Took '+r.name+' off the crew list. Past time cards stay the same.',{fn:async()=>{if(await run(sb.from('crew_roster').update({active:true}).eq('id',r.id))){TC.roster.splice(Math.min(ix,TC.roster.length),0,r);if($('[data-rl]'))draw()}}})})};
   draw();$('[data-x]',m).onclick=()=>m.close();
@@ -4941,6 +4965,9 @@ function bindTc(){
   $$('input[data-name]').forEach(el=>el.oninput=()=>{const i=+el.dataset.name;c.workers[i].name=el.value;const b=$('[data-w="'+i+'"] .tcwh b');if(b)b.textContent=el.value||'New worker';tcChanged()});
   $$('input[data-rate]').forEach(el=>{el.oninput=()=>{const i=+el.dataset.rate;c.workers[i].rate=el.value.trim();tcTotals(i);tcChanged()};el.onchange=()=>{const w=c.workers[+el.dataset.rate];tcRosterSave(w.name,w.rate,w)}});
   $$('input[data-name]').forEach(el=>el.addEventListener('change',()=>{const w=c.workers[+el.dataset.name];if(w.name.trim())tcRosterSave(w.name,w.rate,w)}));
+  tcSubDecorate(c);
+  $$('select[data-wsub]').forEach(el=>el.onchange=async()=>{const w=c.workers[+el.dataset.wsub];if(!w)return;let v=el.value;if(v==='__new'){v=await tcAskSub();if(v==null){el.innerHTML=tcSubOpts(tcSubOf(w));return}}
+    w.sub=v;tcChanged(true);toast((w.name||'Worker')+(v?' works for '+v:' works for Alpha')+' on this card.')});
   tcBankBind(c);
   tcBindLines(c,document);
   $$('[data-rmw]').forEach(el=>el.onclick=async e=>{e.stopPropagation();const i=+el.dataset.rmw;const w=c.workers[i];tcDoU(c,'Removed '+(w.name||'the worker')+' from this time card'+(tcWHrs(w)?' and their '+tcWHrs(w)+' hours':'')+'.',()=>{c.workers.splice(i,1);TC.open=-1})});
@@ -4958,7 +4985,7 @@ function bindTc(){
     if(!c.workers.length){toast('Add your crew first.');return}
     if(!String(c.folder||'').trim())c.folder=tcFirst(c.foreman);
     if(!String(c.folder||'').trim()){toast('Enter the name on the time cards first.');$('#tcForeman').focus();return}
-    tcRefreshRates(true);
+    tcRefreshRates(true);tcStampSubs(c);
     const none=c.workers.filter(w=>!tcWHrs(w)).map(w=>w.name||'A worker');
     if(none.length&&!await confirmBox(none.join(', ')+(none.length>1?' have':' has')+' no hours this period. Submit anyway?','Submit',false))return;
     const w0=c.workers[0],up={status:'submitted',file_error:null,file_tries:0};
