@@ -1965,7 +1965,8 @@ const WHATS_NEW=[
   {n:22,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Window and storefront tags link to their type on the window sheet (WINDOW TYPE - A, SF05...), when sheets are added and with Find links. A single letter counts only in a hexagon or box, so grid bubbles and wall tags are left out.','Las etiquetas de ventana y de escaparate se enlazan a su tipo en la hoja de ventanas (WINDOW TYPE - A, SF05...), al agregar hojas y con Buscar enlaces. Una letra sola cuenta solo en un hexágono o caja, así que las burbujas de ejes y las etiquetas de muro no cuentan.']},
   {n:23,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags in boxes, pills or circles (B3, D6...) link to the wall-types sheet too, and wall types listed in a WALL TYPE column are read. Grid bubbles like B.3 are left out.','Las etiquetas de muro en cajas, píldoras o círculos (B3, D6...) también se enlazan a la hoja de tipos de muro, y se leen los tipos en una columna WALL TYPE. Las burbujas de ejes como B.3 no cuentan.']},
   {n:24,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Elevation markers drawn as a box with the sheet number and a small pointer (A200 with 4 next to the arrow) link to that view, when sheets are added and with Find links.','Los marcadores de elevación dibujados como una caja con el número de hoja y una flecha pequeña (A200 con 4 junto a la flecha) se enlazan a esa vista, al agregar hojas y con Buscar enlaces.']},
-  {n:25,d:'2026-12-08',aud:'office',area:['Receipts','Recibos'],t:['A receipt the office could not file (for example an old one whose photo never saved) is filed again after it is edited, and editing a receipt many times no longer stops it being filed. The filed copy in the Receipts folder is now a PDF with the date, store, amount, person, job, cost code and card or reimburse printed above the photo.','Un recibo que la oficina no pudo archivar (por ejemplo uno viejo cuya foto nunca se guardó) se archiva otra vez después de editarlo, y editar un recibo muchas veces ya no impide que se archive. La copia en la carpeta Receipts ahora es un PDF con la fecha, tienda, cantidad, persona, trabajo, código de costo y tarjeta o reembolso arriba de la foto.']}
+  {n:25,d:'2026-12-08',aud:'office',area:['Receipts','Recibos'],t:['A receipt the office could not file (for example an old one whose photo never saved) is filed again after it is edited, and editing a receipt many times no longer stops it being filed. The filed copy in the Receipts folder is now a PDF with the date, store, amount, person, job, cost code and card or reimburse printed above the photo.','Un recibo que la oficina no pudo archivar (por ejemplo uno viejo cuya foto nunca se guardó) se archiva otra vez después de editarlo, y editar un recibo muchas veces ya no impide que se archive. La copia en la carpeta Receipts ahora es un PDF con la fecha, tienda, cantidad, persona, trabajo, código de costo y tarjeta o reembolso arriba de la foto.']},
+  {n:26,d:'2026-12-08',aud:'all',area:['Receipts','Recibos'],t:['iPhone photos (HEIC) picked from photos on a computer or Android phone now convert and save. Before, many showed "Couldn\'t read that photo" and needed a screenshot.','Las fotos de iPhone (HEIC) escogidas de las fotos en una computadora o un teléfono Android ahora se convierten y se guardan. Antes, muchas decían "Couldn\'t read that photo" y necesitaban una captura de pantalla.']}
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -2462,11 +2463,19 @@ function scaledCanvas(src,sw,sh,max){const k=Math.min(1,max/Math.max(sw,sh));con
 function loadImg0(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const i=new Image();i.onload=()=>res(i);i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("Couldn't read that image"))};i.src=u})}
 const isHeic=f=>/heic|heif/i.test((f&&f.type)||'')||/\.(heic|heif)$/i.test((f&&f.name)||'');
 const isImgFile=f=>/^image\//.test((f&&f.type)||'')||isHeic(f);
-let heicP=null;function loadHeic(){if(!heicP)heicP=loadScript('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js').catch(e=>{heicP=null;throw e});return heicP}
+/* HEIC / HEIF photos (iPhone library photos copied to a PC, many Androids): Chrome and Edge can't open them, so they are converted to JPEG here.
+   heic-to (current libheif) reads today's iPhone photos; the old heic2any (2020) couldn't read many of them ("Couldn't read that photo"), so it is only the fallback. */
+const HEIC_TO_URL='https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js',HEIC2ANY_URL='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+let heicP=null,heicOldP=null;function loadHeic(){if(!heicP)heicP=loadScript(HEIC_TO_URL).catch(e=>{heicP=null;throw e});return heicP}
+function loadHeicOld(){if(!heicOldP)heicOldP=loadScript(HEIC2ANY_URL).catch(e=>{heicOldP=null;throw e});return heicOldP}
+/* HEIC file -> JPEG blob: heic-to first, then heic2any; throws when neither can read it */
+async function heicToJpeg(file){let err=null;
+  try{await loadHeic();if(typeof window.HeicTo==='function')return await window.HeicTo({blob:file,type:'image/jpeg',quality:.85})}catch(e){err=e}
+  try{await loadHeicOld();const out=await window.heic2any({blob:file,toType:'image/jpeg',quality:.85});return Array.isArray(out)?out[0]:out}catch(e){throw err||e}}
 async function loadImageFile(file){
   try{return await loadImg0(file)}catch(e){
     if(!isHeic(file)&&file.type&&!/octet/.test(file.type))throw e;
-    try{await loadHeic();const out=await window.heic2any({blob:file,toType:'image/jpeg',quality:.85});return await loadImg0(Array.isArray(out)?out[0]:out)}
+    try{return await loadImg0(await heicToJpeg(file))}
     catch(e2){throw new Error("Couldn't read that photo ("+(file.name||'image')+"). Try a different photo or take a screenshot of it.")}
   }
 }
