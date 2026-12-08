@@ -1958,7 +1958,9 @@ const WHATS_NEW=[
   {n:18,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags can be hexagons as well as diamonds. A hexagon with a wall type from the wall-types list for that sheet is a wall tag and links to that type, both when the sheet is added and with Find links. Room numbers in hexagons are not wall tags.','Las etiquetas de muro pueden ser hexágonos además de rombos. Un hexágono con un tipo de muro de la lista de tipos de la hoja es una etiqueta de muro y se enlaza a ese tipo, al agregar la hoja y con Buscar enlaces. Los números de cuarto en hexágonos no son etiquetas de muro.']},
   {n:19,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Door tags link to their row on the door schedule. Any tag whose number is in that job\'s door schedule counts (pill, oval, hexagon, box or plain text; 106A, 1001A, 200...), when sheets are added and with Find links. Room numbers and elevation letters are left out; plain numbers like 3 count only in a number-over-type tag.','Las etiquetas de puerta se enlazan a su fila en la tabla de puertas. Cuenta cualquier etiqueta cuyo número esté en la tabla de puertas del trabajo (píldora, óvalo, hexágono, caja o texto; 106A, 1001A, 200...), al agregar hojas y con Buscar enlaces. Los números de cuarto y las letras de elevación no cuentan; números sueltos como 3 cuentan solo en una etiqueta de número sobre tipo.']},
   {n:20,d:'2026-12-07',aud:'all',area:['Time cards','Tarjetas de tiempo'],t:['New cost code 124 Out-of-town travel (gas, hotel) on time cards.','Nuevo código 124 Viaje fuera de la ciudad (gasolina, hotel) en las tarjetas de tiempo.']},
-  {n:21,d:'2026-12-07',aud:'all',area:['Receipts','Recibos'],t:['Turning in a receipt with a photo saves again. Turned in now shows only after the office really has it; if it could not be saved you see why and can try again.','Entregar un recibo con foto ya se guarda otra vez. Entregado sale solo cuando la oficina ya lo tiene; si no se pudo guardar, te dice por qué y puedes intentar otra vez.']}
+  {n:21,d:'2026-12-07',aud:'all',area:['Receipts','Recibos'],t:['Turning in a receipt with a photo saves again. Turned in now shows only after the office really has it; if it could not be saved you see why and can try again.','Entregar un recibo con foto ya se guarda otra vez. Entregado sale solo cuando la oficina ya lo tiene; si no se pudo guardar, te dice por qué y puedes intentar otra vez.']},
+  {n:22,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Window and storefront tags link to their type on the window sheet (WINDOW TYPE - A, SF05...), when sheets are added and with Find links. A single letter counts only in a hexagon or box, so grid bubbles and wall tags are left out.','Las etiquetas de ventana y de escaparate se enlazan a su tipo en la hoja de ventanas (WINDOW TYPE - A, SF05...), al agregar hojas y con Buscar enlaces. Una letra sola cuenta solo en un hexágono o caja, así que las burbujas de ejes y las etiquetas de muro no cuentan.']},
+  {n:23,d:'2026-12-07',aud:'office',area:['Detail links','Enlaces de detalle'],t:['Wall tags in boxes, pills or circles (B3, D6...) link to the wall-types sheet too, and wall types listed in a WALL TYPE column are read. Grid bubbles like B.3 are left out.','Las etiquetas de muro en cajas, píldoras o círculos (B3, D6...) también se enlazan a la hoja de tipos de muro, y se leen los tipos en una columna WALL TYPE. Las burbujas de ejes como B.3 no cuentan.']}
 ];
 const NEW_MAX=6;
 /** What's new audience: 'office' (office logins) or 'field' (everyone else: foremen and crew) */
@@ -7223,7 +7225,7 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>re
 /* opt.auto (the alphaPlans page function, no one at the screen): every page of each PDF is added without the page picker, and new / revised sheets are sorted
    the way Check the new sheets would suggest and saved without asking. Returns {added, made} either way. */
 async function addPlans(files,opt){
-  opt=opt||{};const lnkQ=[];const diaQ=[];const wtBatch=[];const knRead=[];const drSched=[],drQ=[];let drLeg=null;const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
+  opt=opt||{};const lnkQ=[];const diaQ=[];const wtBatch=[];const knRead=[];const drSched=[],drQ=[],wnSched=[];let drLeg=null;const jid=S.job.id;let order=S.sheets.reduce((a,s)=>Math.max(a,num(s.sort)),0);
   const pending=curSheets().length>0;const allMade=[];const taken=new Set(pending?[]:S.sheets.map(s=>String(s.name||'').toLowerCase()));const toCheck=[];const smaller=[];
   const pb=progressBox('Starting…');let added=0,skippedThumbs=0;const failed=[];
   try{
@@ -7260,12 +7262,12 @@ async function addPlans(files,opt){
           try{const lk=await withTimeout(lnkFromPage(page,vp1,true),15000);
             /* wall tags: found now, linked to the wall-types sheet's own labels when the batch is saved */
             let dia=[];try{dia=await withTimeout(lnkDiaRaw(page,vp1),15000)}catch(e){}
-            const isWT=/WALL\s*TYPE/i.test(name||'');const wl=isWT?await withTimeout(lnkWallLabels(page),15000).catch(()=>[]):null;
+            const isWT=/WALL\s*TYPE/i.test(name||'');const wl=isWT?await withTimeout(lnkWallLabels(page,vp1),15000).catch(()=>[]):null;
             if(isWT){let wa=[];try{const tcw=await page.getTextContent();wa=lnkWallAnchors(pageTextItems(tcw,vp1),vp1.width,vp1.height)}catch(e){}wtBatch.push({num:nm.num,labels:wl,sid,anc:wa})}
             if(dia.length){try{const kr=lnkKeynoteRead(pageTextItems(await page.getTextContent(),vp1),dia,nm.num);if(kr)knRead.push(kr)}catch(e){}}
             if(dia.length)diaQ.push({s:{id:sid,job_id:jid},dia,num:nm.num});
             /* door tags: the door schedule's numbers, and every tag on the page, matched when the batch is saved */
-            try{const dp=await withTimeout(lnkDoorPage(page,vp1),15000);if(dp.sched&&nm.num)drSched.push({num:nm.num,sid,...dp.sched});if(dp.leg&&!drLeg)drLeg=dp.leg;if(dp.raw.length)drQ.push({s:{id:sid,job_id:jid},raw:dp.raw,num:nm.num})}catch(e){}
+            try{const dp=await withTimeout(lnkDoorPage(page,vp1),15000);if(dp.sched&&nm.num)drSched.push({num:nm.num,sid,...dp.sched});if(dp.win&&nm.num)wnSched.push({num:nm.num,sid,...dp.win});if(dp.leg&&!drLeg)drLeg=dp.leg;if(dp.raw.length)drQ.push({s:{id:sid,job_id:jid},raw:dp.raw,num:nm.num})}catch(e){}
             if(lk.refs.length||lk.anc.length)lnkQ.push({s:{id:sid,job_id:jid},lk})}catch(e){}
           if(slow){const sm=smaller[smaller.length-1];sm.name=name}
           const rec={id:sid,num:nm.num,title:nm.title,ocrTitle:!!nm.ocrTitle,cands:nm.cands,name,rev:rv,fp,file:file.name,page:i,check:!nm.num,w,h,small:slow};made.push(rec);allMade.push(rec);
@@ -7306,9 +7308,19 @@ async function addPlans(files,opt){
   try{let ds=drSched[0]||null;if(!ds&&drQ.length&&pfOk()){const f=await withTimeout(lnkDoorSchedFromFolder(jid),60000).catch(()=>null);if(f){ds=f;const t=lnkTarget(f.num);if(t)drOld={s:t,anc:f.anc}}}
     if(ds){if(ds.sid){let q=lnkQ.find(x=>x.s.id===ds.sid);if(!q){q={s:{id:ds.sid,job_id:jid},lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}for(const a of ds.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push(a)}
       for(const t of drQ){const refs=lnkDoorMatch(t.raw,ds,t.num,ds.num,drLeg);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
+  /* window tags: each window/storefront type on the job's window sheet (in this batch, else in the job folder) */
+  let wnOld=null;
+  try{let ws=wnSched.sort((a,b)=>b.codes.length-a.codes.length)[0]||null;if(!ws&&drQ.length&&pfOk()){const f=await withTimeout(lnkWinSchedFromFolder(jid),60000).catch(()=>null);if(f){ws=f;const t=lnkTarget(f.num);if(t)wnOld={s:t,anc:f.anc.map(a=>({d:a.d,x:a.x,y:a.y}))}}}
+    const dc=drSched[0]?drSched[0].codes:[];
+    if(ws){if(ws.sid){let q=lnkQ.find(x=>x.s.id===ws.sid);if(!q){q={s:{id:ws.sid,job_id:jid},lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}for(const a of ws.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push({d:a.d,x:a.x,y:a.y})}
+      for(const t of drQ){const refs=lnkWinMatch(t.raw,ws,t.num,ws.num,dc);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
+  /* wall tags in boxes, pills or circles (the diamonds were matched above); keynote sheets are left out */
+  try{if(wtNum&&wtList&&wtList.length){const oth=(drSched[0]?drSched[0].codes:[]).concat(wnSched[0]?wnSched[0].codes:[]);
+    for(const t of drQ){if(lnkKeynoteFor(legends,t.num))continue;const refs=lnkWallBoxMatch(t.raw,wtList,wtNum,t.num,oth);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}
+      q.lk.refs.push(...refs.filter(r=>!q.lk.refs.some(o=>Math.hypot(o.x-r.x,o.y-r.y)<.004)))}}}catch(e){}
   if(lnkQ.length){const nl=lnkQ.reduce((a,t)=>a+t.lk.refs.length,0);if(await confirmBox('Save '+nl+' detail links on '+lnkQ.length+' new sheet'+(lnkQ.length>1?'s':'')+'? You can check them on the sheet afterwards.','Save links',false)){for(const t of lnkQ){try{await lnkSave(t.s,t.lk)}catch(e){}}
     /* a door schedule sheet already in the job gets its row anchors added (its own links are kept) */
-    if(drOld)try{const cur=await lnkGet(drOld.s,true)||{v:1,refs:[],anc:[]};const anc=(cur.anc||[]).concat(drOld.anc.filter(a=>!(cur.anc||[]).some(o=>o.d===a.d)));if(anc.length>(cur.anc||[]).length)await lnkSave(drOld.s,{...cur,anc})}catch(e){}}}
+    for(const o of [drOld,wnOld])if(o)try{const cur=await lnkGet(o.s,true)||{v:1,refs:[],anc:[]};const anc=(cur.anc||[]).concat(o.anc.filter(a=>!(cur.anc||[]).some(x=>x.d===a.d)));if(anc.length>(cur.anc||[]).length)await lnkSave(o.s,{...cur,anc})}catch(e){}}}
   if(added){toast('Added '+added+' sheet'+(added>1?'s':'')+'.');loadSheets()}
   return {added,made:allMade,failed};
 }
@@ -12424,9 +12436,18 @@ async function lnkDiaRaw(page,vp){
   const ops=await page.getOperatorList();const tc=await page.getTextContent();
   return lnkDiamondFind(ops.fnArray,ops.argsArray,lib.OPS,vp.transform,pageTextItems(tc,vp),vp.width,vp.height,null)}
 /* the wall type labels a wall-types page lists, e.g. 1, 1A, 5B (from its own text) */
-async function lnkWallLabels(page){
+async function lnkWallLabels(page,vp){
   const tc=await page.getTextContent();const t=tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ');const out=new Set();
-  for(const m of t.matchAll(/(?:(?:WALL|PLAN)\s*)?TYPE\s+(\d{1,2}[A-Z]?|[A-Z]\d{0,2})\b/gi))out.add(m[1].toUpperCase());return [...out]}
+  for(const m of t.matchAll(/(?:(?:WALL|PLAN)\s*)?TYPE\s+(\d{1,2}[A-Z]?|[A-Z]\d{0,2})\b/gi))out.add(m[1].toUpperCase());
+  if(vp)try{for(const a of lnkWallCol(pageTextItems(tc,vp),vp.width,vp.height))out.add(a.d)}catch(e){}
+  return [...out]}
+/* wall types listed as a column under a WALL TYPE header (Maverik: WALL TYPE over B3, B6), one anchor per code */
+function lnkWallCol(items,W,H){const its=(items||[]).filter(o=>o&&o.s),out=[];
+  for(const h of its){if(!/^(WALL|PARTITION)\s*TYPES?$/i.test(h.s.trim()))continue;const sz=h.size||9;let last=h.y,got=[];
+    const col=its.filter(q=>q!==h&&q.y>h.y+1&&q.y<h.y+sz*12&&(Math.abs(q.x-h.x)<sz*1.5||Math.abs(lnkTxtMid(q)[0]-lnkTxtMid(h)[0])<(h.w||40)*0.6)).sort((a,b)=>a.y-b.y);
+    for(const q of col){const c=q.s.replace(/\s+/g,'').toUpperCase();if(q.y-last>sz*3.5)break;if(!/^[A-Z]{0,2}\d{1,2}[A-Z]?$/.test(c)||!/[A-Z]/.test(c))break;got.push({d:c,x:lnkR4(q.x/W),y:lnkR4(q.y/H)});last=q.y}
+    for(const g of got)if(!out.some(o=>o.d===g.d))out.push(g)}
+  return out}
 /* wall-type anchors on a wall-types page: each "WALL TYPE n" (or 1A, 5B...) is anchored where its label is drawn, so tapping a tag zooms there */
 function lnkWallAnchors(items,W,H){
   const out=[];let s='';const at=[];
@@ -12436,6 +12457,7 @@ function lnkWallAnchors(items,W,H){
     let k=0;while(k+1<at.length&&at[k+1]<=start)k++;
     const it=items[k];if(!it)continue;
     if(!out.some(o=>o.d===lab))out.push({d:lab,x:lnkR4(it.x/W),y:lnkR4(it.y/H)})}
+  if(typeof lnkWallCol==='function')for(const a of lnkWallCol(items,W,H))if(!out.some(o=>o.d===a.d))out.push(a);
   return out}
 async function lnkVector(page,vp){
   const lib=window.pdfjsLib;if(!lib||!page.getOperatorList)return [];
@@ -12742,7 +12764,7 @@ async function lnkWallTypesFromFolder(jid){
   const d=await pfCall({action:'plan_files',job_id:jid});const f=(d.files||[]).find(x=>/WALL\s*TYPE|TYPICAL\s+WALL/i.test(x.name||''));if(!f)return null;
   const got=await pfFetchAll(jid,[f]);if(!got||!got.length)return null;
   const lib=await loadPdfJs();const pdf=await lib.getDocument({data:new Uint8Array(await got[0].arrayBuffer()),isEvalSupported:false}).promise;
-  try{const page=await pdf.getPage(1),vp=page.getViewport({scale:1}),tc=await page.getTextContent();const labels=await lnkWallLabels(page);
+  try{const page=await pdf.getPage(1),vp=page.getViewport({scale:1}),tc=await page.getTextContent();const labels=await lnkWallLabels(page,vp);
     const nm=await withTimeout(nameFromText(page,vp),15000).catch(()=>null);const num=(nm&&nm.num)||(/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?)/i.exec(f.name||'')||[])[1]||null;
     return {num:num?String(num).toUpperCase():null,labels,anc:lnkWallAnchors(pageTextItems(tc,vp),vp.width,vp.height)}}
   finally{try{pdf.destroy()}catch(e){}}}
@@ -12828,12 +12850,12 @@ function lnkDoorLegend(items,subs){
   return null}
 /* door tag candidates on a page: every short code with a digit (not a room label), with the outline drawn round it if any. Kept until the
    job's door schedule is known; lnkDoorMatch keeps only the codes it lists. */
-function lnkDoorRaw(items,subs,W,H){
-  const its=(items||[]).filter(o=>o&&o.s);const M=Math.max(W,H)||1,out=[];
-  for(let i=0;i<its.length;i++){const it=its[i];let c=lnkDoorCode(it.s),w=it.w||0;
+function lnkDoorRaw(items,subs,W,H,one){
+  const its=(items||[]).filter(o=>o&&o.s);const M=Math.max(W,H)||1,out=[];const cOf=one?lnkWinCode:lnkDoorCode;
+  for(let i=0;i<its.length;i++){const it=its[i];let c=cOf(it.s),w=it.w||0;
     /* a code split in two pieces on the same line (106 + A) */
-    if(!c||!/[A-Z]$/.test(c)){const nx=its[i+1];if(nx&&Math.abs(nx.y-it.y)<1.5&&nx.x>it.x&&nx.x-(it.x+w)<(it.size||8)*0.6){const j=lnkDoorCode(it.s+nx.s);if(j&&/^[A-Z0-9]{1,3}$/.test(nx.s.trim())){c=j;w=nx.x+(nx.w||0)-it.x}}}
-    if(!c)continue;if(c.length<2&&!/^\d$/.test(c))continue;
+    if(!c||!/[A-Z]$/.test(c)){const nx=its[i+1];if(nx&&Math.abs(nx.y-it.y)<1.5&&nx.x>it.x&&nx.x-(it.x+w)<(it.size||8)*0.6){const j=cOf(it.s+nx.s);if(j&&/^[A-Z0-9]{1,3}$/.test(nx.s.trim())){c=j;w=nx.x+(nx.w||0)-it.x}}}
+    if(!c)continue;if(c.length<2&&!/^\d$/.test(c)&&!one)continue;
     const sz=it.size||8,[cx,cy]=lnkTxtMid({...it,w});
     /* the title block strip along the right and bottom edges (project and drawing numbers) */
     if(cx>W*0.95||cy>H*0.965)continue;
@@ -12865,25 +12887,58 @@ function lnkDoorMatch(raw,sched,num,schedNum,leg){if(!sched||!sched.codes||!sche
   return (raw||[]).filter(f=>set.has(f.d)&&!f.bot&&!(own&&(sched.anc||[]).some(a=>a.d===f.d&&Math.abs(a.x-f.x)<.004&&Math.abs(a.y-f.y)<.004))
       &&(!/^\d{1,2}$/.test(f.d)||f.split&&f.k!=='d'&&/^[A-Z0-9]{1,3}$/.test(f.low||'')))
     .map(f=>({d:f.d,s:schedNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','d','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,dt:1}))}
+/* wall tags drawn as a box, pill, circle or hexagon (Maverik: B3 in a box): a code the wall-types sheet lists, with a letter and a number, inside its
+   outline. Grid bubbles (B.3) are not wall tags. Diamonds are read by the diamond reader; plain numbers are left to it too (a numbered box is often a keynote or room). Door and window codes stay theirs. */
+function lnkWallBoxMatch(raw,wtList,wtNum,num,other){if(!wtNum||!wtList||!wtList.length||lnkKey(num)===lnkKey(wtNum))return [];const set=new Set(wtList.map(lnkKey)),oth=new Set((other||[]).map(lnkKey));
+  return (raw||[]).filter(f=>{const k=lnkKey(f.d);return set.has(k)&&!oth.has(k)&&!/\./.test(f.d)&&/[A-Z]/.test(k)&&/\d/.test(k)&&f.boxed&&!f.bot&&['r','o','c','h','s'].includes(f.k)})
+    .map(f=>({d:wtList.find(w=>lnkKey(w)===lnkKey(f.d)),s:wtNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,wb:1}))}
+/* window tags: a window, storefront or curtain wall tag links to its type on the job's window sheet. Codes can be letters (A, J1),
+   numbers (1031) or mixed (SF05, SF9-A); a key without spaces, dashes and leading zeros matches SF05 to SF5 and "SF01 A" to SF01-A. */
+const lnkWinCode=s=>{const t=String(s||'').replace(/\s+/g,'').toUpperCase();if(/[.\-]$/.test(t))return null;return /^[A-Z0-9][A-Z0-9.\-]{0,7}$/.test(t)&&(/\d/.test(t)||t.length<=2)?t:null};
+const lnkWinKey=s=>String(s||'').toUpperCase().replace(/[\s.\-]+/g,'').replace(/(^|[A-Z])0+(?=\d)/g,'$1');
+/* the window types on a page: "WINDOW TYPE - A" titles, and on a WINDOW/STOREFRONT SCHEDULE or TYPES sheet the codes written larger than its notes
+   (the title under each type's drawing). Door types and the title block are left out. */
+function lnkWinSched(items,W,H){const its=(items||[]).filter(o=>o&&o.s);const codes=[],anc=[];
+  const add=(c,it)=>{const k=lnkWinKey(c);if(!k||codes.includes(k))return;const [x,y]=lnkTxtMid(it);codes.push(k);anc.push({d:c.replace(/\s+/g,' ').trim(),k,x:lnkR4(x/W),y:lnkR4(y/H)})};
+  const TT=/^(?:WINDOW|STOREFRONT|CURTAIN\s*WALL|CLERESTORY)(?:\s+(?:TYPE|FRAME|SYSTEM|MARK))?(?:\s*[-:#]\s*|\s+)([A-Z0-9][A-Z0-9.\- ]{0,7})$/i;
+  for(const it of its){const m=TT.exec(it.s.trim());if(m&&lnkWinCode(m[1]))add(m[1].trim(),it)}
+  if(its.some(q=>/\b(WINDOW|STOREFRONT|CURTAIN\s*WALL)S?\s+(SCHEDULES?|TYPES|ELEVATIONS)\b/i.test(q.s)&&!/^SEE\b/i.test(q.s.trim()))){
+    const sz=its.map(q=>q.size||0).filter(Boolean).sort((a,b)=>a-b),med=sz[Math.floor(sz.length/2)]||9;
+    for(const it of its){const c=lnkWinCode(it.s);if(!c||!/[A-Z]/.test(c)||!/\d/.test(c)||(it.size||0)<med*1.2)continue;const [x,y]=lnkTxtMid(it);if(x>W*0.9||y>H*0.95)continue;
+      /* a door type title (DOOR TYPE A) is not a window */
+      if(its.some(q=>/\bDOOR\b/i.test(q.s)&&Math.abs(q.y-it.y)<2&&Math.abs(q.x-it.x)<(it.w||0)+200))continue;add(c,it)}}
+  return codes.length?{codes,anc}:null}
+/* window links for one page: candidates whose key is a window type (none on the window sheet itself). A short code (one or two letters, a number under 100) must sit in a hexagon,
+   box or oval (grid bubbles are circles, wall tags are diamonds); door numbers stay doors. */
+function lnkWinMatch(raw,ws,num,wsNum,doorCodes){if(!ws||!ws.codes||!ws.codes.length||!wsNum)return [];const own=lnkKey(num)===lnkKey(wsNum);
+  const lab={};for(const a of ws.anc||[])lab[a.k||lnkWinKey(a.d)]=a.d;const dset=new Set((doorCodes||[]).map(lnkWinKey));
+  return (raw||[]).filter(f=>{const k=lnkWinKey(f.d);if(!lab[k]||dset.has(k)||f.bot)return false;
+      if(own)return false;
+      const short=/^[A-Z]{1,2}$/.test(f.d)||/^\d{1,2}$/.test(f.d);if(short&&!(f.boxed&&['h','r','o','s','x'].includes(f.k)))return false;
+      return true})
+    .map(f=>({d:lab[lnkWinKey(f.d)],s:wsNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','d','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,wn:1}))}
 /* a door schedule page found in a set (upload or Find links): its sheet number, codes and anchors */
 async function lnkDoorPage(page,vp){const tc=await page.getTextContent();const items=pageTextItems(tc,vp);
-  const sched=lnkDoorSched(items,vp.width,vp.height);let raw=[],leg=null;
+  const sched=lnkDoorSched(items,vp.width,vp.height),win=lnkWinSched(items,vp.width,vp.height);let raw=[],leg=null;
   try{const lib=window.pdfjsLib;if(lib&&page.getOperatorList){const ops=await page.getOperatorList();const subs=lnkVecSubs(ops.fnArray,ops.argsArray,lib.OPS,vp.transform);
-    raw=lnkDoorRaw(items,subs,vp.width,vp.height);leg=lnkDoorLegend(items,subs);
+    raw=lnkDoorRaw(items,subs,vp.width,vp.height,true);leg=lnkDoorLegend(items,subs);
     /* the legend's own sample tag is not a door */
     if(leg){const b=leg.box;raw=raw.filter(f=>!(f.cx>b[0]-2&&f.cx<b[2]+2&&f.cy>b[1]-2&&f.cy<b[3]+2))}}}catch(e){raw=[]}
-  return {sched,raw,leg}}
+  return {sched,win,raw,leg}}
 /* the job's door schedule sheet, read from the job folder when it wasn't in the picked files */
-async function lnkDoorSchedFromFolder(jid){
-  const d=await pfCall({action:'plan_files',job_id:jid});const fl=(d.files||[]).filter(x=>/DOOR|OPENING/i.test(x.name||'')&&/SCHED/i.test(x.name||'')).slice(0,2);
+async function lnkDoorSchedFromFolder(jid){return lnkSchedFromFolder(jid,x=>/DOOR|OPENING/i.test(x)&&/SCHED/i.test(x),lnkDoorSched)}
+/* the job's window sheet from the job folder: a file named for window/storefront schedules or types */
+async function lnkWinSchedFromFolder(jid){return lnkSchedFromFolder(jid,x=>/WINDOW|STOREFRONT|GLAZING|CURTAIN/i.test(x)&&/SCHED|TYPE|ELEV/i.test(x),lnkWinSched)}
+async function lnkSchedFromFolder(jid,nameOk,read){
+  const d=await pfCall({action:'plan_files',job_id:jid});const fl=(d.files||[]).filter(x=>nameOk(x.name||'')).slice(0,2);
   for(const f of fl){const got=await pfFetchAll(jid,[f]);if(!got||!got.length)continue;
     const lib=await loadPdfJs();const pdf=await lib.getDocument({data:new Uint8Array(await got[0].arrayBuffer()),isEvalSupported:false}).promise;
-    try{const page=await pdf.getPage(1),vp=page.getViewport({scale:1});const sched=lnkDoorSched(pageTextItems(await page.getTextContent(),vp),vp.width,vp.height);if(!sched)continue;
+    try{const page=await pdf.getPage(1),vp=page.getViewport({scale:1});const sched=read(pageTextItems(await page.getTextContent(),vp),vp.width,vp.height);if(!sched)continue;
       const nm=await withTimeout(nameFromText(page,vp),15000).catch(()=>null);const num=(nm&&nm.num)||(/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?)/i.exec(f.name||'')||[])[1]||null;
       if(num)return {num:String(num).toUpperCase(),...sched}}
     finally{try{pdf.destroy()}catch(e){}}}
   return null}
-async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;const todo=[],wtL=[],diaL=[],knRead=[],drS=[],drL=[];let legRec=null,legSheet=null,drLeg=null;
+async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;const todo=[],wtL=[],diaL=[],knRead=[],drS=[],drL=[],wnS=[];let legRec=null,legSheet=null,drLeg=null;
   try{const lib=await loadPdfJs(),cat=await lnkCatalog(),kd=await lnkKinds(jid),jk=await lnkJobKeys(jid);
     for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
       for(let i=1;i<=pdf.numPages;i++){pb.set(vl('Reading page ','Leyendo página ')+i+' / '+pdf.numPages+' ('+file.name+')…');
@@ -12892,12 +12947,12 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
           if(!legRec){const lg=lnkLegend(pageTextItems(await page.getTextContent(),vp),cat);if(lg){legRec=lg;legSheet=s}}
           const d=await withTimeout(lnkFromPage(page,vp,true,kd.kinds),15000);
           /* wall tags and wall-type anchors, read the same way as on upload */
-          let dia=[],wl=[];try{dia=await withTimeout(lnkDiaRaw(page,vp),15000);wl=await withTimeout(lnkWallLabels(page),15000)}catch(e){}
+          let dia=[],wl=[];try{dia=await withTimeout(lnkDiaRaw(page,vp),15000);wl=await withTimeout(lnkWallLabels(page,vp),15000)}catch(e){}
           if(wl.length){try{const tcw=await page.getTextContent();lnkWallAnchors(pageTextItems(tcw,vp),vp.width,vp.height).forEach(a=>{if(!d.anc.some(o=>o.d===a.d))d.anc.push(a)})}catch(e){}wtL.push({num:nm.num,labels:wl})}
           if(dia.length)diaL.push({s,num:nm.num,dia});
           if(dia.length){try{const kr=lnkKeynoteRead(pageTextItems(await page.getTextContent(),vp),dia,nm.num);if(kr)knRead.push(kr)}catch(e){}}
           /* door tags, read the same way as on upload */
-          try{const dp=await withTimeout(lnkDoorPage(page,vp),15000);if(dp.sched)drS.push({s,num:nm.num,...dp.sched});if(dp.leg&&!drLeg)drLeg=dp.leg;if(dp.raw.length)drL.push({s,num:nm.num,raw:dp.raw})}catch(e){}
+          try{const dp=await withTimeout(lnkDoorPage(page,vp),15000);if(dp.sched)drS.push({s,num:nm.num,...dp.sched});if(dp.win)wnS.push({s,num:nm.num,...dp.win});if(dp.leg&&!drLeg)drLeg=dp.leg;if(dp.raw.length)drL.push({s,num:nm.num,raw:dp.raw})}catch(e){}
           page.cleanup();const old=await lnkGet(s,true),man=((old&&old.refs)||[]).filter(x=>x.m);
           if(!d.refs.length&&!d.anc.length&&!man.length&&!((old&&old.refs)||[]).length&&!dia.length){nolinks++;continue}
           /* a link only goes to a sheet in this job: electrical tags such as E02 read like sheet numbers, so they are dropped here (when the job's sheet list is loaded) */
@@ -12922,6 +12977,18 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
     const tOf=(s,num)=>{let t=todo.find(x=>x.s===s);if(!t){t={s,d:{v:1,refs:[],anc:[]},man:[],num};todo.push(t)}return t};
     if(ds){const t=tOf(ds.s,ds.num);for(const a of ds.anc)if(!t.d.anc.some(o=>o.d===a.d))t.d.anc.push(a);
       for(const q of drL){const refs=lnkDoorMatch(q.raw,ds,q.num,ds.num,drLeg);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
+  /* window tags: the job's window types (titles on the window sheet in the picked files, else from the job folder); door numbers stay doors */
+  try{let ws=wnS.sort((a,b)=>b.codes.length-a.codes.length)[0]||null;if(!ws&&drL.length&&pfOk()){const f=await withTimeout(lnkWinSchedFromFolder(jid),60000).catch(()=>null);if(f){const t=lnkTarget(f.num);if(t)ws={s:t,...f}}}
+    const dc=drS[0]?drS[0].codes:[];
+    if(ws){const tOf=(s,num)=>{let t=todo.find(x=>x.s===s);if(!t){t={s,d:{v:1,refs:[],anc:[]},man:[],num};todo.push(t)}return t};
+      const t=tOf(ws.s,ws.num);for(const a of ws.anc)if(!t.d.anc.some(o=>o.d===a.d))t.d.anc.push({d:a.d,x:a.x,y:a.y});
+      for(const q of drL){const refs=lnkWinMatch(q.raw,ws,q.num,ws.num,dc);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
+  /* wall tags in boxes, pills or circles (the diamonds were matched above); keynote sheets are left out */
+  try{const wt=wtL[0];const wtNum=(wt&&wt.num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&/WALL\s*TYPE/i.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
+    const list=wt&&wt.labels&&wt.labels.length?wt.labels:null;
+    if(wtNum&&list&&drL.length){const legends=lnkMergeLegends(await lnkJobKeynotes(jid).catch(()=>[]),knRead);const oth=(drS[0]?drS[0].codes:[]).concat(wnS[0]?wnS[0].codes:[]);
+      for(const q of drL){if(lnkKeynoteFor(legends,q.num))continue;const refs=lnkWallBoxMatch(q.raw,list,wtNum,q.num,oth);if(!refs.length)continue;let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}
+        t.d.refs.push(...refs.filter(r=>!t.d.refs.some(o=>Math.hypot(o.x-r.x,o.y-r.y)<.004)))}}}catch(e){}
   /* nothing is saved until the office confirms the whole list */
   if(todo.length){const nl=todo.reduce((a,t)=>a+t.d.refs.length,0);if(!(await confirmBox(vl('Save '+nl+' detail links on '+todo.length+' sheets? Check them on the sheet afterwards; you can remove any with 🔗 Link.','Guardar '+nl+' enlaces de detalle en '+todo.length+' hojas? Revísalos en la hoja después; puedes quitar cualquiera con 🔗 Enlace.'),vl('Save links','Guardar enlaces'),false)))return toast(vl('No links saved.','No se guardaron enlaces.'));
     for(const t of todo){try{const cur=await lnkGet(t.s,true);const anc=t.d.anc.concat((cur&&cur.anc||[]).filter(o=>!t.d.anc.some(n=>n.d===o.d)));await lnkSave(t.s,{...(cur||{}),v:1,refs:lnkMergeRefs(cur&&cur.refs,t.d.refs),anc});sheets++;links+=t.d.refs.filter(x=>lnkKey(x.s)!==lnkKey(t.num)).length}catch(e){failed++;saveErr=saveErr||e}}}
