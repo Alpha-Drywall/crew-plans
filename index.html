@@ -3660,6 +3660,11 @@ function jrFilter(rows,f){return rows.filter(r=>r.status!=='open'&&(f.y==='all'|
   (!f.type||r.type===f.type)&&(!f.size||r.size===f.size)&&(!f.gc||(r.gc||'')===f.gc)&&jrWhoOk(r,f.pm,f.by))}
 /* person chip: '' = all, '@none' = no PM name, else the PM / estimator name (first name before any "(est." part) */
 const jrPmOf=r=>(r.who||'').split(/[,(]/)[0].trim();
+/* one name per office person: "Ken VanSickle" and "ken" both become the office name "Ken" (same full name, or same first name when
+   either side is a first name only); names that match no office person, or match more than one, stay as they are */
+function jrCanon(n,office){const t=String(n||'').trim();if(!t)return '';const lc=x=>String(x||'').trim().toLowerCase(),w=x=>lc(x).split(/\s+/),f=w(t);
+  const hit=[...new Set((office||[]).map(o=>String(o||'').trim()).filter(Boolean))].filter(o=>{const g=w(o);return lc(o)===lc(t)||(g[0]===f[0]&&(g.length===1||f.length===1))});
+  return hit.length===1?hit[0]:t}
 /* who bid it: the saved estimator, else the app's awarded-bid estimator, else the PM (the PM bids ~99% of jobs) */
 const jrBidOf=r=>String(r.est||'').trim()||String((r.ests||[])[0]||'').trim()||jrPmOf(r);
 /* by = 'ran' (PM) or 'bid' (estimator) */
@@ -3680,7 +3685,8 @@ async function jrLoad(force){if(S.jrBusy||(S.jr&&!force))return;S.jrBusy=true;
   try{const [a,b]=await Promise.all([sb.from('job_results').select('*').order('job_no'),sb.from('job_overhead').select('year,rate,note')]);
     if(a.error)throw a.error;const oh={};((b&&!b.error&&b.data)||[]).forEach(o=>oh[o.year]=jrNum(o.rate));
     const est={};try{awardedAll(pipeAll(),today(),S.office||[],awLocalGet).rows.forEach(r=>{if(r.num)est[r.num]=(est[r.num]||[]).concat(r.lines.map(l=>l.name))})}catch(e){}
-    const rows=(a.data||[]).map(r=>{const j=(S.jobs||[]).find(x=>dupJobNo(x)===r.job_no);return {...r,ests:est[r.job_no]||[],apm:j&&j.pm?pmName(j.pm):'',who:jrWho(r.pm||(j&&j.pm?pmName(j.pm):''),r.est?[r.est]:est[r.job_no])}});
+    const on=(S.office||[]).map(o=>o.name),cn=n=>jrCanon(n,on);Object.keys(est).forEach(k=>est[k]=est[k].map(cn));
+    const rows=(a.data||[]).map(r=>({...r,pm:cn(r.pm)||null,est:cn(r.est)||null})).map(r=>{const j=(S.jobs||[]).find(x=>dupJobNo(x)===r.job_no);return {...r,ests:est[r.job_no]||[],apm:j&&j.pm?cn(pmName(j.pm)):'',who:jrWho(r.pm||(j&&j.pm?cn(pmName(j.pm)):''),r.est?[r.est]:est[r.job_no])}});
     S.jr={rows,oh,setup:false}}
   catch(e){S.jr={rows:[],oh:{},setup:jrNeedSetup(e),err:jrNeedSetup(e)?'':String(e&&e.message||e)}}
   finally{S.jrBusy=false}if(jhView()==='results')render()}

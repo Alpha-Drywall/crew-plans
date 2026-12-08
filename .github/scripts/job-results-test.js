@@ -21,7 +21,7 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' + name); };
-const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrPmOf', 'jrBidOf', 'jrPerson', 'jrWhoOk', 'jrPeople', 'jrGroups', 'jrNeedSetup', 'jrOhRows'];
+const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrPmOf', 'jrCanon', 'jrBidOf', 'jrPerson', 'jrWhoOk', 'jrPeople', 'jrGroups', 'jrNeedSetup', 'jrOhRows'];
 const F = (() => { const c = { Math, Number, String, Set, Object, Array, vl: (a) => a }; vm.runInNewContext(NAMES.map(grab).join('\n') + '\n;globalThis.__f={' + NAMES.join(',') + '}', Object.assign(c, { globalThis: c })); return c.__f; })();
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, (m || '') + ' ' + a + ' vs ' + b);
 // made-up jobs
@@ -66,6 +66,12 @@ const ROWS = [
     assert.deepStrictEqual(f({ gc: 'GC One' }), ['901']); assert.deepStrictEqual(f({ pm: 'Lee' }), ['902'], 'PM filter uses the PM, not the est. note');
     assert.deepStrictEqual(f({ size: 'Under $50k' }), ['902']);
     assert.deepStrictEqual(f({ pm: '@none' }), ['903'], 'No PM chip'); assert.deepStrictEqual(f({ pm: 'pat' }), ['901'], 'name match ignores case');
+  });
+  await t('one name per office person: full name and first name both become the office name; unknown or ambiguous names stay', async () => {
+    const off = ['Ken', 'Josh', 'Shayla', 'Rob Henstra'];
+    assert.deepStrictEqual(['Ken VanSickle', 'ken', 'KEN', 'Josh Carlson', 'Rob', 'rob henstra', 'Tony M', '', null].map(n => F.jrCanon(n, off)), ['Ken', 'Ken', 'Ken', 'Josh', 'Rob Henstra', 'Rob Henstra', 'Tony M', '', '']);
+    assert.strictEqual(F.jrCanon('Ken Smith', ['Ken VanSickle']), 'Ken Smith', 'two different full names stay apart');
+    assert.strictEqual(F.jrCanon('Ken', ['Ken VanSickle', 'Ken Smith']), 'Ken', 'ambiguous first name stays');
   });
   await t('person chips: All, Mine (my own name), each other first name, No PM; a saved pick that is gone falls back to All', async () => {
     const p = F.jrPeople(ROWS, 'Pat', 'Lee');
@@ -186,6 +192,21 @@ const ROWS = [
         assert.strictEqual(await pg.eval("document.querySelector('[data-jrpm=\"903\"][data-jrf=est] option').textContent"), 'Same as PM');
         await pg.eval("{const s=document.querySelector('[data-jrpm=\"903\"][data-jrf=est]');s.value=" + JSON.stringify(names[0]) + ";s.onchange()}");
         await pg.wait("window.__db.job_results.find(r=>r.job_no==='903').est===" + JSON.stringify(names[0]) + "&&document.querySelector('[data-jrj=\"903\"] .jrwho').textContent.includes(" + JSON.stringify(names[0]) + ")");
+      });
+    });
+    await t('office: "Ken VanSickle" (loaded) and "Ken" (picked) are one person: one Mine chip with both jobs, pick list shows Ken', async () => {
+      await withApp(1280, MOCK0, async pg => {
+        const rows = [{ job_no: '911', name: 'TEST A', status: 'done', year: 2025, pm: 'Ken VanSickle', contract: 1000, cost: 900 }, { job_no: '912', name: 'TEST B', status: 'done', year: 2025, pm: 'Ken', contract: 1000, cost: 800 },
+          { job_no: '913', name: 'TEST C', status: 'done', year: 2025, pm: 'Josh Carlson', est: 'ken vansickle', contract: 1000, cost: 950 }];
+        await pg.eval("window.__db.job_results=" + JSON.stringify(rows) + ";lsSet('acv.jrYear','2025');lsSet('acv.jrWho',null);lsSet('acv.jrBy',null);lsSet('acv.jobsView','results');S.jr=null;homeGo('jobs')");
+        await pg.wait("document.querySelectorAll('.jrhd').length===3");
+        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jrw]')].map(b=>b.dataset.jrw+'='+b.textContent)"), ['=All', 'Ken=Mine', 'Josh=Josh']);
+        await clickEl(pg, '[data-jrw="Ken"]'); await pg.wait("document.querySelectorAll('.jrhd').length===2");
+        await clickEl(pg, '[data-jrby=bid]'); await pg.wait("document.querySelectorAll('.jrhd').length===3", 5000);
+        await clickEl(pg, '[data-jrj="911"]'); await pg.wait("!!document.querySelector('[data-jrpm=\"911\"]')");
+        assert.strictEqual(await pg.eval("document.querySelector('[data-jrpm=\"911\"]').value"), 'Ken');
+        assert.strictEqual(await pg.eval("[...document.querySelector('[data-jrpm=\"911\"]').options].filter(o=>/^ken/i.test(o.value)).length"), 1, 'no second Ken in the list');
+        await pg.eval("lsSet('acv.jrWho',null);lsSet('acv.jrBy',null)");
       });
     });
     await t('office: table not set up yet -> one-time setup message, no error', async () => {
