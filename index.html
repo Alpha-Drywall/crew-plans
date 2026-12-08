@@ -12807,6 +12807,22 @@ async function lnkEdit(r){if(!V||!isAdminRole())return;const sh=V.sh,v=V;if(!awa
 /* office: 🔗 Find links on sheets uploaded before this existed. Pick the plan set PDF(s) again; each page is matched to the current sheet with the same number. */
 /* office: read the detail bubbles straight from the plan PDFs in the job's SharePoint folder (same listing and download as Add plans from job folder).
    The PDFs are read in the browser and never kept; only the links file is saved, the same as the other ways. */
+/* the Links from job folder list: likeliest plan sets first. Architectural (A-, ARCH, PERMIT, IFC, CD, PLANS), then structural and general
+   (S-, G-, full set), then everything else (MEP, civil, landscape, specs, addenda, photos). Newest first inside a group; files picked
+   before for this job go to the top. */
+function pfGroup(f){const n=String(f.name||'').replace(/\.pdf$/i,'').trim().toUpperCase();
+  if(/ADDEND|SPEC|SUBMITT|BID\s*FORM|PHOTO|\bMECH|\bELEC|PLUMB|\bCIVIL|LANDSCAP|IRRIG|FIRE\s*PROT|^(M|E|P|C|L|FP|FA|MP|EP|PL)[-. ]?\d/.test(n))return 'other';
+  if(/^A[-. ]?\d|^A$|\bARCH|PERMIT|\bIFC\b|\bCD\b|\bPLANS?\b/.test(n))return 'arch';
+  if(/^(S|G)[-. ]?\d|STRUCT|GENERAL|FULL\s*SET|COMPLETE\s*SET/.test(n))return 'struct';
+  return 'other'}
+const PF_GROUPS=[['used',['Used before for this job','Usadas antes en este trabajo']],['arch',['Architectural','Arquitectura']],['struct',['Structural & general','Estructura y general']],['other',['Other (MEP, civil, specs, addenda, photos)','Otros (MEP, civil, especificaciones, adendas, fotos)']]];
+function pfRank(files,used){const u=new Set(used||[]);const out=PF_GROUPS.map(([k,t])=>({k,t,f:[]}));
+  for(const f of files||[]){const k=u.has(f.path||f.name)?'used':pfGroup(f);out.find(g=>g.k===k).f.push(f)}
+  const byNew=(a,b)=>String(b.lastModified||'').localeCompare(String(a.lastModified||''))||String(a.path||a.name).localeCompare(String(b.path||b.name));
+  return out.filter(g=>g.f.length).map(g=>({...g,f:g.f.sort(byNew)}))}
+/* per-browser memory of the picks for a job: every file picked (top of the list next time) and the last pick (checked when the list opens) */
+function pfPickData(jid){try{const o=JSON.parse(localStorage.getItem('pfPicks:'+jid)||'{}');return {used:Array.isArray(o.used)?o.used:[],last:Array.isArray(o.last)?o.last:[]}}catch(e){return {used:[],last:[]}}}
+function pfPicked(jid,paths){try{const o=pfPickData(jid);localStorage.setItem('pfPicks:'+jid,JSON.stringify({used:[...new Set([...paths,...o.used])].slice(0,300),last:paths}))}catch(e){}}
 async function lnkFromFolder(){
   if(!pfOk()||!S.job)return;const jid=S.job.id;
   const m=modal('<h2>'+vl('Links from job folder','Enlaces de la carpeta')+'</h2><div data-b><p class="muted">'+vl('Looking in the job folder…','Buscando en la carpeta del trabajo…')+'</p></div><div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" data-ok disabled>'+vl('Read links','Leer enlaces')+'</button></div>');
@@ -12816,11 +12832,16 @@ async function lnkFromFolder(){
   if(!files.length){b.innerHTML='<p>'+esc(vl('No PDF files in ','No hay archivos PDF en ')+(d.folder||''))+'</p>';return}
   b.innerHTML='<p class="muted small" style="margin-top:0">'+esc(d.folder||'')+'</p><p class="muted small">'+vl('Pick the plan set(s). Pages that match a sheet in this job are read; the rest are skipped.','Escoge los planos. Las páginas que coinciden con una hoja de este trabajo se leen; el resto se omite.')+'</p>'+
     '<label style="display:flex;gap:10px;align-items:center;padding:6px 2px"><input type="checkbox" data-all> <b>'+vl('Select all','Seleccionar todo')+'</b></label>'+
-    '<div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">'+files.map((f,i)=>'<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line)"><input type="checkbox" data-i="'+i+'" style="margin-top:3px"><span style="min-width:0;flex:1"><b style="word-break:break-word">'+esc(f.name)+'</b></span></label>').join('')+'</div>';
+    '<input type="search" data-q placeholder="'+esc(vl('Search files or folders','Buscar archivos o carpetas'))+'" style="width:100%;box-sizing:border-box;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px">'+
+    '<label style="display:flex;gap:10px;align-items:center;padding:6px 2px"><input type="checkbox" data-all> <b>'+vl('Select all','Seleccionar todo')+'</b></label>'+
+    '<div data-list style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">'+pfRank(files,pfPickData(jid).used).map(g=>'<div data-h style="padding:6px 10px;font-weight:600;background:rgba(127,127,127,.12)">'+esc(vl(g.t[0],g.t[1]))+'</div>'+g.f.map(f=>{const i=files.indexOf(f),dt=pfDate(f.lastModified),fo=f.folder||'';return '<label data-txt="'+esc((f.name+' '+fo).toLowerCase())+'" style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line)"><input type="checkbox" data-i="'+i+'"'+(pfPickData(jid).last.includes(f.path||f.name)?' checked':'')+' style="margin-top:3px"><span style="min-width:0;flex:1"><b style="word-break:break-word">'+esc(f.name)+'</b><span class="muted small" style="display:block;word-break:break-word">'+esc(fo||vl('(top folder)','(carpeta principal)'))+(dt?' · '+esc(dt):'')+'</span></span></label>'}).join('')).join('')+'</div>';
   const sel=()=>$$('input[data-i]',m).filter(x=>x.checked).map(x=>files[+x.dataset.i]);
   $$('input[data-i]',m).forEach(x=>x.onchange=()=>{ok.disabled=!sel().length});
   const allBox=$('[data-all]',m);if(allBox)allBox.onchange=()=>{$$('input[data-i]',m).forEach(x=>x.checked=allBox.checked);ok.disabled=!sel().length};
-  ok.onclick=async()=>{const pick=sel();if(!pick.length)return;m.close();
+  const q=$('[data-q]',m);if(q)q.oninput=()=>{const s=q.value.trim().toLowerCase();$$('[data-txt]',m).forEach(r=>{r.style.display=!s||r.dataset.txt.includes(s)?'':'none'});
+    $$('[data-h]',m).forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&!n.hasAttribute('data-h')){if(n.style.display!=='none')any=true;n=n.nextElementSibling}h.style.display=any||!s?'':'none'})};
+  ok.disabled=!sel().length;
+  ok.onclick=async()=>{const pick=sel();if(!pick.length)return;m.close();pfPicked(jid,pick.map(f=>f.path||f.name));
     let got;try{got=await pfFetchAll(jid,pick)}catch(e){toast(pfErr(e));return}
     if(jobId()!==jid||!got.length)return;
     await lnkFindPdfs(got);
