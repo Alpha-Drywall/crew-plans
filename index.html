@@ -681,6 +681,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .wf{display:grid;grid-template-columns:repeat(2,1fr);gap:0 10px}
 .wf .field{margin-bottom:6px}
 .lrow{display:flex;gap:6px;margin-bottom:6px;align-items:center}.lrow input{flex:1;min-width:0}
+.lnkfr{display:flex;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}.lnkfr input{width:20px;height:20px;margin:0;flex:none}.lnkfr .grow{flex:1;text-align:left}
 .lrow.mrow{display:grid;grid-template-columns:1fr 1fr 1fr 36px;gap:6px;padding:8px 0;margin:0;border-bottom:1px solid var(--line);align-items:center}
 .lrow.mrow input{width:auto;height:auto;min-width:0;min-height:40px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;font-size:15px}
 .mrow [data-c=text]{grid-column:1/4}.mrow [data-rm]{grid-column:4;grid-row:1}.mrow .mshort,.mrow [data-c=note]{grid-column:1/-1}
@@ -12556,7 +12557,7 @@ function lnkSetHidden(set){try{localStorage.setItem('acv.lnkHide',JSON.stringify
 /* the checkboxes, with how many of each kind this sheet has */
 function lnkFilterHtml(refs){const hid=lnkHidden(),c={};(refs||[]).forEach(r=>{const k=lnkKindOf(r);c[k]=(c[k]||0)+1});
   return '<div class="lnkflt"><div style="display:flex;align-items:center;gap:8px;margin-top:14px"><b class="grow">'+vl('Show links','Mostrar enlaces')+'</b><button type="button" class="chip" data-lfa="on">'+vl('All on','Todos')+'</button><button type="button" class="chip" data-lfa="off">'+vl('All off','Ninguno')+'</button></div>'+
-    LNK_KINDS.map(k=>'<label class="lrow"><input type="checkbox" data-lfk="'+k[0]+'" '+(hid.has(k[0])?'':'checked')+'><span class="grow">'+esc(vl(k[1],k[2]))+'</span><span class="muted">'+(c[k[0]]||0)+'</span></label>').join('')+'</div>'}
+    LNK_KINDS.map(k=>'<label class="lnkfr"><input type="checkbox" data-lfk="'+k[0]+'" '+(hid.has(k[0])?'':'checked')+'><span class="grow">'+esc(vl(k[1],k[2]))+'</span><span class="muted">'+(c[k[0]]||0)+'</span></label>').join('')+'</div>'}
 function lnkFilterBind(m){$$('[data-lfk]',m).forEach(c=>c.onchange=()=>{const h=lnkHidden();c.checked?h.delete(c.dataset.lfk):h.add(c.dataset.lfk);lnkSetHidden(h)});
   $$('[data-lfa]',m).forEach(b=>b.onclick=()=>{const on=b.dataset.lfa==='on';$$('[data-lfk]',m).forEach(c=>c.checked=on);lnkSetHidden(on?new Set():new Set(LNK_KINDS.map(k=>k[0])))})}
 /* the links drawn on the sheet: those that go somewhere, plus keynotes (a pop-up on this sheet, shown in every mode, not only while linking); kinds turned off are hidden */
