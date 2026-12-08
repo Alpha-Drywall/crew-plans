@@ -1934,9 +1934,12 @@ function failLogHtml(){const a=failLogGet().slice().reverse();if(!a.length)retur
    How-to text only: no pay rates or dollar amounts, no passwords, keys, links or admin addresses. Bump HELP_UPDATED when the topics change. ===== */
 const HELP_UPDATED='2026-12-06';
 const HELP_AUD={field:['Field','Campo'],foreman:['Foreman','Mayordomo'],office:['Office','Oficina']};
-/* What's new: ONE line per change people will notice, newest last. Each PR that changes what people see adds one line:
-   n = last n + 1, d = date, area [English, Spanish], aud 'all' (everyone) or 'office' (office logins only: takeoff, bids, dollars, office tools), t [English, Spanish].
-   Shown once after an update (only lines that person has not seen; office lines only to office logins) and in Help → What's new. No pay, dollar amounts or passwords. */
+/* What's new: ONE line per change people will notice. Shown once after an update (only lines that person has not seen; office lines only to office logins)
+   and in Help → What's new. No pay, dollar amounts or passwords.
+   NEW LINES DO NOT GO HERE ANY MORE (Dec 8): this list is frozen. A PR puts its line in its own description, one per line:
+     whats-new: all | Receipts | Recibos | English line | Spanish line          (aud: all or office)
+   and once it is merged the app reads it from the merged pull requests (newRemote*, below), so PRs never edit this list or the Help hash and never conflict over it.
+   n = order (frozen lines 1, 2, 3 ...; PR lines use their merge time), d = date, area [English, Spanish], aud, t [English, Spanish]. */
 const WHATS_NEW=[
   {n:1,d:'2026-12-06',aud:'all',area:['Detail links','Enlaces de detalle'],t:['More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.','Se encuentran más burbujas solas (cortes, marcas de elevación, detalles en la misma hoja). Toca una para ir ahí y Back para volver.']},
   {n:2,d:'2026-12-06',aud:'office',area:['Adding links','Agregar enlaces'],t:['Right-click or press and hold for Add / Read / Copy / Paste link, and save the exact view a link opens to.','Clic derecho o mantén presionado para Add / Read / Copy / Paste link, y guarda la vista exacta que abre un enlace.']},
@@ -2174,6 +2177,22 @@ function helpOpen(){if(HELP_OPEN)return;const aud=helpAudience(S),all=helpTopics
 /* ===== end Help guide ===== */
 /* What's new card: after sign-in, once for lines this person has not seen (kept per audience on this device; ☰ → Help → What's new has them all).
    Waits for the splash, a dialog or Help to close. Got it / See all in Help mark them seen. */
+/* ----- What's new lines from merged pull requests (public repo, GitHub API, no sign-in). Read at most every 3 hours, kept on the device, so offline
+   and a busy GitHub just show the last copy. A PR line: "whats-new: all|office | Area | Área | English | Español". Lines with a dollar amount are dropped. ----- */
+const NEW_REPO_API='https://api.github.com/repos/Alpha-Drywall/crew-plans/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=60',NEW_REMOTE_KEY='acv.wnRemote',NEW_REMOTE_MS=3*3600e3;
+function newRemoteParse(prs){const out=[];(Array.isArray(prs)?prs:[]).forEach(p=>{if(!p||!p.merged_at||(p.base&&p.base.ref&&p.base.ref!=='main'))return;const t0=Date.parse(p.merged_at);if(!isFinite(t0))return;
+  const re=/^[ \t>*-]*whats-new:\s*(all|office)\s*\|([^|\n]+)\|([^|\n]+)\|([^|\n]+)\|([^|\n]+)$/gim;let m,k=0;const body=String(p.body||'');
+  while((m=re.exec(body))&&k<5){const c=x=>String(x).replace(/<[^>]*>/g,'').replace(/[`*_]/g,'').replace(/\s+/g,' ').trim().slice(0,320);const v=[m[2],m[3],m[4],m[5]].map(c);
+    if(v.some(x=>!x)||/\$\s?\d/.test(v[2]+v[3]))continue;out.push({n:Math.floor(t0/1000)*10+k,d:String(p.merged_at).slice(0,10),aud:m[1].toLowerCase(),area:[v[0],v[1]],t:[v[2],v[3]],pr:p.number});k++}});
+  return out}
+/* put PR lines into WHATS_NEW (once each) and redo the two Help topics built from it */
+function newRemoteMerge(items){const have=new Set(WHATS_NEW.map(x=>x.n));(items||[]).forEach(x=>{if(x&&isFinite(x.n)&&!have.has(x.n)){WHATS_NEW.push(x);have.add(x.n)}});
+  const f=HELP_TOPICS.find(x=>x.id==='whatsnew'),o=HELP_TOPICS.find(x=>x.id==='whatsnewoff');if(f)f.s=newHelpSteps(newFor('field',0));if(o)o.s=newHelpSteps(WHATS_NEW.filter(x=>x.aud==='office').sort((a,b)=>b.n-a.n))}
+function newRemoteCached(){let c=null;try{c=JSON.parse(lsGet(NEW_REMOTE_KEY)||'null')}catch(e){}return c&&Array.isArray(c.items)?c:null}
+async function newRemoteLoad(force){const c=newRemoteCached();if(c)newRemoteMerge(c.items);if(!force&&c&&Date.now()-(+c.at||0)<NEW_REMOTE_MS)return;if(navigator.onLine===false)return;
+  try{const r=await netFetch(NEW_REPO_API,{headers:{accept:'application/vnd.github+json'}},6000);if(!r.ok)return;const items=newRemoteParse(await r.json());
+    lsSet(NEW_REMOTE_KEY,JSON.stringify({at:Date.now(),items}));newRemoteMerge(items)}catch(e){}}
+try{newRemoteMerge((newRemoteCached()||{}).items)}catch(e){}
 function newShow(tries){if($('#newBox'))return;const aud=newAud(S),k='acv.newSeen.'+aud,seen=+lsGet(k)||0,top=newTop(),list=newFor(aud,seen);
   if(!list.length){if(seen<top)lsSet(k,String(top));return}
   if(document.querySelector('.splash,.mwrap,#helpSheet')){if((tries||0)<20)setTimeout(()=>newShow((tries||0)+1),1500);return}
@@ -3010,7 +3029,7 @@ async function afterLogin(openId){
     .on('postgres_changes',{event:'*',schema:'public',table:'members'},()=>debounce('jobs',loadJobs)).subscribe();
   window.addEventListener('online',()=>setTimeout(()=>{if(!myOps().length){loadJobs();if(S.job)reloadJob();if(V)loadSheetData()}},1500));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){loadJobs();if(S.job)reloadJob();if(V)loadSheetData()}});
-  if(!S.newT)S.newT=setTimeout(()=>{try{newShow()}catch(e){}},1200);
+  if(!S.newT)S.newT=setTimeout(()=>{newRemoteLoad().catch(()=>{}).then(()=>{try{newShow()}catch(e){}})},1200);
   const target=openId||lsGet('crewplans.lastJob');
   if(target&&(S.jobs.some(j=>j.id===target)||(S.bids||[]).some(j=>j.id===target))){openJob(target);return}
   render();

@@ -31,7 +31,8 @@ const vlPairs = src => [...new Set((src.match(/vl\('(?:[^'\\]|\\.)*','(?:[^'\\]|
   const { loadHelp, buildDoc, DOC } = require('./build-help-doc.js');
   const H = loadHelp(html), ids = H.HELP_TOPICS.map(t => t.id);
   BASE.helpIds.forEach(id => assert.ok(ids.includes(id), 'Help topic kept: ' + id));
-  assert.strictEqual(sha(JSON.stringify(H.HELP_TOPICS)), BASE.helpSha, 'Help topics unchanged (English and Spanish)');
+  /* the two What's new topics are built from the What's new lines (merged PRs add them), so they are left out of the hash (Ken's OK, Dec 8) */
+  assert.strictEqual(sha(JSON.stringify(H.HELP_TOPICS.filter(t => !/^whatsnew/.test(t.id)))), BASE.helpSha, 'Help topics unchanged (English and Spanish; What\'s new left out)');
   assert.strictEqual(fs.readFileSync(DOC, 'utf8'), buildDoc(H), 'docs/HELP-GUIDE.md matches the Help topics');
   ok('8 Help and Spanish: all ' + BASE.vl.length + ' vl() labels and ' + BASE.helpIds.length + ' Help topics kept, Help topics unchanged, docs/HELP-GUIDE.md in sync');
 }
