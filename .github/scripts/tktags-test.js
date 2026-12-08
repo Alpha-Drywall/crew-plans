@@ -24,7 +24,7 @@ const CLEAN = "document.querySelectorAll('.mwrap:not(.tcshw),.tipb,.tipw,.tip,.p
       tkvMode('pan');tkvSide();tkvPaint();` + CLEAN); await pg.sleep(300);
     const tags = () => pg.eval("[...document.querySelectorAll('#tkLive [data-tags] text')].map(t=>t.textContent).join('|')");
     assert.strictEqual(await tags(), '', 'height labels are off by default');
-    await pg.eval("tkDo({t:'item',v:{id:'w1',tag:'M'}});tkDo({t:'item',v:{id:'w2',tag:'M'}});tkvPaint()"); await pg.sleep(150);
+    await pg.eval("tkDo({t:'item',v:{id:'w1',tag:'M'}});tkDo({t:'item',v:{id:'w2',tag:'M'}});tkdrSet({mkTag:'on'});tkvPaint()"); await pg.sleep(150);
     assert.strictEqual(await tags(), "@22'-0\"|@10'-0\"", 'turned on: one @22 for the 2-wall run, one @10');
     const box = () => pg.eval("[...document.querySelectorAll('#tkLive [data-tags] rect')].map(r=>r.getBoundingClientRect()).map(b=>[b.left,b.top,b.right,b.bottom])");
     const fpx = () => pg.eval("document.querySelector('#tkLive [data-tags] text').getBoundingClientRect().height");
@@ -42,6 +42,7 @@ const CLEAN = "document.querySelectorAll('.mwrap:not(.tcshw),.tipb,.tipw,.tip,.p
     await pg.click(c[0], c[1]); await pg.sleep(200);
     assert.ok(['l1', 'l2'].includes(await pg.eval('TKV.sel')), 'clicking a label selects its wall: ' + await pg.eval('TKV.sel'));
     ok('clicking a height label selects its wall');
+    await pg.eval("TKV.sel=null;TKV.msel=[];tkvPaint()"); // a selected mark always shows its own label (Dec 7), so unselect first
     await pg.eval("tkpItemCtx('w1',300,300,{d:TK.data,hide:TKV.hide},tkpDo,()=>{})"); await pg.sleep(80);
     assert.ok(await pg.eval("/Hide height labels/.test(document.querySelector('#tkCtx [data-ic=htag]').textContent)"), 'right-click on the item offers Hide height labels');
     await pg.eval("document.querySelector('#tkCtx [data-ic=htag]').click()"); await pg.sleep(150);

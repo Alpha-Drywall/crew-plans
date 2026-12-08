@@ -5369,11 +5369,11 @@ function tkvGripBind(g){
     const d=e.key==='ArrowLeft'?(o.side==='left'?-20:20):e.key==='ArrowRight'?(o.side==='left'?20:-20):0;if(!d)return;e.preventDefault();tkvwSet({width:clamp(Math.min(o.width,tkvwMaxW())+d,200,tkvwMaxW())})});
 }
 /* ---- takeoff drawing: cursor, end marks, magnifier, snapping, readout (localStorage 'acv.view.tkdraw'; snap on/off stays in 'acv.tkSnap') ---- */
-const TKDR_DEF={cur:'gap',ends:'none',mag:'auto',zoom:3,snapD:'M',ortho:false,diag:false,read:true,xc:'auto',endSz:'M',xSz:'M',xW:'M',op:'def',side:'C',ol:'M',edge:'none',lyTag:'off',selEdge:'thin'};
+const TKDR_DEF={cur:'gap',ends:'none',mag:'auto',zoom:3,snapD:'M',ortho:false,diag:false,read:true,xc:'auto',endSz:'M',xSz:'M',xW:'M',op:'def',side:'C',ol:'M',edge:'none',lyTag:'off',mkTag:'off',selEdge:'thin'};
 /* size steps for line-end marks, crosshair arm length / center gap, and crosshair line weight */
 const TK_ENDSZ={XS:.35,S:.6,M:1,L:1.6,XL:2.4},TK_XSZ={S:[12,4],M:[20,5],L:[34,7],XL:[56,9]},TK_XW={S:.75,M:1,L:2};
 const TK_SNAPPX={S:6,M:10,L:16};
-function tkdrGet(){const o=viewGet('tkdraw',TKDR_DEF);return {cur:vpick(o.cur,['gap','full','arrow'],'gap'),ends:vpick(o.ends,['none','ticks','dots','arrows','squares'],'none'),mag:vpick(o.mag,['auto','always','off'],'auto'),zoom:vpick(+o.zoom,[2,3,4],3),snapD:vpick(o.snapD,['S','M','L'],'M'),ortho:o.ortho===true,diag:o.diag===true,read:o.read!==false,xc:vpick(o.xc,['auto','red','blue','black'],'auto'),endSz:vpick(o.endSz,['XS','S','M','L','XL'],'M'),xSz:vpick(o.xSz,['S','M','L','XL'],'M'),xW:vpick(o.xW,['S','M','L'],'M'),op:vpick(o.op,['def','60','80','100'],'def'),side:vpick(o.side,['C','L','R'],'C'),ol:vpick(o.ol,['S','M','L'],'M'),edge:vpick(o.edge,['none','dark'],'none'),lyTag:vpick(o.lyTag,['off','on'],'off'),selEdge:vpick(o.selEdge,['thin','bold','none'],'thin')}}
+function tkdrGet(){const o=viewGet('tkdraw',TKDR_DEF);return {cur:vpick(o.cur,['gap','full','arrow'],'gap'),ends:vpick(o.ends,['none','ticks','dots','arrows','squares'],'none'),mag:vpick(o.mag,['auto','always','off'],'auto'),zoom:vpick(+o.zoom,[2,3,4],3),snapD:vpick(o.snapD,['S','M','L'],'M'),ortho:o.ortho===true,diag:o.diag===true,read:o.read!==false,xc:vpick(o.xc,['auto','red','blue','black'],'auto'),endSz:vpick(o.endSz,['XS','S','M','L','XL'],'M'),xSz:vpick(o.xSz,['S','M','L','XL'],'M'),xW:vpick(o.xW,['S','M','L'],'M'),op:vpick(o.op,['def','60','80','100'],'def'),side:vpick(o.side,['C','L','R'],'C'),ol:vpick(o.ol,['S','M','L'],'M'),edge:vpick(o.edge,['none','dark'],'none'),lyTag:vpick(o.lyTag,['off','on'],'off'),mkTag:vpick(o.mkTag,['off','on'],'off'),selEdge:vpick(o.selEdge,['thin','bold','none'],'thin')}}
 /* mark opacity: Default = see-through (50%, the item you're drawing 75%) so the plan shows; or a fixed 60 / 80 / 100% for crisper, solid lines */
 /* wall side: a line's p is where you clicked; al 'L' = you clicked its left edge (band drawn to the right of travel), 'R' = right edge. Offsets p (0-1) by d image px; +d = right of travel (y down). */
 function tkOffsetLine(p,W,H,d){const q=(p||[]).map(Number),n=Math.floor(q.length/2);if(n<2||!d)return q.slice();const P=[];for(let i=0;i<n;i++)P.push([q[2*i]*W,q[2*i+1]*H]);
@@ -5407,6 +5407,7 @@ function tkdrRows(){const d=tkdrGet(),sn=lsGet('acv.tkSnap')!=='off';return [{he
   {label:'Crosshair weight',v:d.xW,opts:[['S','Thin'],['M','Normal'],['L','Bold']],set:v=>tkdrSet({xW:v})},
   {label:'Drawing outline',v:d.ol,opts:[['S','Thin'],['M','Normal'],['L','Bold']],set:v=>tkdrSet({ol:v}),note:'Dashed outline while drawing an area or rectangle, and the select box / lasso'},
   {label:'Selected outline',v:d.selEdge,opts:[['thin','Thin'],['bold','Bold'],['none','None']],set:v=>tkdrSet({selEdge:v}),note:'The dark edge under the red and white dashed line around a selected item. Thin is a hairline; Bold is darker and wider; None is just the red and white line'},
+  {label:'Labels on marks',v:d.mkTag,opts:[['off','Off'],['on','On']],set:v=>tkdrSet({mkTag:v}),note:'Height and note labels on the plan (e.g. "@10\'-0\"", "3068", "ROW T12"). Off: a mark\'s label shows only when you hover it or select it. On: always shown for items with Height labels turned on'},
   {label:'Layout labels',v:d.lyTag,opts:[['off','Off'],['on','On']],set:v=>tkdrSet({lyTag:v}),note:'The count label on each layout (e.g. "ACT 2x2 · 284 tiles", "@16\" OC · 24 pcs") on the sheet and in the Markup PDF. The counts are always in the item list either way'},
   {label:'Mark edge',v:d.edge,opts:[['none','None'],['dark','Thin dark edge']],set:v=>tkdrSet({edge:v}),note:'A thin black edge (1 screen pixel) around takeoff lines and areas so they stay crisp and visible on the plan, at every zoom'},
   {label:'Magnifier',v:d.mag,opts:[['auto','Auto'],['always','Always'],['off','Off']],set:v=>tkdrSet({mag:v}),note:'Auto = on iPad / phone while your finger is down (hold, slide, lift to place)'},
@@ -9908,6 +9909,7 @@ async function tkItemForm(it,pre){
   const wi=v.w?tkInches(v.w):0;if(v.w&&!(wi>0&&wi<=48)){toast('Check the line width (inches): '+v.w);return null}
   const nv={id:it?it.id:uuid(),n:it?it.n:(Math.max(0,...d.items.map(x=>x.n||0))+1),code:v.code.slice(0,200),desc:v.desc.slice(0,200),sec:v.sec,unit:v.unit,h:h>0?Math.round(h*1000)/1000:null,w:wi>0?Math.round(wi*1000)/1000:null,color:v.color,tag:TK_TAGPX[v.tag]?v.tag:null};
   if(!isNew&&it.unit!==nv.unit&&TK.data.shapes.some(s=>s.item===it.id)){toast('This item already has marks, so its measure stays '+it.unit+'. Make a new item instead.');nv.unit=it.unit}
+  if(nv.tag&&(isNew||!TK_TAGPX[it.tag]))tkMkTagOn();
   tkDo({t:'item',v:nv});if(!TKV)tkRenderBody();else{TKV.item=nv.id;tkvPaint()}
   return nv;
 }
@@ -10522,7 +10524,7 @@ function tkpItemCtx(id,cx,cy,c,act,redraw){const o=document.getElementById('tkCt
   const bind=()=>$$('[data-ic]',m).forEach(b=>b.onclick=()=>{const k=b.dataset.ic;
     if(k==='blay'){m.innerHTML='<div class="tkctxh">Add layout to all its areas</div>'+Object.keys(TK_LAY_NAME).map(p=>'<button data-ic="blay:'+p+'">'+TK_LAY_NAME[p]+'</button>').join('')+'<button data-ic="back">‹ Back</button>';bind();return}
     if(k==='back'){close();tkpItemCtx(id,cx,cy,c,act,redraw);return}
-    close();if(k==='undo'){act({t:'undo'});return}if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='zfront'||k==='zback')tkItemOrder(id,k==='zfront');else if(k==='htag'){tkDo({t:'item',v:{id,tag:TK_TAGPX[it.tag]?null:'M'}},{label:TK_TAGPX[it.tag]?'Hide height labels':'Show height labels'});if(TKV)tkvPaint();tkpPush();redraw()}else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},tkvwDefaults());lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
+    close();if(k==='undo'){act({t:'undo'});return}if(k.startsWith('blay:')){act({t:'blay',id,pre:k.slice(5)});return}if(k==='solo')act({t:'eye',id,solo:true});else if(k==='zfront'||k==='zback')tkItemOrder(id,k==='zfront');else if(k==='htag'){if(!TK_TAGPX[it.tag])tkMkTagOn();tkDo({t:'item',v:{id,tag:TK_TAGPX[it.tag]?null:'M'}},{label:TK_TAGPX[it.tag]?'Hide height labels':'Show height labels'});if(TKV)tkvPaint();tkpPush();redraw()}else if(k==='xi'){const co=tkColl();co['xi:'+id]=1;if(tkpBy()==='sheet')viewSet('takeoff',{by:'item'},tkvwDefaults());lsSet('acv.tkCollapsed',JSON.stringify(co));act({t:'by',v:'item'});redraw()}else act({t:k,id})});bind()}
 function tkpBindList(el,c,act,redraw){
   $$('[data-it]',el).forEach(r=>{r.onclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;act({t:'pick',id:r.dataset.it,sheet:r.dataset.its||null})};r.ondblclick=e=>{if(e.target.closest('[data-ed],[data-eye],[data-xi],[data-rec],[data-col]'))return;e.preventDefault();act({t:'editf',id:r.dataset.it})};r.oncontextmenu=e=>{e.preventDefault();tkpItemCtx(r.dataset.it,e.clientX,e.clientY,c,act,redraw)}});
   $$('[data-rec]',el).forEach(b=>b.onclick=e=>{e.stopPropagation();act({t:'dip',id:b.dataset.rec,sheet:b.dataset.recs||null})});
@@ -10849,12 +10851,13 @@ function tkvPaint(fast){
   const on={};TK.data.shapes.forEach(s=>{if(s.sheet===TKV.id&&its[s.item])on[s.id]=1});TKV.msel=(TKV.msel||[]).filter(id=>on[id]);if(TKV.sel&&!on[TKV.sel])TKV.sel=null;
   const hl=TKV.hl&&its[TKV.hl]?TKV.hl:null;{const ci=its[TKV.item];if(ci){TKV.last[ci.fr?'FR':ci.unit]=ci.id;if(ci.fr)TKV.last['FR:'+tkLayPre(ci.fr)]=ci.id}}
   const tags=[],fs=M*.009,ends=tkdrGet().ends,edge=tkdrGet().edge==='dark',cas=[],cut=[];
+  const mkT=tkdrGet().mkTag==='on';/* ⚙ Labels on marks (Ken, Dec 7: "too much"): by default a mark's height / note label shows only while it is selected (tap or click) and in the hover tip; Always = every item with Height labels on, as before */
   const body=TK.data.shapes.filter(s=>s.sheet===TKV.id&&its[s.item]&&!TKV.hide[s.item]&&s.id!==TKV.cont).sort((a,b)=>(+its[a.item].z||0)-(+its[b.item].z||0)).map(s=>{const it=its[s.item],c=esc(it.color),p=(TKV.drag&&(TKV.drag.m?TKV.drag.m[s.id]:TKV.drag.id===s.id&&TKV.drag.p)||(s.p||[])).map(Number),ar=s.k==='count'?null:tkvArcOf(s),A=tkArcPx(ar,W,H),sd=A?tkArcD(p.reduce((o,v,i)=>{if(i%2)o[o.length-1].y=v*H;else o.push({x:v*W,y:0});return o},[]),A,s.k!=='line'):'',sel=TKV.sel===s.id||TKV.msel.includes(s.id);
     const dim='';
     const pts=[];for(let i=0;i+1<p.length;i+=2)pts.push((p[i]*W).toFixed(1)+','+(p[i+1]*H).toFixed(1));
     const op=tkMarkOp(it.id===TKV.item);
-    const tg=!TK_TAGPX[it.tag]?'':(s.k==='line'&&+s.h>0?'@'+tkFtIn(+s.h):'')+(s.note?(s.k==='line'&&+s.h>0?' ':'')+s.note:'');
-    if(tg){let x,y;if(s.k==='count'){x=p[0]*W+M*.009;y=p[1]*H-M*.009}else if(s.k==='poly'){x=0;y=0;const n=p.length/2;for(let i=0;i<n;i++){x+=p[2*i]*W;y+=p[2*i+1]*H}x/=n;y/=n}else{const i=Math.floor((p.length/2-1)/2)*2;x=(p[i]+p[i+2])/2*W;y=(p[i+1]+p[i+3])/2*H}tags.push([tg,x,y,c,dim,s.id,TK_TAGPX[it.tag]])}
+    const tg=!(mkT&&TK_TAGPX[it.tag])&&!sel?'':(s.k==='line'&&+s.h>0?'@'+tkFtIn(+s.h):'')+(s.note?(s.k==='line'&&+s.h>0?' ':'')+s.note:'');
+    if(tg){let x,y;if(s.k==='count'){x=p[0]*W+M*.009;y=p[1]*H-M*.009}else if(s.k==='poly'){x=0;y=0;const n=p.length/2;for(let i=0;i<n;i++){x+=p[2*i]*W;y+=p[2*i+1]*H}x/=n;y/=n}else{const i=Math.floor((p.length/2-1)/2)*2;x=(p[i]+p[i+2])/2*W;y=(p[i+1]+p[i+3])/2*H}tags.push([tg,x,y,c,dim,s.id,TK_TAGPX[it.tag]||TK_TAGPX.M])}
     if(s.k==='count')return '<g'+dim+'><circle cx="'+(p[0]*W).toFixed(1)+'" cy="'+(p[1]*H).toFixed(1)+'" r="'+(M*.007).toFixed(1)+'" fill="'+c+'" fill-opacity="'+op+'" stroke="'+(sel?'#000':c)+'" stroke-width="'+(sw*(sel?.8:.4)).toFixed(1)+'"/></g>';
     if(s.k==='frame')return tkvFrameSvg(ar?{...s,arc:ar}:s,it,p,sel,dim,op,sw,tags);
     if(edge&&s.k==='poly'){const pw=sw*.2,a='<'+(A?'path d="'+sd+'"':'polygon points="'+pts.join(' ')+'"')+' fill="none" stroke-linejoin="round"';cas.push(a+' stroke="#111" data-cs="'+pw.toFixed(3)+'"/>');cut.push(a+' stroke="#000" data-cut="'+pw.toFixed(3)+'"/>')}
@@ -10936,7 +10939,9 @@ function tkFtIn8(ft){if(!isFinite(ft))return '';const t=Math.round(Math.abs(ft)*
 /* saved measurements on this sheet, as image px with their length (1/8") */
 /* tags on marks (Ken, Dec 5: "out of control" at 22' / 10'): height / note tags only for items with Height labels on (item form or right-click), a set size on screen at any zoom (like PlanSwift), one per run (the same tag close by shows once),
    moved up / down off each other, and clickable (tkvHit uses TKV.tagHit). Each tag: [text, x, y, color, dim, shape id] in image px */
-const TK_TAGPX={S:10,M:12,L:15};/* item.tag: the size of its height / note labels on screen (px); none = off (the default, Ken Dec 5) */
+const TK_TAGPX={S:10,M:12,L:15};
+/* turning an item's labels on also turns on ⚙ Labels on marks (off by default), so the labels show */
+function tkMkTagOn(){if(tkdrGet().mkTag!=='on'){tkdrSet({mkTag:'on'});toast('Labels on marks turned on (⚙ settings to turn them all off)')}}/* item.tag: the size of its height / note labels on screen (px); none = off (the default, Ken Dec 5) */
 function tkvTagsSvg(){const T=TKV.tags||[];TKV.tagHit=[];if(!T.length)return '';const k=1/TKV.t.s,pl=[],out=[];
   const hit=(b)=>pl.find(q=>b.x0<q.x1&&b.x1>q.x0&&b.y0<q.y1&&b.y1>q.y0);
   /* walls joined end to end with the same tag = one run: label it once */
@@ -11415,7 +11420,7 @@ function tkMac(){return /Mac|iP(hone|ad|od)/.test(navigator.platform||'')}
 function tkvHovTip(id,cx,cy){const st=TKV&&TKV.stage;if(!st)return;let t=$('#tkHovTip',st);const s=id&&tkvShape(id),it=s&&tkItem(s.item);
   if(!it){if(t)t.hidden=true;return}
   if(!t){st.insertAdjacentHTML('beforeend','<div class="tkhovtip" id="tkHovTip" role="tooltip"></div>');t=$('#tkHovTip',st)}
-  const key=id+'|'+tkvQtyText(s);if(t.dataset.k!==key){t.dataset.k=key;t.innerHTML='<span class="sw" style="background:'+esc(it.color||'#888')+'"></span><b>'+esc(it.code||'')+'</b>'+(it.desc||it.name?' <span class="d">'+esc(it.desc||it.name)+'</span>':'')+'<div class="q">'+esc(tkvQtyText(s))+'</div>'}
+  const lb=(s.k==='line'&&+s.h>0?'@'+tkFtIn(+s.h):'')+(s.note?(s.k==='line'&&+s.h>0?' ':'')+s.note:''),key=id+'|'+tkvQtyText(s)+'|'+lb;if(t.dataset.k!==key){t.dataset.k=key;t.innerHTML='<span class="sw" style="background:'+esc(it.color||'#888')+'"></span><b>'+esc(it.code||'')+'</b>'+(it.desc||it.name?' <span class="d">'+esc(it.desc||it.name)+'</span>':'')+'<div class="q">'+esc(tkvQtyText(s))+'</div>'+(lb?'<div class="q" data-lb="1">'+esc(lb)+'</div>':'')}
   t.hidden=false;const r=st.getBoundingClientRect();t.style.left=Math.max(4,Math.min(cx-r.left+16,r.width-t.offsetWidth-4))+'px';t.style.top=Math.max(4,Math.min(cy-r.top+20,r.height-t.offsetHeight-4))+'px'}
 function tkvQtyText(s){const it=tkItem(s.item),q=tkShapeQty(s,TKV.sh,tkScaleOf(TKV.id),it);if(s.k==='frame'){const r=q==null?null:tkFrameOf(s,TKV.sh,tkScaleOf(TKV.id),it&&it.fr);return r?tkFrText(r.sum,it,r.cnt)+' · '+Math.ceil(r.lf).toLocaleString()+' LF':'no scale on this sheet'}return s.k==='count'?'1 EA':q==null?'no scale on this sheet':s.k==='poly'?(s.deduct?'deduct ':'')+Math.round(q).toLocaleString()+' SF':tkFtIn(q)+' ('+(Math.round(q*10)/10)+' LF)'}
 /* point / move edits: tkDo records them for Ctrl+Z / Ctrl+Y (kept as a name for the callers) */
