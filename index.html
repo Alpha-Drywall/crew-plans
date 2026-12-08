@@ -2341,7 +2341,7 @@ const VIEW_PREVIEW_ID='00000000-0000-4000-8000-00000000fe12';
 const vwPreview=()=>!!(S.viewAs==='viewer'&&S.realAdmin);
 const PR={ops:[],files:[],n:0};
 const PR_TABLES=OFF_TABLES.filter(t=>t!=='expenses').concat(['crew_roster']);
-const RO_RPC=['office_names','foreman_accounts','labor_budget','rfi_list','rfi_pm_email'];
+const RO_RPC=['office_names','foreman_accounts','labor_budget','rfi_list','rfi_pm_email','takeoff_progress_base'];
 const isPractice=()=>!!(S.asUser&&S.asUser.practice);
 const roView=()=>!!(S.asUser&&!S.asUser.practice);
 const roMsg=()=>!S.asUser?(S.viewAs==='viewer'&&S.realAdmin?vl('View-only preview: read-only, nothing is saved.','Vista solo lectura: no se guarda nada.'):''):S.asUser.practice?'Not available in practice mode.':'Viewing as '+S.asUser.name+' — read-only.';
