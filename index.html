@@ -268,6 +268,21 @@ main.jhm{max-width:var(--w-form)}main.jhm .dkpis{display:grid}main.jhm .dside{di
 main.jhm .dtab tr.dhot td{background:#fff8f7}main.jhm .dtab .jhlr{white-space:nowrap}main.jhm .jhtbl{overflow-x:auto}
 .pgrow .chip.jhatt.hot{border-color:#f0b4ad;background:#fff4f2;color:#b42318;font-weight:700}.pgrow .chip.jhatt.hot.on{background:#b42318;border-color:#b42318;color:#fff}
 .pgrow .jhai,.pgrow .jhsi{display:none}
+/* Jobs page row: both chip groups sit in .jhchips (no box on a wide screen). Phone: title centered, My/All + Active/attention/Done on ONE row that scrolls
+   sideways when it can't fit, then one tight full-width button row with App | Board at the right end. */
+.pgrow .jhchips{display:contents}
+@media (max-width:699px){.pgrow[data-pgrow=jobs] .prf{gap:8px}
+ .pgrow[data-pgrow=jobs] .prt{text-align:center}
+ .pgrow[data-pgrow=jobs] .jhchips{display:flex;flex:1 1 100%;min-width:0;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;justify-content:safe center}
+ .pgrow[data-pgrow=jobs] .jhchips::-webkit-scrollbar{display:none}
+ .pgrow[data-pgrow=jobs] .jhchips .chips{gap:6px}
+ .pgrow[data-pgrow=jobs] .jhchips .chips+.chips{padding-left:6px;border-left:1px solid var(--line)}
+ .pgrow[data-pgrow=jobs] .jhchips .chip{padding:4px 10px}
+ @media (max-width:379px){.pgrow[data-pgrow=jobs] .jhchips .chip{padding:4px 8px}}
+ .pgrow[data-pgrow=jobs] .prr{flex:1 1 100%;margin-left:0;justify-content:flex-start;flex-wrap:nowrap;gap:6px}
+ .pgrow[data-pgrow=jobs] .prr .btn{padding:4px 10px}
+ .pgrow[data-pgrow=jobs] .prr #newJob{flex:1 1 auto}
+ .pgrow[data-pgrow=jobs] .prfa{margin-left:auto}}
 @media (max-width:1099px){.pgrow .jhal,.pgrow .jhsl,.pgrow .jhpr{display:none}.pgrow .jhai,.pgrow .jhsi{display:inline}.pgrow .jhsum{min-width:var(--pr-ctl);padding:0 8px}}
 @media (min-width:700px) and (max-width:899px){.pgrow #newJob{font-size:0;min-width:var(--pr-ctl);padding:0 10px}.pgrow #newJob::before{content:'+';font-size:20px;line-height:1}}
 html.t-wd main.jhm.jhb{max-width:var(--w-grid)}html.pw-narrow main.jhm.jhb{max-width:var(--w-read)}
@@ -3594,8 +3609,8 @@ function jhBoardHtml(main,ret,wait){const ed=homeTabs()&&!S.listLoading;
 function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine',vw=jhView(),f=jhFilter(),qq=jobQOn(),sm=lsGet('crewplans.dashSort')||'att',hide=jhSumHidden(),wait=!S.dash;
   let jobs=(S.jobs||[]).slice();if(mode==='mine')jobs=jobs.filter(j=>j.pm&&j.pm===S.myOfficeId);
   const R=dashRows(jobs),sp=jhSplit(jobs,R,j=>jhRetOn(j.id)),na=sp.att.length;
-  const chips='<div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">'+vl('My jobs','Mis trabajos')+'</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">'+vl('All jobs','Todos los trabajos')+'</button></div>'+
-    '<div class="chips jhf">'+[['active',vl('Active','Activos')],['att',vl('Needs attention','Necesita atención')],['done',vl('Done','Terminados')]].map(([k,l])=>'<button class="chip'+(k==='att'?' jhatt'+(na?' hot':''):'')+(f===k?' on':'')+'" data-jf="'+k+'" aria-pressed="'+(f===k)+'"'+(k==='att'?' title="'+esc(l)+'"':'')+'>'+(k==='att'?'<span class="jhal">'+l+' · </span><span class="jhai" aria-hidden="true">⚠ </span>'+(wait?'…':na):l)+'</button>').join('')+'</div>';
+  const chips='<div class="jhchips"><div class="chips"><button class="chip'+(mode==='mine'?' on':'')+'" data-view="mine">'+vl('My jobs','Mis trabajos')+'</button><button class="chip'+(mode==='all'?' on':'')+'" data-view="all">'+vl('All jobs','Todos los trabajos')+'</button></div>'+
+    '<div class="chips jhf">'+[['active',vl('Active','Activos')],['att',vl('Needs attention','Necesita atención')],['done',vl('Done','Terminados')]].map(([k,l])=>'<button class="chip'+(k==='att'?' jhatt'+(na?' hot':''):'')+(f===k?' on':'')+'" data-jf="'+k+'" aria-pressed="'+(f===k)+'"'+(k==='att'?' title="'+esc(l)+'"':'')+'>'+(k==='att'?'<span class="jhal">'+l+' · </span><span class="jhai" aria-hidden="true">⚠ </span>'+(wait?'…':na):l)+'</button>').join('')+'</div></div>';
   const acts=(vw==='app'?'<button class="btn sm jhsum" id="jhSum" aria-pressed="'+hide+'" title="'+esc(hide?vl('Show summary','Mostrar resumen'):vl('Hide summary','Ocultar resumen'))+'"><span class="jhsi" aria-hidden="true">▤</span><span class="jhsl">'+(hide?vl('Show summary','Mostrar resumen'):vl('Hide summary','Ocultar resumen'))+'</span></button>':'')+
     '<button class="btn primary sm" id="newJob">'+vl('+ New job','+ Nuevo trabajo')+'</button>'+listRefHtml()+
     (vw==='board'?'<button class="btn sm prico jhpr" id="jbPrint" title="'+esc(vl('Print the board','Imprimir el tablero'))+'" aria-label="'+esc(vl('Print the board','Imprimir el tablero'))+'">🖨</button><button class="btn sm" id="jbXlsx" title="'+esc(vl('Download the board as Excel','Descargar el tablero en Excel'))+'" aria-label="'+esc(vl('Download the board as Excel','Descargar el tablero en Excel'))+'">⤓<span class="jhsl"> Excel</span></button>':'');
