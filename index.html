@@ -13012,12 +13012,17 @@ function lnkRcpKeynotes(dia){return (dia||[]).filter(f=>/\d/.test(f.d||''))}
    Cuts only after a letter that a digit follows, or before a dash / dot, so FEC-1 never becomes F. Grid bubbles (circles) never match a bare letter or a cut code. */
 function lnkWallCode(code,list,sh){const L=new Map((list||[]).map(w=>[lnkKey(w),w])),c=String(code||'').toUpperCase().replace(/\s+/g,'');if(!c||!/[A-Z]/.test(c))return null;
   const ok=k=>L.has(k)&&/[A-Z]/.test(k)&&(/\d/.test(k)||sh==='r'||sh==='s');
+  /* E2 is not wall type E when the list numbers its E types (E1): the list would say E2 */
+  const fam=k=>/^[A-Z]+$/.test(k)&&[...L.keys()].some(w=>w!==k&&new RegExp('^'+k+'\\d').test(w));
   if(!/[.\-]/.test(c)&&ok(lnkKey(c)))return L.get(lnkKey(c));if(sh==='c')return null;
   let b=c.split(/[.\-]/)[0];if(!b||!/^[A-Z0-9]+$/.test(b))return null;
-  for(;;){if(b!==c&&ok(lnkKey(b)))return L.get(lnkKey(b));const m=/^(.*?)([A-Z]+|\d+)$/.exec(b);if(!m||!m[1])return null;
+  for(;;){if(b!==c&&ok(lnkKey(b))&&!fam(lnkKey(b)))return L.get(lnkKey(b));const m=/^(.*?)([A-Z]+|\d+)$/.exec(b);if(!m||!m[1])return null;
     if(/[A-Z]$/.test(m[1])&&/^[A-Z]/.test(m[2]))return null;if(/^\d{3,}$/.test(m[2]))return null;b=m[1]}}
 function lnkWallBoxMatch(raw,wtList,wtNum,num,other){if(!wtNum||!wtList||!wtList.length||lnkKey(num)===lnkKey(wtNum))return [];const oth=new Set((other||[]).map(lnkKey));
-  return (raw||[]).filter(f=>f.boxed&&!f.bot&&['r','o','c','h','s'].includes(f.k)&&!oth.has(lnkKey(f.d)))
+  /* a numbered series on the plan that the wall list mostly lacks (equipment E1, E2, E4 ... E10 on Midvale A1.2) is not wall tags, even where one number (E1) is also a type */
+  const L=new Set(wtList.map(lnkKey)),ser={};for(const f of raw||[]){const m=/^([A-Z]{1,3})-?(\d{1,2})$/.exec(String(f.d||'').toUpperCase());if(m&&f.boxed){(ser[m[1]]=ser[m[1]]||new Set()).add(m[1]+m[2])}}
+  const bad=new Set(Object.keys(ser).filter(p=>ser[p].size>=4&&[...ser[p]].filter(c=>L.has(c)).length*2<ser[p].size));
+  return (raw||[]).filter(f=>f.boxed&&!f.bot&&['r','o','c','h','s'].includes(f.k)&&!oth.has(lnkKey(f.d))&&!bad.has((/^([A-Z]{1,3})-?\d/.exec(String(f.d||'').toUpperCase())||[])[1]))
     .map(f=>({f,w:lnkWallCode(f.d,wtList,f.sh)})).filter(o=>o.w)
     .map(({f,w})=>({d:w,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,wb:1}))}
 /* window tags: a window, storefront or curtain wall tag links to its type on the job's window sheet. Codes can be letters (A, J1),
