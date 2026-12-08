@@ -12992,10 +12992,24 @@ const lnkWinKey=s=>String(s||'').toUpperCase().replace(/[\s.\-]+/g,'').replace(/
 /* the window types on a page: "WINDOW TYPE - A" titles, and on a WINDOW/STOREFRONT SCHEDULE or TYPES sheet the codes written larger than its notes
    (the title under each type's drawing). Door types and the title block are left out. */
 function lnkWinSched(items,W,H){const its=(items||[]).filter(o=>o&&o.s);const codes=[],anc=[];
-  const add=(c,it)=>{const k=lnkWinKey(c);if(!k||codes.includes(k))return;const [x,y]=lnkTxtMid(it);codes.push(k);anc.push({d:c.replace(/\s+/g,' ').trim(),k,x:lnkR4(x/W),y:lnkR4(y/H)})};
-  const TT=/^(?:WINDOW|STOREFRONT|CURTAIN\s*WALL|CLERESTORY)(?:\s+(?:TYPE|FRAME|SYSTEM|MARK))?(?:\s*[-:#]\s*|\s+)([A-Z0-9][A-Z0-9.\- ]{0,7})$/i;
-  for(const it of its){const m=TT.exec(it.s.trim());if(m&&lnkWinCode(m[1]))add(m[1].trim(),it)}
-  if(its.some(q=>/\b(WINDOW|STOREFRONT|CURTAIN\s*WALL)S?\s+(SCHEDULES?|TYPES|ELEVATIONS)\b/i.test(q.s)&&!/^SEE\b/i.test(q.s.trim()))){
+  const add=(c,it)=>{const k=lnkWinKey(c);if(!k||codes.includes(k)||/^(LEVEL|FLOOR|ROOF)/.test(k))return;const [x,y]=lnkTxtMid(it);codes.push(k);anc.push({d:c.replace(/\s+/g,' ').trim(),k,x:lnkR4(x/W),y:lnkR4(y/H)})};
+  const TT=/^(?:(?:GUESTROOM|GUEST\s*ROOM|EXTERIOR|INTERIOR)\s+)?(?:WINDOW|STOREFRONT|CURTAIN\s*WALL|CLERESTORY)(?:\s+(?:TYPE|FRAME|SYSTEM|MARK))?(?:\s*[-:#]\s*|\s+)([A-Z0-9][A-Z0-9.\- ]{0,7})$/i;
+  for(const it of its){const m=TT.exec(it.s.trim());if(m&&lnkWinCode(m[1])&&!/^(TYPE|DETAIL|SECTION)/i.test(m[1]))add(m[1].trim(),it)}
+  /* letter-spaced titles (W I N D O W  S C H E D U L E) read as words */
+  const sp=t=>String(t||'').replace(/\b([A-Z]) (?=[A-Z]\b)/g,'$1');
+  const WP=/\b(WINDOW|STOREFRONT|CURTAIN\s*WALL|GLAZING)S?\b(?:\s*(?:&|AND)\s*(?:FRAME|DOOR)S?)?\s+(?:TYPES?\s*(?:-\s*GRAPHICAL\s+)?)?(SCHEDULES?|TYPES|ELEVATIONS|LEGEND)\b/i;
+  const winPage=its.some(q=>WP.test(sp(q.s))&&!/^SEE\b/i.test(q.s.trim()))||WP.test(its.filter(q=>/^[A-Z](?: [A-Z])+$/.test(q.s.trim())).map(q=>sp(q.s.trim())).join(' '));
+  if(winPage){
+    /* a type number or code just left of its title: 1 EXTERIOR STOREFRONT - LOBBY (AJC), W-1 STOREFRONT (Babcock) */
+    /* a title is drawn once: text repeated on the page (table cells, detail keys) is not a type */
+    const cnt={};its.forEach(q=>{const k=q.s.trim().toUpperCase();cnt[k]=(cnt[k]||0)+1});const once=it=>cnt[it.s.trim().toUpperCase()]===1&&it.x>W*.025&&it.y>H*.025;
+    for(const it of its){const t=it.s.trim();const c=/^\d{1,2}$/.test(t)?t:lnkWinCode(t);if(!c||t.length>5||it.x<W*.025||it.y<H*.025)continue;const sz=it.size||9,end=it.x+(it.w||sz*t.length*.55);
+      if(its.some(q=>q!==it&&Math.abs(q.y-it.y)<sz*1.2&&q.x>=end-sz*.5&&q.x-end<sz*4&&/^(?:(?:EXTERIOR|INTERIOR)\s+)?(?:STOREFRONT|WINDOW|CURTAIN|GLAZ|CLERESTORY)/i.test(q.s.trim())&&!/\b(HEAD|JAMB|SILL|DETAIL|SECTION|MULLION|FLASHING|ANCHOR|ELEVATIONS?|PLAN|VIEW)\b/i.test(q.s)))add(t,it)}
+    /* a series of type labels drawn alone under their elevations: S1, S2 ... S8 (Line 29) */
+    const lone=its.filter(it=>/^[A-Z]{1,2}-?\d{1,2}$/i.test(it.s.trim())&&once(it)&&!its.some(q=>q!==it&&Math.abs(q.y-it.y)<(it.size||9)*1.5&&Math.abs(q.x-it.x)<(it.size||9)*6));
+    const pre={};lone.forEach(it=>{const p=it.s.trim().toUpperCase().replace(/[-\d]+$/,'');pre[p]=(pre[p]||0)+1});
+    for(const it of lone){const p=it.s.trim().toUpperCase().replace(/[-\d]+$/,'');if(pre[p]>=3)add(it.s.trim(),it)}}
+  if(its.some(q=>/\b(WINDOW|STOREFRONT|CURTAIN\s*WALL)S?\s+(SCHEDULES?|TYPES|ELEVATIONS)\b/i.test(sp(q.s))&&!/^SEE\b/i.test(q.s.trim()))){
     const sz=its.map(q=>q.size||0).filter(Boolean).sort((a,b)=>a-b),med=sz[Math.floor(sz.length/2)]||9;
     for(const it of its){const c=lnkWinCode(it.s);if(!c||!/[A-Z]/.test(c)||!/\d/.test(c)||(it.size||0)<med*1.2)continue;const [x,y]=lnkTxtMid(it);if(x>W*0.9||y>H*0.95)continue;
       /* a door type title (DOOR TYPE A) is not a window */
