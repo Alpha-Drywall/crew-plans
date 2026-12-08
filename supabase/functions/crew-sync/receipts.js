@@ -54,8 +54,8 @@
   /** What the server still has to do for one receipt. f = its expense_filing row (or null). since = ISO time the office turned Teams on. */
   function rcptTodo(r, f, opt) {
     const o = opt || {}, F = f || {}, del = !!(r && r.deleted_at);
-    const file = !del && !!(r && r.receipt_path) && (num(F.file_tries) < 6) && (!F.filed_ver || after(r.updated_at, F.filed_ver));
-    const sendOn = !!o.to && !!o.since && !!(r && r.created_at) && String(r.created_at) >= String(o.since) && num(F.teams_tries) < 4;
+    const file = !del && !!(r && r.receipt_path) && rcptTries(r, F, 'file') < 6 && (!F.filed_ver || after(r.updated_at, F.filed_ver));
+    const sendOn = !!o.to && !!o.since && !!(r && r.created_at) && String(r.created_at) >= String(o.since) && rcptTries(r, F, 'teams') < 4;
     let teams = null;
     if (sendOn) {
       if (del) teams = F.teams_sent_at && !F.teams_deleted_at ? 'deleted' : null;
@@ -67,6 +67,9 @@
     return { file, teams };
   }
   function num(v) { const n = Number(v); return isFinite(n) ? n : 0; }
-  const api = { ROOT, rcptPerson, rcptFirst, rcptFolder, rcptFileName, rcptPath, CODES, rcptCode, rcptTeamsHtml, rcptTodo, money };
+  /** Failed tries that still count: an edit after the last try (the receipt's updated_at is newer than the status row's) starts over at 0,
+      so a receipt whose filing gave up (e.g. its photo never uploaded) is filed again once someone fixes it. kind: 'file' | 'teams'. */
+  function rcptTries(r, f, kind) { const F = f || {}; if (F.updated_at && after(r && r.updated_at, F.updated_at)) return 0; return num(F[kind + '_tries']); }
+  const api = { ROOT, rcptPerson, rcptFirst, rcptFolder, rcptFileName, rcptPath, CODES, rcptCode, rcptTeamsHtml, rcptTodo, rcptTries, money };
   globalThis.Rcpt = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

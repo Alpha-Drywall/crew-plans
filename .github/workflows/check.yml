@@ -217,3 +217,5 @@ jobs:
         run: node .github/scripts/wall-box-test.js
       - name: Test receipts really save (wait for the server before Turned in; refusal shown; photo path SQL)
         run: node .github/scripts/receipts-save-test.js
+      - name: Test receipt filing tries again after an edit (old receipts whose filing gave up; success resets the count)
+        run: node .github/scripts/receipts-retry-test.js
