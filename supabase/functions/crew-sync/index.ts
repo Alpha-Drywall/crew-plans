@@ -324,7 +324,7 @@ export async function fileReports(g: Graph, db: Db, from: string) {
 export const TC_DAY_OFFSETS = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 13];
 export const TC_BLOCK = 54; // rows between worker blocks
 export type TcLine = { kind?: 'job' | 'vac' | 'off'; job?: string; name?: string; code?: string; hrs?: number | string };
-export type TcWorker = { name: string; rate?: number | string; days?: Record<string, TcLine[]> };
+export type TcWorker = { name: string; rate?: number | string; sub?: string; days?: Record<string, TcLine[]> };
 const isoAdd = (iso: string, d: number) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
 export const excelSerial = (iso: string) => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 864e5);
 export function tcEnd(start: string) { return isoAdd(start, 13); }
@@ -373,6 +373,10 @@ export function tcBankBlock(grid: unknown[][], base: number) {
   const e = String(((grid[base + 2] || [])[4]) ?? '');
   return hdr === 'HRS ENTERED' || (isF(e) && /\$?K\d/.test(e));
 }
+/** Initials of a sub's company for the name cell, e.g. 'Alvarez Construction LLC' -> 'A.C' (the office's own (A.C) convention). */
+export function tcSubTag(n: unknown) { return String(n || '').replace(/\b(llc|inc|co|corp|company|the)\b\.?/gi, ' ').split(/[^A-Za-z0-9]+/).filter(Boolean).map((x) => x[0].toUpperCase()).join('.'); }
+/** EMPLOYEE name cell: the worker's name, plus (initials) when the app says he works for a sub. */
+export function tcNameCell(w: TcWorker) { const n = String(w.name || ''); const s = String((w as any).sub || '').trim(); const t = s ? tcSubTag(s) : ''; return t ? `${n} (${t})` : n; }
 export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string) {
   const starts: number[] = [];
   for (let r = 0; r < grid.length; r++) if (/^\s*EMPLOYEE/i.test(String((grid[r] || [])[0] ?? ''))) starts.push(r + 1);
@@ -394,7 +398,7 @@ export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string)
     const setK = (r: number, v: unknown) => { const i = r - base - 2; if (bank && i >= 0 && i < 36 && !isF(k[i][0])) k[i][0] = v; };
     // banked-hours card: filled like every other card (hours straight into E), its K entry column cleared
     const setE = (r: number, v: unknown) => { if (bank) set(r, 4, v); else setIfPlain(r, 4, v); };
-    set(base, 2, w ? String(w.name || '') : '');
+    set(base, 2, w ? tcNameCell(w) : '');
     for (let d = 0; d < 12; d++) {
       const dr = base + 2 + 3 * d;
       if (w || bi === 0) setIfPlain(dr, 0, excelSerial(isoAdd(start, TC_DAY_OFFSETS[d])));
