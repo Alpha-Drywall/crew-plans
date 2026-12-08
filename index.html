@@ -681,6 +681,7 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .wf{display:grid;grid-template-columns:repeat(2,1fr);gap:0 10px}
 .wf .field{margin-bottom:6px}
 .lrow{display:flex;gap:6px;margin-bottom:6px;align-items:center}.lrow input{flex:1;min-width:0}
+.lnkfr{display:flex;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}.lnkfr input{width:20px;height:20px;margin:0;flex:none}.lnkfr .grow{flex:1;text-align:left}
 .lrow.mrow{display:grid;grid-template-columns:1fr 1fr 1fr 36px;gap:6px;padding:8px 0;margin:0;border-bottom:1px solid var(--line);align-items:center}
 .lrow.mrow input{width:auto;height:auto;min-width:0;min-height:40px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;font-size:15px}
 .mrow [data-c=text]{grid-column:1/4}.mrow [data-rm]{grid-column:4;grid-row:1}.mrow .mshort,.mrow [data-c=note]{grid-column:1/-1}
@@ -9818,7 +9819,7 @@ function tkAutoSheet(){
 }
 /* Upload plans from inside the takeoff (☰ Takeoff menu, or the empty Takeoff tab): the same flow as the Plans tab (addPlans: PDF page picker, title-block names, revision / duplicate matching), then the sheet list refreshes and the new sheet opens */
 /* ribbon 🔗 Links: a small menu with the two ways to find links */
-function tkLinksMenu(){const m=modal('<h2>Links</h2><p class="muted" style="margin-top:0">Find the detail bubbles on the sheets here.</p><div class="mbtns" style="flex-direction:column;align-items:stretch"><button class="btn primary" data-a>Find links (pick a plan PDF)</button><button class="btn" data-b>From job folder (SharePoint)</button><button class="btn" data-x>Cancel</button></div>');$('[data-x]',m).onclick=()=>m.close();$('[data-a]',m).onclick=()=>{m.close();tkFindLinks()};$('[data-b]',m).onclick=()=>{m.close();lnkFromFolder()}}
+function tkLinksMenu(){const m=modal('<h2>Links</h2>'+(TKV&&TKV.lnk&&(TKV.lnk.refs||[]).length?lnkFilterHtml(TKV.lnk.refs)+'<hr style="margin:14px 0;border:0;border-top:1px solid var(--line)">':'')+'<p class="muted" style="margin-top:0">Find the detail bubbles on the sheets here.</p><div class="mbtns" style="flex-direction:column;align-items:stretch"><button class="btn primary" data-a>Find links (pick a plan PDF)</button><button class="btn" data-b>From job folder (SharePoint)</button><button class="btn" data-x>Cancel</button></div>');$('[data-x]',m).onclick=()=>m.close();$('[data-a]',m).onclick=()=>{m.close();tkFindLinks()};$('[data-b]',m).onclick=()=>{m.close();lnkFromFolder()};lnkFilterBind(m)}
 /* bid / job takeoff: pick the plan set PDF(s) again to find the detail bubbles on the sheets already here (same reader as Plans > Find links) */
 function tkFindLinks(){if(!S.job)return;const i=document.createElement('input');i.type='file';i.accept='application/pdf';i.multiple=true;i.onchange=()=>{const f=[...i.files];if(f.length)lnkFindPdfs(f)};i.click()}
 function tkUploadPlans(){
@@ -12515,7 +12516,7 @@ function lnkBoxRefs(items,subs,W,H){const its=(items||[]).filter(o=>o&&o.s),M=Ma
     const v=its.filter(q=>q!==it&&/^\d{1,2}[A-Z]?$/.test(q.s.trim())).map(q=>({q,m:lnkTxtMid(q)})).filter(z=>!(z.m[0]>o.x0&&z.m[0]<o.x1&&z.m[1]>o.y0&&z.m[1]<o.y1)&&Math.hypot(z.m[0]-tx,z.m[1]-ty)<bh*1.1)
       .sort((a,b)=>Math.hypot(a.m[0]-tx,a.m[1]-ty)-Math.hypot(b.m[0]-tx,b.m[1]-ty))[0];
     if(!v)continue;const bw=o.x1-o.x0;
-    out.push({d:v.q.s.trim().toUpperCase(),s:sheet,x:lnkR4((o.x0+o.x1)/2/W),y:lnkR4((o.y0+o.y1)/2/H),r:Math.round(clamp(Math.max(bw,bh)/2/M,.001,.05)*100000)/100000,sh:'r',ww:Math.round(clamp(bw/M,.001,.1)*10000)/10000,hh:Math.round(clamp(bh/M,.001,.1)*10000)/10000,a:1})}
+    out.push({d:v.q.s.trim().toUpperCase(),s:sheet,x:lnkR4((o.x0+o.x1)/2/W),y:lnkR4((o.y0+o.y1)/2/H),r:Math.round(clamp(Math.max(bw,bh)/2/M,.001,.05)*100000)/100000,sh:'r',ww:Math.round(clamp(bw/M,.001,.1)*10000)/10000,hh:Math.round(clamp(bh/M,.001,.1)*10000)/10000,a:1,el:1})}
   return out}
 
 async function lnkFromPage(page,vp,vec,kinds){const tc=await page.getTextContent();const d=lnkFind(pageTextItems(tc,vp),vp.width,vp.height,kinds);if(vec){let b=[];try{b=await lnkVector(page,vp)}catch(e){}b.forEach(x=>{if(!d.refs.some(o=>o.d===x.d&&o.s===x.s&&Math.hypot(o.x-x.x,o.y-x.y)<Math.max(o.r,x.r)*2))d.refs.push(x)})}return d}
@@ -12548,9 +12549,20 @@ function lnkAnchor(s,d,data){if(!d||!data)return null;const D=lnkKey(d),own=lnkO
 /* a bubble on this sheet that points to a detail title elsewhere on the same sheet (2/AS.3 -> the title "2" on AS.3):
    returns that title's spot, or null when the detail's title is not located here or the bubble is the title itself */
 function lnkLocalTarget(sh,data,r,W,H){if(!sh||!data||!r||!r.d||lnkKey(r.s)!==lnkOwn(sh)||!W)return null;const D=lnkKey(r.d);const a=(data.anc||[]).find(x=>lnkKey(x.d)===D);if(!a)return null;const M=Math.max(W,H);if(Math.hypot((num(a.x)-num(r.x))*W,(num(a.y)-num(r.y))*H)<.03*M)return null;return a}
-/* the links drawn on the sheet: those that go somewhere, plus keynotes (a pop-up on this sheet, shown in every mode, not only while linking) */
-function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(V.sh),ed=V.mode==='link';
-  return (V.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>ed||r.kn!==undefined||((r.t||r.m)&&(lnkKey(r.s)!==own||!!r.m||!!lnkLocalTarget(V.sh,V.lnk,r,V.W,V.H))))}
+/* Links on/off by kind (Layers in Plans, Detail links in takeoff). Hides markers only, never deletes; remembered on this device. */
+const LNK_KINDS=[['det','Details & sections','Detalles y cortes'],['elev','Elevations','Elevaciones'],['wall','Wall tags','Etiquetas de muro'],['door','Doors','Puertas'],['win','Windows','Ventanas'],['kn','Keynotes','Notas clave'],['hand','Hand links','Enlaces a mano']];
+function lnkKindOf(r){if(!r)return 'det';if(r.m)return 'hand';if(r.kn!==undefined)return 'kn';if(r.dt)return 'door';if(r.wn)return 'win';if(r.wb||r.sh==='d'||r.sh==='h')return 'wall';if(r.el||r.g!==undefined)return 'elev';return 'det'}
+function lnkHidden(){try{const a=JSON.parse(localStorage.getItem('acv.lnkHide')||'[]');return new Set(Array.isArray(a)?a:[])}catch(e){return new Set()}}
+function lnkSetHidden(set){try{localStorage.setItem('acv.lnkHide',JSON.stringify([...set]))}catch(e){}try{if(V&&V.lnk)lnkBuild()}catch(e){}try{if(TKV&&TKV.lnk)tkLnkBuild()}catch(e){}}
+/* the checkboxes, with how many of each kind this sheet has */
+function lnkFilterHtml(refs){const hid=lnkHidden(),c={};(refs||[]).forEach(r=>{const k=lnkKindOf(r);c[k]=(c[k]||0)+1});
+  return '<div class="lnkflt"><div style="display:flex;align-items:center;gap:8px;margin-top:14px"><b class="grow">'+vl('Show links','Mostrar enlaces')+'</b><button type="button" class="chip" data-lfa="on">'+vl('All on','Todos')+'</button><button type="button" class="chip" data-lfa="off">'+vl('All off','Ninguno')+'</button></div>'+
+    LNK_KINDS.map(k=>'<label class="lnkfr"><input type="checkbox" data-lfk="'+k[0]+'" '+(hid.has(k[0])?'':'checked')+'><span class="grow">'+esc(vl(k[1],k[2]))+'</span><span class="muted">'+(c[k[0]]||0)+'</span></label>').join('')+'</div>'}
+function lnkFilterBind(m){$$('[data-lfk]',m).forEach(c=>c.onchange=()=>{const h=lnkHidden();c.checked?h.delete(c.dataset.lfk):h.add(c.dataset.lfk);lnkSetHidden(h)});
+  $$('[data-lfa]',m).forEach(b=>b.onclick=()=>{const on=b.dataset.lfa==='on';$$('[data-lfk]',m).forEach(c=>c.checked=on);lnkSetHidden(on?new Set():new Set(LNK_KINDS.map(k=>k[0])))})}
+/* the links drawn on the sheet: those that go somewhere, plus keynotes (a pop-up on this sheet, shown in every mode, not only while linking); kinds turned off are hidden */
+function lnkShown(){if(!V||V.layer!=='plans'||!V.lnk)return [];const own=lnkOwn(V.sh),ed=V.mode==='link',hid=lnkHidden();
+  return (V.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>!hid.has(lnkKindOf(r))).filter(r=>ed||r.kn!==undefined||((r.t||r.m)&&(lnkKey(r.s)!==own||!!r.m||!!lnkLocalTarget(V.sh,V.lnk,r,V.W,V.H))))}
 /* the numbers around one sheet number (an elevation's arrow numbers) are one marker when they all go to the same sheet and sit close together:
    one highlight on the group, and a tap opens that sheet. Not used while linking (each one can be edited). */
 function lnkGroupRefs(refs,list,W,H,M){const G={},rows=[],used=new Set();
@@ -12588,7 +12600,7 @@ async function lnkLoad(){if(!V)return;const v=V,d=await lnkGet(V.sh);if(V!==v)re
 /* the takeoff viewer shows the same bubbles on its sheet; drawn in sheet units inside the zoomed board, so they move with it */
 async function tkLnkLoad(){if(!TKV||!TKV.sh)return;const id=TKV.id,d=await lnkGet(TKV.sh);if(!TKV||TKV.id!==id)return;TKV.lnk=d||{v:1,refs:[],anc:[]};tkLnkBuild()}
 function tkLnkBuild(){const L=$('#tkBoard #lnkLayer');if(!L||!TKV||!TKV.W||!TKV.lnk)return;const own=lnkOwn(TKV.sh);L.classList.remove('lkoff');
-  const M=Math.max(TKV.W,TKV.H);const rows0=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>r.kn!==undefined||(r.t||r.m)&&(lnkKey(r.s)!==own||!!r.m||!!lnkLocalTarget(TKV.sh,TKV.lnk,r,TKV.W,TKV.H)));
+  const M=Math.max(TKV.W,TKV.H);const hid=lnkHidden();const rows0=(TKV.lnk.refs||[]).map((r,i)=>({...r,i,t:lnkTarget(r.s)})).filter(r=>!hid.has(lnkKindOf(r))).filter(r=>r.kn!==undefined||(r.t||r.m)&&(lnkKey(r.s)!==own||!!r.m||!!lnkLocalTarget(TKV.sh,TKV.lnk,r,TKV.W,TKV.H)));
   const gr=lnkGroupRefs(TKV.lnk.refs,rows0,TKV.W,TKV.H,M);TKV.lnkG=gr.G;const rows=gr.rows;
   L.innerHTML=rows.map(r=>'<button class="lnk'+lnkMarkCls(TKV.lnk.refs[+r.i])+(lnkRszOn(TKV.sh,r.i)?' rsz':'')+'" data-i="'+r.i+'"'+lnkMarkSty(TKV.lnk.refs[+r.i])+' aria-label="'+esc(vl('Detail ','Detalle ')+(r.d||'')+' '+vl('on','en')+' '+r.s)+'" title="'+esc((r.d?r.d+'/':'')+r.s)+'">'+(isAdminRole()&&r.i[0]!=='g'&&lnkRszOn(TKV.sh,r.i)?'<i class="lnkgrip"></i>':'')+'</button>').join('');
   /* office: drag the corner grip to resize the bubble (lnkResizeBubble); the grip is not a tap or a move */
@@ -13135,13 +13147,14 @@ function layersPanel(){
     '<div class="legend"><span><span class="dot" style="background:#d32f2f"></span>Issue</span><span><span class="dot" style="background:#f59e0b"></span>Question</span><span><span class="dot" style="background:#0f766e"></span>Extra work</span><span><span class="dot" style="background:#475569"></span>Note</span><span><span class="dot" style="background:#2e7d32"></span>Done</span></div>'+
     (innerWidth>=900?'<div class="vprow" style="margin-top:12px"><div class="vplab">Tool bar<span>Where the drawing tools sit on wide screens (this device)</span></div><div class="hseg sm">'+[['bottom','Bottom'],['right','Right']].map(x=>'<button type="button" data-vtp="'+x[0]+'"'+(vwTools()===x[0]?' class="on"':'')+'>'+x[1]+'</button>').join('')+'</div></div>':'')+
     (isAdminRole()&&V.layer==='plans'&&V.sh.is_current!==false?'<div style="margin-top:14px"><b>'+vl('Detail links','Enlaces de detalle')+'</b> <span class="muted small">('+lnkShown().length+')</span><div class="mnote">'+vl('Bubbles like 12/A501 link to their detail. Missing or wrong? Link them by hand (✋ Move when done).','Las burbujas como 12/A501 llevan a su detalle. ¿Falta o está mal? Enlázalas a mano (✋ Mover al terminar).')+'</div><button class="btn sm" data-lnked style="margin-top:6px">🔗 '+vl('Link details by hand','Enlazar detalles a mano')+'</button></div>':'')+
+    (V.layer==='plans'&&V.lnk&&(V.lnk.refs||[]).length?lnkFilterHtml(V.lnk.refs):'')+
     '<div class="mbtns"><button class="btn primary" data-x>Done</button></div>',()=>{layersM=null;document.removeEventListener('keydown',esc1)});
   $$('[data-vtp]',m).forEach(b=>b.onclick=()=>{viewSet('viewer',{tools:b.dataset.vtp},{tools:'bottom'});vwApply();$$('[data-vtp]',m).forEach(x=>x.classList.toggle('on',x===b));fit()});
   const esc1=e=>{if(e.key==='Escape')m.close()};document.addEventListener('keydown',esc1);layersM=m;
   $$('[data-ph]',m).forEach(c=>c.onchange=()=>{c.checked?S.hidden.delete(c.dataset.ph):S.hidden.add(c.dataset.ph);drawMarks()});
   $$('[data-pf]',m).forEach(b=>b.onclick=()=>{S.pinFilter=b.dataset.pf;$$('[data-pf]',m).forEach(x=>x.classList.toggle('on',x===b));buildPins()});
   $('[data-x]',m).onclick=()=>m.close();$('[data-close]',m).onclick=()=>m.close();
-  const le=$('[data-lnked]',m);if(le)le.onclick=()=>{m.close();setMode('link')};
+  const le=$('[data-lnked]',m);if(le)le.onclick=()=>{m.close();setMode('link')};lnkFilterBind(m);
 }
 function pinDialog(pin,at){
   const isNew=!pin;const jid=S.job.id,sheetId=V.id,lay=V.layer;const ro=V.sh.is_current===false||(!isNew&&pin.kind==='prev')||!(canWrite()||(S.role==='viewer'&&(isNew||pin.created_by===S.me.id)));

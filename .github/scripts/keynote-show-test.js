@@ -13,7 +13,7 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['num', 'lnkKey', 'lnkTarget', 'lnkOwn', 'lnkLocalTarget', 'lnkShown'];
+const names = ['num', 'lnkKey', 'lnkTarget', 'lnkOwn', 'lnkLocalTarget', 'lnkKindOf', 'lnkHidden', 'lnkShown'];
 const sheets = [{ id: 's1', name: 'A7.0 - KEYNOTES' }, { id: 's2', name: 'A3.0 - SECTIONS' }];
 const ctx = { curSheets: () => sheets, sheetNo: s => (/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?)/i.exec(s.name || '') || [])[1] || '' };
 ctx.globalThis = ctx;
