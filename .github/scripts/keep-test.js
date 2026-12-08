@@ -48,7 +48,8 @@ const vlPairs = src => [...new Set((src.match(/vl\('(?:[^'\\]|\\.)*','(?:[^'\\]|
   const byHash = {}; files.forEach(f => { byHash[sha(fs.readFileSync(path.join(dir, f), 'utf8'))] = f; });
   const f9 = byHash[BASE.ownerExtraSha];
   assert.ok(f9, 'the owner-only time card extra test is unchanged');
-  assert.ok(yml.includes('node .github/scripts/' + f9), 'and still runs in check.yml');
+  /* check.yml runs every *-test.js through run-tests.js (no hand list since Dec 8), so "still runs" = a -test.js name, not opted out, and the runner in check.yml */
+  assert.ok(/-test\.js$/.test(f9) && !/^\s*\/\/\s*ci:\s*skip\b/m.test(fs.readFileSync(path.join(dir, f9), 'utf8').split('\n').slice(0, 5).join('\n')) && yml.includes('node .github/scripts/run-tests.js'), 'and still runs in check.yml');
   Object.keys(BASE.keptTests).forEach(f => assert.strictEqual(sha(fs.readFileSync(path.join(dir, f), 'utf8')), BASE.keptTests[f], f + ' changed: protected tests need Ken\'s OK'));
   ok('9 owner-only time card extra: test unchanged and registered; ' + Object.keys(BASE.keptTests).length + ' protected tests unchanged');
 }
