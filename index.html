@@ -7340,7 +7340,7 @@ async function addPlans(files,opt){
   let drOld=null;
   try{let ds=drSched[0]||null;if(!ds&&drQ.length&&pfOk()){const f=await withTimeout(lnkDoorSchedFromFolder(jid),60000).catch(()=>null);if(f){ds=f;const t=lnkTarget(f.num);if(t)drOld={s:t,anc:f.anc}}}
     if(ds){if(ds.sid){let q=lnkQ.find(x=>x.s.id===ds.sid);if(!q){q={s:{id:ds.sid,job_id:jid},lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}for(const a of ds.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push(a)}
-      for(const t of drQ){if(t.rcp)continue;const refs=lnkDoorMatch(t.raw,ds,t.num,ds.num,drLeg);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
+      for(const t of drQ){if(t.rcp)continue;const refs=lnkDoorMatch(t.raw,ds,t.num,ds.num,drLeg,(diaQ.find(x=>x.s.id===t.s.id)||{}).dia);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
   /* window tags: each window/storefront type on the job's window sheet (in this batch, else in the job folder) */
   let wnOld=null;
   try{let ws=wnSched.sort((a,b)=>b.codes.length-a.codes.length)[0]||null;if(!ws&&drQ.length&&pfOk()){const f=await withTimeout(lnkWinSchedFromFolder(jid),60000).catch(()=>null);if(f){ws=f;const t=lnkTarget(f.num);if(t)wnOld={s:t,anc:f.anc.map(a=>({d:a.d,x:a.x,y:a.y}))}}}
@@ -12927,9 +12927,13 @@ function lnkTxtMid(it){const dx=it.dx===undefined?1:it.dx,dy=it.dy||0,ux=dy,uy=-
 function lnkDoorSched(items,W,H,force){
   const its=items||[];
   if(!force&&!its.some(it=>/DOOR\b.*SCHED|OPENING\b.*SCHED/i.test(it.s)&&!/^SEE\b|NOTE/i.test(it.s))&&!its.some(it=>/^_?DOORS?$/i.test(it.s)&&its.some(o=>o!==it&&Math.abs(o.y-it.y)<2&&o.x>it.x&&o.x-it.x<260&&/^SCHED/i.test(o.s))))return null;
-  const HD=/^(NUMB(ER)?|NO\.?|NUM\.?|MARK|DOORS?|DOOR\s*(NO\.?|NUMBER|#|MARK|TAG)|#|OPNG\.?|OPENING|TAG)$/i;
+  const HD=/^(NUMB(ER)?|NO\.?|NUM\.?|MARK|DOORS?|DOOR\s*(NO\.?|NUMBER|#|MARK|TAG)|#|OPNG\.?|OPENING|TAG|TYPE\s*MARK)$/i;
+  /* the table a header sits in is named by the nearest big title above it: a ROOM FINISH or HARDWARE schedule on the same sheet (Haven A4.1, Corestates A-102) is not the door schedule */
+  const TT=its.filter(o=>/SCHEDULE|LEGEND/i.test(o.s));
+  const notDoor=hdr=>{const hc=lnkTxtMid(hdr)[0];let best=null,bd=1e9;for(const o of TT){if((o.size||0)<(hdr.size||8)*1.2||o.y>=hdr.y)continue;const d=Math.hypot(lnkTxtMid(o)[0]-hc,hdr.y-o.y);if(d<bd){bd=d;best=o}}
+    return !!best&&(!/DOOR|OPENING/i.test(best.s)||/HARDWARE|FINISH/i.test(best.s))};
   const cols=[];
-  for(const hdr of its.filter(o=>HD.test(o.s))){const hc=lnkTxtMid(hdr)[0],hw=Math.max(hdr.w||0,24);
+  for(const hdr of its.filter(o=>HD.test(o.s))){const hc=lnkTxtMid(hdr)[0],hw=Math.max(hdr.w||0,24);if(notDoor(hdr))continue;
     const col=its.filter(o=>o.y>hdr.y&&o.y<hdr.y+1600&&(Math.abs(o.x-hdr.x)<8||Math.abs(lnkTxtMid(o)[0]-hc)<hw*0.75)).sort((a,b)=>a.y-b.y);
     const got=[];let last=hdr.y,gaps=[];
     for(const o of col){const c=lnkDoorCode(o.s),g=o.y-last;
@@ -12996,15 +13000,23 @@ function lnkDoorRaw(items,subs,W,H,one){
     if(!(o&&o.split&&o.k!=='r'&&/^[A-Z0-9]{1,3}$/.test(low))&&its.some(q=>q!==it&&/\b[A-Z]{2,}\b/i.test(q.s)&&!/\d\s*(SF|S\.F\.|SQ)/i.test(q.s)&&q.y<it.y-sz*0.6&&it.y-q.y<Math.max(sz,Math.min(q.size||0,sz*1.6))*2.6&&Math.abs(lnkTxtMid(q)[0]-cx)<Math.max(sz*1.5,w)))continue;
     const bw=o?o.x1-o.x0:w+sz*0.8,bh=o?o.y1-o.y0:sz*1.6,mx=o?(o.x0+o.x1)/2:cx,my=o?(o.y0+o.y1)/2:cy;
     if(out.some(f=>f.d===c&&Math.hypot(f.cx-cx,f.cy-cy)<sz))continue;
-    out.push({d:c,cx,cy,x:lnkR4(mx/W),y:lnkR4(my/H),rr:Math.round(clamp(Math.max(bw,bh)/2/M,.001,.05)*100000)/100000,ww:Math.round(clamp(bw/M,.001,.1)*10000)/10000,hh:Math.round(clamp(bh/M,.001,.1)*10000)/10000,sh:o?o.k:'r',k:o?o.k:'',split:!!(o&&o.split),low,bot,boxed:!!o})}
+    /* a room number in a plain box over its name (Corestates: 101 over STORAGE AREA): kept for other readers, never a door */
+    const room=!(o&&o.split)&&(!o||o.k==='r')&&its.some(q=>q!==it&&/\b[A-Z]{3,}\b/i.test(q.s)&&q.y>it.y+sz*0.4&&q.y-it.y<sz*2.6&&Math.abs(lnkTxtMid(q)[0]-cx)<Math.max(sz*1.5,w));
+    out.push({d:c,cx,cy,room,x:lnkR4(mx/W),y:lnkR4(my/H),rr:Math.round(clamp(Math.max(bw,bh)/2/M,.001,.05)*100000)/100000,ww:Math.round(clamp(bw/M,.001,.1)*10000)/10000,hh:Math.round(clamp(bh/M,.001,.1)*10000)/10000,sh:o?o.k:'r',k:o?o.k:'',split:!!(o&&o.split),low,bot,boxed:!!o})}
   return out}
 /* door links for one page: the candidates whose code the door schedule lists, each to that schedule sheet (anchored at its row).
    A short plain number (1 to 99) is too common on a plan (grid lines, keynotes, window marks) to be a door by itself: it is a door only as the top of
    a split tag (door number over door type, MSA Labs), never a detail bubble (number over a sheet number). The legend (leg) is not used to admit tags.
    On the schedule sheet itself the schedule's own number column is skipped. */
-function lnkDoorMatch(raw,sched,num,schedNum,leg){if(!sched||!sched.codes||!sched.codes.length||!schedNum)return [];const set=new Set(sched.codes),own=lnkKey(num)===lnkKey(schedNum);
-  return (raw||[]).filter(f=>set.has(f.d)&&!f.bot&&!(own&&(sched.anc||[]).some(a=>a.d===f.d&&Math.abs(a.x-f.x)<.004&&Math.abs(a.y-f.y)<.004))
-      &&(!/^\d{1,2}$/.test(f.d)||f.split&&f.k!=='d'&&/^[A-Z0-9]{1,3}$/.test(f.low||'')))
+function lnkDoorMatch(raw,sched,num,schedNum,leg,dia){if(!sched||!sched.codes||!sched.codes.length||!schedNum)return [];const set=new Set(sched.codes),own=lnkKey(num)===lnkKey(schedNum);
+  /* short numbers (9, 01) drawn once each in a pill, circle, box or hexagon, three or more of them on the page, all on the schedule: a plan numbering its doors 1 to 99
+     (Maverik 9..16, Elite 01..28). A number drawn twice or more (grid bubbles, keynotes, view numbers) is never one. */
+  const cnt={};for(const f of raw||[])if(f.boxed&&!f.bot&&/^\d{1,2}$/.test(f.d))cnt[f.d]=(cnt[f.d]||0)+1;
+  const once=f=>f.boxed&&!f.split&&f.k!=='d'&&cnt[f.d]===1;const ser=(raw||[]).filter(f=>!f.bot&&/^\d{1,2}$/.test(f.d)&&set.has(f.d)&&once(f)).length>=3;
+  /* diamonds are wall tags, keynotes or windows on nearly every set (Haven 1A); a diamond is a door only when the sheet's legend draws doors that way */
+  const dOk=!!(leg&&leg.k==='d'),onDia=f=>!dOk&&(dia||[]).some(g=>g.d===f.d&&Math.hypot(g.x-f.x,g.y-f.y)<Math.max(.006,(f.rr||0)*2));
+  return (raw||[]).filter(f=>set.has(f.d)&&!f.bot&&!f.room&&(f.k!=='d'||dOk)&&!onDia(f)&&!(own&&(sched.anc||[]).some(a=>a.d===f.d&&Math.abs(a.x-f.x)<.004&&Math.abs(a.y-f.y)<.004))
+      &&(!/^\d{1,2}$/.test(f.d)||f.split&&f.k!=='d'&&/^[A-Z0-9]{1,3}$/.test(f.low||'')||ser&&once(f)))
     .map(f=>({d:f.d,s:schedNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','d','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,dt:1}))}
 /* wall tags drawn as a box, pill, circle or hexagon (Maverik: B3 in a box): a code the wall-types sheet lists, with a letter and a number, inside its
    outline. Grid bubbles (B.3) are not wall tags. Diamonds are read by the diamond reader; plain numbers are left to it too (a numbered box is often a keynote or room). Door and window codes stay theirs. */
@@ -13130,7 +13142,7 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
   try{let ds=drS[0]||null;if(!ds&&drL.length&&pfOk()){const f=await withTimeout(lnkDoorSchedFromFolder(jid),60000).catch(()=>null);if(f){const t=lnkTarget(f.num);if(t)ds={s:t,...f}}}
     const tOf=(s,num)=>{let t=todo.find(x=>x.s===s);if(!t){t={s,d:{v:1,refs:[],anc:[]},man:[],num};todo.push(t)}return t};
     if(ds){had.dt=true;const t=tOf(ds.s,ds.num);for(const a of ds.anc)if(!t.d.anc.some(o=>o.d===a.d))t.d.anc.push(a);
-      for(const q of drL){if(q.rcp)continue;const refs=lnkDoorMatch(q.raw,ds,q.num,ds.num,drLeg);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
+      for(const q of drL){if(q.rcp)continue;const refs=lnkDoorMatch(q.raw,ds,q.num,ds.num,drLeg,(diaL.find(x=>x.s===q.s)||{}).dia);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
   /* window tags: the job's window types (titles on the window sheet in the picked files, else from the job folder); door numbers stay doors */
   try{let ws=wnS.sort((a,b)=>b.codes.length-a.codes.length)[0]||null;if(!ws&&drL.length&&pfOk()){const f=await withTimeout(lnkWinSchedFromFolder(jid),60000).catch(()=>null);if(f){const t=lnkTarget(f.num);if(t)ws={s:t,...f}}}
     const dc=drS[0]?drS[0].codes:[];
