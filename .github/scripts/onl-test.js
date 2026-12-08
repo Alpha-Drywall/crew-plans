@@ -1,4 +1,5 @@
 // Online now on the Estimating page (office only): Supabase Realtime Presence on the private channel 'office-online'.
+// Computers: initials faces in the top bar (Ken picked these Dec 8). Phones: a names row above the bid list.
 // Checks: office joins and sends name / where / away; the panel lists other office people (not you) with where they are;
 // idle 5 min or hidden = Away; field users never join or see it; a refused channel (SQL not run) keeps it hidden.
 const fs = require('fs');
@@ -40,9 +41,8 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' 
           const faces = await pg.eval("[...document.querySelectorAll('#app .hhead .onf .onfc')].map(b=>b.textContent+'|'+b.classList.contains('aw'))");
           assert.deepStrictEqual(faces, ['J|false', 'R|true'], 'faces in the top bar at ' + w);
           if (w >= 600) assert.ok(await pg.eval("(()=>{const f=document.querySelector('#app .hhead .onf').getBoundingClientRect(),a=document.querySelector('#acct').getBoundingClientRect();return f.right<=a.left+1&&f.left>=0})()"), 'faces sit left of the menu at ' + w);
-          const box = await pg.eval("(()=>{const o=document.querySelector('#app .onl').getBoundingClientRect(),l=document.querySelector('#app main .bidc').getBoundingClientRect();return {side:o.left>=l.right,inView:o.right<=innerWidth,left:o.left,right:o.right,lr:l.right}})()");
-          if (w >= 1660) assert.ok(box.side && box.inView, 'beside the list at ' + w + ': ' + JSON.stringify(box));
-          else assert.ok(!box.side && box.right <= w, 'above the list at ' + w + ': ' + JSON.stringify(box));
+          assert.strictEqual(await pg.eval("getComputedStyle(document.querySelector('#app .onl')).display==='none'"), w >= 600, 'the names row shows on phones only (computers have the faces) at ' + w);
+          if (w < 600) assert.ok(await pg.eval("document.querySelector('#app .onl').getBoundingClientRect().right<=innerWidth"), 'row fits the phone');
           // idle 5 min -> away
           await pg.eval("ON.last=Date.now()-6*60*1000;onTick()");
           assert.strictEqual(await pg.eval("__PR.tracked[__PR.tracked.length-1].a"), 1);
