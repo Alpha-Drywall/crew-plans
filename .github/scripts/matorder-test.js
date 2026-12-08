@@ -574,7 +574,7 @@ t('docs/material-orders.sql: office-only RLS, no delete policy, connector drafts
   assert.ok(/jsonb_array_length\(lines\) <= 35/.test(code));
   assert.ok(!/drop table/i.test(code), 'no drop table outside comments');
   const wf = fs.readFileSync(path.join(root, '.github', 'workflows', 'check.yml'), 'utf8');
-  assert.ok(/node \.github\/scripts\/matorder-test\.js/.test(wf), 'registered in check.yml'); assert.ok(!/material-orders\.sql/.test(wf), 'the SQL is never run by CI');
+  assert.ok(/node \.github\/scripts\/run-tests\.js/.test(wf) && !/^\s*\/\/\s*ci:\s*skip\b/m.test(fs.readFileSync(__filename, 'utf8').split('\n').slice(0, 5).join('\n')), 'registered in check.yml (run-tests.js runs every *-test.js)'); assert.ok(!/material-orders\.sql/.test(wf), 'the SQL is never run by CI');
 });
 
 console.log(n + ' material order tests passed');
