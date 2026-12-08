@@ -39,6 +39,8 @@ jobs:
         run: node .github/scripts/lookahead-test.js
       - name: Test the Billing tab % from hours (trade codes, %, Mob/Submittals, Done %, time cards past the job cost sheet)
         run: node .github/scripts/progress-test.js
+      - name: Test the Billing % from hours on Misc / Cleanup / Supervision lines (code 142)
+        run: node .github/scripts/misc142-test.js
       - name: Test Load pay app (.xlsx) on the Billing tab (continuation sheet lines, G702, history)
         run: node .github/scripts/payapp-test.js
       - name: Test the takeoff math (feet parsing, LF/SF, scale, totals, bid sheet rows, saving edits)
