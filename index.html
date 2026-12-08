@@ -9639,12 +9639,24 @@ function tkAreaPx(p,W,H,arc){
 }
 /* quantity of one shape in its item's unit; null when the sheet has no scale (counts never need one); a deduct area (cut-out) is negative; a frame = LF of all its members */
 function tkShapeQty(sh,sheet,scale,it){
-  if(!sh)return 0;if(sh.k==='count')return 1;
+  if(!sh)return 0;if(sh.k==='count')return 1;if(scale&&scale.zones)scale=tkZoneSc(scale,sh);/* only sheets with scale zones look one up */
   if(sh.k==='frame'){const r=tkFrameOf(sh,sheet,scale,it&&it.fr);return r?r.lf:null}
   const fpp=scale&&+scale.fpp;if(!fpp||!sheet||!sheet.w||!sheet.h)return null;
   if(sh.k==='poly')return (sh.deduct?-1:1)*tkAreaPx(sh.p||[],sheet.w,sheet.h,sh.arc)*fpp*fpp;
   return tkLenPx(sh.p||[],sheet.w,sheet.h,sh.arc)*fpp;
 }
+/* scale zones (Ken, Dec 8): a box or outline on a sheet drawn at another scale (an enlarged plan, elevations), with its own scale.
+   Saved on the sheet's scale: scales[sheet].zones = [{id, p:[x,y,...] outline 0-1, fpp, label, how}]. A mark uses the zone that holds the middle of its
+   bounds (or all its points), else the sheet scale; the last zone drawn wins where two overlap. No zones = the sheet scale, exactly as before. */
+function tkZnIn(x,y,p){let c=false;const n=p.length>>1;for(let i=0,j=n-1;i<n;j=i++){const xi=p[2*i],yi=p[2*i+1],xj=p[2*j],yj=p[2*j+1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function tkZoneAt(scale,p){const Z=scale&&Array.isArray(scale.zones)?scale.zones:null;if(!Z||!Z.length||!Array.isArray(p)||p.length<2)return null;
+  let a=1/0,b=1/0,c=-1/0,d=-1/0;for(let i=0;i+1<p.length;i+=2){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}const mx=(a+c)/2,my=(b+d)/2;
+  for(let k=Z.length-1;k>=0;k--){const z=Z[k];if(!z||!Array.isArray(z.p)||z.p.length<6||!(+z.fpp>0))continue;if(tkZnIn(mx,my,z.p))return z;let all=true;for(let i=0;i+1<p.length&&all;i+=2)all=tkZnIn(p[i],p[i+1],z.p);if(all)return z}return null}
+/* the scale a mark (or any {p}) is measured at: its zone's, else the sheet's */
+function tkZoneSc(scale,sh){const z=sh&&tkZoneAt(scale,sh.p);return z?{...scale,fpp:+z.fpp,label:z.label,zone:z.id}:scale}
+/* a mark with points both inside and outside a zone (it is counted at one scale only: worth a look) */
+function tkZoneCross(scale,sh){const Z=scale&&Array.isArray(scale.zones)?scale.zones:null;if(!Z||!Z.length||!sh||!Array.isArray(sh.p)||sh.k==='count')return false;const p=sh.p;
+  return Z.some(z=>{if(!z||!Array.isArray(z.p)||z.p.length<6)return false;let i0=0,o0=0;for(let i=0;i+1<p.length;i+=2)tkZnIn(p[i],p[i+1],z.p)?i0++:o0++;return i0>0&&o0>0})}
 /* feet per image pixel for a printed scale (feet per paper inch) on a sheet of paper width pw inches drawn W pixels wide */
 function tkPresetFpp(ftPerIn,pw,W){return W>0&&pw>0&&ftPerIn>0?ftPerIn*pw/W:0}
 /* feet per image pixel for alphaTakeoff.fpp: (ftPerIn, sheet) with a sheet from alphaTakeoff.sheets() (its paper size pw x ph, turned to match the image),
@@ -9989,7 +10001,7 @@ function tkFrSum(segs,waste){
 }
 /* a layout mark's layout on its sheet: {segs (in feet), sum, lf (all members), ang, cnt {wire,clip,area (net SF)}, pre}; null with no scale */
 function tkFrameOf(sh,sheet,scale,fr){
-  const fpp=scale&&+scale.fpp;if(!fpp||!sheet||!sheet.w||!sheet.h||!sh)return null;const pre=tkLayPre(fr),f=tkLayF(fr),kx=sheet.w*fpp,ky=sheet.h*fpp;
+  if(scale&&scale.zones)scale=tkZoneSc(scale,sh);const fpp=scale&&+scale.fpp;if(!fpp||!sheet||!sheet.w||!sheet.h||!sh)return null;const pre=tkLayPre(fr),f=tkLayF(fr),kx=sheet.w*fpp,ky=sheet.h*fpp;
   const ft=q=>(q||[]).map((x,i)=>x*(i%2?ky:kx));const p0=ft(sh.p),p=sh.arc?ft(tkFlat(sh.p,sh.arc,sheet.w,sheet.h,true,3)):p0,ang=tkFrAngle(p0,sh.dir,+sh.edge,sh.ang),H=(sh.o||[]).map(ft),org=Array.isArray(sh.org)&&sh.org.length===2&&isFinite(+sh.org[0])&&isFinite(+sh.org[1])?ft(sh.org):null;
   const ed=sh.ed&&typeof sh.ed==='object'?sh.ed:null,J=pre==='joists'?tkFrame(p,H,{sp:f.sp,ang,org,ed,brMax:f.brc?f.brMax:0,trkAll:f.trkAll,endJ:f.endJ,king:f.king}):null;
   const L=pre==='act'?tkLayAct(p,H,{...f,ang,org,ed}):pre==='crc'?tkLayCrc(p,H,{...f,ang,org,ed,per2:!!String(f.per2||'').trim()}):pre==='rc'?tkLayRc(p,H,{...f,ang,org,ed,per:!!String(f.per||'').trim()}):pre==='dwg'?tkLayDwg(p,H,{...f,ang,org,ed}):{segs:J,cnt:{},ref:J.ref,jv:J.jv,sp:J.sp};
@@ -10460,7 +10472,7 @@ async function tkFrameForm(it,pre,opt){
 /* where a right-click falls on a layout area: {r (tkFrameOf), du, dv (feet from its ref along / across the runs), jo (offset of the nearest run within half a space, or null),
    dk (dbl key on that run), bk ([list, index] of the nearest beam / blocking row within 2'), ed (a copy of the edits)}; null with no scale */
 function tkvFrEdAt(s,p0){
-  const sc=tkScaleOf(TKV.id),it=tkItem(s.item),r=sc&&tkFrameOf(s,TKV.sh,sc,it&&it.fr);if(!r||!r.ref)return null;
+  const sc=tkZoneSc(tkScaleOf(TKV.id),s),it=tkItem(s.item),r=sc&&tkFrameOf(s,TKV.sh,sc,it&&it.fr);if(!r||!r.ref)return null;
   const fpp=+sc.fpp,q=tkFrRot([p0.x*fpp,p0.y*fpp],r.ang),R3=x=>Math.round(x*1000)/1000,ed=JSON.parse(JSON.stringify(s.ed||{})),i=tkEdNear(r.jv,q[1],r.sp),jo=i>=0?R3(r.jv[i]-r.ref.v):null;
   const dk=jo==null?null:Object.keys(ed.dbl||{}).find(k=>Math.abs(+k-jo)<r.sp/2)||null,du=R3(q[0]-r.ref.u);let bk=null,bd=2;
   ['beam','blk'].forEach(k=>(ed[k]||[]).forEach((x,j)=>{const d=Math.abs(+x-du);if(d<bd){bd=d;bk=[k,j]}}));
@@ -11393,7 +11405,7 @@ function tkvFrameSvg(s,it,p,sel,dim,op,sw,tags){
   const FA=tkArcPx(s.arc,W,H),fo=FA?'path d="'+tkArcD(p.reduce((o,v,i)=>{if(i%2)o[o.length-1].y=v*H;else o.push({x:v*W,y:0});return o},[]),FA,true)+'"':'polygon points="'+pts(p)+'"';
   let h='<g'+dim+' data-frame="'+esc(s.id)+'" data-pre="'+tkLayPre(it.fr)+'"><'+fo+' fill="'+c+'" fill-opacity="'+f2(op*.14)+'" stroke="'+(sel?'#000':c)+'" stroke-width="'+f(sw*(sel?.6:.3))+'" stroke-linejoin="round"/>';
   (s.o||[]).forEach(o=>{h+='<polygon data-open="1" points="'+pts(o)+'" fill="url(#tkHatch)" stroke="'+c+'" stroke-width="'+f(sw*.3)+'" stroke-dasharray="'+f(sw*2)+' '+f(sw*1.2)+'"/>'});
-  const sc=tkScaleOf(TKV.id),r=tkFrameOf({...s,p},TKV.sh,sc,it.fr);
+  const sc=tkZoneSc(tkScaleOf(TKV.id),{...s,p}),r=tkFrameOf({...s,p},TKV.sh,sc,it.fr);
   if(r&&!TKV.frOff){const fpp=+sc.fpp,d={};r.segs.forEach(g=>{d[g.r]=(d[g.r]||'')+'M'+f(g.a[0]/fpp)+' '+f(g.a[1]/fpp)+'L'+f(g.b[0]/fpp)+' '+f(g.b[1]/fpp)});
     TK_LAY_ST[r.pre].forEach(([k,w,a,ds,hi])=>{if(d[k]){const fl=k==='joist'&&r.pre==='joists'&&+sc.fpp>0?tkMemFlangeIn(it.fr&&it.fr.mem):null,tw=fl?fl/12/fpp:0;/* joists: the flange width to scale (image px), never under the screen minimum */
       h+='<path data-fr="'+k+'" d="'+d[k]+'" fill="none" stroke-linecap="butt"'+(tw?' data-w="'+f2(tw)+'" data-wm="'+f2(w*hc)+'" stroke-width="'+f2(Math.max(tw,w*hc/TKV.t.s))+'"':' vector-effect="non-scaling-stroke" stroke-width="'+f2(w*hc)+'"')+' stroke="'+(hi?'#ffab00':c)+'"'+(a<1?' stroke-opacity="'+a+'"':'')+(ds===1?' stroke-dasharray="7 4"':ds===2?' stroke-dasharray="2 2"':'')+'/>'}})}
@@ -11467,7 +11479,7 @@ function tkvTagsSvg(){const T=TKV.tags||[];TKV.tagHit=[];if(!T.length)return '';
     out.push('<g data-tag="1"'+(sid?' data-sid="'+esc(sid)+'"':'')+(dim||'')+'><rect x="'+b.x0.toFixed(1)+'" y="'+b.y0.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="'+(fs*.3).toFixed(1)+'" fill="#fff" fill-opacity=".92" stroke="'+c+'" stroke-width="'+(1*k).toFixed(2)+'"/><text x="'+x.toFixed(1)+'" y="'+((b.y0+b.y1)/2+fs*.36).toFixed(1)+'" font-size="'+fs.toFixed(2)+'" font-family="Arial,Helvetica,sans-serif" font-weight="700" text-anchor="middle" fill="#111">'+esc(t)+'</text></g>')});
   return '<g data-tags="1" pointer-events="none">'+out.join('')+'</g>'}
 function tkvMeasList(){const W=TKV.W,H=TKV.H;return ((TK&&TK.data.meas)||[]).filter(m=>m.sheet===TKV.id).map(m=>{const pts=[];for(let i=0;i+1<m.p.length;i+=2)pts.push({x:m.p[i]*W,y:m.p[i+1]*H});return {id:m.id,pts,txt:tkvMeasTxt(pts)}})}
-function tkvMeasTxt(pts){const sc=tkScaleOf(TKV.id);if(!sc)return 'no scale';const np=[];pts.forEach(p=>np.push(p.x/TKV.W,p.y/TKV.H));return tkFtIn8(tkLenPx(np,TKV.W,TKV.H)*sc.fpp)}
+function tkvMeasTxt(pts){const np=[];pts.forEach(p=>np.push(p.x/TKV.W,p.y/TKV.H));const sc=tkZoneSc(tkScaleOf(TKV.id),{p:np});if(!sc)return 'no scale';return tkFtIn8(tkLenPx(np,TKV.W,TKV.H)*sc.fpp)}
 /* the saved measurement under image point p (within 8 screen px of its line), or null */
 function tkvMeasHit(p){const tol=8/TKV.t.s;let best=null,bd=tol;tkvMeasList().forEach(m=>{for(let i=1;i<m.pts.length;i++){const a=m.pts[i-1],b=m.pts[i],vx=b.x-a.x,vy=b.y-a.y,L=vx*vx+vy*vy,t=L?Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.y-a.y)*vy)/L)):0,d=Math.hypot(p.x-a.x-t*vx,p.y-a.y-t*vy);if(d<bd){bd=d;best=m.id}}});return best}
 function tkvMeasSvg(list){if(!list.length)return '';const k=1/TKV.t.s,f=18*k,w=(1.5*k).toFixed(2),ah=12*k,aw=4.5*k,R='#e8202a';
@@ -11482,7 +11494,8 @@ function tkvLive(){
   if(!TKV||!TKV.W)return;tkvArcSync();const g=$('#tkLive');if(!g)return;const W=TKV.W,H=TKV.H,M=Math.max(W,H),sw=M*.003;
   const it=tkItem(TKV.item);const c=TKV.mode==='draw'&&it?it.color:TKV.mode==='scale'?'#c62828':'#1d232b';
   const pts=TKV.draft.slice();if(TKV.cur&&pts.length&&TKV.mode!=='select'&&TKV.mode!=='pan')pts.push(TKV.cur);
-  let s='';
+  const zBox=TKV.mode==='scale'&&TKV.scb&&TKV.scb.k==='zpick'&&!TKV.scb.poly&&pts.length===2;if(zBox){const a=pts[0],b=pts[1];pts.splice(0,2,a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a)}/* a zone box shows as a box while you pick its 2nd corner */
+  let s=tkZonesSvg();
   const sd=pts.length&&TKV.mode==='draw'?tkvSideD():0,AR=TKV.mode==='draw'?tkvDArcs(pts):null,hasA=!!(AR&&AR.some(Boolean));
   let dp=sd?tkSideShape(pts,TKV.W,TKV.H,sd):pts;
   if(sd&&hasA){{let fp=pts;{const f=tkFlat(pts.flatMap(p=>[p.x/W,p.y/H]),AR.map(a=>a?[a.x/W,a.y/H]:null),W,H,false,4);fp=[];for(let i=0;i+1<f.length;i+=2)fp.push({x:f[i]*W,y:f[i+1]*H})}dp=tkSideShape(fp,TKV.W,TKV.H,sd)}}/* wall side Left / Right: preview where the line will really be drawn (an arc is offset as short straight pieces, like a finished mark) */
@@ -11505,13 +11518,14 @@ function tkvLive(){
   if(TKV.gpick&&TKV.gpick.a){const k=1/TKV.t.s,a=TKV.gpick.a,w=(1.6*k).toFixed(2);s+='<g data-gpick="1"><circle cx="'+a.x.toFixed(1)+'" cy="'+a.y.toFixed(1)+'" r="'+(7*k).toFixed(1)+'" fill="none" stroke="#ffab00" stroke-width="'+w+'"/>'+(TKV.cur?'<line x1="'+a.x.toFixed(1)+'" y1="'+a.y.toFixed(1)+'" x2="'+TKV.cur.x.toFixed(1)+'" y2="'+TKV.cur.y.toFixed(1)+'" stroke="#ffab00" stroke-width="'+w+'" stroke-dasharray="'+(6*k).toFixed(1)+' '+(4*k).toFixed(1)+'"/>':'')+'</g>'}
   s+=tkvTagsSvg()+tkvMeasSvg(tkvMeasList());
   g.innerHTML=s;{const sl=$('#tkSel');if(sl)sl.innerHTML=hi}tkvOverlay();
-  const rd=$('#tkRead');if(!rd)return;const sc=tkScaleOf(TKV.id);
+  const rd=$('#tkRead');if(!rd)return;const sc=tkZoneSc(tkScaleOf(TKV.id),{p:pts.flatMap(p=>[p.x/W,p.y/H])});
   if(TKV.drag&&TKV.g&&(TKV.g.type==='corner'||TKV.g.type==='arcm')){/* dragging a point or an arc point: the mark's length / area as it is now */
     const id=TKV.g.type==='arcm'?TKV.g.arcm.id:TKV.drag.m?TKV.g.corner.id:TKV.drag.id,sh0=tkvShape(id),n=TKV.drag.m?Object.keys(TKV.drag.m).length:1;
     if(sh0){rd.textContent=tkvQtyText({...sh0,p:tkvMarkPts(sh0),arc:tkvArcOf(sh0)})+(n>1?' · +'+(n-1)+' connected':'');rd.style.display='block';return}}
   if(!pts.length||(TKV.mode!=='draw'&&TKV.mode!=='measure'&&TKV.mode!=='scale')||(TKV.mode==='measure'&&sc&&pts.length>1)){rd.style.display='none';return}/* a measurement shows its length on itself */
   const np=[];pts.forEach(p=>np.push(p.x/W,p.y/H));let txt='';const dAr=TKV.mode==='draw'?tkvDArcs(pts):null,aN=dAr&&dAr.some(Boolean)?dAr.map(a=>a?[a.x/W,a.y/H]:null):null;
-  if(TKV.mode==='scale')txt=Math.round(tkLenPx(np,W,H))+' px — click the other end, then ✓ Finish';
+  if(TKV.mode==='scale'&&TKV.scb&&TKV.scb.k==='zpick')txt=TKV.scb.poly?'Click around the part · click the first point to close':'Click the opposite corner';
+  else if(TKV.mode==='scale')txt=Math.round(tkLenPx(np,W,H))+' px — click the other end, then ✓ Finish';
   else if(!sc)txt='Set the scale to see feet';
   else if(TKV.mode==='draw'&&tkPolyIt(it))txt=(pts.length>2?(TKV.dDraft?'Deduct −':'')+Math.round(tkAreaPx(np,W,H,aN)*sc.fpp*sc.fpp).toLocaleString()+' SF':TKV.dDraft?'Deduct…':'…');
   else if(TKV.mode==='draw'&&it&&it.unit==='EA')txt='';
@@ -11571,8 +11585,8 @@ function tkvOverlay(){
   else if(A&&drawing&&TKV.aimPt&&(TKV.snapHow==='ortho'||TKV.snapHow==='angle')){const q=scr(sh(TKV.aimPt));if(Math.hypot(q.x-Ao.x,q.y-Ao.y)>2){x.save();x.fillStyle='#fff';x.beginPath();x.arc(q.x,q.y,3.6,0,7);x.fill();x.fillStyle='#1e88e5';x.beginPath();x.arc(q.x,q.y,2.2,0,7);x.fill();x.restore()}}
   /* readout next to the cursor */
   let ro=null;
-  if(cr&&A&&drawing&&d.read&&TKV.draft.length&&TKV.cur){const it=tkItem(TKV.item),sc=tkScaleOf(TKV.id);
-    const kind=TKV.mode==='scale'?'scale':TKV.mode==='draw'&&tkPolyIt(it)?'area':TKV.mode==='draw'&&it&&it.unit==='EA'?'':'line';
+  if(cr&&A&&drawing&&d.read&&TKV.draft.length&&TKV.cur){const it=tkItem(TKV.item),sc=tkZoneSc(tkScaleOf(TKV.id),{p:TKV.draft.concat([TKV.cur]).flatMap(p=>[p.x/TKV.W,p.y/TKV.H])});
+    const kind=TKV.mode==='scale'?(TKV.scb&&TKV.scb.k==='zpick'?'':'scale'):TKV.mode==='draw'&&tkPolyIt(it)?'area':TKV.mode==='draw'&&it&&it.unit==='EA'?'':'line';
     if(kind){const P=TKV.draft.concat([TKV.cur]),AA=TKV.mode==='draw'?tkvDArcs(P):null;ro=tkReadout(kind,P,TKV.W,TKV.H,sc&&+sc.fpp>0?+sc.fpp:0,{deduct:TKV.dDraft,arc:AA&&AA.some(Boolean)?AA.map(a=>a?[a.x/TKV.W,a.y/TKV.H]:null):null})}
     if(ro&&TKV.arcP==='want')ro={main:vl('Arc: click a point ON the curve','Arco: clic en un punto SOBRE la curva'),sub:vl('then click the end point','luego clic en el punto final')}}
   if(cr){if(!ro){cr.style.display='none'}else{
@@ -11772,7 +11786,7 @@ function tkvGridPick(p0){
 function tkvGridEnd(keep){const g=TKV&&TKV.gpick;if(!g)return;TKV.gpick=null;tkvTools();tkvPaint();toast(g.a?'Grid start point set; direction kept.':'Start grid cancelled.')}
 /* arrow keys on a selected layout area: move its grid start point dx / dy inches (screen directions), making one from the current grid when it has none */
 function tkvGridNudge(s,dx,dy){
-  const it=tkItem(s.item),sc=tkScaleOf(TKV.id),r=it&&sc&&tkFrameOf(s,TKV.sh,sc,it.fr);if(!r){toast('Set the scale to move the grid.');return}
+  const it=tkItem(s.item),sc=tkZoneSc(tkScaleOf(TKV.id),s),r=it&&sc&&tkFrameOf(s,TKV.sh,sc,it.fr);if(!r){toast('Set the scale to move the grid.');return}
   const p=(s.p||[]).map((x,i)=>x*(i%2?r.ky:r.kx)),o=tkLayOrg(r.pre,tkLayF(it.fr),p,r.ang,r.org);if(!o)return;const r6=v=>Math.round(v*1e6)/1e6;
   tkDo({t:'shape',v:{id:s.id,org:[r6((o[0]+dx/12)/r.kx),r6((o[1]+dy/12)/r.ky)]}});tkvPaint();
 }
@@ -11798,8 +11812,9 @@ function tkvTap(cx,cy,alt,shift){
   if(it&&TKV.mode==='draw'&&tkPolyIt(it)&&TKV.draft.length>2&&TKV.arcP!=='want'){const f=TKV.draft[0];if(Math.hypot(f.x-p.x,f.y-p.y)<12/TKV.t.s){
     if(TKV.arcP&&TKV.arcP.mid){const L=TKV.draft[TKV.draft.length-1];if(tkArcOk(L,TKV.arcP.mid,f))TKV.dArc[TKV.draft.length-1]={x:TKV.arcP.mid.x,y:TKV.arcP.mid.y};else toast(vl('Those three points are in a line, so the closing side stays straight.','Los tres puntos están en línea, así que el lado de cierre queda recto.'));TKV.arcP=null}/* an arc as the closing side of an area */
     tkvFinish();return}}
+  if(TKV.mode==='scale'&&TKV.scb&&TKV.scb.poly&&TKV.draft.length>2){const f=TKV.draft[0];if(Math.hypot(f.x-p.x,f.y-p.y)<12/TKV.t.s){tkvFinish();return}}/* a zone outline closes on its first point */
   {const r=tkArcClick(TKV,p);TKV.cur=null;if(r==='mid'){tkvLive();tkvTools();return}if(r==='flat')toast(vl('Those three points are in a line, so the segment stays straight.','Los tres puntos están en línea, así que el tramo queda recto.'))}
-  if(TKV.mode==='scale'&&TKV.draft.length===2){tkvFinish();return}
+  if(TKV.mode==='scale'&&TKV.draft.length===2&&!(TKV.scb&&TKV.scb.poly)){tkvFinish();return}
   if(TKV.mode==='measure'&&TKV.measLm!=='run'&&TKV.draft.length===2){tkvFinish();return}/* Measure: Segment (point to point, the default) finishes on the 2nd click; Linear keeps going until Finish */
   if(segs&&TKV.draft.length===2){tkvFinish();return}
   tkvLive();tkvTools();
@@ -11939,7 +11954,8 @@ function tkvHovTip(id,cx,cy){const st=TKV&&TKV.stage;if(!st)return;let t=$('#tkH
   if(!t){st.insertAdjacentHTML('beforeend','<div class="tkhovtip" id="tkHovTip" role="tooltip"></div>');t=$('#tkHovTip',st)}
   const lb=(s.k==='line'&&+s.h>0?'@'+tkFtIn(+s.h):'')+(s.note?(s.k==='line'&&+s.h>0?' ':'')+s.note:''),key=id+'|'+tkvQtyText(s)+'|'+lb;if(t.dataset.k!==key){t.dataset.k=key;t.innerHTML='<span class="sw" style="background:'+esc(it.color||'#888')+'"></span><b>'+esc(it.code||'')+'</b>'+(it.desc||it.name?' <span class="d">'+esc(it.desc||it.name)+'</span>':'')+'<div class="q">'+esc(tkvQtyText(s))+'</div>'+(lb?'<div class="q" data-lb="1">'+esc(lb)+'</div>':'')}
   t.hidden=false;const r=st.getBoundingClientRect();t.style.left=Math.max(4,Math.min(cx-r.left+16,r.width-t.offsetWidth-4))+'px';t.style.top=Math.max(4,Math.min(cy-r.top+20,r.height-t.offsetHeight-4))+'px'}
-function tkvQtyText(s){const it=tkItem(s.item),q=tkShapeQty(s,TKV.sh,tkScaleOf(TKV.id),it);if(s.k==='frame'){const r=q==null?null:tkFrameOf(s,TKV.sh,tkScaleOf(TKV.id),it&&it.fr);return r?tkFrText(r.sum,it,r.cnt)+' · '+Math.ceil(r.lf).toLocaleString()+' LF':'no scale on this sheet'}return s.k==='count'?'1 EA':q==null?'no scale on this sheet':s.k==='poly'?(s.deduct?'deduct ':'')+Math.round(q).toLocaleString()+' SF':tkFtIn(q)+' ('+(Math.round(q*10)/10)+' LF)'}
+function tkvQtyText(s){const sc=tkScaleOf(TKV.id),z=tkZoneSc(sc,s);return tkvQtyText0(s)+(z&&z.zone?' · zone '+z.label:'')+(tkZoneCross(sc,s)?' · ⚠ crosses a scale zone edge':'')}
+function tkvQtyText0(s){const it=tkItem(s.item),q=tkShapeQty(s,TKV.sh,tkScaleOf(TKV.id),it);if(s.k==='frame'){const r=q==null?null:tkFrameOf(s,TKV.sh,tkScaleOf(TKV.id),it&&it.fr);return r?tkFrText(r.sum,it,r.cnt)+' · '+Math.ceil(r.lf).toLocaleString()+' LF':'no scale on this sheet'}return s.k==='count'?'1 EA':q==null?'no scale on this sheet':s.k==='poly'?(s.deduct?'deduct ':'')+Math.round(q).toLocaleString()+' SF':tkFtIn(q)+' ('+(Math.round(q*10)/10)+' LF)'}
 /* point / move edits: tkDo records them for Ctrl+Z / Ctrl+Y (kept as a name for the callers) */
 function tkvEditDo(ops){tkDo([].concat(ops))}
 function tkvHistStep(redo){tkHistStep(redo)}
@@ -12090,8 +12106,8 @@ function tkCtx(cx,cy,sub){
 async function tkvFinish(){
   if(!TKV)return;tkvArcSync();const d=TKV.draft,dA=TKV.dArc||[],cont=TKV.cont,cN=TKV.contN,cRev=TKV.contRev,cSel=TKV.contSel;TKV.draft=[];TKV.dArc=[];TKV.arcP=null;TKV.cur=null;TKV.cont=null;TKV.contN=0;TKV.contRev=false;TKV.contSel=false;tkvLive();tkvTools();
   const np=[];d.forEach(p=>np.push(r4(p.x/TKV.W),r4(p.y/TKV.H)));
-  if(TKV.mode==='scale'){if(d.length<2)return;tkScaleBox(tkLenPx(d.flatMap(p=>[p.x/TKV.W,p.y/TKV.H]),TKV.W,TKV.H));return}
-  if(TKV.mode==='measure'){if(d.length<2)return;const sc=tkScaleOf(TKV.id);if(!sc){toast('Set the scale first.');return}const txt=tkFtIn8(tkLenPx(np,TKV.W,TKV.H)*sc.fpp);
+  if(TKV.mode==='scale'){if(TKV.scb&&TKV.scb.k==='zpick'){tkZonePicked(d);return}if(d.length<2)return;tkScaleBox(tkLenPx(d.flatMap(p=>[p.x/TKV.W,p.y/TKV.H]),TKV.W,TKV.H));return}
+  if(TKV.mode==='measure'){if(d.length<2)return;const sc=tkZoneSc(tkScaleOf(TKV.id),{p:np});if(!sc){toast('Set the scale first.');return}const txt=tkFtIn8(tkLenPx(np,TKV.W,TKV.H)*sc.fpp);
     /* a finished measurement stays on the plan, saved with the takeoff, with its length to 1/8" (Ken, Dec 5): it goes away only by Delete (right-click it) or Undo. Takeoff marks keep no length on them */
     tkDo({t:'meas',v:{id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sheet:TKV.id,p:np}});tkvLive();toast('Measured '+txt+' · right-click it to delete');return}
   if(TKV.mode!=='draw'){if(cont)tkvPaint();return}const it=tkItem(TKV.item);if(!it){if(cont)tkvPaint();return}
@@ -12109,7 +12125,7 @@ async function tkvFinish(){
   {const na=tkArcClean(tkArcDraftNorm(dA,d.length,TKV.W,TKV.H),d.length,v.k);if(na)v.arc=na}/* arcs drawn with Arc to next point: one entry per point, none on a line's last */
   if(it.unit==='SF'&&TKV.dDraft){v.deduct=true;let cx=0,cy=0;d.forEach(p=>{cx+=p.x;cy+=p.y});const c={x:cx/d.length,y:cy/d.length};
     const host=TK.data.shapes.find(s=>s.sheet===TKV.id&&s.k==='poly'&&!s.deduct&&tkItem(s.item)&&tkItem(s.item).unit==='SF'&&tkInPoly(c,s.p||[],TKV.W,TKV.H));if(host)v.item=host.item;
-    TKV.dNext=false;toast('Deducted '+(tkScaleOf(TKV.id)?Math.round(tkAreaPx(np,TKV.W,TKV.H,v.arc)*tkScaleOf(TKV.id).fpp**2).toLocaleString()+' SF ':'')+'from '+(tkItem(v.item)||it).code)}
+    TKV.dNext=false;toast('Deducted '+(tkScaleOf(TKV.id)?Math.round(tkAreaPx(np,TKV.W,TKV.H,v.arc)*tkZoneSc(tkScaleOf(TKV.id),{p:np}).fpp**2).toLocaleString()+' SF ':'')+'from '+(tkItem(v.item)||it).code)}
   TKV.dDraft=false;tkDo({t:'shape',v});TKV.mine.push(v.id);tkvPaint();
 }
 /* the mark at image point p: nearest edge / count within reach, else the area it is inside (a layout area over a plain area wins) */
@@ -12194,8 +12210,9 @@ async function tkScAuto(all){
 }
 /* write a scale and say so; also on same-size sheets with no scale when asked */
 function tkScSet(v,all){
-  if(!TKV)return;const sh=TKV.sh,W=TKV.W||sh.w;const ops=[{t:'scale',sheet:sh.id,v}];
-  if(all)tkSheets().filter(s=>s.id!==sh.id&&s.w===sh.w&&s.h===sh.h&&!tkScaleOf(s.id)).forEach(s=>ops.push({t:'scale',sheet:s.id,v:{...v,src:undefined,text:undefined,fpp:v.fpp*W/s.w}}));
+  if(!TKV)return;const sh=TKV.sh,W=TKV.W||sh.w,c0=tkScaleOf(sh.id);/* changing the sheet scale keeps this sheet's scale zones; same-size sheets never get them */
+  const ops=[{t:'scale',sheet:sh.id,v:c0&&Array.isArray(c0.zones)&&c0.zones.length&&!v.zones?{...v,zones:c0.zones}:v}];
+  if(all)tkSheets().filter(s=>s.id!==sh.id&&s.w===sh.w&&s.h===sh.h&&!tkScaleOf(s.id)).forEach(s=>ops.push({t:'scale',sheet:s.id,v:{...v,zones:undefined,src:undefined,text:undefined,fpp:v.fpp*W/s.w}}));
   {const e=tkDo(ops);toast('Scale set'+(ops.length>1?' on '+ops.length+' sheets':'')+'.',{fn:()=>tkUndoNow(e)})}
 }
 /* the banner: what the scale is and where it came from, or that there isn't one */
@@ -12208,7 +12225,7 @@ function tkScBan(){
   else{warn=true;h='<span>No scale yet'+(r.best?' — sheet says <b>'+esc(r.best.label)+'</b>'+(sh.pw?'':', paper size unknown'):r.nts?' — sheet says NTS / AS NOTED':'')+'</span><button data-scb="auto" class="go" title="Read the printed scale off this sheet">Auto scale (this sheet)</button><button data-scb="autoall" title="Read the printed scale off every sheet that has none (same as ☰ Takeoff menu → Read scales)">Auto scale all sheets</button><button data-scb="set" title="Pick a printed scale or measure a known length">Set scale by hand</button>'}
   /* like PlanSwift: a small measure-line marker up top says scaled / not scaled; the details and buttons open from it instead of a long line across the plan */
   const pop=!!h&&TKV.scPop===TKV.id,ch=$('#tkScChip');
-  if(ch){const k=TKV.scAuto?'auto':!sc?'no':sc.src==='auto'&&!sc.ok?'auto':'ok',lb=TKV.scAuto?'Reading scale…':!sc?'Not scaled':sc.label||'Scaled';
+  if(ch){const k=TKV.scAuto?'auto':!sc?'no':sc.src==='auto'&&!sc.ok?'auto':'ok',lb=(TKV.scAuto?'Reading scale…':!sc?'Not scaled':sc.label||'Scaled')+(sc&&Array.isArray(sc.zones)&&sc.zones.length?' +'+sc.zones.length+' zone'+(sc.zones.length===1?'':'s'):'');
     ch.className='tkscchip '+k;ch.hidden=bar;ch.setAttribute('aria-expanded',String(pop));
     ch.title=TKV.scAuto?'Reading the scale off the sheet':!sc?'No scale on this sheet. Click to set it':k==='auto'?'Scale read from the sheet, not checked yet. Click to check it':'Scale '+(sc.label||'')+'. Click to change it';
     ch.innerHTML='<svg viewBox="0 0 16 10" width="16" height="10" aria-hidden="true"><path d="M1.5 1.5v7M14.5 1.5v7M1.5 5h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>'+esc(lb)+'</span>'+(k==='auto'&&!TKV.scAuto?'<b aria-hidden="true">?</b>':'')}
@@ -12225,19 +12242,27 @@ function tkScBar(){
   const same=tkSheets().filter(s=>s.id!==sh.id&&s.w===sh.w&&s.h===sh.h&&!tkScaleOf(s.id));
   const allCb=same.length?'<label class="tkscall" title="Only if they\'re drawn at the same scale; enlarged plans usually aren\'t"><input type="checkbox" data-all> also '+same.length+' same-size sheet'+(same.length===1?'':'s')+' with no scale</label>':'';
   const x='<button data-x title="Close (the plan stays as it is)" aria-label="Close">✕</button>';let h='';
-  if(S2.k==='pick')h='<span class="tkscmsg"><b>'+(S2.chk?'Check the scale':'Measure a dimension')+':</b> click both ends of a printed dimension'+(S2.chk?'':' you know')+'. Zoom and pan as needed.</span>'+(S2.chk?'':'<button data-set>Pick a printed scale instead</button>')+x;
-  else if(S2.k==='len')h='<span class="tkscmsg">That line is how long?</span><input data-len inputmode="decimal" placeholder="24\'-0&quot;" size="9"><button data-ok class="go">Set scale</button>'+allCb+'<button data-cal>Measure again</button>'+x;
+  const zn=S2.zone,zs=cur&&Array.isArray(cur.zones)?cur.zones:[];
+  if(S2.k==='zpick')h='<span class="tkscmsg"><b>Scale zone:</b> '+(S2.poly?'click around the part drawn at another scale, then click the first point to close.':'click two opposite corners of a box around the part drawn at another scale (enlarged plan, elevations).')+'</span>'+(S2.poly?'<button data-zbox>Box instead</button>':'<button data-zpoly title="For an odd-shaped part">Outline instead</button>')+x;
+  else if(S2.k==='zset'){const paper=sh.pw&&sh.ph?[Math.round(sh.pw*10)/10,Math.round(sh.ph*10)/10]:tkGuessPaper(W,H);
+    h='<b>Zone scale</b><select data-zsc aria-label="Scale printed for this part"></select><label class="tkscpp" title="Paper size in inches, as printed full size">paper <input data-pp size="7" value="'+paper[0]+' x '+paper[1]+'"></label><button data-zok class="go">Set zone scale</button><button data-zcal title="Most accurate: click both ends of a dimension inside the zone">📏 Measure a dimension</button><button data-zre>Redraw</button>'+(zn.id?'<button data-zdel>Delete zone</button>':'')+x+'<span class="small tkscmsg" data-read></span>'}
+  else if(S2.k==='pick')h='<span class="tkscmsg"><b>'+(zn?'Zone scale':S2.chk?'Check the scale':'Measure a dimension')+':</b> click both ends of a printed dimension'+(zn?' inside the zone':S2.chk?'':' you know')+'. Zoom and pan as needed.</span>'+(S2.chk||zn?'':'<button data-set>Pick a printed scale instead</button>')+x;
+  else if(S2.k==='len')h='<span class="tkscmsg">That line is how long?</span><input data-len inputmode="decimal" placeholder="24\'-0&quot;" size="9"><button data-ok class="go">Set '+(zn?'zone ':'')+'scale</button>'+(zn?'':allCb)+'<button data-cal>Measure again</button>'+x;
   else if(S2.k==='chk')h='<span class="tkscmsg">At '+esc(cur?cur.label:'this scale')+' that line is <b>'+esc(cur?tkFtIn(S2.px*cur.fpp):'?')+'</b>. What does the printed dimension say?</span><input data-len inputmode="decimal" placeholder="24\'-0&quot;" size="9"><button data-ok class="go">Check</button><button data-cal>Pick again</button>'+x;
   else if(S2.k==='res'){const r=S2.r;h=r.ok?'<span class="tkscmsg tkscok">✓ Scale checks out: measures '+esc(tkFtIn(r.meas))+' vs '+esc(tkFtIn(S2.ft))+' printed ('+(Math.abs(r.err)*100).toFixed(1)+'% off).</span><button data-x class="go">Done</button>':
     '<span class="tkscmsg tkscbad" role="alert">⚠ Off by '+(Math.abs(r.err)*100).toFixed(1)+'%: at '+esc(cur?cur.label:'this scale')+' it measures '+esc(tkFtIn(r.meas))+' but the dimension says '+esc(tkFtIn(S2.ft))+'. The scale (or paper size) may be wrong.</span><button data-fix class="go">Use '+esc(tkFtIn(S2.ft))+' to set the scale</button><button data-set>Pick a printed scale</button>'+x}
   else{const paper=sh.pw&&sh.ph?[Math.round(sh.pw*10)/10,Math.round(sh.ph*10)/10]:tkGuessPaper(W,H);
-    h='<b>Sheet scale</b><select data-sc aria-label="Scale printed on the sheet"></select><label class="tkscpp" title="Paper size in inches, as printed full size">paper <input data-pp size="7" value="'+paper[0]+' x '+paper[1]+'"></label><button data-ok class="go">Set scale</button>'+allCb+'<button data-cal title="Most accurate: click both ends of a long dimension string">📏 Measure a dimension</button>'+(cur?'<button data-chk>Check with a dimension</button>':'')+x+'<span class="small tkscmsg" data-read></span>'}
+    h='<b>Sheet scale</b><select data-sc aria-label="Scale printed on the sheet"></select><label class="tkscpp" title="Paper size in inches, as printed full size">paper <input data-pp size="7" value="'+paper[0]+' x '+paper[1]+'"></label><button data-ok class="go">Set scale</button>'+allCb+'<button data-cal title="Most accurate: click both ends of a long dimension string">📏 Measure a dimension</button>'+(cur?'<button data-chk>Check with a dimension</button>':'')+x+'<span class="small tkscmsg" data-read></span>'+(cur?'<span class="tkscmsg"><b>Scale zones</b> '+zs.map((z,i)=>'<button data-zed="'+i+'" title="Change or delete this zone">'+esc(z.label||'zone')+'</button>').join('')+'<button data-zadd title="Box around a part drawn at another scale (enlarged plan, elevations): marks inside it use its scale">▭ Add scale zone</button>'+(zs.length?'<label class="tkscall"><input type="checkbox" data-zshow'+(lsGet('acv.tkZones')==='off'?'':' checked')+'> show zones</label>':'')+'</span>':'')}
   el.innerHTML=h;el.hidden=false;
   const on=(k,f)=>{const b=$(k,el);if(b)b.onclick=f};
-  on('[data-x]',()=>tkScClose());on('[data-cal]',()=>tkScPick(false));on('[data-chk]',()=>tkScPick(true));on('[data-set]',()=>tkScaleBox());
+  on('[data-x]',()=>tkScClose());on('[data-cal]',()=>zn?tkZoneMeas(zn):tkScPick(false));
+  on('[data-zadd]',()=>tkZoneStart(false));on('[data-zbox]',()=>tkZoneStart(false,S2.id));on('[data-zpoly]',()=>tkZoneStart(true,S2.id));
+  $$('[data-zed]',el).forEach(b=>b.onclick=()=>{const z=zs[+b.dataset.zed];if(!z)return;TKV.scb={k:'zset',zone:{p:z.p,id:z.id,poly:!!z.poly}};tkScBar();tkvLive()});
+  {const zc=$('[data-zshow]',el);if(zc)zc.onchange=()=>{lsSet('acv.tkZones',zc.checked?null:'off');tkvLive()}}
+  if(S2.k==='zset')tkZoneBar(el,S2,on);on('[data-chk]',()=>tkScPick(true));on('[data-set]',()=>tkScaleBox());
   on('[data-fix]',()=>{const v={fpp:S2.r.fpp,label:'measured '+tkFtIn(S2.ft),how:'cal',ok:true};tkScClose();tkScSet(v,false);tkvPaint()});
   const li=$('[data-len]',el);if(li){setTimeout(()=>li.focus(),30);li.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')$('[data-ok]',el).click();if(e.key==='Escape')tkScClose()}}
-  if(S2.k==='len')on('[data-ok]',()=>{const ft=tkFeet(li.value);if(!(ft>0)){toast('Type the length, like 24\'-0"');return}const all=$('[data-all]',el);tkScClose();tkScSet({fpp:ft/S2.px,label:'measured '+tkFtIn(ft),how:'cal'},all&&all.checked);tkvPaint()});
+  if(S2.k==='len')on('[data-ok]',()=>{const ft=tkFeet(li.value);if(!(ft>0)){toast('Type the length, like 24\'-0"');return}if(zn){tkZoneSet(zn,{fpp:ft/S2.px,label:'measured '+tkFtIn(ft),how:'cal'});return}const all=$('[data-all]',el);tkScClose();tkScSet({fpp:ft/S2.px,label:'measured '+tkFtIn(ft),how:'cal'},all&&all.checked);tkvPaint()});
   if(S2.k==='chk')on('[data-ok]',()=>{const ft=tkFeet(li.value);if(!(ft>0)){toast('Type the printed dimension, like 24\'-0"');return}const c=tkScaleOf(TKV.id),r=c&&tkScaleCheck(S2.px,+c.fpp,ft);if(!r){tkScClose();return}
     if(r.ok&&!c.ok)tkDo({t:'scale',sheet:TKV.id,v:{...c,ok:true}});TKV.scb={k:'res',px:S2.px,ft,r};tkScBar();tkvPaint()});
   if(S2.k==='set'){const sel=$('[data-sc]',el),rd=$('[data-read]',el),opts=TK_SCALES.map(o=>[o[0],o[1]]);let touched=false;
@@ -12257,14 +12282,73 @@ function tkScBar(){
     on('[data-ok]',()=>{if(sel.value===''){toast('Pick the scale printed on the sheet.');return}const o=opts[+sel.value];const pp=String($('[data-pp]',el).value).match(/(\d+(?:\.\d+)?)\s*[x×X]\s*(\d+(?:\.\d+)?)/);if(!pp){toast('Paper size like 36 x 24');return}
       const pw=parseFloat(pp[1]),ph=parseFloat(pp[2]);const pwFit=(W>=H)===(pw>=ph)?pw:ph;const all=$('[data-all]',el);tkScClose();tkScSet({fpp:tkPresetFpp(o[1],pwFit,W),label:o[0],how:'preset',paper:[pw,ph]},all&&all.checked);tkvPaint()})}
 }
+/* ---- scale zones (Ken, Dec 8): box (default) or outline around a part of the sheet drawn at another scale; marks inside use its scale (tkZoneSc) ---- */
+function tkZones(){const sc=TKV&&tkScaleOf(TKV.id);return sc&&Array.isArray(sc.zones)?sc.zones:[]}
+/* start drawing a zone: poly = click around it (else 2 corners of a box); id = redraw that zone */
+function tkZoneStart(poly,id){
+  if(!TKV)return;tkScUi();if(!tkScaleOf(TKV.id)){toast('Set the sheet scale first, then add a zone for the part drawn at another scale.');tkScaleBox();return}
+  if(TKV.draft.length&&TKV.mode!=='scale')tkvFinish();if(TKV.mode!=='scale')TKV.zPrev=TKV.mode==='draw'?'pan':TKV.mode;/* back to this tool after (never to recording) */TKV.mode='scale';TKV.draft=[];TKV.cur=null;TKV.sel=null;TKV.msel=[];TKV.scb={k:'zpick',poly:!!poly,id:id||null};tkScBar();tkvTools();tkvPaint();tkvLive()}
+/* the zone's corners are picked (image px): ask for its scale */
+function tkZonePicked(d){
+  const S2=TKV.scb,W=TKV.W,H=TKV.H;let p;
+  if(S2.poly){if(d.length<3){toast('Click at least 3 points around the part.');return}p=d.flatMap(q=>[r4(q.x/W),r4(q.y/H)])}
+  else{if(d.length<2)return;const a=d[0],b=d[1],x0=r4(Math.min(a.x,b.x)/W),x1=r4(Math.max(a.x,b.x)/W),y0=r4(Math.min(a.y,b.y)/H),y1=r4(Math.max(a.y,b.y)/H);
+    if(x1-x0<.005||y1-y0<.005){toast('That box is too small: click two opposite corners.');return}p=[x0,y0,x1,y0,x1,y1,x0,y1]}
+  TKV.mode=TKV.zPrev||'pan';TKV.draft=[];TKV.cur=null;TKV.scb={k:'zset',zone:{p,id:S2.id||null,poly:!!S2.poly}};tkScBar();tkvTools();tkvPaint();tkvLive()}
+/* measure a known dimension inside the zone to set its scale */
+function tkZoneMeas(zn){if(!TKV)return;if(TKV.mode!=='scale')TKV.zPrev=TKV.mode==='draw'?'pan':TKV.mode;TKV.mode='scale';TKV.draft=[];TKV.cur=null;TKV.scb={k:'pick',zone:zn};tkScBar();tkvTools();tkvPaint()}
+/* save a zone (new or changed) with its scale v {fpp,label,how}; one undo */
+function tkZoneSet(zn,v){
+  if(!TKV||!zn||!(+v.fpp>0))return;const sc=tkScaleOf(TKV.id);if(!sc){toast('Set the sheet scale first.');return}
+  const zs=tkZones().slice(),id=zn.id||'z'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),z={id,p:zn.p,fpp:+v.fpp,label:v.label,how:v.how,...(zn.poly?{poly:true}:{})},i=zs.findIndex(o=>o.id===id);
+  if(i>=0)zs[i]=z;else zs.push(z);
+  const n=TK.data.shapes.filter(s=>s.sheet===TKV.id&&s.k!=='count'&&tkZoneAt({zones:[z]},s.p)).length;
+  tkScClose();const e=tkDo({t:'scale',sheet:TKV.id,v:{...sc,zones:zs}},{label:'Scale zone'});
+  toast('Scale zone '+(i>=0?'changed':'added')+': '+v.label+(n?' · '+n+' mark'+(n===1?'':'s')+' inside use'+(n===1?'s':'')+' it':'')+'.',{fn:()=>tkUndoNow(e)});tkScBan();tkvPaint();tkvLive();tkvSide()}
+function tkZoneDel(id){if(!TKV)return;const sc=tkScaleOf(TKV.id);if(!sc)return;const zs=tkZones().filter(z=>z.id!==id);tkScClose();
+  const e=tkDo({t:'scale',sheet:TKV.id,v:{...sc,zones:zs}},{label:'Delete scale zone'});toast('Scale zone deleted: marks there use the sheet scale again.',{fn:()=>tkUndoNow(e)});tkScBan();tkvPaint();tkvLive();tkvSide()}
+/* printed text inside a zone (the sheet's PDF text layer, cached with the detail-link reader's), '' when none */
+async function tkZoneText(sh,p){
+  let c=LNK_TXT[sh.id];
+  if(!c){const jid=sh.job_id||(TK&&TK.job);const d=await pfCall({action:'plan_files',job_id:jid});const key=sheetNo(sh)+' ';const f=(d.files||[]).find(x=>x.name.indexOf(key)===0);if(!f)return '';
+    const got=await pfFetchAll(jid,[f]);const lib=await loadPdfJs();const pdf=await lib.getDocument({data:new Uint8Array(await got[0].arrayBuffer()),isEvalSupported:false}).promise;
+    const pg=await pdf.getPage(1),vp=pg.getViewport({scale:1});c={items:pageTextItems(await pg.getTextContent(),vp),W:vp.width,H:vp.height};LNK_TXT[sh.id]=c;try{pdf.destroy()}catch(e){}}
+  return tkZoneTextOf(c.items,c.W,c.H,p)}
+function tkZoneTextOf(items,W,H,p){return (items||[]).filter(i=>tkZnIn(i.x/W,i.y/H,p)).sort((a,b)=>Math.round(a.y/4)-Math.round(b.y/4)||a.x-b.x).map(i=>i.s).join(' ')}
+/* the Zone scale bar: pick a printed scale (filled from SCALE text inside the zone, else the sheet's other printed scale) or measure */
+function tkZoneBar(el,S2,on){
+  const sh=TKV.sh,W=TKV.W||sh.w,H=TKV.H||sh.h,zn=S2.zone,cur=tkScaleOf(sh.id),z0=zn.id&&tkZones().find(z=>z.id===zn.id);
+  const sel=$('[data-zsc]',el),rd=$('[data-read]',el),opts=TK_SCALES.map(o=>[o[0],o[1]]);let touched=false;
+  const idxOf=(f,lb)=>{let i=opts.findIndex(o=>Math.abs(o[1]-f)<1e-3);if(i<0){opts.push([lb||'',f]);i=opts.length-1}return i};
+  const fill=pk=>{sel.innerHTML='<option value=""'+(pk<0?' selected':'')+'>Choose the scale printed for this part</option>'+opts.map((o,i)=>'<option value="'+i+'"'+(i===pk?' selected':'')+'>'+esc(o[0])+'</option>').join('')};
+  const ppOf=()=>{const m=String($('[data-pp]',el).value).match(/(\d+(?:\.\d+)?)\s*[x×X]\s*(\d+(?:\.\d+)?)/);if(!m)return 0;const pw=parseFloat(m[1]),ph=parseFloat(m[2]);return (W>=H)===(pw>=ph)?pw:ph};
+  sel.onchange=()=>{touched=true};
+  const rl=tkScaleRead(sh.scale_text).list;rl.forEach(z=>idxOf(z.ftPerIn,z.label));
+  let pick=z0?opts.findIndex(o=>o[0]===z0.label):-1;
+  if(z0&&pick<0)rd.textContent='Now: '+z0.label;
+  if(!z0){const pw=ppOf(),o=rl.find(z=>!cur||!(pw>0)||Math.abs(tkPresetFpp(z.ftPerIn,pw,W)-cur.fpp)>cur.fpp*.02);if(o){pick=idxOf(o.ftPerIn,o.label);rd.textContent='The sheet also says '+o.label}}
+  fill(pick);
+  if(!z0)tkZoneText(sh,zn.p).then(t=>{if(!el.isConnected||!TKV||TKV.scb!==S2)return;const r=tkScaleRead(t);if(!r.best)return;if(!touched)fill(idxOf(r.best.ftPerIn,r.best.label));rd.innerHTML='Read inside the zone: <b>'+esc(r.best.label)+'</b>'+(r.multi?' (more than one: '+r.list.map(z=>esc(z.label)).join(', ')+')':'')}).catch(()=>{});
+  on('[data-zok]',()=>{if(sel.value===''){toast('Pick the scale printed for this part.');return}const o=opts[+sel.value],pw=ppOf();if(!(pw>0)){toast('Paper size like 36 x 24');return}tkZoneSet(zn,{fpp:tkPresetFpp(o[1],pw,W),label:o[0],how:'preset'})});
+  on('[data-zcal]',()=>tkZoneMeas(zn));on('[data-zre]',()=>tkZoneStart(!!zn.poly,zn.id));on('[data-zdel]',()=>tkZoneDel(zn.id));
+}
+/* zones on the plan: dashed purple outline + its scale (hidden by "show zones" off, except while the scale bar is open) */
+function tkZonesSvg(){
+  if(!TKV||!TKV.W)return '';const zs=tkZones(),cur=TKV.scb&&TKV.scb.k==='zset'&&TKV.scb.zone,open=!!TKV.scb;if(!zs.length&&!cur)return '';if(!open&&lsGet('acv.tkZones')==='off')return '';
+  const W=TKV.W,H=TKV.H,k=1/TKV.t.s,f=13*k,w=(1.6*k).toFixed(2),C='#7b1fa2';let o='';
+  const one=(p,lb,on)=>{let x=1/0,y=1/0;const pts=[];for(let i=0;i+1<p.length;i+=2){const a=p[i]*W,b=p[i+1]*H;pts.push(a.toFixed(1)+','+b.toFixed(1));if(b<y-.5||(Math.abs(b-y)<=.5&&a<x)){x=a;y=b}}
+    o+='<polygon points="'+pts.join(' ')+'" fill="'+C+'" fill-opacity="'+(on?.1:.03)+'" stroke="'+C+'" stroke-width="'+w+'" stroke-dasharray="'+(8*k).toFixed(1)+' '+(5*k).toFixed(1)+'"/>';
+    o+='<text x="'+(x+4*k).toFixed(1)+'" y="'+(y+f*1.15).toFixed(1)+'" font-size="'+f.toFixed(1)+'" font-family="system-ui,sans-serif" font-weight="600" fill="'+C+'" paint-order="stroke" stroke="#fff" stroke-width="'+(3*k).toFixed(1)+'">'+esc(lb)+'</text>'};
+  zs.forEach(z=>{if(!cur||cur.id!==z.id)one(z.p,'Zone '+(z.label||''),false)});if(cur)one(cur.p,cur.id?'Zone (changing)':'New zone',true);
+  return '<g data-zones="1" pointer-events="none">'+o+'</g>'}
 /* click two points on the plan to set (chk false) or check (chk true) the scale; zoom / pan keep working */
 function tkScPick(chk){
   if(!TKV)return;if(chk&&!tkScaleOf(TKV.id)){tkScaleBox();return}
   if(TKV.draft.length&&TKV.mode!=='scale')tkvFinish();TKV.mode='scale';TKV.draft=[];TKV.sel=null;TKV.msel=[];TKV.scb={k:'pick',chk:!!chk};tkScBar();tkvTools();tkvPaint();
 }
-function tkScClose(){if(!TKV)return;TKV.scb=null;if(TKV.mode==='scale'){TKV.mode='draw';TKV.draft=[];TKV.cur=null;tkvLive()}tkScBar();tkvTools();tkvPaint()}
+function tkScClose(){if(!TKV)return;TKV.scb=null;if(TKV.mode==='scale'){TKV.mode=TKV.zPrev||'draw';TKV.draft=[];TKV.cur=null;tkvLive()}TKV.zPrev=null;tkScBar();tkvTools();tkvPaint()}
 /* two points picked in scale mode (pxLen = their length in image px) */
-function tkScPicked(px){if(!TKV)return;const chk=TKV.scb&&TKV.scb.chk&&tkScaleOf(TKV.id);TKV.scb={k:chk?'chk':'len',px};tkScBar()}
+function tkScPicked(px){if(!TKV)return;const zone=TKV.scb&&TKV.scb.zone;if(zone){TKV.scb={k:'len',px,zone};tkScBar();return}const chk=TKV.scb&&TKV.scb.chk&&tkScaleOf(TKV.id);TKV.scb={k:chk?'chk':'len',px};tkScBar()}
 /* open the docked scale bar (pxLen given: type the length of the line just measured) */
 function tkScaleBox(pxLen){
   if(!TKV)return;tkScUi();if(pxLen>0){tkScPicked(pxLen);return}
@@ -12445,8 +12529,8 @@ function tkPdfFrame(g,s,it,sh,scl,W,H,M,labels,lab){
   const p=s.p||[],poly=(q,ar)=>{g.beginPath();const AR=tkArcPx(ar,W,H);if(AR){const pp=[];for(let i=0;i+1<q.length;i+=2)pp.push({x:q[i]*W,y:q[i+1]*H});tkArcCanvas(g,pp,AR,true)}else for(let i=0;i+1<q.length;i+=2){if(i)g.lineTo(q[i]*W,q[i+1]*H);else g.moveTo(q[i]*W,q[i+1]*H)}g.closePath()};
   g.strokeStyle=g.fillStyle=it.color;poly(p,s.arc);g.globalAlpha=.12;g.fill();g.globalAlpha=.7;g.lineWidth=M*.0012;g.stroke();
   (s.o||[]).forEach(o=>{poly(o);g.globalAlpha=.85;g.fillStyle='#fff';g.fill();g.setLineDash([M*.003,M*.002]);g.globalAlpha=.8;g.stroke();g.setLineDash([]);g.fillStyle=it.color});
-  const r=tkFrameOf(s,sh,scl,it.fr);let lx=0,ly=0;{const n=p.length/2;for(let i=0;i<n;i++){lx+=p[2*i]*W;ly+=p[2*i+1]*H}lx/=n;ly/=n}
-  if(r){const fpp=+scl.fpp,u=M*.0006;g.lineCap='butt';
+  const scZ=tkZoneSc(scl,s),r=tkFrameOf(s,sh,scZ,it.fr);let lx=0,ly=0;{const n=p.length/2;for(let i=0;i<n;i++){lx+=p[2*i]*W;ly+=p[2*i+1]*H}lx/=n;ly/=n}
+  if(r){const fpp=+scZ.fpp,u=M*.0006;g.lineCap='butt';
     TK_LAY_ST[r.pre].forEach(([k,w,a,ds,hi])=>{const l=r.segs.filter(x=>x.r===k);if(!l.length)return;g.beginPath();l.forEach(x=>{g.moveTo(x.a[0]/fpp,x.a[1]/fpp);g.lineTo(x.b[0]/fpp,x.b[1]/fpp)});
       g.strokeStyle=hi?'#ffab00':it.color;g.globalAlpha=hi?.6:Math.min(.95,a);g.lineWidth=Math.max(w*1.1*u,1);g.setLineDash(ds===1?[M*.004,M*.0025]:ds===2?[M*.0015,M*.0015]:[]);g.stroke();g.setLineDash([])});
     g.lineCap='round';{const lp=tkFrLabelAt(p,W,H,Math.round(M*.011));lx=lp[0];ly=lp[1]}if(tkdrGet().lyTag==='on')lab+=' '+tkLayTag(it,r)}
@@ -12881,7 +12965,7 @@ async function tpZPick(){const z=tpZSet();const v=await formBox(vl('Height to ma
   if(!v)return;if(v.m==='full'||!(+v.ft>0))lsSet('acv.tpZ','');else lsSet('acv.tpZ',JSON.stringify({m:v.m,ft:Math.round(+v.ft*100)/100}));const b=$('#tpZ');if(b)b.textContent=tpZBtn();hint()}
 const tpKey=(shape,seg)=>shape+'|'+(seg==null?'':seg);
 /* footage of one piece in its item's unit: a wall segment's LF, an area's SF (cut-outs left out), a count = 1; null when the sheet has no scale */
-function tpPieceQty(sh,seg,sheet,scale){if(!sh)return null;if(sh.k==='count')return 1;const fpp=scale&&+scale.fpp;if(!(fpp>0)||!sheet||!(sheet.w>0)||!(sheet.h>0))return null;
+function tpPieceQty(sh,seg,sheet,scale){if(!sh)return null;if(sh.k==='count')return 1;if(scale&&scale.zones)scale=tkZoneSc(scale,sh);/* only sheets with scale zones look one up */const fpp=scale&&+scale.fpp;if(!(fpp>0)||!sheet||!(sheet.w>0)||!(sheet.h>0))return null;
   if(sh.k==='poly')return tkAreaPx(sh.p,sheet.w,sheet.h,sh.arc)*fpp*fpp;const S2=tpSegs(sh,sheet.w,sheet.h);if(seg==null)return S2.reduce((a,s)=>a+s.len,0)*fpp;return S2[seg]?S2[seg].len*fpp:null}
 /* Σ Totals: per stage, done vs total per item (unit LF / SF / EA) and per unit; LF walls also give wall SF (x height). sheets = {id:{w,h,name}} */
 /* which progress stages an item belongs to, read from its takeoff code (Ken's tags: 362S162 studs, GYP / G / HH / FT board, R13 / SB / INS batts,
@@ -12987,7 +13071,7 @@ function tpLive(g){const c=phase(V.phase).c,M=Math.max(V.W,V.H),sw=.0035*M;const
   const pcs=g.type==='tpend'?[{seg:+g.row.seg,a:num(g.row.a,0),b:num(g.row.b,1)}]:tpRange(g.s0,g.s1,segs.length);
   pcs.forEach(pc=>{const sg=segs[pc.seg];if(!sg)return;let d='';for(let k=0;k<=12;k++){const q=tpAt(sg,pc.a+(pc.b-pc.a)*k/12);d+=q.x.toFixed(1)+','+q.y.toFixed(1)+' '}
     h+='<polyline points="'+d+'" fill="none" stroke="'+c+'" stroke-opacity=".75" stroke-width="'+(sw*1.4).toFixed(1)+'" stroke-linecap="round"/>'});
-  $('#liveG').innerHTML=h;const sheet=S.sheets.find(s=>s.id===V.id),sc=TPG.base.scales[V.id],fpp=sc&&+sc.fpp;const hn=$('#hint');
+  $('#liveG').innerHTML=h;const sheet=S.sheets.find(s=>s.id===V.id),sc=tkZoneSc(TPG.base.scales[V.id],g.sh),fpp=sc&&+sc.fpp;const hn=$('#hint');
   if(hn&&fpp>0&&sheet&&sheet.w>0){const S2=tpSegs(g.sh,sheet.w,sheet.h);const ft=pcs.reduce((a,pc)=>a+(S2[pc.seg]?S2[pc.seg].len*(pc.b-pc.a):0),0)*fpp,all=S2.reduce((a,s)=>a+s.len,0)*fpp;
     hn.textContent=phase(V.phase).n+': '+tkFtIn(ft)+' '+vl('of','de')+' '+tkFtIn(all);hn.style.display='block'}
   return pcs}

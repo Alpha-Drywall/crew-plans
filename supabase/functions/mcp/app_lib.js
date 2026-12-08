@@ -203,12 +203,17 @@ function tkAreaPx(p,W,H,arc){
   return Math.abs(a);
 }
 function tkShapeQty(sh,sheet,scale,it){
-  if(!sh)return 0;if(sh.k==='count')return 1;
+  if(!sh)return 0;if(sh.k==='count')return 1;if(scale&&scale.zones)scale=tkZoneSc(scale,sh);/* only sheets with scale zones look one up */
   if(sh.k==='frame'){const r=tkFrameOf(sh,sheet,scale,it&&it.fr);return r?r.lf:null}
   const fpp=scale&&+scale.fpp;if(!fpp||!sheet||!sheet.w||!sheet.h)return null;
   if(sh.k==='poly')return (sh.deduct?-1:1)*tkAreaPx(sh.p||[],sheet.w,sheet.h,sh.arc)*fpp*fpp;
   return tkLenPx(sh.p||[],sheet.w,sheet.h,sh.arc)*fpp;
 }
+function tkZnIn(x,y,p){let c=false;const n=p.length>>1;for(let i=0,j=n-1;i<n;j=i++){const xi=p[2*i],yi=p[2*i+1],xj=p[2*j],yj=p[2*j+1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function tkZoneAt(scale,p){const Z=scale&&Array.isArray(scale.zones)?scale.zones:null;if(!Z||!Z.length||!Array.isArray(p)||p.length<2)return null;
+  let a=1/0,b=1/0,c=-1/0,d=-1/0;for(let i=0;i+1<p.length;i+=2){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}const mx=(a+c)/2,my=(b+d)/2;
+  for(let k=Z.length-1;k>=0;k--){const z=Z[k];if(!z||!Array.isArray(z.p)||z.p.length<6||!(+z.fpp>0))continue;if(tkZnIn(mx,my,z.p))return z;let all=true;for(let i=0;i+1<p.length&&all;i+=2)all=tkZnIn(p[i],p[i+1],z.p);if(all)return z}return null}
+function tkZoneSc(scale,sh){const z=sh&&tkZoneAt(scale,sh.p);return z?{...scale,fpp:+z.fpp,label:z.label,zone:z.id}:scale}
 function tkEvenUp(h,it){h=+h||0;if(h<=0)return 0;const c=Math.ceil(h-1e-9);
   const code=String(it==null?'':typeof it==='object'?it.code||'':it).toUpperCase(),desc=String(it&&typeof it==='object'?it.desc||'':'').toUpperCase();
   const open=/^\s*(?:SOFFITS?|SOFF|PONY|OPNG|OPENINGS?|BULKHEADS?|DW\d*)(?![A-Z])/.test(code)||/(?:^|\s)(?:SF|BH|PW|DW)\d{1,2}(?:\.\d+)?(?=\s|$)/.test(code)||/^\s*(?:SOFFITS?|PONY|OPENINGS?|BULKHEADS?)(?![A-Z])/.test(desc);
@@ -402,7 +407,7 @@ function tkFrSum(segs,waste){
   return out;
 }
 function tkFrameOf(sh,sheet,scale,fr){
-  const fpp=scale&&+scale.fpp;if(!fpp||!sheet||!sheet.w||!sheet.h||!sh)return null;const pre=tkLayPre(fr),f=tkLayF(fr),kx=sheet.w*fpp,ky=sheet.h*fpp;
+  if(scale&&scale.zones)scale=tkZoneSc(scale,sh);const fpp=scale&&+scale.fpp;if(!fpp||!sheet||!sheet.w||!sheet.h||!sh)return null;const pre=tkLayPre(fr),f=tkLayF(fr),kx=sheet.w*fpp,ky=sheet.h*fpp;
   const ft=q=>(q||[]).map((x,i)=>x*(i%2?ky:kx));const p0=ft(sh.p),p=sh.arc?ft(tkFlat(sh.p,sh.arc,sheet.w,sheet.h,true,3)):p0,ang=tkFrAngle(p0,sh.dir,+sh.edge,sh.ang),H=(sh.o||[]).map(ft),org=Array.isArray(sh.org)&&sh.org.length===2&&isFinite(+sh.org[0])&&isFinite(+sh.org[1])?ft(sh.org):null;
   const ed=sh.ed&&typeof sh.ed==='object'?sh.ed:null,J=pre==='joists'?tkFrame(p,H,{sp:f.sp,ang,org,ed,brMax:f.brc?f.brMax:0,trkAll:f.trkAll,endJ:f.endJ,king:f.king}):null;
   const L=pre==='act'?tkLayAct(p,H,{...f,ang,org,ed}):pre==='crc'?tkLayCrc(p,H,{...f,ang,org,ed,per2:!!String(f.per2||'').trim()}):pre==='rc'?tkLayRc(p,H,{...f,ang,org,ed,per:!!String(f.per||'').trim()}):pre==='dwg'?tkLayDwg(p,H,{...f,ang,org,ed}):{segs:J,cnt:{},ref:J.ref,jv:J.jv,sp:J.sp};
