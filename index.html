@@ -10111,7 +10111,7 @@ async function tkOpen(sid,ok){
   if(!ok&&!await tkDupOk(sid)){if(!$('#tkv')){TKV=null;if(S.view==='job'&&S.tab==='takeoff'){S.tab='plans';window.scrollTo(0,0);render()}}return}
   tkTabsInit(sid);
   const list=tkSheets();const ni=list.findIndex(s=>s.id===sid);
-  TKV={id:sid,sh,list,ni,W:0,H:0,t:{x:0,y:0,s:1},minS:.05,arm:!!(TKV&&TKV.mode&&TKV.arm),mode:TKV&&TKV.mode||'pan'/* opens in Move so nothing gets drawn or picked by accident; sheet switches keep the current mode */,item:TKV&&TKV.item||null,draft:[],dArc:[],arcP:null,cur:null,pts:new Map(),g:null,sel:null,hide:{},wmul:tkWmulGet(),hl:TKV&&TKV.hl||null,mine:[],lm:['seg','area'].includes(lsGet('acv.tkLineMode'))?lsGet('acv.tkLineMode'):'run',last:TKV&&TKV.last||{},dNext:false,msel:[],cont:null,contN:0,drag:null,box:null};
+  TKV={id:sid,sh,list,ni,W:0,H:0,t:{x:0,y:0,s:1},minS:.05,arm:!!(TKV&&TKV.mode&&TKV.arm),mode:TKV&&TKV.mode||'pan'/* opens in Move so nothing gets drawn or picked by accident; sheet switches keep the current mode */,item:TKV&&TKV.item||null,draft:[],dArc:[],arcP:null,cur:null,pts:new Map(),g:null,sel:null,hide:TKV&&TKV.hj===TK.job&&TKV.hide?TKV.hide:tkHideGet(TK.job)/* bulbs turned off stay off on every sheet and after a reload (saved per job on this device) */,hj:TK.job,wmul:tkWmulGet(),hl:TKV&&TKV.hl||null,mine:[],lm:['seg','area'].includes(lsGet('acv.tkLineMode'))?lsGet('acv.tkLineMode'):'run',last:TKV&&TKV.last||{},dNext:false,msel:[],cont:null,contN:0,drag:null,box:null};
   if(TKV.hl&&!tkItem(TKV.hl))TKV.hl=null;tkAutoApply();
   if(!TKV.item||!tkItem(TKV.item)){const f=TK.data.items[0];TKV.item=f?f.id:null}
   {const ci=tkItem(TKV.item);if(ci&&ci.fr)TKV.lm='frame';else if(ci&&ci.unit==='SF')TKV.lm='area';else if(ci&&ci.unit==='LF'&&TKV.lm==='area')TKV.lm='run'}
