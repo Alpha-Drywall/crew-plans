@@ -7340,7 +7340,7 @@ async function addPlans(files,opt){
   let drOld=null;
   try{let ds=drSched[0]||null;if(!ds&&drQ.length&&pfOk()){const f=await withTimeout(lnkDoorSchedFromFolder(jid),60000).catch(()=>null);if(f){ds=f;const t=lnkTarget(f.num);if(t)drOld={s:t,anc:f.anc}}}
     if(ds){if(ds.sid){let q=lnkQ.find(x=>x.s.id===ds.sid);if(!q){q={s:{id:ds.sid,job_id:jid},lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}for(const a of ds.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push(a)}
-      for(const t of drQ){if(t.rcp)continue;const refs=lnkDoorMatch(t.raw,ds,t.num,ds.num,drLeg);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
+      for(const t of drQ){if(t.rcp)continue;const refs=lnkDoorMatch(t.raw,ds,t.num,ds.num,drLeg,(diaQ.find(x=>x.s.id===t.s.id)||{}).dia);if(!refs.length)continue;let q=lnkQ.find(x=>x.s.id===t.s.id);if(!q){q={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}q.lk.refs.push(...refs)}}}catch(e){}
   /* window tags: each window/storefront type on the job's window sheet (in this batch, else in the job folder) */
   let wnOld=null;
   try{let ws=wnSched.sort((a,b)=>b.codes.length-a.codes.length)[0]||null;if(!ws&&drQ.length&&pfOk()){const f=await withTimeout(lnkWinSchedFromFolder(jid),60000).catch(()=>null);if(f){ws=f;const t=lnkTarget(f.num);if(t)wnOld={s:t,anc:f.anc.map(a=>({d:a.d,x:a.x,y:a.y}))}}}
@@ -7635,8 +7635,9 @@ const money=v=>'$'+Math.round(num(v)).toLocaleString();
 const PCT_SKIP=/mobiliz|submittal/i;
 function pctGroupName(n){const s=String(n||'').replace(/\s+/g,' ').trim();if(!s||PCT_SKIP.test(s))return null;
   const g=s.replace(/^(labou?r|materials?)\b[\s\-–—:]*/i,'').replace(/[\s\-–—:,(]*\b(labou?r|materials?|mat[’']?l)\b[)\s.]*$/i,'').trim();return g||s}
-/* labor cost code for an area + trade name, from its last trade word (area names come first): 112 framing, 122 hanging/board, 132 finishing/tape, 161 insulation */
-function pctCode(n){const m=String(n||'').toLowerCase().match(/insul|framing|frame(?!s)|stud|hang|board|drywall|gyp|finish|tap/g);if(!m)return null;const w=m[m.length-1];
+/* labor cost code for an area + trade name, from its last trade word (area names come first): 112 framing, 122 hanging/board, 132 finishing/tape, 161 insulation;
+   no trade word but misc / cleanup / supervision / layout: 142 (that line's % uses 142 Cleanup + 142 Supervision hours together) */
+function pctCode(n){const s=String(n||'').toLowerCase();const m=s.match(/insul|framing|frame(?!s)|stud|hang|board|drywall|gyp|finish|tap/g);if(!m)return /misc|clean|supervis|lay\s*-?\s*out/.test(s)?'142':null;const w=m[m.length-1];
   return w==='insul'?'161':w==='framing'||w==='frame'||w==='stud'?'112':w==='finish'||w==='tap'?'132':'122'}
 const HRS_CODES=['112','122','132','161'];
 const lineCode=n=>{const g=pctGroupName(n);return g?pctCode(g):null};
@@ -7646,9 +7647,12 @@ function hoursByCode(C){const o={};((C&&C.rows)||[]).forEach(r=>{const k=r.c.k;i
    so time cards count while accounting catches up. T = tcJobSplit(...) at billCut(cost). No job cost sheet (or no time cards read): hoursByCode as before (daily reports, filled from time cards).
    The Labor tab itself stays on the official job cost numbers (LABOR_SHOW_TC). */
 const billCut=cost=>cost?String(cost.as_of||laborCut(cost)||'').slice(0,10):'';
-function billHoursByCode(C,T){if(!C||!C.cost||!T)return hoursByCode(C);const o={};
-  (C.rows||[]).forEach(r=>{const k=r.c.k;if(!HRS_CODES.includes(k)||!(num(r.bh)>0))return;const off=num(r.usedH),pre=num((T.pre||{})[k]),post=num((T.post||{})[k]);
-    const used=r2(Math.max(off,pre)+post);o[k]={pct:Math.min(100,Math.max(0,Math.round(used/num(r.bh)*100))),used,bh:num(r.bh),cost:r2(off),tcAll:pre>off,tc:r2(pre>off?pre+post:post)}});return o}
+/* '142' = a Misc / Cleanup / Supervision pay app line: 142c + 142s budget and hours together (time card 142 lines are 142c, or 142s for the card's own foreman) */
+function billHoursByCode(C,T){const tc=!!(C&&C.cost&&T),o=tc?{}:hoursByCode(C);const pk=(used,bh)=>Math.min(100,Math.max(0,Math.round(used/bh*100)));
+  const one=(ks,bh,off)=>{if(!tc)return {pct:pk(off,bh),used:off,bh};const pre=ks.reduce((a,k)=>a+num((T.pre||{})[k]),0),post=ks.reduce((a,k)=>a+num((T.post||{})[k]),0);
+    const used=r2(Math.max(off,pre)+post);return {pct:pk(used,bh),used,bh,cost:r2(off),tcAll:pre>off,tc:r2(pre>off?pre+post:post)}};
+  if(tc)(C.rows||[]).forEach(r=>{const k=r.c.k;if(HRS_CODES.includes(k)&&num(r.bh)>0)o[k]=one([k],num(r.bh),num(r.usedH))});
+  const m=((C&&C.rows)||[]).filter(r=>/^142/.test(r.c.k)),mb=m.reduce((a,r)=>a+num(r.bh),0);if(mb>0)o['142']=one(['142c','142s'],mb,m.reduce((a,r)=>a+num(r.usedH),0));return o}
 /* "54 of 262 hrs (54 time cards)" under a line's % from hours (the row already says which trade, so no cost code) */
 function billHrsNote(k,x){if(!x)return '';const s=f0(x.used)+' of '+f0(x.bh)+' hrs';if(x.cost==null)return s;
   return s+(x.tcAll?' ('+f0(x.tc)+' time cards)':x.tc>0?' ('+f0(x.cost)+' job cost + '+f0(x.tc)+' time cards)':' (job cost)')}
@@ -7658,11 +7662,11 @@ const BILL_MAT=/\bmat(?:erials?|\u2019l|'l)?\b/i;
 function billHoursPct(line,H,lines){const n=String(line&&line.n||'');const h=H||{};if(BILL_MAT.test(n))return null;
   if(PCT_SKIP.test(n))return (lines||[]).some(l=>{const c=!PCT_SKIP.test(String(l&&l.n||''))&&lineCode(l&&l.n);return c&&h[c]&&h[c].pct>0})?100:null;
   const c=lineCode(n);return c&&h[c]?h[c].pct:null}
-/* job Done %: the line %s weighted by pay app $ (lines without a suggestion and Mob / Submittals left out); no pay app lines -> each trade code weighted by its budgeted hours */
+/* job Done %: the line %s weighted by pay app $ (lines without a suggestion and Mob / Submittals left out); no pay app lines -> each trade code (not 142) weighted by its budgeted hours */
 function hoursDone(lines,H,C){const h=H||{};const ls=(lines||[]).filter(l=>!PCT_SKIP.test(String(l&&l.n||'')));
   if(ls.length){const rs=ls.map(l=>({v:num(l.v),p:billHoursPct(l,h,lines)})).filter(r=>r.p!=null);if(!rs.length)return null;
     const tw=rs.reduce((a,r)=>a+r.v,0);return Math.round(tw>0?rs.reduce((a,r)=>a+r.v*r.p,0)/tw:rs.reduce((a,r)=>a+r.p,0)/rs.length)}
-  const ks=Object.keys(h);if(!ks.length)return null;const tb=ks.reduce((a,k)=>a+h[k].bh,0);return Math.round(ks.reduce((a,k)=>a+h[k].bh*h[k].pct,0)/tb)}
+  const ks=Object.keys(h).filter(k=>HRS_CODES.includes(k));if(!ks.length)return null;const tb=ks.reduce((a,k)=>a+h[k].bh,0);return Math.round(ks.reduce((a,k)=>a+h[k].bh*h[k].pct,0)/tb)}
 /* ===== Billing tab (office only): this month’s % per pay app line. "% from hours" = hours used on each cost code vs. budgeted hours, for reference; the PM types the %s and confirms ===== */
 /* Office: Billing and Labor live under one top tab, Money, with a Billing | Labor switch under the tabs. Foremen keep their Labor tab. */
 const moneySeg=()=>'<div class="msw"><button data-money="billing">Billing</button><button data-money="labor">Labor</button></div>';
@@ -12948,9 +12952,13 @@ function lnkTxtMid(it){const dx=it.dx===undefined?1:it.dx,dy=it.dy||0,ux=dy,uy=-
 function lnkDoorSched(items,W,H,force){
   const its=items||[];
   if(!force&&!its.some(it=>/DOOR\b.*SCHED|OPENING\b.*SCHED/i.test(it.s)&&!/^SEE\b|NOTE/i.test(it.s))&&!its.some(it=>/^_?DOORS?$/i.test(it.s)&&its.some(o=>o!==it&&Math.abs(o.y-it.y)<2&&o.x>it.x&&o.x-it.x<260&&/^SCHED/i.test(o.s))))return null;
-  const HD=/^(NUMB(ER)?|NO\.?|NUM\.?|MARK|DOORS?|DOOR\s*(NO\.?|NUMBER|#|MARK|TAG)|#|OPNG\.?|OPENING|TAG)$/i;
+  const HD=/^(NUMB(ER)?|NO\.?|NUM\.?|MARK|DOORS?|DOOR\s*(NO\.?|NUMBER|#|MARK|TAG)|#|OPNG\.?|OPENING|TAG|TYPE\s*MARK)$/i;
+  /* the table a header sits in is named by the nearest big title above it: a ROOM FINISH or HARDWARE schedule on the same sheet (Haven A4.1, Corestates A-102) is not the door schedule */
+  const TT=its.filter(o=>/SCHEDULE|LEGEND/i.test(o.s));
+  const notDoor=hdr=>{const hc=lnkTxtMid(hdr)[0];let best=null,bd=1e9;for(const o of TT){if((o.size||0)<(hdr.size||8)*1.2||o.y>=hdr.y)continue;const d=Math.hypot(lnkTxtMid(o)[0]-hc,hdr.y-o.y);if(d<bd){bd=d;best=o}}
+    return !!best&&(!/DOOR|OPENING/i.test(best.s)||/HARDWARE|FINISH/i.test(best.s))};
   const cols=[];
-  for(const hdr of its.filter(o=>HD.test(o.s))){const hc=lnkTxtMid(hdr)[0],hw=Math.max(hdr.w||0,24);
+  for(const hdr of its.filter(o=>HD.test(o.s))){const hc=lnkTxtMid(hdr)[0],hw=Math.max(hdr.w||0,24);if(notDoor(hdr))continue;
     const col=its.filter(o=>o.y>hdr.y&&o.y<hdr.y+1600&&(Math.abs(o.x-hdr.x)<8||Math.abs(lnkTxtMid(o)[0]-hc)<hw*0.75)).sort((a,b)=>a.y-b.y);
     const got=[];let last=hdr.y,gaps=[];
     for(const o of col){const c=lnkDoorCode(o.s),g=o.y-last;
@@ -13017,15 +13025,23 @@ function lnkDoorRaw(items,subs,W,H,one){
     if(!(o&&o.split&&o.k!=='r'&&/^[A-Z0-9]{1,3}$/.test(low))&&its.some(q=>q!==it&&/\b[A-Z]{2,}\b/i.test(q.s)&&!/\d\s*(SF|S\.F\.|SQ)/i.test(q.s)&&q.y<it.y-sz*0.6&&it.y-q.y<Math.max(sz,Math.min(q.size||0,sz*1.6))*2.6&&Math.abs(lnkTxtMid(q)[0]-cx)<Math.max(sz*1.5,w)))continue;
     const bw=o?o.x1-o.x0:w+sz*0.8,bh=o?o.y1-o.y0:sz*1.6,mx=o?(o.x0+o.x1)/2:cx,my=o?(o.y0+o.y1)/2:cy;
     if(out.some(f=>f.d===c&&Math.hypot(f.cx-cx,f.cy-cy)<sz))continue;
-    out.push({d:c,cx,cy,x:lnkR4(mx/W),y:lnkR4(my/H),rr:Math.round(clamp(Math.max(bw,bh)/2/M,.001,.05)*100000)/100000,ww:Math.round(clamp(bw/M,.001,.1)*10000)/10000,hh:Math.round(clamp(bh/M,.001,.1)*10000)/10000,sh:o?o.k:'r',k:o?o.k:'',split:!!(o&&o.split),low,bot,boxed:!!o})}
+    /* a room number in a plain box over its name (Corestates: 101 over STORAGE AREA): kept for other readers, never a door */
+    const room=!(o&&o.split)&&(!o||o.k==='r')&&its.some(q=>q!==it&&/\b[A-Z]{3,}\b/i.test(q.s)&&q.y>it.y+sz*0.4&&q.y-it.y<sz*2.6&&Math.abs(lnkTxtMid(q)[0]-cx)<Math.max(sz*1.5,w));
+    out.push({d:c,cx,cy,room,x:lnkR4(mx/W),y:lnkR4(my/H),rr:Math.round(clamp(Math.max(bw,bh)/2/M,.001,.05)*100000)/100000,ww:Math.round(clamp(bw/M,.001,.1)*10000)/10000,hh:Math.round(clamp(bh/M,.001,.1)*10000)/10000,sh:o?o.k:'r',k:o?o.k:'',split:!!(o&&o.split),low,bot,boxed:!!o})}
   return out}
 /* door links for one page: the candidates whose code the door schedule lists, each to that schedule sheet (anchored at its row).
    A short plain number (1 to 99) is too common on a plan (grid lines, keynotes, window marks) to be a door by itself: it is a door only as the top of
    a split tag (door number over door type, MSA Labs), never a detail bubble (number over a sheet number). The legend (leg) is not used to admit tags.
    On the schedule sheet itself the schedule's own number column is skipped. */
-function lnkDoorMatch(raw,sched,num,schedNum,leg){if(!sched||!sched.codes||!sched.codes.length||!schedNum)return [];const set=new Set(sched.codes),own=lnkKey(num)===lnkKey(schedNum);
-  return (raw||[]).filter(f=>set.has(f.d)&&!f.bot&&!(own&&(sched.anc||[]).some(a=>a.d===f.d&&Math.abs(a.x-f.x)<.004&&Math.abs(a.y-f.y)<.004))
-      &&(!/^\d{1,2}$/.test(f.d)||f.split&&f.k!=='d'&&/^[A-Z0-9]{1,3}$/.test(f.low||'')))
+function lnkDoorMatch(raw,sched,num,schedNum,leg,dia){if(!sched||!sched.codes||!sched.codes.length||!schedNum)return [];const set=new Set(sched.codes),own=lnkKey(num)===lnkKey(schedNum);
+  /* short numbers (9, 01) drawn once each in a pill, circle, box or hexagon, three or more of them on the page, all on the schedule: a plan numbering its doors 1 to 99
+     (Maverik 9..16, Elite 01..28). A number drawn twice or more (grid bubbles, keynotes, view numbers) is never one. */
+  const cnt={};for(const f of raw||[])if(f.boxed&&!f.bot&&/^\d{1,2}$/.test(f.d))cnt[f.d]=(cnt[f.d]||0)+1;
+  const once=f=>f.boxed&&!f.split&&f.k!=='d'&&cnt[f.d]===1;const ser=(raw||[]).filter(f=>!f.bot&&/^\d{1,2}$/.test(f.d)&&set.has(f.d)&&once(f)).length>=3;
+  /* diamonds are wall tags, keynotes or windows on nearly every set (Haven 1A); a diamond is a door only when the sheet's legend draws doors that way */
+  const dOk=!!(leg&&leg.k==='d'),onDia=f=>!dOk&&(dia||[]).some(g=>g.d===f.d&&Math.hypot(g.x-f.x,g.y-f.y)<Math.max(.006,(f.rr||0)*2));
+  return (raw||[]).filter(f=>set.has(f.d)&&!f.bot&&!f.room&&(f.k!=='d'||dOk)&&!onDia(f)&&!(own&&(sched.anc||[]).some(a=>a.d===f.d&&Math.abs(a.x-f.x)<.004&&Math.abs(a.y-f.y)<.004))
+      &&(!/^\d{1,2}$/.test(f.d)||f.split&&f.k!=='d'&&/^[A-Z0-9]{1,3}$/.test(f.low||'')||ser&&once(f)))
     .map(f=>({d:f.d,s:schedNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','d','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,dt:1}))}
 /* wall tags drawn as a box, pill, circle or hexagon (Maverik: B3 in a box): a code the wall-types sheet lists, with a letter and a number, inside its
    outline. Grid bubbles (B.3) are not wall tags. Diamonds are read by the diamond reader; plain numbers are left to it too (a numbered box is often a keynote or room). Door and window codes stay theirs. */
@@ -13151,7 +13167,7 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
   try{let ds=drS[0]||null;if(!ds&&drL.length&&pfOk()){const f=await withTimeout(lnkDoorSchedFromFolder(jid),60000).catch(()=>null);if(f){const t=lnkTarget(f.num);if(t)ds={s:t,...f}}}
     const tOf=(s,num)=>{let t=todo.find(x=>x.s===s);if(!t){t={s,d:{v:1,refs:[],anc:[]},man:[],num};todo.push(t)}return t};
     if(ds){had.dt=true;const t=tOf(ds.s,ds.num);for(const a of ds.anc)if(!t.d.anc.some(o=>o.d===a.d))t.d.anc.push(a);
-      for(const q of drL){if(q.rcp)continue;const refs=lnkDoorMatch(q.raw,ds,q.num,ds.num,drLeg);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
+      for(const q of drL){if(q.rcp)continue;const refs=lnkDoorMatch(q.raw,ds,q.num,ds.num,drLeg,(diaL.find(x=>x.s===q.s)||{}).dia);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
   /* window tags: the job's window types (titles on the window sheet in the picked files, else from the job folder); door numbers stay doors */
   try{let ws=wnS.sort((a,b)=>b.codes.length-a.codes.length)[0]||null;if(!ws&&drL.length&&pfOk()){const f=await withTimeout(lnkWinSchedFromFolder(jid),60000).catch(()=>null);if(f){const t=lnkTarget(f.num);if(t)ws={s:t,...f}}}
     const dc=drS[0]?drS[0].codes:[];

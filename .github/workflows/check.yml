@@ -39,6 +39,8 @@ jobs:
         run: node .github/scripts/lookahead-test.js
       - name: Test the Billing tab % from hours (trade codes, %, Mob/Submittals, Done %, time cards past the job cost sheet)
         run: node .github/scripts/progress-test.js
+      - name: Test the Billing % from hours on Misc / Cleanup / Supervision lines (code 142)
+        run: node .github/scripts/misc142-test.js
       - name: Test Load pay app (.xlsx) on the Billing tab (continuation sheet lines, G702, history)
         run: node .github/scripts/payapp-test.js
       - name: Test the takeoff math (feet parsing, LF/SF, scale, totals, bid sheet rows, saving edits)
@@ -219,6 +221,8 @@ jobs:
         run: node .github/scripts/keynote-show-test.js
       - name: Test door tags (any code in the job's door schedule, in a pill, hexagon, box or plain text; room numbers, elevation letters and the title block left out)
         run: node .github/scripts/door-tag-test.js
+      - name: Test door numbers 1 to 99 drawn once each (Maverik, Elite) and the right door table (not room finish or hardware)
+        run: node .github/scripts/door-short-test.js
       - name: Test window tags (WINDOW TYPE and storefront titles on the window sheet; letters only in a hexagon or box, never grid circles, wall-tag diamonds or door numbers)
         run: node .github/scripts/window-tag-test.js
       - name: Test wall tags in boxes (WALL TYPE column on the wall-types sheet; boxed codes link, never grid bubbles, plain text, or door and window codes)
