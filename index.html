@@ -12526,7 +12526,32 @@ async function lnkVector(page,vp){
   const lib=window.pdfjsLib;if(!lib||!page.getOperatorList)return [];
   const ops=await page.getOperatorList();const tc=await page.getTextContent();
   const items=pageTextItems(tc,vp),out=lnkVecFind(ops.fnArray,ops.argsArray,lib.OPS,vp.transform,items,vp.width,vp.height);
-  try{const subs=lnkVecSubs(ops.fnArray,ops.argsArray,lib.OPS,vp.transform);for(const b of lnkBoxRefs(items,subs,vp.width,vp.height))if(!out.some(o=>o.d===b.d&&o.s===b.s&&Math.hypot(o.x-b.x,o.y-b.y)<.01))out.push(b)}catch(e){}
+  try{const subs=lnkVecSubs(ops.fnArray,ops.argsArray,lib.OPS,vp.transform);for(const b of lnkBoxRefs(items,subs,vp.width,vp.height))if(!out.some(o=>o.d===b.d&&o.s===b.s&&Math.hypot(o.x-b.x,o.y-b.y)<.01))out.push(b);
+    for(const b of lnkSheetMarks(items,subs,vp.width,vp.height))if(!out.some(o=>o.s===b.s&&Math.hypot(o.x-b.x,o.y-b.y)<Math.max(o.r||0,b.r)*2))out.push(b)}catch(e){}
+  return out}
+/* an elevation marker that holds only the sheet number (a circle with a pointer, or a small box), with the view number(s) just outside it:
+   Babcock A203 + 2, LDA A201 over 1, Maverik's interior marker A2.52 with 7, 8, 9 around it. One link per view number; tapping a group gives the pick list.
+   A detail bubble has its number inside, so nothing is added where the text reader already found a link for that sheet. */
+function lnkSheetMarks(items,subs,W,H){const its=(items||[]).filter(o=>o&&o.s),M=Math.max(W,H)||1,out=[];
+  const cl=(subs||[]).filter(t=>t.closed&&t.pts&&t.pts.length>=4).map(t=>{const xs=t.pts.map(q=>q[0]),ys=t.pts.map(q=>q[1]);return {x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}});
+  for(const it of its){const t=it.s.trim();const sheet=lnkSheetTok(t);if(!sheet||sheet.replace(/\s+/g,'')!==t.replace(/\s+/g,'').toUpperCase())continue;
+    const sz=it.size||8,w=it.w||t.length*sz*0.55,[cx,cy]=lnkTxtMid(it);
+    const inb=b=>b.x0<cx-w*.45&&b.x1>cx+w*.45&&b.y0<cy-sz*.45&&b.y1>cy+sz*.45&&(b.x1-b.x0)<w*2.2+sz*3&&(b.y1-b.y0)<w*2.2+sz*3;
+    let box=cl.filter(b=>inb(b)&&(b.x1-b.x0)>w+sz*.3).sort((a,b)=>(a.x1-a.x0)*(a.y1-a.y0)-(b.x1-b.x0)*(b.y1-b.y0))[0],tip=null;
+    /* a box hugging the sheet number counts only with a pointer shape touching it (LDA: A201 over a pointer, 1 under it) */
+    if(!box){const hb=cl.filter(inb).sort((a,b)=>(a.x1-a.x0)*(a.y1-a.y0)-(b.x1-b.x0)*(b.y1-b.y0))[0];if(hb){const hh=hb.y1-hb.y0;
+      tip=cl.find(p=>p!==hb&&!(p.x0===hb.x0&&p.y0===hb.y0)&&Math.max(p.x1-p.x0,p.y1-p.y0)<hh*2.6&&Math.max(p.x1-p.x0,p.y1-p.y0)>hh*.4&&
+        ((p.y0-hb.y1>-2.5&&p.y0-hb.y1<hh*.7||hb.y0-p.y1>-2.5&&hb.y0-p.y1<hh*.7)&&p.x0>=hb.x0-4&&p.x1<=hb.x1+4||(p.x0-hb.x1>-2.5&&p.x0-hb.x1<hh*.7||hb.x0-p.x1>-2.5&&hb.x0-p.x1<hh*.7)&&p.y0>=hb.y0-4&&p.y1<=hb.y1+4));if(tip)box=hb}}
+    if(!box)continue;
+    const bw=box.x1-box.x0,bh=box.y1-box.y0,far=tip?Math.max(bw,bh)*1.4:Math.max(bw,bh)*0.9;
+    /* view numbers: short numbers outside the box, close to it, about the same size as the sheet number; nothing else inside the box */
+    if(its.some(q=>q!==it&&(()=>{const m=lnkTxtMid(q);return m[0]>box.x0&&m[0]<box.x1&&m[1]>box.y0&&m[1]<box.y1})()))continue;
+    const vs=its.filter(q=>q!==it&&/^(?:\d{1,2}[A-Z]?|[A-H]\d)$/.test(q.s.trim())&&(q.size||8)>=sz*0.7&&(q.size||8)<=sz*1.6).filter(q=>{const [x,y]=lnkTxtMid(q);if(x>box.x0&&x<box.x1&&y>box.y0&&y<box.y1)return false;
+      const dx=Math.max(box.x0-x,0,x-box.x1),dy=Math.max(box.y0-y,0,y-box.y1);return Math.hypot(dx,dy)<far});
+    if(!vs.length||vs.length>4)continue;
+    const r=Math.round(clamp(Math.max(bw,bh)/2/M,.001,.05)*100000)/100000;
+    for(const v of vs){const d=v.s.trim().toUpperCase();if(!out.some(o=>o.d===d&&o.s===sheet&&Math.hypot(o.x-(box.x0+box.x1)/2/W,o.y-(box.y0+box.y1)/2/H)<.002))
+      out.push({d,s:sheet,x:lnkR4((box.x0+box.x1)/2/W),y:lnkR4((box.y0+box.y1)/2/H),r,sh:Math.abs(bw-bh)<Math.max(bw,bh)*.2?'c':'r',ww:Math.round(clamp(bw/M,.001,.1)*10000)/10000,hh:Math.round(clamp(bh/M,.001,.1)*10000)/10000,a:1,el:1})}}
   return out}
 /* an elevation marker drawn as a box holding the sheet number, with a small pointer triangle on one side and the view number just outside it
    (AJC Architects: A200 over a triangle with 4 under it). The triangle is what makes it a marker: a boxed room number has none. */
