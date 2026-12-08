@@ -27,7 +27,9 @@ The newest changes, listed in the app under ☰ → Help → What's new.
 2. Pick the scope color first: framing, board, tape and so on.
 3. 🖍 Highlight: drag along the walls that got done. ▭ Area: drag a box over a finished room or ceiling.
 4. ↶ Undo takes back your last mark. Do it at the end of each day.
-5. Only see ✋ Move and 📍 Pin? Your invite is view-only. Ask the office if you need to mark progress.
+5. 📐 Takeoff shows the takeoff walls in gray: tap a wall (corner to corner) or a room to mark it done, drag along a wall for part of it, hold for the whole wall. Tap a done piece to take it back.
+6. Σ Totals shows how much is done for each stage, in feet and square feet.
+7. Only see ✋ Move and 📍 Pin? Your invite is view-only. Ask the office if you need to mark progress.
 
 ### Take or attach photos {#photos}
 
@@ -219,6 +221,15 @@ The newest changes, listed in the app under ☰ → Help → What's new.
 4. Areas: drag a corner or a whole side. With Ortho on, sides stay level and plumb.
 5. Overlapping items: right-click the item, in the list or on the drawing, and pick Bring to front or Send to back.
 6. Sheets start in order G, then A, then S, then the rest, each by number (A107 before A207). Press and hold a sheet and drag it to reorder; ↺ Default puts the normal order back. Add sheets uploads more plans right from the takeoff.
+
+### Progress on the takeoff and billing {#progoffice}
+
+1. Foremen and office mark progress on the Progress tab: open a sheet, pick the stage, tap 📐 Takeoff, then tap, drag or hold on the gray takeoff walls and rooms.
+2. It uses the job's own takeoff, so the job needs a takeoff on the same sheets with a scale set.
+3. Σ Totals (on the sheet or the Progress tab) shows done vs total per stage and per item. Pieces marked twice count once.
+4. Money → Billing shows % from takeoff next to % from hours on each labor line. It never fills in your %: check it and type your own.
+5. It is one % for the whole job: lines split by building or floor all show the same %, marked whole job.
+6. 🔒 Lock progress locks the takeoff pieces too, with the same date and note.
 
 ### Claude connector {#claude}
 
