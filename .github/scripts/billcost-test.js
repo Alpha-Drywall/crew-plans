@@ -19,7 +19,7 @@ function grab(name) {
 const names = ['num', 'clamp', 'esc', 'money', 'f0', 'isAdminRole', 'canEditLaborRate', 'LABOR_CODES', 'codeHrs', 'weekEnd', 'LABOR_SHOW_TC', 'laborCalc',
   'PCT_SKIP', 'pctGroupName', 'pctCode', 'HRS_CODES', 'lineCode', 'hoursByCode', 'BILL_MAT', 'billHoursPct', 'billMonth', 'billAdd', 'billSel', 'billMonthText',
   'r2', 'laborCut', 'billCut', 'billHoursByCode', 'billHrsNote', 'billKey', 'billPcts', 'billCtx', 'billDraft', 'BILL_VIEW_K', 'billView', 'billToggleHtml', 'billingCard',
-  'tpBillOk', 'MAT_CODES', 'matLineCode', 'billCostPct', 'billMat', 'billMatTab', 'billCostNote', 'billCostCell'];
+  'tpBillOk', 'billHrsOff', 'MAT_CODES', 'matLineCode', 'billCostPct', 'billMat', 'billMatTab', 'billCostNote', 'billCostCell'];
 const S = { loaded: {}, role: 'admin' };
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { S, Math, Date, String, Number, Set, Object, Array, RegExp, isFinite, parseFloat, who: id => 'U', fmtWhen: v => String(v), lsGet: () => null, vl: en => en });
 const J = x => JSON.parse(JSON.stringify(x));
@@ -94,5 +94,23 @@ t('crew-sync labor sync stores material Est. / Act. Cost from the newest tab in 
   assert.deepStrictEqual(L.cost_dollars.codes['161'], { est: 1000, act: 0 }, 'labor 161 key still comes from 162 Insulation Labor');
   assert.ok(!('111' in L.cost_dollars.codes), 'labor codes unchanged');
   assert.deepStrictEqual(L.billing, { lines: [] }, 'other labor keys kept');
+});
+t('"Now" adds receipts since the job cost tab; "Job cost" shows the official % for material and labor', () => {
+  const L = [{ n: 'Framing Material' }];
+  const x = J(T.billCostPct(L[0], M, L, { by: { '111': 3000, '121': 999 } }));
+  assert.strictEqual(x.pct, 40); assert.strictEqual(x.offPct, 34); assert.strictEqual(x.rc, 3000);
+  assert.ok(/\(\$17,000(\.00)? job cost \+ \$3,000(\.00)? receipts\)/.test(T.billCostNote(x)), T.billCostNote(x));
+  assert.ok(T.billCostCell({ cost: x }).includes('Job cost: <b>34%</b>'));
+  assert.ok(!T.billCostCell({ cost: J(T.billCostPct(L[0], M, L, null)) }).includes('Job cost:'), 'no receipts: one number');
+  assert.ok(T.billHrsOff({ pct: 54, used: 54, bh: 100, cost: 40, tc: 14 }).includes('Job cost: <b>40%</b>'), 'labor: job cost + time cards');
+  assert.ok(T.billHrsOff({ pct: 54, used: 54, bh: 100, cost: 10, tcAll: true, tc: 54 }).includes('Job cost: <b>10%</b>'), 'time cards ahead of the job cost');
+  assert.strictEqual(T.billHrsOff({ pct: 40, used: 40, bh: 100, cost: 40, tc: 0 }), '', 'nothing newer: one number');
+  assert.strictEqual(T.billHrsOff({ pct: 40, used: 40, bh: 100 }), '', 'no job cost sheet');
+});
+t('receipts read: only this job, material codes, dated after the job cost tab', () => {
+  const src = html.slice(html.indexOf('async function billRcptRead('), html.indexOf('\n', html.indexOf('async function billRcptRead(') + 400));
+  assert.ok(/\.eq\('job_id',id\)\.is\('deleted_at',null\)\.gt\('date',cut\)/.test(html));
+  assert.ok(/MAT_CODES\.includes\(String\(r\.cost_code/.test(html) && /String\(r\.date\|\|''\)>cut/.test(html));
+  assert.ok(src.length > 0);
 });
 console.log(n + ' passed');
