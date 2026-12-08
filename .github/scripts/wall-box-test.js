@@ -14,7 +14,7 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['clamp', 'lnkR4', 'lnkKey', 'lnkVecSubs', 'lnkDoorCode', 'lnkWinCode', 'lnkWinKey', 'lnkTxtMid', 'lnkDoorSched', 'lnkShapeOf', 'lnkShapeAt', 'lnkDoorLegend', 'lnkDoorRaw', 'lnkDoorMatch', 'lnkWinSched', 'lnkWinMatch', 'lnkWallCol', 'lnkWallAnchors', 'lnkWallBoxMatch', 'lnkMergeRefs'];
+const names = ['clamp', 'lnkR4', 'lnkKey', 'lnkVecSubs', 'lnkDoorCode', 'lnkWinCode', 'lnkWinKey', 'lnkTxtMid', 'lnkDoorSched', 'lnkShapeOf', 'lnkShapeAt', 'lnkDoorLegend', 'lnkDoorRaw', 'lnkDoorMatch', 'lnkWinSched', 'lnkWinMatch', 'LNK_WT_RE', 'LNK_WT_PAGE', 'lnkWtBoard', 'lnkMedSize', 'lnkWallCol', 'lnkWallBig', 'lnkWallCap', 'lnkWallAnchors', 'lnkWallCode', 'lnkWallBoxMatch', 'lnkMergeRefs'];
 const ctx = {}; ctx.globalThis = ctx;
 vm.runInNewContext(names.map(grab).join('\n') + '\n;globalThis.f={' + names.join(',') + '}', ctx);
 const f = ctx.f;

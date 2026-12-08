@@ -7295,7 +7295,7 @@ async function addPlans(files,opt){
           try{const lk=await withTimeout(lnkFromPage(page,vp1,true),15000);
             /* wall tags: found now, linked to the wall-types sheet's own labels when the batch is saved */
             let dia=[];try{dia=await withTimeout(lnkDiaRaw(page,vp1),15000)}catch(e){}
-            const isWT=/WALL\s*TYPE/i.test(name||'');const wl=isWT?await withTimeout(lnkWallLabels(page,vp1),15000).catch(()=>[]):null;
+            const isWT=LNK_WT_NAME.test(name||'');const wl=isWT?await withTimeout(lnkWallLabels(page,vp1),15000).catch(()=>[]):null;
             if(isWT){let wa=[];try{const tcw=await page.getTextContent();wa=lnkWallAnchors(pageTextItems(tcw,vp1),vp1.width,vp1.height)}catch(e){}wtBatch.push({num:nm.num,labels:wl,sid,anc:wa})}
             if(dia.length){try{const kr=lnkKeynoteRead(pageTextItems(await page.getTextContent(),vp1),dia,nm.num);if(kr)knRead.push(kr)}catch(e){}}
             if(dia.length)diaQ.push({s:{id:sid,job_id:jid},dia,num:nm.num});
@@ -7325,7 +7325,7 @@ async function addPlans(files,opt){
   if(pending&&allMade.length){if(opt.auto){const pc=progressBox('Comparing with the sheets you already have…');try{await classifyNew(allMade)}finally{pc.close()}await commitNew(allMade,allMade.map(x=>x.pick))}else await checkNewSheets(allMade);return {added,made:allMade,failed}}
   /* detail links found on the new sheets are saved only after one confirm */
   /* wall tags: go to the wall-types sheet of this batch, or of the job already; a lettered tag keeps its letter only if the sheet lists it */
-  const wtNum=(wtBatch[0]&&wtBatch[0].num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&/WALL\s*TYPE/i.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
+  const wtNum=(wtBatch[0]&&wtBatch[0].num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&LNK_WT_NAME.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
   const wtList=(wtBatch[0]&&wtBatch[0].labels)||null;
   for(const w of wtBatch){if(!w.anc||!w.anc.length)continue;let q=lnkQ.find(x=>x.s.id===w.sid);if(!q){q={s:{id:w.sid,job_id:jid},lk:{v:1,refs:[],anc:[]}};lnkQ.push(q)}
     for(const a of w.anc)if(!q.lk.anc.some(o=>o.d===a.d))q.lk.anc.push(a)}
@@ -7333,7 +7333,7 @@ async function addPlans(files,opt){
   const legends=lnkMergeLegends(await lnkJobKeynotes(jid).catch(()=>[]),knRead);
   for(const t of diaQ){const leg=lnkKeynoteFor(legends,t.num);if(!leg)continue;let lk=lnkQ.find(q=>q.s.id===t.s.id);if(!lk){lk={s:t.s,lk:{v:1,refs:[],anc:[]}};lnkQ.push(lk)}lk.lk.refs.push(...lnkKeynoteRefs(leg,t.num,t.dia))}
   if(knRead.length)try{await lnkSaveKeynotes(jid,legends)}catch(e){}
-  if(wtNum&&wtList&&wtList.length)for(const t of diaQ){if(lnkKeynoteFor(legends,t.num))continue;for(const f of t.dia){const lbl=wtList&&wtList.length?(wtList.includes(f.d)?f.d:(wtList.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):null)):f.d;if(!lbl)continue;
+  if(wtNum&&wtList&&wtList.length)for(const t of diaQ){if(lnkKeynoteFor(legends,t.num))continue;for(const f of t.dia){const lbl=wtList&&wtList.length?(wtList.includes(f.d)?f.d:(wtList.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):lnkWallCode(f.d,wtList,'s'))):f.d;if(!lbl)continue;
     const lk=lnkQ.find(q=>q.s.id===t.s.id);const r={d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:f.sh||'d',a:1};
     if(lk)lk.lk.refs.push(r);else lnkQ.push({s:t.s,lk:{v:1,refs:[r],anc:[]}})}}
   /* door tags: each code the job's door schedule lists links to its row on that sheet (the schedule in this batch, else the one in the job folder) */
@@ -12475,12 +12475,34 @@ async function lnkDiaRaw(page,vp){
 /* the wall type labels a wall-types page lists, e.g. 1, 1A, 5B (from its own text) */
 async function lnkWallLabels(page,vp){
   const tc=await page.getTextContent();const t=tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ');const out=new Set();
-  for(const m of t.matchAll(/(?:(?:WALL|PLAN)\s*)?TYPE\s+(\d{1,2}[A-Z]?|[A-Z]\d{0,2})\b/gi))out.add(m[1].toUpperCase());
-  if(vp)try{for(const a of lnkWallCol(pageTextItems(tc,vp),vp.width,vp.height))out.add(a.d)}catch(e){}
+  for(const m of t.matchAll(LNK_WT_RE))if(!lnkWtBoard(t,m))out.add(m[1].toUpperCase());
+  if(vp)try{const its=pageTextItems(tc,vp);for(const a of lnkWallCol(its,vp.width,vp.height).concat(lnkWallBig(its,vp.width,vp.height),lnkWallCap(its,vp.width,vp.height)))out.add(a.d)}catch(e){}
   return [...out]}
+/* a sheet named for wall types: WALL TYPES, PARTITION TYPES, ASSEMBLY TYPES, ASSEMBLIES (not a WALL TYPE PLAN) */
+const LNK_WT_NAME=/(?:WALL|PARTITION|ASSEMBLY)\s*TYPES?\b(?!\s+PLAN)|\bASSEMBLIES\b/i;
+const LNK_WT_RE=/(?:(?:WALL|PLAN)\s*)?TYPE\s+(\d{1,2}[A-Z]?|[A-Z]\d{0,2})\b/gi;
+/* "TYPE X GYP BOARD" is a board, not wall type X */
+function lnkWtBoard(t,m){return /^X$/i.test(m[1])&&/^\W*(GWB|GYP|GYPSUM|BOARD|GB|SHEATH|FIRE)/i.test(t.slice(m.index+m[0].length,m.index+m[0].length+12))}
+/* a wall / partition / assembly types sheet: its big title says so (not a WALL TYPE PLAN) */
+const LNK_WT_PAGE=/(?:WALL|PARTITION|ASSEMBLY)\s+TYPES?\b(?!\s+PLAN)|\bASSEMBLIES\b/i;
+function lnkMedSize(its){const a=its.map(o=>o.size||0).filter(Boolean).sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:0}
+/* wall types titled by a bare code in big text on a types sheet (AJC 9A..9J, LDA C8 / M6 / EX1, Line 29 letter next to PARTITION TYPE - 2 HR, Babcock A6 / K6) */
+function lnkWallBig(items,W,H){const its=(items||[]).filter(o=>o&&o.s),med=lnkMedSize(its);if(!med)return [];
+  const big=its.filter(o=>(o.size||0)>=med*1.35);if(!LNK_WT_PAGE.test(big.map(o=>o.s).join(' ')))return [];
+  const out=[];for(const o of big){const c=o.s.replace(/\s+/g,'').toUpperCase();if(!/^(?:\d{1,2}[A-Z]{1,2}|[A-Z]{1,3}\d{0,2}[A-Z]?)$/.test(c))continue;if(/^(?:TYPE|WALL|NOTE|NOTES|SEE|AND|OR|THE|UL|GA|STC|N\/A|HR|DATE|NO|BY|\d+HRS?|STC\d*)$/.test(c))continue;
+    /* a lone letter must be a real title (1.7x the text), not the drawing frame's zone letters A, B, C */if(/^[A-Z]$/.test(c)&&(o.size||0)<med*1.7)continue;
+    /* not the sheet frame's zone letters / numbers along the border */if(o.x<W*.025||o.x>W*.975||o.y<H*.025||o.y>H*.975)continue;
+    if(!out.some(q=>q.d===c))out.push({d:c,x:lnkR4(o.x/W),y:lnkR4(o.y/H)})}
+  return out.length>=2&&out.length<=60?out:[]}
+/* "WALL TYPE(S): 9A4a, 9A4, 9A6a, 9A6" captions under a wall section (MINT) */
+function lnkWallCap(items,W,H){const its=(items||[]).filter(o=>o&&o.s),out=[];
+  its.forEach((o,i)=>{const m=/(?:WALL|PARTITION)\s+TYPE(?:\(S\)|S)?\s*:\s*(.*)$/i.exec(o.s);if(!m)return;let txt=m[1];
+    if(!txt.trim()){const nx=its.filter(q=>q!==o&&Math.abs(q.y-o.y)<(o.size||9)*.6&&q.x>o.x&&q.x-o.x<(o.w||80)+(o.size||9)*40).sort((a,b)=>a.x-b.x)[0];txt=nx?nx.s:''}
+    for(const c of txt.split(/\s*[,;&]\s*|\s+AND\s+/i)){const k=c.trim().toUpperCase();if(/^(?:\d{1,2}[A-Z]{1,2}\d{0,2}[A-Z]?|[A-Z]{1,2}\d{1,2}[A-Z]?)$/.test(k)&&!out.some(q=>q.d===k))out.push({d:k,x:lnkR4(o.x/W),y:lnkR4(o.y/H)})}});
+  return out}
 /* wall types listed as a column under a WALL TYPE header (Maverik: WALL TYPE over B3, B6), one anchor per code */
 function lnkWallCol(items,W,H){const its=(items||[]).filter(o=>o&&o.s),out=[];
-  for(const h of its){if(!/^(WALL|PARTITION)\s*TYPES?$/i.test(h.s.trim()))continue;const sz=h.size||9;let last=h.y,got=[];
+  for(const h of its){if(!/^(WALL|PARTITION)\s*TYPES?$/i.test(h.s.trim())&&!(/^TYPES?$/i.test(h.s.trim())&&its.some(q=>q!==h&&/^(WALL|PARTITION)$/i.test(q.s.trim())&&h.y-q.y>0&&h.y-q.y<(h.size||9)*2&&Math.abs(q.x-h.x)<(h.size||9)*2)))continue;const sz=h.size||9;let last=h.y,got=[];
     const col=its.filter(q=>q!==h&&q.y>h.y+1&&q.y<h.y+sz*12&&(Math.abs(q.x-h.x)<sz*1.5||Math.abs(lnkTxtMid(q)[0]-lnkTxtMid(h)[0])<(h.w||40)*0.6)).sort((a,b)=>a.y-b.y);
     for(const q of col){const c=q.s.replace(/\s+/g,'').toUpperCase();if(q.y-last>sz*3.5)break;if(!/^[A-Z]{0,2}\d{1,2}[A-Z]?$/.test(c)||!/[A-Z]/.test(c))break;got.push({d:c,x:lnkR4(q.x/W),y:lnkR4(q.y/H)});last=q.y}
     for(const g of got)if(!out.some(o=>o.d===g.d))out.push(g)}
@@ -12489,12 +12511,12 @@ function lnkWallCol(items,W,H){const its=(items||[]).filter(o=>o&&o.s),out=[];
 function lnkWallAnchors(items,W,H){
   const out=[];let s='';const at=[];
   for(const it of items){at.push(s.length);s+=it.s+' '}
-  for(const m of s.matchAll(/(?:(?:WALL|PLAN)\s*)?TYPE\s+(\d{1,2}[A-Z]?|[A-Z]\d{0,2})\b/gi)){
+  for(const m of s.matchAll(LNK_WT_RE)){if(lnkWtBoard(s,m))continue;
     const lab=m[1].toUpperCase(),start=m.index+m[0].length-m[1].length;
     let k=0;while(k+1<at.length&&at[k+1]<=start)k++;
     const it=items[k];if(!it)continue;
     if(!out.some(o=>o.d===lab))out.push({d:lab,x:lnkR4(it.x/W),y:lnkR4(it.y/H)})}
-  if(typeof lnkWallCol==='function')for(const a of lnkWallCol(items,W,H))if(!out.some(o=>o.d===a.d))out.push(a);
+  if(typeof lnkWallCol==='function')for(const a of lnkWallCol(items,W,H).concat(lnkWallBig(items,W,H),lnkWallCap(items,W,H)))if(!out.some(o=>o.d===a.d))out.push(a);
   return out}
 async function lnkVector(page,vp){
   const lib=window.pdfjsLib;if(!lib||!page.getOperatorList)return [];
@@ -12854,7 +12876,7 @@ async function lnkJobKeys(jid){try{const {data,error}=await sb.from('sheets').se
 function lnkMergeRefs(oldRefs,newRefs){const hand=(oldRefs||[]).filter(o=>o.m);const out=hand.slice();for(const n of newRefs||[]){if(hand.some(h2=>Math.hypot((n.x||0)-(h2.x||0),(n.y||0)-(h2.y||0))<Math.max(n.r||0,h2.r||0)*2))continue;out.push(n)}return out}
 /* the job's wall-types sheet, read from the job folder when it wasn't in the picked files */
 async function lnkWallTypesFromFolder(jid){
-  const d=await pfCall({action:'plan_files',job_id:jid});const f=(d.files||[]).find(x=>/WALL\s*TYPE|TYPICAL\s+WALL/i.test(x.name||''));if(!f)return null;
+  const d=await pfCall({action:'plan_files',job_id:jid});const f=(d.files||[]).find(x=>LNK_WT_NAME.test(x.name||'')||/TYPICAL\s+WALL/i.test(x.name||''));if(!f)return null;
   const got=await pfFetchAll(jid,[f]);if(!got||!got.length)return null;
   const lib=await loadPdfJs();const pdf=await lib.getDocument({data:new Uint8Array(await got[0].arrayBuffer()),isEvalSupported:false}).promise;
   try{const page=await pdf.getPage(1),vp=page.getViewport({scale:1}),tc=await page.getTextContent();const labels=await lnkWallLabels(page,vp);
@@ -12982,9 +13004,18 @@ function lnkDoorMatch(raw,sched,num,schedNum,leg){if(!sched||!sched.codes||!sche
     .map(f=>({d:f.d,s:schedNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','d','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,dt:1}))}
 /* wall tags drawn as a box, pill, circle or hexagon (Maverik: B3 in a box): a code the wall-types sheet lists, with a letter and a number, inside its
    outline. Grid bubbles (B.3) are not wall tags. Diamonds are read by the diamond reader; plain numbers are left to it too (a numbered box is often a keynote or room). Door and window codes stay theirs. */
-function lnkWallBoxMatch(raw,wtList,wtNum,num,other){if(!wtNum||!wtList||!wtList.length||lnkKey(num)===lnkKey(wtNum))return [];const set=new Set(wtList.map(lnkKey)),oth=new Set((other||[]).map(lnkKey));
-  return (raw||[]).filter(f=>{const k=lnkKey(f.d);return set.has(k)&&!oth.has(k)&&!/\./.test(f.d)&&/[A-Z]/.test(k)&&/\d/.test(k)&&f.boxed&&!f.bot&&['r','o','c','h','s'].includes(f.k)})
-    .map(f=>({d:wtList.find(w=>lnkKey(w)===lnkKey(f.d)),s:wtNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,wb:1}))}
+/* the wall type a tag means: the code itself (B3), else its type before a subtype or modifier (C.4 -> C, A1-S -> A1, A6A -> A6, B5K -> B5 -> B, AB1 -> AB).
+   Cuts only after a letter that a digit follows, or before a dash / dot, so FEC-1 never becomes F. Grid bubbles (circles) never match a bare letter or a cut code. */
+function lnkWallCode(code,list,sh){const L=new Map((list||[]).map(w=>[lnkKey(w),w])),c=String(code||'').toUpperCase().replace(/\s+/g,'');if(!c||!/[A-Z]/.test(c))return null;
+  const ok=k=>L.has(k)&&/[A-Z]/.test(k)&&(/\d/.test(k)||sh==='r'||sh==='s');
+  if(!/[.\-]/.test(c)&&ok(lnkKey(c)))return L.get(lnkKey(c));if(sh==='c')return null;
+  let b=c.split(/[.\-]/)[0];if(!b||!/^[A-Z0-9]+$/.test(b))return null;
+  for(;;){if(b!==c&&ok(lnkKey(b)))return L.get(lnkKey(b));const m=/^(.*?)([A-Z]+|\d+)$/.exec(b);if(!m||!m[1])return null;
+    if(/[A-Z]$/.test(m[1])&&/^[A-Z]/.test(m[2]))return null;if(/^\d{3,}$/.test(m[2]))return null;b=m[1]}}
+function lnkWallBoxMatch(raw,wtList,wtNum,num,other){if(!wtNum||!wtList||!wtList.length||lnkKey(num)===lnkKey(wtNum))return [];const oth=new Set((other||[]).map(lnkKey));
+  return (raw||[]).filter(f=>f.boxed&&!f.bot&&['r','o','c','h','s'].includes(f.k)&&!oth.has(lnkKey(f.d)))
+    .map(f=>({f,w:lnkWallCode(f.d,wtList,f.sh)})).filter(o=>o.w)
+    .map(({f,w})=>({d:w,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,wb:1}))}
 /* window tags: a window, storefront or curtain wall tag links to its type on the job's window sheet. Codes can be letters (A, J1),
    numbers (1031) or mixed (SF05, SF9-A); a key without spaces, dashes and leading zeros matches SF05 to SF5 and "SF01 A" to SF01-A. */
 const lnkWinCode=s=>{const t=String(s||'').replace(/\s+/g,'').toUpperCase();if(/[.\-]$/.test(t))return null;return /^[A-Z0-9][A-Z0-9.\-]{0,7}$/.test(t)&&(/\d/.test(t)||t.length<=2)?t:null};
@@ -13073,13 +13104,13 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
   /* the job's wall-types sheet is needed to match wall tags. When the picked files don't include it, read it from the job folder */
   if(!wtL.length&&pfOk()){try{const w=await withTimeout(lnkWallTypesFromFolder(jid),60000);if(w){wtL.push({num:w.num,labels:w.labels});const ws=w.num?lnkTarget(w.num):null;if(ws){let t=todo.find(x=>x.s===ws);if(!t){t={s:ws,d:{v:1,refs:[],anc:[]},man:[],num:w.num};todo.push(t)}w.anc.forEach(a=>{if(!t.d.anc.some(o=>o.d===a.d))t.d.anc.push(a)})}}}catch(e){}}
   /* wall tags: each goes to the job's wall-types sheet and takes its exact label from that sheet's list */
-  try{const wt=wtL[0];const wtNum=(wt&&wt.num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&/WALL\s*TYPE/i.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
+  try{const wt=wtL[0];const wtNum=(wt&&wt.num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&LNK_WT_NAME.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
     const list=wt&&wt.labels&&wt.labels.length?wt.labels:null;
     /* keynote sheets: their diamonds are keynotes with the legend's text, and are never matched as wall tags */
     const legends=lnkMergeLegends(await lnkJobKeynotes(jid).catch(()=>[]),knRead);
     for(const q of diaL){const leg=lnkKeynoteFor(legends,q.num);if(!leg)continue;let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}t.d.refs.push(...lnkKeynoteRefs(leg,q.num,q.dia))}
     if(knRead.length)try{await lnkSaveKeynotes(jid,legends)}catch(e){}
-    if(wtNum&&list)for(const q of diaL)if(!lnkKeynoteFor(legends,q.num))for(const f of q.dia){const lbl=list.includes(f.d)?f.d:(list.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):null);if(!lbl)continue;
+    if(wtNum&&list)for(const q of diaL)if(!lnkKeynoteFor(legends,q.num))for(const f of q.dia){const lbl=list.includes(f.d)?f.d:(list.includes(f.d.replace(/[A-Z]$/,''))?f.d.replace(/[A-Z]$/,''):lnkWallCode(f.d,list,'s'));if(!lbl)continue;
       let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}
       t.d.refs.push({d:lbl,s:wtNum,x:f.x,y:f.y,r:f.rr,sh:f.sh||'d',a:1})}}catch(e){}
   /* door tags: the job's door schedule (in the picked files, else from the job folder) decides which codes are doors; its rows are the anchors */
@@ -13094,7 +13125,7 @@ async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.j
       const t=tOf(ws.s,ws.num);for(const a of ws.anc)if(!t.d.anc.some(o=>o.d===a.d))t.d.anc.push({d:a.d,x:a.x,y:a.y});
       for(const q of drL){const refs=lnkWinMatch(q.raw,ws,q.num,ws.num,dc);if(refs.length)tOf(q.s,q.num).d.refs.push(...refs)}}}catch(e){}
   /* wall tags in boxes, pills or circles (the diamonds were matched above); keynote sheets are left out */
-  try{const wt=wtL[0];const wtNum=(wt&&wt.num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&/WALL\s*TYPE/i.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
+  try{const wt=wtL[0];const wtNum=(wt&&wt.num)||(S.sheets||[]).map(x=>{const m=/^\s*([A-Z]{1,3}[-.]?\d{1,3}(?:\.\d{1,3})?[A-Z]{0,4})\b/i.exec(x.name||'');return m&&LNK_WT_NAME.test(x.name)?m[1].toUpperCase():null}).find(Boolean)||null;
     const list=wt&&wt.labels&&wt.labels.length?wt.labels:null;
     if(wtNum&&list&&drL.length){had.wb=true;const legends=lnkMergeLegends(await lnkJobKeynotes(jid).catch(()=>[]),knRead);const oth=(drS[0]?drS[0].codes:[]).concat(wnS[0]?wnS[0].codes:[]);
       for(const q of drL){if(lnkKeynoteFor(legends,q.num))continue;const refs=lnkWallBoxMatch(q.raw,list,wtNum,q.num,oth);if(!refs.length)continue;let t=todo.find(x=>x.s===q.s);if(!t){t={s:q.s,d:{v:1,refs:[],anc:[]},man:[],num:q.num};todo.push(t)}

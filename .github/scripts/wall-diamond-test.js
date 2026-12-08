@@ -15,7 +15,7 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 const ctx = {}; ctx.globalThis = ctx;
-vm.runInNewContext(['clamp', 'lnkR4', 'lnkVecSubs', 'lnkJoinQuads', 'lnkJoinCycles', 'lnkDiamondFind', 'lnkWallAnchors'].map(grab).join('\n') + '\n;globalThis.f={lnkDiamondFind,lnkWallAnchors}', ctx);
+vm.runInNewContext(['clamp', 'lnkR4', 'lnkVecSubs', 'lnkJoinQuads', 'lnkJoinCycles', 'lnkDiamondFind', 'LNK_WT_RE', 'LNK_WT_PAGE', 'lnkWtBoard', 'lnkMedSize', 'lnkWallCol', 'lnkWallBig', 'lnkWallCap', 'lnkWallAnchors'].map(grab).join('\n') + '\n;globalThis.f={lnkDiamondFind,lnkWallAnchors}', ctx);
 const { lnkDiamondFind, lnkWallAnchors } = ctx.f;
 const OPS = { save: 10, restore: 11, transform: 12, moveTo: 13, lineTo: 14, curveTo: 15, curveTo2: 16, curveTo3: 17, closePath: 18, rectangle: 19, constructPath: 91 };
 const W = 2592, H = 1728, tf = [1, 0, 0, -1, 0, H];
