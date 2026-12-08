@@ -233,6 +233,8 @@ jobs:
         run: node .github/scripts/box-elev-test.js
       - name: Test Links on/off by kind (hide only, kept on this device, Plans and takeoff)
         run: node .github/scripts/link-filter-test.js
+      - name: Test elevation markers holding only the sheet number (circle or box, view numbers outside; detail bubbles are not)
+        run: node .github/scripts/elev-sheet-test.js
       - name: Test window type sheets (type number beside its title, W-1 STOREFRONT, lone S1..S8, GUESTROOM WINDOW A, letter-spaced titles; details and table cells are not types)
         run: node .github/scripts/window-types-test.js
       - name: Test ceiling plans (fixture letters on the tile grid are not windows, doors, wall tags or keynotes)
