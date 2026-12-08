@@ -1,8 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 import './receipts.js';
 import './tkfiles.js';
+import './jobresults.js';
 const Rcpt = (globalThis as any).Rcpt;
 const TkFiles = (globalThis as any).TkFiles;
+const JobRes = (globalThis as any).JobRes;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -266,6 +268,8 @@ export type Db = {
   pendingReports(): Promise<any[]>;
   setLog(id: string, patch: Record<string, unknown>): Promise<void>;
   pdf(path: string): Promise<Uint8Array>;
+  result?(jobNo: string): Promise<any>;
+  setResult?(row: Record<string, unknown>, insert: boolean): Promise<void>;
 };
 
 export async function syncLabor(g: Graph, db: Db, jobIds?: string[]) {
@@ -291,7 +295,16 @@ export async function syncLabor(g: Graph, db: Db, jobIds?: string[]) {
       const old = (prev as any).cost_dollars && (prev as any).cost_dollars.mq;
       if (mq || old) (labor.cost_dollars as any).mq = mq || old;
       await db.setBudget(job.id, labor);
-      results.push({ job_id: job.id, ok: true, file: f.name, tab: labor.cost.tab, quotes: mq ? mq.items.length : 0, ...(mqErr ? { quotes_error: mqErr } : {}) });
+      // Jobs > Results (office only): same tabs -> the job's job_results row; a failure here never stops the labor sync
+      let resNote = '';
+      if (db.result && db.setResult) {
+        try {
+          const no = JobRes.jobNo(job.name); const ex = no ? await db.result(no) : null;
+          const r = JobRes.build(sheets.map((s) => ({ ...s, date: tabDate(s.name) })), job, labor, ex);
+          if (r) { await db.setResult(r.row, r.insert); resNote = r.insert ? 'added' : 'updated'; } else resNote = no ? 'kept' : 'no job number';
+        } catch (e) { const m = String((e as Error).message || e); resNote = /job_results/.test(m) && /does not exist|schema cache|Could not find/i.test(m) ? 'no table' : 'error: ' + m.slice(0, 200); }
+      }
+      results.push({ job_id: job.id, ok: true, file: f.name, tab: labor.cost.tab, quotes: mq ? mq.items.length : 0, ...(mqErr ? { quotes_error: mqErr } : {}), ...(resNote ? { results: resNote } : {}) });
     } catch (e) { results.push({ job_id: job.id, error: String((e as Error).message || e) }); }
   }
   return results;
@@ -851,12 +864,14 @@ Deno.serve(async (req) => {
       refresh: delegated ? { get: async () => ((await conn()) || {}).refresh_token || null, set: async (rt) => { await must0(sb.from('ms_conn').update({ refresh_token: rt, updated_at: new Date().toISOString() }).eq('id', 1)); } } : undefined });
     const must = async (p: PromiseLike<{ data: any; error: any }>) => { const { data, error } = await p; if (error) throw new Error(error.message); return data; };
     const db: Db = {
-      jobs: (ids) => { let q = sb.from('jobs').select('id,name,gc_name,gc_email,sp_folder').neq('stage', 'bid'); if (ids && ids.length) q = q.in('id', ids); return must(q); },
+      jobs: (ids) => { let q = sb.from('jobs').select('id,name,gc_name,gc_email,sp_folder,addr').neq('stage', 'bid'); if (ids && ids.length) q = q.in('id', ids); return must(q); },
       setJob: async (id, patch) => { await must(sb.from('jobs').update(patch).eq('id', id)); },
       budget: async (id) => ((await must(sb.from('job_budget').select('labor').eq('job_id', id).maybeSingle())) || {}).labor || null,
       setBudget: async (id, labor) => { await must(sb.from('job_budget').upsert({ job_id: id, labor }, { onConflict: 'job_id' })); },
       pendingReports: () => must(sb.from('logs').select('id,job_id,date,name,pdf_path,send_gc,filed_at,sent_at,file_tries').not('pdf_path', 'is', null).lt('file_tries', 6).or('filed_at.is.null,and(send_gc.eq.true,sent_at.is.null)').order('updated_at').limit(25)),
       setLog: async (id, patch) => { await must(sb.from('logs').update(patch).eq('id', id)); },
+      result: async (no) => must(sb.from('job_results').select('job_no,status,source').eq('job_no', no).maybeSingle()),
+      setResult: async (row, insert) => { await must(insert ? sb.from('job_results').insert(row) : sb.from('job_results').update(row).eq('job_no', String(row.job_no))); },
       pdf: async (path) => { const { data, error } = await sb.storage.from('files').download(path); if (error) throw new Error('PDF download: ' + error.message); return new Uint8Array(await data.arrayBuffer()); },
     };
     if (action === 'takeoff') {
