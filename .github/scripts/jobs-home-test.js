@@ -170,7 +170,7 @@ function fakeSb(rows, hook) {
     assert.ok(html.includes("if(S.view==='dash'){S.view='jobs';"), 'a dash view becomes Jobs');
     assert.ok(html.includes("function openDash(){if(!homeTabs())return;homeGo('jobs')}"));
     assert.ok(html.includes("const jhView=()=>{const v=lsGet(JH_VIEW);return v==='board'?'board':v==='results'&&homeTabs()?'results':'app'};") && html.includes("JH_VIEW='acv.jobsView'"), 'App | Board saved per device');
-    assert.ok(/pageRow\(\{id:'jobs',title:vl\('Jobs','Trabajos'\),switches:chips,actions:acts,formApp:fa\}\)/.test(html), 'App | Board in the Form | App slot (right-most)');
+    assert.ok(/pageRow\(\{id:'jobs',title:vl\('Jobs','Trabajos'\),switches:chips,actions:acts,formApp:fa(,cls:vw==='board'\?'jhbd':'')?\}\)/.test(html), 'App | Board in the Form | App slot (right-most)');
     assert.ok(html.includes("(homeTabs()&&j.stage!=='bid'?'<button class=\"btn\" data-a=\"ret\">'"), 'retention item for office only, jobs only');
     assert.ok(/@media print\{@page\{size:landscape/.test(html), 'the board prints landscape');
     const i = html.indexOf('/* ===== Jobs home (office)'), seg = html.slice(i, html.indexOf('function bindJobsHome', i) + 2000);

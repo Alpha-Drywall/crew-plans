@@ -283,6 +283,7 @@ main.jhm .dtab tr.dhot td{background:#fff8f7}main.jhm .dtab .jhlr{white-space:no
  .pgrow[data-pgrow=jobs] .prr .btn{padding:4px 10px}
  .pgrow[data-pgrow=jobs] .prr #newJob{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
  .pgrow[data-pgrow=jobs] .prfa{margin-left:auto}}
+@media (max-width:1599px){.pgrow.jhbd .jhal{display:none}.pgrow.jhbd .jhai{display:inline}}
 @media (max-width:1099px){.pgrow .jhal,.pgrow .jhsl,.pgrow .jhpr{display:none}.pgrow .jhai,.pgrow .jhsi{display:inline}.pgrow .jhsum{min-width:var(--pr-ctl);padding:0 8px}}
 @media (min-width:700px) and (max-width:899px){.pgrow #newJob{font-size:0;min-width:var(--pr-ctl);padding:0 10px}.pgrow #newJob::before{content:'+';font-size:20px;line-height:1}}
 html.t-wd main.jhm.jhb{max-width:var(--w-grid)}html.pw-narrow main.jhm.jhb{max-width:var(--w-read)}
@@ -3729,7 +3730,7 @@ function renderJobsSec(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mi
     (vw==='board'?'<button class="btn sm prico jhpr" id="jbPrint" title="'+esc(vl('Print the board','Imprimir el tablero'))+'" aria-label="'+esc(vl('Print the board','Imprimir el tablero'))+'">🖨</button><button class="btn sm" id="jbXlsx" title="'+esc(vl('Download the board as Excel','Descargar el tablero en Excel'))+'" aria-label="'+esc(vl('Download the board as Excel','Descargar el tablero en Excel'))+'">⤓<span class="jhsl"> Excel</span></button>':'');
   const fa='<div class="drvw jhvw" role="group" aria-label="'+esc(vl('Jobs layout','Diseño de trabajos'))+'">'+[['app',vl('App','App')],['board',vl('Board','Tablero')],['results',vl('Results','Resultados')]].map(([k,l])=>'<button type="button" data-jhv="'+k+'" aria-pressed="'+(vw===k)+'"'+(vw===k?' class="on"':'')+'>'+esc(l)+'</button>').join('')+'</div>';
   if(vw==='results')return pageRow({id:'jobs',title:vl('Jobs','Trabajos'),actions:'<button id="jrRef" class="btn sm prico" title="'+esc(vl('Refresh','Actualizar'))+'" aria-label="'+esc(vl('Refresh','Actualizar'))+'"'+(S.jrBusy?' disabled':'')+'>↻</button>',formApp:fa})+jrHtml();
-  let h=pageRow({id:'jobs',title:vl('Jobs','Trabajos'),switches:chips,actions:acts,formApp:fa});
+  let h=pageRow({id:'jobs',title:vl('Jobs','Trabajos'),switches:chips,actions:acts,formApp:fa,cls:vw==='board'?'jhbd':''});
   if(!S.jobsLoaded)return h+'<div class="empty">Loading jobs…</div>';
   if(!S.jobs.length)return h+'<div class="empty"><b>No jobs yet</b>Add a job, upload its plan PDF, then invite your foreman from the job\'s ⋯ menu.</div>';
   let list=f==='att'?sp.att:f==='done'?sp.done:sp.active;const n0=list.length;if(qq)list=list.filter(jobQMatch);
