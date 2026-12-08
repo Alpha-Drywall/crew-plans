@@ -1,0 +1,147 @@
+// Tests for Jobs -> Results (office only): how finished jobs ended up, bid vs final, from the job_results table (docs/job-results.sql).
+// Made-up jobs and numbers only (the repo is public; real results live in the database and in SharePoint).
+// Part 1 (pure, functions pulled out of index.html): profit = contract - cost, bid %, after-overhead share, labor / material over bid,
+// totals, PM / estimator wording, year and filter rules (open jobs never counted), Group by.
+// Part 2 (source): the view is office-only (homeTabs), the SQL file holds no job rows and keeps foremen out.
+// Part 3 (headless Chrome on the fake back end): App | Board | Results switch, year chips, tiles match the maths, best-to-worst bars in green / red,
+// tap a job for labor / material / cost codes, filters, Group by, Still open, the one-time setup message, and foremen never see it.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+const html = fs.readFileSync('index.html', 'utf8');
+const src = (html.match(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/) || [])[1];
+const lines = src.split('\n');
+function grab(name) {
+  const re = new RegExp('^(?:async )?(?:function ' + name + '\\(|const ' + name + '=)');
+  const i = lines.findIndex(l => re.test(l));
+  if (i < 0) throw new Error('not found in index.html: ' + name);
+  let j = i + 1;
+  if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
+  return lines.slice(i, j).join('\n');
+}
+let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' + name); };
+const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrGroups', 'jrNeedSetup'];
+const F = (() => { const c = { Math, Number, String, Set, Object, Array }; vm.runInNewContext(NAMES.map(grab).join('\n') + '\n;globalThis.__f={' + NAMES.join(',') + '}', Object.assign(c, { globalThis: c })); return c.__f; })();
+const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, (m || '') + ' ' + a + ' vs ' + b);
+// made-up jobs
+const ROWS = [
+  { job_no: '901', name: 'TEST SCHOOL', status: 'done', year: 2025, type: 'School', size: '$50k-$250k', gc: 'GC One', loc: 'Town A', who: 'Pat', contract: 100000, cost: 90000, bid_cost: 80000, bid_labor: 40000, labor: 50000, bid_mat: 30000, mat: 27000, codes: { '112': [20000, 26000], '111': [15000, 14000] } },
+  { job_no: '902', name: 'TEST SHOP', status: 'done', year: 2025, type: 'Retail', size: 'Under $50k', gc: 'GC Two', loc: 'Town B', who: 'Lee (est. Pat)', contract: 20000, cost: 24000, bid_cost: 16000, bid_labor: 8000, labor: 13000, bid_mat: 5000, mat: 6000, codes: {} },
+  { job_no: '903', name: 'TEST PLANT', status: 'done', year: 2024, type: 'School', size: '$50k-$250k', gc: '', loc: 'Town A', who: '', contract: 50000, cost: 35000, bid_cost: null, bid_labor: 0, labor: 20000, bid_mat: 0, mat: 10000, codes: {} },
+  { job_no: '904', name: 'TEST OPEN', status: 'open', year: 2026, type: 'Retail', size: '$50k-$250k', gc: 'GC One', who: 'Pat', contract: 80000, billed: 20000, cost: 40000, bid_cost: 60000, bid_labor: 30000, labor: 25000, bid_mat: 20000, mat: 15000, codes: {} }
+];
+
+(async () => {
+  /* ---- part 1: pure ---- */
+  await t('one job: profit = contract - cost, bid % = contract - bid cost, overhead share = rate x contract, labor / material over bid', async () => {
+    const k = F.jrCalc(ROWS[0], 0.2);
+    assert.strictEqual(k.profit, 10000); near(k.pct, 0.1); assert.strictEqual(k.bidProfit, 20000); near(k.bidPct, 0.2);
+    assert.strictEqual(k.oh, 20000); assert.strictEqual(k.net, -10000); near(k.netPct, -0.1);
+    near(k.laborOver, 0.25, 'labor 25% over'); near(k.matOver, -0.1, 'material 10% under');
+    const k3 = F.jrCalc(ROWS[2], 0); assert.strictEqual(k3.bidPct, null, 'no bid cost -> no bid %'); assert.strictEqual(k3.laborOver, null, 'no labor budget -> no over %');
+    assert.strictEqual(F.jrCalc({ contract: 0, cost: 5 }, 0).pct, null, 'no contract -> no %');
+  });
+  await t('totals: bid % only over jobs that have a bid cost; jobs that lost money counted; each job uses its own year\'s overhead rate', async () => {
+    const T = F.jrSum(ROWS.slice(0, 3), y => ({ 2025: 0.2, 2024: 0.1 })[y] || 0);
+    assert.strictEqual(T.n, 3); assert.strictEqual(T.contract, 170000); assert.strictEqual(T.profit, 21000); near(T.pct, 21000 / 170000);
+    near(T.bidPct, (20000 + 4000) / 120000, 'bid % over the two jobs with a bid cost'); assert.strictEqual(T.lost, 1);
+    near(T.net, 21000 - 20000 - 4000 - 5000); near(T.laborOver, (63000 - 48000) / 48000); near(T.matOver, (33000 - 35000) / 35000, "jobs with no material budget left out");
+    assert.strictEqual(F.jrSum([], () => 0).pct, null, 'no jobs -> no %');
+  });
+  await t('wording: percent and over / under', async () => {
+    assert.strictEqual(F.jrPctS(0.131), '13.1%'); assert.strictEqual(F.jrPctS(0.2), '20%'); assert.strictEqual(F.jrPctS(null), '–');
+    assert.strictEqual(F.jrOverS(0.25), '+25%'); assert.strictEqual(F.jrOverS(-0.1), '-10%'); assert.strictEqual(F.jrOverS(null), '–');
+  });
+  await t('PM / estimator: one name when the app\'s estimator is the PM, both when different, estimator alone when no PM, never a guess', async () => {
+    assert.strictEqual(F.jrWho('Pat Smith', ['Pat Smith']), 'Pat Smith');
+    assert.strictEqual(F.jrWho('Pat Smith', ['Pat']), 'Pat Smith', 'same first name = same person');
+    assert.strictEqual(F.jrWho('Pat Smith', ['Lee Jones', 'Lee Jones']), 'Pat Smith (est. Lee Jones)');
+    assert.strictEqual(F.jrWho('', ['Lee Jones']), 'Lee Jones'); assert.strictEqual(F.jrWho('', []), ''); assert.strictEqual(F.jrWho(null, undefined), '');
+  });
+  await t('filters: year, type, size, GC and PM; open jobs never counted', async () => {
+    const f = o => F.jrFilter(ROWS, Object.assign({ y: 'all', type: '', size: '', gc: '', pm: '' }, o)).map(r => r.job_no);
+    assert.deepStrictEqual(f({}), ['901', '902', '903']); assert.deepStrictEqual(f({ y: '2025' }), ['901', '902']); assert.deepStrictEqual(f({ y: 2024 }), ['903']);
+    assert.deepStrictEqual(f({ y: '2026' }), [], 'open job not in its year'); assert.deepStrictEqual(f({ type: 'School' }), ['901', '903']);
+    assert.deepStrictEqual(f({ gc: 'GC One' }), ['901']); assert.deepStrictEqual(f({ pm: 'Lee' }), ['902'], 'PM filter uses the PM, not the est. note');
+    assert.deepStrictEqual(f({ size: 'Under $50k' }), ['902']);
+  });
+  await t('Group by: blank goes to (not set), biggest contract first, PM group ignores the est. note', async () => {
+    const g = F.jrGroups(ROWS.slice(0, 3), 'gc'); assert.deepStrictEqual(g.map(x => x.k + ':' + x.rows.length), ['GC One:1', '(not set):1', 'GC Two:1']);
+    assert.deepStrictEqual(F.jrGroups(ROWS.slice(0, 3), 'who').map(x => x.k), ['Pat', '(not set)', 'Lee']);
+  });
+  await t('missing table is spotted (one-time setup message), other errors are not', async () => {
+    assert.ok(F.jrNeedSetup({ code: 'PGRST205' })); assert.ok(F.jrNeedSetup({ message: 'relation "public.job_results" does not exist' }));
+    assert.ok(!F.jrNeedSetup({ code: '42501', message: 'permission denied' }));
+  });
+
+  /* ---- part 2: source ---- */
+  await t('source: Results is office-only and the SQL holds no job rows, keeps foremen out and connectors read-only', async () => {
+    assert.ok(/const jhView=\(\)=>\{[^\n]*v==='results'&&homeTabs\(\)/.test(src), 'jhView gives results only to the office');
+    assert.ok(/function jrHtml\(\)\{if\(!homeTabs\(\)\)return '';/.test(src), 'jrHtml shows nothing outside the office');
+    const sql = fs.readFileSync('docs/job-results.sql', 'utf8');
+    assert.ok(!/insert\s+into/i.test(sql), 'no job data in the setup file');
+    assert.ok(/for select to authenticated using \(public\.jres_office\(\)\)/.test(sql), 'read = office only');
+    assert.ok(/client_id/.test(sql) && /revoke all on public\.job_results, public\.job_overhead from anon, authenticated/.test(sql));
+    assert.ok(!/banked/i.test(src.slice(src.indexOf('/* Job results'), src.indexOf('function renderJobsSec('))), 'no banked hours');
+  });
+
+  /* ---- part 3: browser ---- */
+  const { launch, openApp, BASE_INIT } = require('./browser.js');
+  const B = await launch();
+  if (!B) { if (process.env.CI) throw new Error('Chrome not found (set CHROME=...)'); console.log('skip - no Chrome here; browser checks not run'); console.log(n + ' tests passed'); return; }
+  const MOCK0 = fs.readFileSync(path.join(__dirname, 'fixtures', 'mock-supabase.js'), 'utf8'), SEED = fs.readFileSync(path.join(__dirname, 'fixtures', 'seed-office.js'), 'utf8');
+  const CLEAN = "document.querySelectorAll('.mwrap,.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())";
+  const SEEDJR = "window.__db.job_results=" + JSON.stringify(ROWS.map(r => { const x = Object.assign({}, r); delete x.who; x.pm = r.who.split(' (')[0] || null; return x; })) + ";window.__db.job_overhead=[{year:2025,rate:0.2},{year:2024,rate:0.1}];";
+  async function withApp(w, mock, fn) {
+    const pg = await openApp(B, { width: w, height: w < 700 ? 844 : 900, app: html, mock, init: BASE_INIT + SEED });
+    try { await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN); await fn(pg); assert.deepStrictEqual(pg.errors, [], 'no page errors'); }
+    finally { await pg.close(); }
+  }
+  const clickEl = async (pg, sel) => { const r = await pg.eval("(()=>{const e=document.querySelector(" + JSON.stringify(sel) + ");if(!e)return null;e.scrollIntoView({block:'nearest'});const b=e.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()"); assert.ok(r, 'nothing to click: ' + sel); await pg.click(r[0], r[1]); };
+  try {
+    await t('office: Results view: year chips, tiles = the maths, bars best to worst in green / red, tap for labor / material / codes, filters, Group by, Still open; kept after a reload', async () => {
+      for (const w of [1440, 390]) await withApp(w, MOCK0, async pg => {
+        await pg.eval(SEEDJR + "localStorage.removeItem('acv.jrYear');lsSet('acv.jobsView','app');homeGo('jobs')"); await pg.wait("!!document.querySelector('.pgrow [data-jhv=results]')");
+        await clickEl(pg, '.pgrow [data-jhv=results]'); await pg.wait("lsGet('acv.jobsView')==='results'&&!!document.querySelector('.jr .jrrow')");
+        const s = await pg.eval("(()=>({yrs:[...document.querySelectorAll('[data-jry]')].map(b=>b.dataset.jry+(b.classList.contains('on')?'*':'')),rows:[...document.querySelectorAll('.jrhd')].map(b=>b.dataset.jrj),tiles:[...document.querySelectorAll('.jrtv')].map(e=>e.textContent),bars:[...document.querySelectorAll('.jrbar i')].map(i=>i.className),open:document.querySelector('.jrop')&&document.querySelector('.jrop').textContent,sub:document.querySelector('.jrsub').textContent,ov:getComputedStyle(document.body).overflowX,wide:document.documentElement.scrollWidth<=innerWidth+1}))()");
+        assert.deepStrictEqual(s.yrs, ['2024', '2025*', 'all'], 'newest finished year picked; open year has no chip');
+        assert.deepStrictEqual(s.rows, ['901', '902'], 'best to worst, 2025 only');
+        assert.deepStrictEqual(s.tiles, ['$120K', '5%', '20%', '-15%'], 'contract, profit %, bid %, after 20% overhead');
+        assert.deepStrictEqual(s.bars, ['jrg', 'jrr'], 'made money green, lost money red');
+        assert.ok(/Spent 66.7% of budget/.test(s.open) && /Billed 25%/.test(s.open), 'Still open: ' + s.open);
+        assert.ok(/Labor \+31% vs bid/.test(s.sub) && /1 lost money/.test(s.sub), s.sub);
+        assert.ok(s.wide, 'no sideways scroll at ' + w);
+        await clickEl(pg, '[data-jrj="901"]'); await pg.wait("!!document.querySelector('.jrrow.open .jrdet')");
+        const d = await pg.eval("(()=>{const t=document.querySelector('.jrdet .jrtab');return [...t.querySelectorAll('tr')].slice(1,3).map(r=>[...r.children].map(c=>c.textContent+(c.className?'('+c.className+')':'')).join('|'))})()");
+        assert.deepStrictEqual(d, ['Labor|$40,000|$50,000|$10,000(jrr)|+25%(jrr)', 'Material|$30,000|$27,000|-$3,000(jrg)|-10%(jrg)'], 'over = red, under = green');
+        assert.ok(await pg.eval("document.querySelector('.jrcodes').textContent.includes('112 Framing labor')"), 'cost codes listed');
+        await clickEl(pg, '[data-jry=all]'); await pg.wait("document.querySelectorAll('.jrhd').length===3");
+        assert.strictEqual(await pg.eval("document.querySelectorAll('.jrtv')[3].textContent"), '-4.7%', 'All years: each year\'s own rate');
+        await pg.eval("{const s=document.querySelector('#jrType');s.value='School';s.onchange()}"); await pg.wait("document.querySelectorAll('.jrhd').length===2");
+        await pg.eval("{const s=document.querySelector('#jrType');s.value='';s.onchange();const g=document.querySelector('#jrGroup');g.value='gc';g.onchange()}"); await pg.wait("!!document.querySelector('.jrgrp')");
+        assert.strictEqual(await pg.eval("document.querySelectorAll('.jrgrp tr').length"), 4, 'header + 3 GC groups');
+        await pg.eval("lsSet('acv.jrGroup',null)");
+        await pg.eval('location.reload()'); await pg.sleep(300); await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN);
+        await pg.eval(SEEDJR + "jrLoad(true);homeGo('jobs')"); await pg.wait("!!document.querySelector('.jr .jrrow')&&!!document.querySelector('.pgrow [data-jhv=results].on')");
+        await clickEl(pg, '.pgrow [data-jhv=app]'); await pg.wait("lsGet('acv.jobsView')==='app'&&!document.querySelector('.jr')");
+      });
+    });
+    await t('office: table not set up yet -> one-time setup message, no error', async () => {
+      const mock = MOCK0.replace("const t=db[table]=db[table]||[];", "if(table==='job_results')return {data:null,error:{code:'PGRST205',message:'Could not find the table public.job_results in the schema cache'}};const t=db[table]=db[table]||[];");
+      assert.notStrictEqual(mock, MOCK0);
+      await withApp(1280, mock, async pg => {
+        await pg.eval("lsSet('acv.jobsView','results');homeGo('jobs')"); await pg.wait("!!document.querySelector('.empty')&&/one-time setup/.test(document.querySelector('main').textContent)");
+      });
+    });
+    await t('foreman: no Results switch and the view falls back even if it was remembered', async () => {
+      const mock = MOCK0.replace("n==='claim_office'?true", "n==='claim_office'?false").replace('is_anonymous:false}', 'is_anonymous:false,user_metadata:{pw_set:true}}').replace('members:[]', "members:[{job_id:'j331',user_id:'u-office',role:'editor',name:'Ken'}]");
+      await withApp(1280, mock, async pg => {
+        await pg.eval(SEEDJR + "lsSet('acv.jobsView','results');render()"); await pg.sleep(400);
+        assert.ok(await pg.eval("!S.isAdmin&&jhView()!=='results'&&!document.querySelector('[data-jhv=results]')&&!document.querySelector('.jr')&&jrHtml()===''"), 'foreman sees no Results');
+        assert.ok(!(await pg.eval("document.body.textContent")).includes('TEST SCHOOL'));
+      });
+    });
+  } finally { await B.close(); }
+  console.log(n + ' tests passed');
+})().catch(e => { console.error(e); process.exit(1); });
