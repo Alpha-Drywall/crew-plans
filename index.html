@@ -13811,20 +13811,34 @@ function lnkWinSched(items,W,H){const its=(items||[]).filter(o=>o&&o.s);const co
     /* a series of type labels drawn alone under their elevations: S1, S2 ... S8 (Line 29) */
     const lone=its.filter(it=>/^[A-Z]{1,2}-?\d{1,2}$/i.test(it.s.trim())&&once(it)&&!its.some(q=>q!==it&&Math.abs(q.y-it.y)<(it.size||9)*1.5&&Math.abs(q.x-it.x)<(it.size||9)*6));
     const pre={};lone.forEach(it=>{const p=it.s.trim().toUpperCase().replace(/[-\d]+$/,'');pre[p]=(pre[p]||0)+1});
-    for(const it of lone){const p=it.s.trim().toUpperCase().replace(/[-\d]+$/,'');if(pre[p]>=3)add(it.s.trim(),it)}}
+    for(const it of lone){const p=it.s.trim().toUpperCase().replace(/[-\d]+$/,'');if(pre[p]>=3)add(it.s.trim(),it)}
+    /* types named by a lone letter in a box under each elevation (A, B, C ... M): a run from A, skipping at most two letters (I, J), 3 or more long.
+       T (tempered) or a table column of letters does not count: each letter needs one spot with no text right beside it, and the run stops at a bigger gap. */
+    /* not on a sheet whose text layer is one glyph per item (every word split into letters) */
+    const solo=its.filter(o=>o.s.trim().length===1).length*2>its.length?[]:its.filter(it=>/^[A-Z]$/.test(it.s.trim())&&it.x>W*.025&&it.x<W*.9&&it.y>H*.025&&it.y<H*.975);
+    const free=it=>{const sz=it.size||9;return Math.min(...its.filter(q=>q!==it).map(q=>Math.max(Math.abs(q.x-it.x)/6,Math.abs(q.y-it.y)/1.6)))/sz};
+    const best={};for(const it of solo){const L=it.s.trim(),fr=free(it);if(fr>=1&&(!best[L]||fr>best[L].fr))best[L]={it,fr}}
+    const run=[];for(let k=0,gap=0;k<26&&gap<=2;k++){const L=String.fromCharCode(65+k);if(best[L]){run.push(L);gap=0}else if(run.length||k>0)gap++}
+    if(run[0]==='A'&&run.length>=3)for(const L of run)add(L,best[L].it)}
   if(its.some(q=>/\b(WINDOW|STOREFRONT|CURTAIN\s*WALL)S?\s+(SCHEDULES?|TYPES|ELEVATIONS)\b/i.test(sp(q.s))&&!/^SEE\b/i.test(q.s.trim()))){
     const sz=its.map(q=>q.size||0).filter(Boolean).sort((a,b)=>a-b),med=sz[Math.floor(sz.length/2)]||9;
     for(const it of its){const c=lnkWinCode(it.s);if(!c||!/[A-Z]/.test(c)||!/\d/.test(c)||(it.size||0)<med*1.2)continue;const [x,y]=lnkTxtMid(it);if(x>W*0.9||y>H*0.95)continue;
       /* a door type title (DOOR TYPE A) is not a window */
       if(its.some(q=>/\bDOOR\b/i.test(q.s)&&Math.abs(q.y-it.y)<2&&Math.abs(q.x-it.x)<(it.w||0)+200))continue;add(c,it)}}
   return codes.length?{codes,anc}:null}
+/* a box that is one cell of a bigger tag (LDA wall tag M6 | A over a modifier row): another box touches it on the same row, or shares its width
+   right above or below. Its letter is a modifier, not a window type. Separate tags side by side (Nelsen D next to a W01 wall tag) leave a gap. */
+function lnkTagCell(f,raw){const fw=+f.ww||0,fh=+f.hh||0;if(!fw||!fh)return false;
+  return (raw||[]).some(g=>{if(g===f||!g.boxed||g.sh!=='r')return false;const gw=+g.ww||0,gh=+g.hh||0;if(!gw||!gh||gh<fh*.5)return false;const dx=Math.abs(g.x-f.x),dy=Math.abs(g.y-f.y),m=Math.min(fh,gh);
+    if(dy<m*.3&&dx-(fw+gw)/2<m*.3)return true;
+    const ov=Math.min(f.x+fw/2,g.x+gw/2)-Math.max(f.x-fw/2,g.x-gw/2);return ov>Math.min(fw,gw)*.5&&dy<(fh+gh)/2*.75})}
 /* window links for one page: candidates whose key is a window type (none on the window sheet itself). A short code (one or two letters, a number under 100) must sit in a hexagon,
    box or oval (grid bubbles are circles, wall tags are diamonds); door numbers stay doors. */
 function lnkWinMatch(raw,ws,num,wsNum,doorCodes){if(!ws||!ws.codes||!ws.codes.length||!wsNum)return [];const own=lnkKey(num)===lnkKey(wsNum);
   const lab={};for(const a of ws.anc||[])lab[a.k||lnkWinKey(a.d)]=a.d;const dset=new Set((doorCodes||[]).map(lnkWinKey));
   return (raw||[]).filter(f=>{const k=lnkWinKey(f.d);if(!lab[k]||dset.has(k)||f.bot)return false;
       if(own)return false;
-      const short=/^[A-Z]{1,2}$/.test(f.d)||/^\d{1,2}$/.test(f.d);if(short&&!(f.boxed&&['h','r','o','s','x'].includes(f.k)))return false;
+      const short=/^[A-Z]{1,2}$/.test(f.d)||/^\d{1,2}$/.test(f.d);if(short&&!(f.boxed&&['h','r','o','s','x'].includes(f.k)))return false;if(short&&typeof lnkTagCell==='function'&&lnkTagCell(f,raw))return false;
       return true})
     .map(f=>({d:lab[lnkWinKey(f.d)],s:wsNum,x:f.x,y:f.y,r:f.rr,sh:['c','o','h','d','r'].includes(f.sh)?f.sh:'r',ww:f.ww,hh:f.hh,a:1,wn:1}))}
 /* a door schedule page found in a set (upload or Find links): its sheet number, codes and anchors */
