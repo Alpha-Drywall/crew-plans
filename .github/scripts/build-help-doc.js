@@ -29,7 +29,9 @@ function buildDoc(H) {
       const x = H.helpText(t, 0);
       out.push('### ' + x.title + ' {#' + t.id + '}', '');
       if (t.noViewOnly) out.push('Foremen and office only: view-only crew don\'t see this topic.', '');
-      x.steps.forEach((s, i) => out.push((i + 1) + '. ' + s));
+      // What's new changes with every merged PR (the app reads the lines from the merged pull requests), so this file only points to it
+      if (/^whatsnew/.test(t.id)) out.push('The newest changes, listed in the app under ☰ → Help → What\'s new.');
+      else x.steps.forEach((s, i) => out.push((i + 1) + '. ' + s));
       out.push('');
     }
   }
