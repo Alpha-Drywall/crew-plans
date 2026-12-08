@@ -95,7 +95,7 @@ const CLEAN = "document.querySelectorAll('.mwrap:not(.tcshw),.tipb,.tipw,.tip,.p
     await pg.eval("sb.from=window.__from;" + CLEAN);
     ok('without the table: the box says it needs the one-time setup; job file still works');
 
-    assert.ok(/id="tkVer"/.test(html) && /tkVerBar\(\)\+'<div class="tktabs"/.test(html), 'button in the takeoff menu, banner under the ribbon');
+    assert.ok(/id="tkVer"/.test(html) && /tkVerBar\(\)\+\s*'<div class="tktabs"/.test(html), 'button in the takeoff menu, banner under the ribbon');
   } finally { await pg.close(); await B.close(); }
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

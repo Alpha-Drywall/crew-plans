@@ -5373,7 +5373,17 @@ const TKDR_DEF={cur:'gap',ends:'none',mag:'auto',zoom:3,snapD:'M',ortho:false,di
 /* size steps for line-end marks, crosshair arm length / center gap, and crosshair line weight */
 const TK_ENDSZ={XS:.35,S:.6,M:1,L:1.6,XL:2.4},TK_XSZ={S:[12,4],M:[20,5],L:[34,7],XL:[56,9]},TK_XW={S:.75,M:1,L:2};
 const TK_SNAPPX={S:6,M:10,L:16};
-function tkdrGet(){const o=viewGet('tkdraw',TKDR_DEF);return {cur:vpick(o.cur,['gap','full','arrow'],'gap'),ends:vpick(o.ends,['none','ticks','dots','arrows','squares'],'none'),mag:vpick(o.mag,['auto','always','off'],'auto'),zoom:vpick(+o.zoom,[2,3,4],3),snapD:vpick(o.snapD,['S','M','L'],'M'),ortho:o.ortho===true,diag:o.diag===true,read:o.read!==false,xc:vpick(o.xc,['auto','red','blue','black'],'auto'),endSz:vpick(o.endSz,['XS','S','M','L','XL'],'M'),xSz:vpick(o.xSz,['S','M','L','XL'],'M'),xW:vpick(o.xW,['S','M','L'],'M'),op:vpick(o.op,['def','60','80','100'],'def'),side:vpick(o.side,['C','L','R'],'C'),ol:vpick(o.ol,['S','M','L'],'M'),edge:vpick(o.edge,['none','dark'],'none'),lyTag:vpick(o.lyTag,['off','on'],'off'),mkTag:vpick(o.mkTag,['off','on'],'off'),selEdge:vpick(o.selEdge,['thin','bold','none'],'thin')}}
+function tkdrGet(){const o=viewGet('tkdraw',TKDR_DEF);
+  return {cur:vpick(o.cur,['gap','full','arrow'],'gap'),
+  ends:vpick(o.ends,['none','ticks','dots','arrows','squares'],'none'),
+  mag:vpick(o.mag,['auto','always','off'],'auto'),zoom:vpick(+o.zoom,[2,3,4],3),
+  snapD:vpick(o.snapD,['S','M','L'],'M'),ortho:o.ortho===true,diag:o.diag===true,read:o.read!==false,
+  xc:vpick(o.xc,['auto','red','blue','black'],'auto'),
+  endSz:vpick(o.endSz,['XS','S','M','L','XL'],'M'),xSz:vpick(o.xSz,['S','M','L','XL'],'M'),
+  xW:vpick(o.xW,['S','M','L'],'M'),op:vpick(o.op,['def','60','80','100'],'def'),
+  side:vpick(o.side,['C','L','R'],'C'),ol:vpick(o.ol,['S','M','L'],'M'),
+  edge:vpick(o.edge,['none','dark'],'none'),lyTag:vpick(o.lyTag,['off','on'],'off'),
+  mkTag:vpick(o.mkTag,['off','on'],'off'),selEdge:vpick(o.selEdge,['thin','bold','none'],'thin')}}
 /* mark opacity: Default = see-through (50%, the item you're drawing 75%) so the plan shows; or a fixed 60 / 80 / 100% for crisper, solid lines */
 /* wall side: a line's p is where you clicked; al 'L' = you clicked its left edge (band drawn to the right of travel), 'R' = right edge. Offsets p (0-1) by d image px; +d = right of travel (y down). */
 function tkOffsetLine(p,W,H,d){const q=(p||[]).map(Number),n=Math.floor(q.length/2);if(n<2||!d)return q.slice();const P=[];for(let i=0;i<n;i++)P.push([q[2*i]*W,q[2*i+1]*H]);
@@ -5526,7 +5536,22 @@ function acctMenu(){
 }
 async function jobMenu(){
   const j=S.job;
-  const m=modal('<h2>'+esc(j.name)+'</h2><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(j.stage==='bid'?'<button class="btn primary" data-a="award">Mark awarded (turn into a job)</button><button class="btn" data-a="bidinfo">Bid details: amount, status, GCs, follow-ups</button><button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+'<button class="btn'+(j.stage==='bid'?'':' primary')+'" data-a="people">People & invite links</button><button class="btn" data-a="scope">Scope items</button><button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button>'+(j.stage==='bid'?'':'<button class="btn" data-a="rfi">'+esc(vl('RFIs (questions to the GC)','RFI (preguntas al contratista)'))+'</button>')+''+(homeTabs()&&j.stage!=='bid'?'<button class="btn" data-a="ret">'+(jhRetOn(j.id)?vl('Back to active','De vuelta a activos'):vl('Move to retention','Mover a retención'))+'</button>':'')+'<button class="btn" data-a="dl">Download job (save to OneDrive)</button><button class="btn" data-a="edit">Edit job (name, PM, GC email)</button><button class="btn danger" data-a="del">'+(j.stage==='bid'?'Delete bid':'Delete job')+'</button><button class="btn" data-a="x">Close</button></div>');
+  const m=modal('<h2>'+esc(j.name)+'</h2>'+
+    '<div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+
+    (j.stage==='bid'?'<button class="btn primary" data-a="award">Mark awarded (turn into a job)</button>'+
+    '<button class="btn" data-a="bidinfo">Bid details: amount, status, GCs, follow-ups</button>'+
+    '<button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+
+    '<button class="btn'+(j.stage==='bid'?'':' primary')+
+    '" data-a="people">People & invite links</button>'+
+    '<button class="btn" data-a="scope">Scope items</button>'+
+    '<button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button>'+
+    (j.stage==='bid'?'':'<button class="btn" data-a="rfi">'+esc(vl('RFIs (questions to the GC)','RFI (preguntas al contratista)'))+
+    '</button>')+''+(homeTabs()&&j.stage!=='bid'?'<button class="btn" data-a="ret">'+
+    (jhRetOn(j.id)?vl('Back to active','De vuelta a activos'):vl('Move to retention','Mover a retención'))+
+    '</button>':'')+'<button class="btn" data-a="dl">Download job (save to OneDrive)</button>'+
+    '<button class="btn" data-a="edit">Edit job (name, PM, GC email)</button>'+
+    '<button class="btn danger" data-a="del">'+(j.stage==='bid'?'Delete bid':'Delete job')+'</button>'+
+    '<button class="btn" data-a="x">Close</button></div>');
   $('[data-a=x]',m).onclick=()=>m.close();undoMenuHook(m);
   const aw=$('[data-a=award]',m);if(aw)aw.onclick=()=>{m.close();awardBid(j)};
   const bi=$('[data-a=bidinfo]',m);if(bi)bi.onclick=()=>{m.close();bidPanel(j)};
@@ -5847,7 +5872,16 @@ function bidCard(j,td,sel,est){const s=bidStat(j,td),g=bidGcs(j),notes=bidPlainN
   if(g.length)l2+=' · '+esc(g[0].name)+(g.length>1?' +'+(g.length-1):'');
   let l3='';if(res&&j.bid_result)l3=esc(j.bid_result);else if(last)l3=esc(last.text)+(last.at?' · '+shortDay(last.at):'');else if(!res&&d&&n<-7)l3='<span class="bwarn">No follow-up yet · bid '+(-n)+' days ago</span>';
   const on=sel&&sel.has(j.id);
-  return '<div class="card bidc'+(on?' bsel':'')+'" data-bid="'+esc(j.id)+'" tabindex="0" role="'+(sel?'checkbox':'button')+'"'+(sel?' aria-checked="'+!!on+'"':'')+' aria-label="'+esc(j.name||'Bid')+(sel?'':' details')+'">'+(sel?'<input type="checkbox" class="bchk" tabindex="-1" aria-hidden="true"'+(on?' checked':'')+'>':'')+bidDateBlock(d,td,res)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+'</div>'+(rv&&rv.on||(CLAUDE_UI?cl&&cl.on:claudeDone(cl))||fu?'<div class="brevl">'+(fu?bidFuBadge(fu)+' ':'')+(rv&&rv.on?bidRevBadge(rv)+' ':'')+((CLAUDE_UI?cl&&cl.on:claudeDone(cl))?claudeChip(cl):'')+'</div>':'')+'<div class="muted small bl2">'+l2+'</div>'+(l3?'<div class="small bl3">'+l3+'</div>':'')+'</div>'+xc+
+  return '<div class="card bidc'+(on?' bsel':'')+'" data-bid="'+esc(j.id)+'" tabindex="0" role="'+
+    (sel?'checkbox':'button')+'"'+(sel?' aria-checked="'+!!on+'"':'')+
+    ' aria-label="'+esc(j.name||'Bid')+(sel?'':' details')+'">'+
+    (sel?'<input type="checkbox" class="bchk" tabindex="-1" aria-hidden="true"'+(on?' checked':'')+
+    '>':'')+bidDateBlock(d,td,res)+'<div class="grow"><div class="name">'+esc(j.name||'Untitled bid')+
+    '</div>'+(rv&&rv.on||(CLAUDE_UI?cl&&cl.on:claudeDone(cl))||fu?'<div class="brevl">'+
+    (fu?bidFuBadge(fu)+' ':'')+(rv&&rv.on?bidRevBadge(rv)+' ':'')+
+    ((CLAUDE_UI?cl&&cl.on:claudeDone(cl))?claudeChip(cl):'')+'</div>':'')+
+    '<div class="muted small bl2">'+l2+'</div>'+(l3?'<div class="small bl3">'+l3+'</div>':'')+
+    '</div>'+xc+
     '<div class="bidr"><div class="amt">'+(j.bid_amount!=null&&j.bid_amount!==''?money(j.bid_amount):'<span class="muted">No $ yet</span>')+'</div>'+bidPill(s)+'</div>'+(sel?'':'<button class="bgo bmore" data-bm="'+esc(j.id)+'" title="More: didn’t bid, delete (can be restored)" aria-label="More for '+esc(j.name||'bid')+'">⋯</button><button class="bgo" data-go="'+esc(j.id)+'" title="Open takeoff" aria-label="Open takeoff for '+esc(j.name||'bid')+'">›</button>')+'</div>'}
 function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   /* the page row: Bid list and Takeoff get theirs from bidScopeBar (My / All bids + actions); the Summary's has the Year menu on the left and the tracker export on the right */
@@ -9845,7 +9879,15 @@ function tkUploadPlans(){
 function tkMenu(){
   const el=$('#tkv');if(!el||!TK)return;if($('#tkMenu',el)){tkMenuClose();return}
   const jn=(S.job&&S.job.id===TK.job&&S.job.name)||'';
-  el.insertAdjacentHTML('beforeend','<div class="tkmenu" id="tkMenu"><div class="tkmbg" data-mx></div><div class="tkms" role="dialog" aria-modal="true" aria-label="Takeoff menu"><div class="tkmh"><div class="grow"><div class="tkmt">Takeoff</div>'+(jn?'<div class="tkmj">'+esc(jn)+'</div>':'')+'</div><button class="tkmx" data-mx aria-label="Close the menu" title="Close (Esc)">×</button></div><div class="tkmc" id="tkMenuB"></div><div class="tkmf"><button class="btn" id="tkRen" title="Rename the sheet that is open (also on a sheet tab: right-click or long-press)">✎ Rename sheet</button><button class="btn" id="tkExit" title="'+esc(tkRetOf().t)+'">‹ '+esc(tkRetOf().m||'Back')+'</button><button class="btn" id="tkHome" title="Leave the takeoff and go to the home page (all jobs)">⌂ Home</button></div></div></div>');
+  el.insertAdjacentHTML('beforeend','<div class="tkmenu" id="tkMenu"><div class="tkmbg" data-mx>'+
+    '</div><div class="tkms" role="dialog" aria-modal="true" aria-label="Takeoff menu"><div class="tkmh">'+
+    '<div class="grow"><div class="tkmt">Takeoff</div>'+(jn?'<div class="tkmj">'+esc(jn)+'</div>':'')+
+    '</div><button class="tkmx" data-mx aria-label="Close the menu" title="Close (Esc)">×</button></div>'+
+    '<div class="tkmc" id="tkMenuB"></div><div class="tkmf">'+
+    '<button class="btn" id="tkRen" title="Rename the sheet that is open (also on a sheet tab: right-click or long-press)">✎ Rename sheet</button>'+
+    '<button class="btn" id="tkExit" title="'+esc(tkRetOf().t)+'">‹ '+esc(tkRetOf().m||'Back')+'</button>'+
+    '<button class="btn" id="tkHome" title="Leave the takeoff and go to the home page (all jobs)">⌂ Home</button>'+
+    '</div></div></div>');
   const m=$('#tkMenu',el);$$('[data-mx]',m).forEach(b=>b.onclick=tkMenuClose);$('#tkRen',m).onclick=()=>{tkMenuClose();if(TKV&&TKV.id)tkRenameSheet(TKV.id)};$('#tkExit',m).onclick=()=>{tkMenuClose();tkBackBtn()};$('#tkHome',m).onclick=()=>{tkMenuClose();goHome()};
   m.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('.mwrap')){e.preventDefault();e.stopPropagation();tkMenuClose()}});
   const bk=$('#tkBack',el);if(bk)bk.setAttribute('aria-expanded','true');tkRenderBody();const f=$('#tkAdd',m)||$('.tkmx',m);if(f)f.focus();
@@ -9857,7 +9899,18 @@ function tkRenderBody(){
   if(!mb){b.innerHTML=tkSheets().length||!S.loaded.sheets||!TK.loaded?'<div class="empty">Loading takeoff…</div>':'<div class="empty"><b>No plans yet</b>Upload the plans, then the Takeoff tab opens straight into them.<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn primary" id="tkUpE">Upload plans</button><button class="btn" id="tkToPlans">Go to Plans</button></div></div>';const g=$('#tkToPlans');if(g)g.onclick=()=>{S.tab='plans';render()};const ue=$('#tkUpE');if(ue)ue.onclick=tkUploadPlans;return}
   const d=TK.data,sheets=tkSheets(),tot=tkTotals(d,sheets);
   const bySec={};d.items.forEach(it=>{const k=TK_SECS.includes(it.sec)?it.sec:'INTERIOR';(bySec[k]=bySec[k]||[]).push(it)});
-  let h='<div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="tkAdd">+ Takeoff item</button><button class="btn" data-hu id="tkHU2" aria-label="Undo">↶ Undo</button><button class="btn" data-hr id="tkHR2" aria-label="Redo">↷ Redo</button><button class="btn" id="tkAddFr" title="Lay out joists, an ACT grid or CRC &amp; furring over an area: a row per member">+ Layout item</button><button class="btn" id="tkUp" title="Add plan sets or photos to this job (same as the Plans tab): sheets are named from the title block, revisions are matched">Upload plans</button><button class="btn" id="tkPlans" title="Open the Plans tab of this job: scan and fix sheets (rename titles, re-scan, manage pages)">Plans (scan &amp; fix sheets)</button><button class="btn" id="tkSend">Send to bid sheet</button><button class="btn" id="tkPdf" title="Make the markup PDF: a legend page plus every sheet with each row color-coded">▤ Markup PDF</button><button class="btn" id="tkXls">Download rows (.xlsx)</button><button class="btn" id="tkVer" title="Save a frozen copy of the takeoff (like As bid), view or restore one, or download / load the job file">🗂 Versions &amp; job file</button></div>'+
+  let h='<div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+    '<button class="btn primary" id="tkAdd">+ Takeoff item</button>'+
+    '<button class="btn" data-hu id="tkHU2" aria-label="Undo">↶ Undo</button>'+
+    '<button class="btn" data-hr id="tkHR2" aria-label="Redo">↷ Redo</button>'+
+    '<button class="btn" id="tkAddFr" title="Lay out joists, an ACT grid or CRC &amp; furring over an area: a row per member">+ Layout item</button>'+
+    '<button class="btn" id="tkUp" title="Add plan sets or photos to this job (same as the Plans tab): sheets are named from the title block, revisions are matched">Upload plans</button>'+
+    '<button class="btn" id="tkPlans" title="Open the Plans tab of this job: scan and fix sheets (rename titles, re-scan, manage pages)">Plans (scan &amp; fix sheets)</button>'+
+    '<button class="btn" id="tkSend">Send to bid sheet</button>'+
+    '<button class="btn" id="tkPdf" title="Make the markup PDF: a legend page plus every sheet with each row color-coded">▤ Markup PDF</button>'+
+    '<button class="btn" id="tkXls">Download rows (.xlsx)</button>'+
+    '<button class="btn" id="tkVer" title="Save a frozen copy of the takeoff (like As bid), view or restore one, or download / load the job file">🗂 Versions &amp; job file</button>'+
+    '</div>'+
     '<p class="small muted" style="margin:8px 0 0">Add an item (your code for the TAKEOFF tab, like <b>362S162-25 FF14 G28 FR4</b>), then '+(mb?'pick a sheet below and click the ● next to an item to take off with it.':'open a sheet below and click along the walls.')+' '+(d.sent&&d.sent.at?'Last sent to '+esc(d.sent.file||'the bid sheet')+' '+esc(fmtWhen(d.sent.at))+'.':'')+' <span id="tkSaved" class="muted">'+(TK.ops.length?'Saving…':'Saved')+'</span></p></div>';
   if(!d.items.length)h+='<div class="empty"><b>No takeoff items yet</b>Tap + Takeoff item. Walls are LF, ceilings and soffit faces are SF, door frames and other counts are EA.</div>';
   TK_SECS.forEach(sec=>{const its=(bySec[sec]||[]).sort((a,b)=>(a.n||0)-(b.n||0));if(!its.length)return;
@@ -10127,12 +10180,63 @@ async function tkOpen(sid,ok){
   const el=document.createElement('div');el.id='tkv';el.className='tkv';document.body.appendChild(el);tkCover(false);document.body.classList.add('noscroll');
   const jn=(S.job&&S.job.id===TK.job&&S.job.name)||'';
   const rt=tkRetOf();
-  el.innerHTML='<div class="vbar"><button id="tkBackJ" class="tkmb tkbk" title="'+esc(rt.t)+' (saves the takeoff first)" aria-label="'+esc(rt.t)+'">‹ '+(rt.sh?'<span class="vlbl">'+esc(rt.lbl)+'</span><span class="tkbks">'+esc(rt.sh)+'</span>':esc(rt.lbl))+'</button><button id="tkHomeB" class="tkmb" title="Home: all jobs (saves the takeoff first)" aria-label="Home: all jobs"><svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg><span class="vlbl"> Home</span></button><div class="tkvtw"><button id="tkPrev"'+(ni<=0?' disabled':'')+'>‹</button><div class="vt">'+(jn?'<div class="vtj" id="tkJob" title="'+esc(jn)+'">'+esc(jn)+'</div>':'')+'<div class="vtn" title="'+esc(sh.name||'Sheet')+'">'+tkvTitleHtml(sh,ni,list)+'</div></div><button id="tkNext"'+(ni<0||ni>=list.length-1?' disabled':'')+'>›</button></div><div class="tkvs" id="tkViews" role="group" aria-label="'+esc(tkeT('View','Vista'))+'"><div class="hseg sm"><button type="button" data-tkv="est" title="'+esc(tkeT('Every takeoff item in one table: quantities, sheets, export','Todas las partidas en una tabla: cantidades, hojas, exportar'))+'">'+esc(tkeT('Quantities','Cantidades'))+'</button></div></div><button id="tkBack" class="tkmb" title="Takeoff menu: items, sheets, Send to bid sheet, Markup PDF, download rows" aria-label="Takeoff menu" aria-haspopup="dialog" aria-expanded="false"><span class="tkmi" aria-hidden="true">☰</span><span class="tkmt"> Takeoff</span><span class="vlbl"> menu</span><span class="tkdots" aria-hidden="true">⋯</span></button></div>'+tkRibbonHtml()+tkVerBar()+'<div class="tktabs" id="tkTabs" role="tablist" aria-label="Open sheets"></div>'+
+  el.innerHTML='<div class="vbar"><button id="tkBackJ" class="tkmb tkbk" title="'+esc(rt.t)+
+    ' (saves the takeoff first)" aria-label="'+esc(rt.t)+'">‹ '+
+    (rt.sh?'<span class="vlbl">'+esc(rt.lbl)+'</span><span class="tkbks">'+esc(rt.sh)+
+    '</span>':esc(rt.lbl))+'</button>'+
+    '<button id="tkHomeB" class="tkmb" title="Home: all jobs (saves the takeoff first)" aria-label="Home: all jobs">'+
+    '<svg class="hico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
+    '<path d="M3 20.5h18M5 20.5V9.5l7-5.5 7 5.5v11M9.5 20.5v-6h5v6"/></svg>'+
+    '<span class="vlbl"> Home</span></button><div class="tkvtw"><button id="tkPrev"'+
+    (ni<=0?' disabled':'')+'>‹</button><div class="vt">'+
+    (jn?'<div class="vtj" id="tkJob" title="'+esc(jn)+'">'+esc(jn)+'</div>':'')+
+    '<div class="vtn" title="'+esc(sh.name||'Sheet')+'">'+tkvTitleHtml(sh,ni,list)+'</div></div>'+
+    '<button id="tkNext"'+(ni<0||ni>=list.length-1?' disabled':'')+'>›</button></div>'+
+    '<div class="tkvs" id="tkViews" role="group" aria-label="'+esc(tkeT('View','Vista'))+'">'+
+    '<div class="hseg sm">'+
+    '<button type="button" data-tkv="est" title="'+esc(tkeT('Every takeoff item in one table: quantities, sheets, export','Todas las partidas en una tabla: cantidades, hojas, exportar'))+
+    '">'+esc(tkeT('Quantities','Cantidades'))+'</button></div></div>'+
+    '<button id="tkBack" class="tkmb" title="Takeoff menu: items, sheets, Send to bid sheet, Markup PDF, download rows" aria-label="Takeoff menu" aria-haspopup="dialog" aria-expanded="false">'+
+    '<span class="tkmi" aria-hidden="true">☰</span><span class="tkmt"> Takeoff</span>'+
+    '<span class="vlbl"> menu</span><span class="tkdots" aria-hidden="true">⋯</span></button>'+
+    '</div>'+tkRibbonHtml()+tkVerBar()+
+    '<div class="tktabs" id="tkTabs" role="tablist" aria-label="Open sheets"></div>'+
     '<div class="tkest" id="tkEst" hidden></div><div class="tkwrap"><div id="tkStage"><div id="tkBoard"><img id="tkImg" alt="" draggable="false"><div id="lnkLayer"></div></div><svg id="tkInk" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="tkHatch" patternUnits="userSpaceOnUse" width="24" height="24" patternTransform="rotate(45)"><rect width="24" height="24" fill="#fff" fill-opacity=".55"/><line x1="0" y1="0" x2="0" y2="24" stroke="#c62828" stroke-width="5" stroke-opacity=".6"/></pattern><clipPath id="tkClip"><rect id="tkClipR" width="1" height="1"/></clipPath></defs><g id="tkXf" clip-path="url(#tkClip)"><g id="tkShapes"></g><g id="tkLive"></g></g></svg><svg id="tkSel" class="tksel" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><canvas id="tkOv" class="tkov" aria-hidden="true"></canvas><canvas id="tkMag" class="tkmag" aria-hidden="true"></canvas><div class="tkcr" id="tkCr" aria-live="off"></div><div class="hint" id="tkHint">Loading sheet…</div><div class="tkread" id="tkRead"></div></div>'+
     '<div class="tkside" id="tkSide"></div></div>'+
-    '<div class="vtools"><div class="trow"><button class="tb" data-tm="scale">📐 Scale</button><span class="tksep" aria-hidden="true"></span><button class="tb" data-tm="draw">✏ Take off</button><span class="tkseg" title="Area: click the corners, or drag a rectangle (+ Layout lays out joists / ACT grid / CRC &amp; furring). Linear: each click adds a corner until ✓ Finish. Segments: every 2 clicks make one straight piece. Count: each click counts one."><button class="tb" data-lm="run">Linear</button><button class="tb" data-lm="seg">Segments</button><button class="tb" data-lm="area">Area</button><select class="tb tklay" id="tkLay" title="+ Layout: draw the area as a joist / ACT grid / CRC & furring layout (or right-click an area → Add layout)" aria-label="Layout"><option value="">+ Layout: Off</option><option value="joists">Layout: Joists</option><option value="act">Layout: ACT</option><option value="crc">Layout: CRC</option><option value="dwg">Layout: Drywall susp.</option></select><button class="tb" data-lm="count">Count</button></span><button class="tb" id="tkDone">✓ Finish</button><button class="tb" id="tkUndo">↶ Undo point</button><span class="tksep" aria-hidden="true"></span><button class="tb" id="tkSnap">Snap: on</button><button class="tb" id="tkOrtho" title="Lock lines level / plumb (or hold Shift)" aria-pressed="false">⊥ Ortho</button><span class="tksep" aria-hidden="true"></span><button class="tb" data-tm="select">☝ Select</button><button class="tb" data-tm="pan">✋ Move</button><button class="tb" data-tm="measure">📏 Measure</button><span class="tkgrow"></span><span class="undobar"><button class="tb" id="tkHU" data-hu aria-label="Undo">↶ Undo</button><button class="tb" id="tkHR" data-hr aria-label="Redo">↷ Redo</button></span><span class="tkmorew"><button class="tb" id="tkMore" aria-haspopup="true" aria-expanded="false" aria-controls="tkMoreP">'+esc(tkeT('More','Más'))+' ▴</button><span class="tkmorep" id="tkMoreP" hidden><button class="tb" id="tkAddSh" title="Upload plan sets or photos to this bid / job (same steps as Add plans)">＋ Add sheets</button><button class="tb" id="tkFindLk" title="Pick the plan set PDF again to find the detail bubbles on the sheets already here">🔗 Find links</button><button class="tb" id="tkJobLk" title="Read the detail bubbles from the plan PDFs in this job SharePoint folder">🔗 Links from job folder</button><button class="tb" id="tkLkShow" title="Turn links on or off by kind: details, elevations, wall tags, doors, windows, keynotes, hand links">👁 Links on/off</button><button class="tb" id="tkWm" title="Draw takeoff lines thinner or thicker">Line: 1x</button><button class="tb" id="tkCopy">⧉ Copy to sheet…</button><button class="tb" id="tkFit">⤢ Fit</button></span></span></div></div>'+
+    '<div class="vtools"><div class="trow"><button class="tb" data-tm="scale">📐 Scale</button>'+
+      '<span class="tksep" aria-hidden="true"></span><button class="tb" data-tm="draw">✏ Take off</button>'+
+      '<span class="tkseg" title="Area: click the corners, or drag a rectangle (+ Layout lays out joists / ACT grid / CRC &amp; furring). Linear: each click adds a corner until ✓ Finish. Segments: every 2 clicks make one straight piece. Count: each click counts one.">'+
+      '<button class="tb" data-lm="run">Linear</button><button class="tb" data-lm="seg">Segments</button>'+
+      '<button class="tb" data-lm="area">Area</button>'+
+      '<select class="tb tklay" id="tkLay" title="+ Layout: draw the area as a joist / ACT grid / CRC & furring layout (or right-click an area → Add layout)" aria-label="Layout">'+
+      '<option value="">+ Layout: Off</option><option value="joists">Layout: Joists</option>'+
+      '<option value="act">Layout: ACT</option><option value="crc">Layout: CRC</option>'+
+      '<option value="dwg">Layout: Drywall susp.</option></select>'+
+      '<button class="tb" data-lm="count">Count</button></span>'+
+      '<button class="tb" id="tkDone">✓ Finish</button><button class="tb" id="tkUndo">↶ Undo point</button>'+
+      '<span class="tksep" aria-hidden="true"></span><button class="tb" id="tkSnap">Snap: on</button>'+
+      '<button class="tb" id="tkOrtho" title="Lock lines level / plumb (or hold Shift)" aria-pressed="false">⊥ Ortho</button>'+
+      '<span class="tksep" aria-hidden="true"></span><button class="tb" data-tm="select">☝ Select</button>'+
+      '<button class="tb" data-tm="pan">✋ Move</button>'+
+      '<button class="tb" data-tm="measure">📏 Measure</button><span class="tkgrow"></span>'+
+      '<span class="undobar"><button class="tb" id="tkHU" data-hu aria-label="Undo">↶ Undo</button>'+
+      '<button class="tb" id="tkHR" data-hr aria-label="Redo">↷ Redo</button></span><span class="tkmorew">'+
+      '<button class="tb" id="tkMore" aria-haspopup="true" aria-expanded="false" aria-controls="tkMoreP">'+esc(tkeT('More','Más'))+
+      ' ▴</button><span class="tkmorep" id="tkMoreP" hidden>'+
+      '<button class="tb" id="tkAddSh" title="Upload plan sets or photos to this bid / job (same steps as Add plans)">＋ Add sheets</button>'+
+      '<button class="tb" id="tkFindLk" title="Pick the plan set PDF again to find the detail bubbles on the sheets already here">🔗 Find links</button>'+
+      '<button class="tb" id="tkJobLk" title="Read the detail bubbles from the plan PDFs in this job SharePoint folder">🔗 Links from job folder</button>'+
+      '<button class="tb" id="tkLkShow" title="Turn links on or off by kind: details, elevations, wall tags, doors, windows, keynotes, hand links">👁 Links on/off</button>'+
+      '<button class="tb" id="tkWm" title="Draw takeoff lines thinner or thicker">Line: 1x</button>'+
+      '<button class="tb" id="tkCopy">⧉ Copy to sheet…</button><button class="tb" id="tkFit">⤢ Fit</button>'+
+      '</span></span></div></div>'+
     '<div class="tksb" id="tkSb" role="toolbar" aria-label="Drawing aids"><button type="button" class="tksbb" id="tkSbSnap" title="Snap to corners and ends (F3)">Snap</button><button type="button" class="tksbb" id="tkSbOrtho" title="Lock lines level / plumb (F8, or hold Shift)">Ortho</button><button type="button" class="tksbb" id="tkSbFree" title="Freehand: while taking off, hold the mouse button down and drag to trace">Freehand</button><span class="tksbm" id="tkSbMeas" hidden><span class="tksbml">Measure:</span><button type="button" class="tksbb" data-meas="seg" title="Point to point: two clicks">Segment</button><button type="button" class="tksbb" data-meas="run" title="Around corners: click each point, then Finish">Linear</button></span></div>';
-  tkVerBarBind();$('#tkBackJ').onclick=tkBackBtn;$('#tkHomeB').onclick=goHome;$('#tkBack').onclick=()=>tkMenu();$('#tkFit').onclick=tkvFit;$('#tkAddSh').onclick=tkUploadPlans;$('#tkFindLk').onclick=tkFindLinks;$('#tkJobLk').onclick=()=>lnkFromFolder();if($('#tkLkShow'))$('#tkLkShow').onclick=tkLinksMenu;if($('#tkLinksRib'))$('#tkLinksRib').onclick=tkLinksMenu;tkMoreBind();tkRibbonBind();tkToolsWatch();tkTabsBind($('#tkTabs'));
+  tkVerBarBind();$('#tkBackJ').onclick=tkBackBtn;$('#tkHomeB').onclick=goHome;$('#tkBack').onclick=()=>tkMenu();
+    $('#tkFit').onclick=tkvFit;$('#tkAddSh').onclick=tkUploadPlans;
+    $('#tkFindLk').onclick=tkFindLinks;$('#tkJobLk').onclick=()=>lnkFromFolder();
+    if($('#tkLkShow'))$('#tkLkShow').onclick=tkLinksMenu;
+    if($('#tkLinksRib'))$('#tkLinksRib').onclick=tkLinksMenu;tkMoreBind();tkRibbonBind();tkToolsWatch();
+    tkTabsBind($('#tkTabs'));
   $$('[data-tkv]',el).forEach(b=>b.onclick=()=>tkEstSet(!TKE.on));/* Quantities on / off (‹ Back to takeoff also turns it off) */tkEstApply();
   $('#tkPrev').onclick=()=>tkStep(-1);$('#tkNext').onclick=()=>tkStep(1);
   $$('[data-tm]',el).forEach(b=>b.onclick=()=>{if(b.dataset.tm==='draw')tkvTakeOffBtn();else{tkvMode(b.dataset.tm);tkvSide()}});
@@ -10559,7 +10663,13 @@ function tkShDragStart(e,r,el,act){if(e.button>0||TKQ.trim()||e.target.closest('
   addEventListener('pointermove',mv,true);addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true);addEventListener('touchmove',tmv,{capture:true,passive:false})}
 function tkvSide(){
   tkvViewInit();tkTabsRender();const el=$('#tkSide');if(!el||!TK||!TKV)return;
-  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,pin:tkvPinSync(),hl:TKV.hl,ps:tkvSelItem(),hide:TKV.hide,draw:tkvRec(),pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);if(TKV.pinScroll){const r=$$('.tkit[data-it]',el).find(x=>x.dataset.it===TKV.pinScroll&&(!x.dataset.its||x.dataset.its===TKV.id));TKV.pinScroll=null;if(r&&r.scrollIntoView){r.scrollIntoView({block:'nearest',inline:'nearest'});const ft=$('.tkpfoot',el);if(ft){const ov=r.getBoundingClientRect().bottom-ft.getBoundingClientRect().top;if(ov>-6)el.scrollTop+=ov+6}}}if($('#tkMenuB'))tkRenderBody();
+  tkpRender(el,{d:TK.data,sheets:tkSheets(),sid:TKV.id,item:TKV.item,pin:tkvPinSync(),hl:TKV.hl,ps:tkvSelItem(),hide:TKV.hide,draw:tkvRec(),pop:false,get u(){return (tkHistTop(false)||{}).label||null}},tkpDo);
+    if(TKV.pinScroll){
+    const r=$$('.tkit[data-it]',el).find(x=>x.dataset.it===TKV.pinScroll&&(!x.dataset.its||x.dataset.its===TKV.id));
+    TKV.pinScroll=null;if(r&&r.scrollIntoView){r.scrollIntoView({block:'nearest',inline:'nearest'});
+    const ft=$('.tkpfoot',el);if(ft){
+    const ov=r.getBoundingClientRect().bottom-ft.getBoundingClientRect().top;
+    if(ov>-6)el.scrollTop+=ov+6}}}if($('#tkMenuB'))tkRenderBody();
   tkpPush();
 }
 /* panel actions in the plan window (from the docked panel or the pop-out) */
@@ -11110,7 +11220,11 @@ function tkvBind(){
       const hm=(tkvEM()==='select'||tkvEM()==='pan')&&!TKV.space&&e.button===0,cs=hm&&TKV.sel?tkvShape(TKV.sel):null,ci=cs&&cs.k!=='count'&&cs.sheet===TKV.id?tkvNearCorner(cs,tkvImg(e.clientX,e.clientY),12):-1,ai=cs&&ci<0&&cs.k!=='count'&&cs.sheet===TKV.id?tkvNearArcMid(cs,tkvImg(e.clientX,e.clientY),12):-1,si=cs&&ci<0&&ai<0&&cs.sheet===TKV.id?tkvNearSide(cs,tkvImg(e.clientX,e.clientY),8):-1;
       TKV.g={type:'pan',sx:e.clientX,sy:e.clientY,t0:Object.assign({},TKV.t),moved:false,time:Date.now(),btn,alt:e.altKey,shift:e.shiftKey,
       rect:!TKV.space&&e.button===0&&!e.ctrlKey&&tkvRec()&&tkPolyIt(it)&&!TKV.draft.length&&!!tkScaleOf(TKV.id),
-      arcm:ai>=0?{id:cs.id,seg:ai,arc:cs.arc.map(a=>a&&a.slice())}:null,corner:ci>=0?{id:cs.id,i:ci,p0:(cs.p||[]).slice(),sh:!!e.shiftKey,link:e.shiftKey?tkCoincident(TK.data.shapes,TKV.id,cs.id,ci,2e-4,TKV.hide).slice(1).map(t=>({id:t.id,i:t.i,p0:(tkvShape(t.id).p||[]).slice()})):[]}:null,box:(sm||bs)&&ci<0&&ai<0&&(bs&&!sm?(e.pointerType==='mouse'&&(e.shiftKey||e.metaKey||e.ctrlKey||!tkvHit(tkvImg(e.clientX,e.clientY)))):(e.shiftKey||e.metaKey||e.ctrlKey||e.altKey||!!TKV.boxNext||!!TKV.lassoNext||(e.pointerType==='mouse'&&!tkvHit(tkvImg(e.clientX,e.clientY))))),lasso:sm&&ci<0&&ai<0&&(e.altKey||!!TKV.lassoNext)};
+      arcm:ai>=0?{id:cs.id,seg:ai,arc:cs.arc.map(a=>a&&a.slice())}:null,corner:ci>=0?{id:cs.id,i:ci,
+        p0:(cs.p||[]).slice(),sh:!!e.shiftKey,
+        link:e.shiftKey?tkCoincident(TK.data.shapes,TKV.id,cs.id,ci,2e-4,TKV.hide).slice(1).map(t=>({id:t.id,i:t.i,p0:(tkvShape(t.id).p||[]).slice()})):[]}:null,
+        box:(sm||bs)&&ci<0&&ai<0&&(bs&&!sm?(e.pointerType==='mouse'&&(e.shiftKey||e.metaKey||e.ctrlKey||!tkvHit(tkvImg(e.clientX,e.clientY)))):(e.shiftKey||e.metaKey||e.ctrlKey||e.altKey||!!TKV.boxNext||!!TKV.lassoNext||(e.pointerType==='mouse'&&!tkvHit(tkvImg(e.clientX,e.clientY))))),
+        lasso:sm&&ci<0&&ai<0&&(e.altKey||!!TKV.lassoNext)};
       if(sm&&ci<0&&ai<0&&!TKV.g.box){const hid=tkvHit(tkvImg(e.clientX,e.clientY)),ids=tkvSelIds();if(hid&&ids.includes(hid)){const m0={};ids.forEach(id=>{const x=tkvShape(id);if(x)m0[id]={p:(x.p||[]).slice(),o:x.o?x.o.map(q=>q.slice()):null,org:Array.isArray(x.org)?x.org.slice():null,arc:Array.isArray(x.arc)?x.arc.map(a=>a&&a.slice()):null}});TKV.g.mv={m0,a:tkvImg(e.clientX,e.clientY)}}}
       /* a selected area's side: drag it to move the whole side (both its corners), like PlanSwift */
       if(si>=0){TKV.g.side={id:cs.id,i:si,p0:(cs.p||[]).slice(),arc0:Array.isArray(cs.arc)?cs.arc:null,a:tkvImg(e.clientX,e.clientY)};TKV.g.box=false;TKV.g.lasso=false;TKV.g.mv=null}
@@ -11619,7 +11733,18 @@ function tkInPoly(p,q,W,H){let inside=false;const n=q.length/2;for(let i=0,j=n-1
 function tkvShapeMenu(id){
   const s=TK.data.shapes.find(x=>x.id===id);if(!s)return;const it=tkItem(s.item);
   const others=TK.data.items.filter(x=>x.id!==s.item&&tkSameKind(x,it));
-  const m=modal('<h2>'+esc(it?it.code:'Mark')+'</h2><p class="muted">'+esc(tkvQtyText(s))+(s.k==='line'&&+s.h>0?' · @'+esc(tkFtIn(+s.h))+' high':'')+(s.by&&s.by!=='office'?' · drawn by '+esc(s.by):'')+(s.note?'<br>Note: '+esc(s.note):'')+'</p><div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+(others.length?'<label class="field"><span>Move to item</span><select data-mv><option value="">—</option>'+others.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.code)+'</option>').join('')+'</select></label>':'')+(s.k==='line'?'<button class="btn" data-a="h">Height for this mark…</button>':'')+(s.k==='frame'?'<button class="btn" data-a="fr">▦ Layout settings…</button>':'')+'<button class="btn" data-a="note">'+(s.note?'Edit note…':'Add note / label…')+'</button><button class="btn danger" data-a="del">Delete this mark</button><button class="btn" data-a="x">Close</button></div>');
+  const m=modal('<h2>'+esc(it?it.code:'Mark')+'</h2><p class="muted">'+esc(tkvQtyText(s))+
+    (s.k==='line'&&+s.h>0?' · @'+esc(tkFtIn(+s.h))+' high':'')+
+    (s.by&&s.by!=='office'?' · drawn by '+esc(s.by):'')+(s.note?'<br>Note: '+esc(s.note):'')+'</p>'+
+    '<div style="display:grid;gap:10px">'+undoMenuBtn('data-undo','btn')+''+
+    (others.length?'<label class="field"><span>Move to item</span><select data-mv>'+
+    '<option value="">—</option>'+others.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.code)+
+    '</option>').join('')+'</select></label>':'')+
+    (s.k==='line'?'<button class="btn" data-a="h">Height for this mark…</button>':'')+
+    (s.k==='frame'?'<button class="btn" data-a="fr">▦ Layout settings…</button>':'')+
+    '<button class="btn" data-a="note">'+(s.note?'Edit note…':'Add note / label…')+'</button>'+
+    '<button class="btn danger" data-a="del">Delete this mark</button>'+
+    '<button class="btn" data-a="x">Close</button></div>');
   $('[data-a=x]',m).onclick=()=>m.close();undoMenuHook(m);
   $('[data-a=del]',m).onclick=()=>{m.close();const e=tkDo({t:'del_shape',id});if(TKV){TKV.sel=null;tkvPaint()}tkUndoToast('Mark deleted.',e)};
   const hb=$('[data-a=h]',m);if(hb)hb.onclick=()=>{m.close();tkvSetH(id)};const fb=$('[data-a=fr]',m);if(fb)fb.onclick=()=>{m.close();tkvFrameAct('frset',s)};$('[data-a=note]',m).onclick=()=>{m.close();tkvSetNote(id)};
@@ -13129,7 +13254,11 @@ async function lnkSchedFromFolder(jid,nameOk,read){
 /* Find links redoes a sheet's automatic links, but a kind the run could not check (no door schedule, window sheet or wall types in reach)
    keeps the links of that kind the sheet already has: door tags (dt), window tags (wn), wall tags in boxes (wb). */
 function lnkKeepKinds(refs,had){return (refs||[]).filter(r=>!r.m&&((r.dt&&!had.dt)||(r.wn&&!had.wn)||(r.wb&&!had.wb)))}
-async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;const todo=[],wtL=[],diaL=[],knRead=[],drS=[],drL=[],wnS=[];const had={dt:false,wn:false,wb:false};let legRec=null,legSheet=null,drLeg=null;
+async function lnkFindPdfs(files){if(!isAdminRole()||!S.job)return;
+  const jid=S.job.id,pb=progressBox(vl('Loading PDF reader…','Cargando lector de PDF…'));
+  let sheets=0,links=0,nomatch=0,nolinks=0,failed=0,saveErr=null;
+  const todo=[],wtL=[],diaL=[],knRead=[],drS=[],drL=[],wnS=[];const had={dt:false,wn:false,wb:false};
+  let legRec=null,legSheet=null,drLeg=null;
   try{const lib=await loadPdfJs(),cat=await lnkCatalog(),kd=await lnkKinds(jid),jk=await lnkJobKeys(jid);
     for(const file of files){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)))continue;const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
       for(let i=1;i<=pdf.numPages;i++){pb.set(vl('Reading page ','Leyendo página ')+i+' / '+pdf.numPages+' ('+file.name+')…');
