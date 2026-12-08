@@ -32,7 +32,10 @@ const vlPairs = src => [...new Set((src.match(/vl\('(?:[^'\\]|\\.)*','(?:[^'\\]|
   const H = loadHelp(html), ids = H.HELP_TOPICS.map(t => t.id);
   BASE.helpIds.forEach(id => assert.ok(ids.includes(id), 'Help topic kept: ' + id));
   /* the two What's new topics are built from the What's new lines (merged PRs add them), so they are left out of the hash (Ken's OK, Dec 8) */
-  assert.strictEqual(sha(JSON.stringify(H.HELP_TOPICS.filter(t => !/^whatsnew/.test(t.id)))), BASE.helpSha, 'Help topics unchanged (English and Spanish; What\'s new left out)');
+  /* one hash per Help topic (Ken's OK, Dec 8): two PRs that change different topics edit different lines of keep-baseline.json, so they no longer conflict */
+  const topics = H.HELP_TOPICS.filter(t => !/^whatsnew/.test(t.id)), want = BASE.helpTopicSha;
+  assert.strictEqual(JSON.stringify(topics.map(t => t.id).sort()), JSON.stringify(Object.keys(want).sort()), 'same Help topics as the baseline (What\'s new left out)');
+  topics.forEach(t => assert.strictEqual(sha(JSON.stringify(t)).slice(0, 16), want[t.id], 'Help topic unchanged (English and Spanish): ' + t.id));
   assert.strictEqual(fs.readFileSync(DOC, 'utf8'), buildDoc(H), 'docs/HELP-GUIDE.md matches the Help topics');
   ok('8 Help and Spanish: all ' + BASE.vl.length + ' vl() labels and ' + BASE.helpIds.length + ' Help topics kept, Help topics unchanged, docs/HELP-GUIDE.md in sync');
 }
