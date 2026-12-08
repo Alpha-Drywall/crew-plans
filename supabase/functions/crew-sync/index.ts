@@ -72,6 +72,61 @@ export function buildLabor(sheets: { name: string; values: unknown[][] }[], rate
 
 export function jobNumber(name: string): string { return (String(name).match(/^\s*(\d{3,})/) || [])[1] || ''; }
 
+// ---- MASTER QUOTES tab of the job's bid sheet (Billing "% delivered", office only) ----
+// Unit prices the bid used: column A item, then AMOUNT, UOM and the winning vendor's unit price in the column right after UOM (column D).
+// Rows above a row with a section word (FRAMING, BOARD / SHEATHING / INSULATION, FINISHING...) take that section. Stops at TOTAL MATERIAL.
+export type MqItem = { n: string; u: string; p: number; q: number; sec: string };
+export function parseMasterQuotes(values: unknown[][]): MqItem[] | null {
+  const S = (v: unknown) => String(v ?? '').trim();
+  let uc = -1, sec = '';
+  const out: MqItem[] = [];
+  for (const row of values || []) {
+    const r = (row || []) as unknown[];
+    const a = S(r[0]);
+    if (/^total\s+material/i.test(a)) break;
+    if (uc < 0) { const i = r.findIndex((v) => /^uom$/i.test(S(v))); if (i > 0 && /^amount$/i.test(S(r[i - 1]))) { uc = i; sec = a.toUpperCase(); } continue; }
+    if (!a) continue;
+    const q = num(r[uc - 1]), p = num(r[uc + 1]), u = S(r[uc]).toUpperCase();
+    if (!S(r[uc - 1]) && !u && !(p > 0)) { if (/[A-Z]/i.test(a) && a.length < 60) sec = a.toUpperCase(); continue; }
+    if (p > 0 && u) out.push({ n: a.slice(0, 80), u: u.slice(0, 10), p: Math.round(p * 10000) / 10000, q: Math.round(q * 100) / 100, sec });
+  }
+  return uc < 0 || !out.length ? null : out;
+}
+/** "Current Avg Prices" tab of the bid sheet (Material | UOM | Avg Unit Price): the fallback price for an item that isn't on MASTER QUOTES. */
+export function parseAvgPrices(values: unknown[][]): MqItem[] | null {
+  const S = (v: unknown) => String(v ?? '').trim();
+  let mc = -1, uc = -1, pc = -1;
+  const out: MqItem[] = [];
+  for (const row of values || []) {
+    const r = (row || []) as unknown[];
+    if (mc < 0) { const lc = r.map((v) => S(v).toLowerCase()); mc = lc.indexOf('material'); uc = lc.indexOf('uom'); pc = lc.findIndex((t) => /^avg/.test(t)); if (mc < 0 || uc < 0 || pc < 0) mc = -1; continue; }
+    const n = S(r[mc]), u = S(r[uc]).toUpperCase(), p = num(r[pc]);
+    if (n && u && p > 0) out.push({ n: n.slice(0, 80), u: u.slice(0, 10), p: Math.round(p * 10000) / 10000, q: 0, sec: 'AVG' });
+  }
+  return out.length ? out : null;
+}
+/** The newest bid sheet in a list of files (not a template, not the "ORIGINAL BID" copy). */
+export function pickBidSheet(files: any[]) {
+  return files.filter((f) => f.file && /\.xls[xm]$/i.test(f.name) && /bid\s*sheet/i.test(f.name) && !/template|original/i.test(f.name))
+    .sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0] || null;
+}
+/** Read MASTER QUOTES from the job folder's bid sheet (the folder itself, then a BID DOCS / BID folder in it). null = none found. */
+export async function readMasterQuotes(g: Graph, folder: string, top?: any[]) {
+  const files = top || await g.children(folder);
+  let f = pickBidSheet(files);
+  if (!f) for (const d of files.filter((x: any) => x.folder && /bid/i.test(x.name))) { f = pickBidSheet(await g.children(folder + '/' + d.name)); if (f) break; }
+  if (!f) return null;
+  const names = await g.sheets(f.id);
+  const tab = names.find((n: string) => /^master\s*quotes?$/i.test(n.trim()));
+  if (!tab) return null;
+  const items = parseMasterQuotes(await g.used(f.id, tab));
+  if (!items) return null;
+  const at = names.find((n: string) => /^current\s*avg/i.test(n.trim()));
+  let avg: MqItem[] | null = null;
+  if (at) try { avg = parseAvgPrices(await g.used(f.id, at)); } catch { /* the fallback prices are optional */ }
+  return { file: f.name, at: new Date().toISOString(), items, ...(avg ? { avg } : {}) };
+}
+
 /** "Daily Report – 11/18/2026 – 328 DALLING HANGAR – Humberto Garcia" (+ a file-safe version) */
 export function reportTitle(log: { date: string; name?: string }, job: { name: string }) {
   const [y, m, d] = log.date.split('-');
@@ -219,7 +274,8 @@ export async function syncLabor(g: Graph, db: Db, jobIds?: string[]) {
     try {
       const folder = await jobFolder(g, job, cache);
       if (folder !== job.sp_folder) await db.setJob(job.id, { sp_folder: folder });
-      const f = pickJobCost(await g.children(folder));
+      const kids = await g.children(folder);
+      const f = pickJobCost(kids);
       if (!f) { results.push({ job_id: job.id, error: 'No job cost sheet in ' + folder }); continue; }
       const names = (await g.sheets(f.id)).filter((n: string) => tabDate(n));
       if (!names.length) { results.push({ job_id: job.id, error: f.name + ' has no dated tabs yet' }); continue; }
@@ -229,8 +285,13 @@ export async function syncLabor(g: Graph, db: Db, jobIds?: string[]) {
       const rate = prev.rate_manual ? num(prev.rate) : num(prev.rate) || 30;
       const labor = buildLabor(sheets, rate, f.name, prev);
       if (!labor) { results.push({ job_id: job.id, error: 'Could not read Est./Act. Cost in ' + f.name }); continue; }
+      // bid sheet MASTER QUOTES unit prices for Billing "% delivered" (office only, under cost_dollars); a failed read keeps the last good one
+      let mq: any = null, mqErr = '';
+      try { mq = await readMasterQuotes(g, folder, kids); } catch (e) { mqErr = String((e as Error).message || e); }
+      const old = (prev as any).cost_dollars && (prev as any).cost_dollars.mq;
+      if (mq || old) (labor.cost_dollars as any).mq = mq || old;
       await db.setBudget(job.id, labor);
-      results.push({ job_id: job.id, ok: true, file: f.name, tab: labor.cost.tab });
+      results.push({ job_id: job.id, ok: true, file: f.name, tab: labor.cost.tab, quotes: mq ? mq.items.length : 0, ...(mqErr ? { quotes_error: mqErr } : {}) });
     } catch (e) { results.push({ job_id: job.id, error: String((e as Error).message || e) }); }
   }
   return results;
