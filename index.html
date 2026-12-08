@@ -1029,6 +1029,10 @@ html.t-wd .bidc .bxc{display:block;flex:none;font-size:14px;color:#38414b;min-wi
 html.t-wd .bidc .bxe,html.t-wd .bxh .bxe{width:128px}html.t-wd .bidc .bxd,html.t-wd .bxh .bxd{width:132px}html.t-wd .bidc .bxg,html.t-wd .bxh .bxg{flex:0 1 190px;min-width:80px}
 html.t-wd main.mw-list{container-type:inline-size}
 /* Online now (Estimating, office only): a row of names above the bid list; on screens with room beside the centered list it sits in the right-hand margin */
+.onf{display:inline-flex;align-items:center;margin-right:8px}.onf[hidden]{display:none}
+@media(max-width:599px){.onf{display:none}} /* phones: the top bar has no room (the title is centered), the Online now row on Estimating shows them */
+.top .onfc{width:30px;height:30px;min-width:30px;min-height:30px;border-radius:50%;border:0;color:#fff;font-size:12px;font-weight:700;line-height:1;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--ok),0 0 0 4px var(--head);margin-left:-4px;cursor:pointer;padding:0;letter-spacing:.02em}
+.top .onfc:first-child{margin-left:0}.top .onfc.aw{box-shadow:0 0 0 2px #e0a800,0 0 0 4px var(--head);opacity:.75}.top .onfc.onfm{background:#5d6670;box-shadow:0 0 0 2px var(--head)}
 .onl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 10px;padding:6px 10px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);font-size:13px}
 .onl[hidden]{display:none}
 .onlh{font-weight:700}
@@ -5900,6 +5904,7 @@ function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.que
   if(bk&&app.querySelector('.pgrow .prback'))bk.style.visibility='hidden'; /* the page row has ‹ Back (left, under the bar), so not two */
   {const tr=document.createElement('div');tr.className='tr';const rf=top.querySelector('#dRef,#exRef');if(rf)tr.appendChild(rf);let a=top.querySelector('#acct');
    if(!a){a=document.createElement('button');a.id='acct';a.setAttribute('aria-label','Account');a.textContent='☰';a.onclick=acctMenu}tr.appendChild(a);top.appendChild(tr)}
+  try{onFacesMount()}catch(e){}
   hdrFit(w);pageRowMount();
   $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{if(b.dataset.bpane==='tk'){S.tkPick=true;S.tkHasAt=0}else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}window.scrollTo(0,0);render()});$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
   tkContBind(w);
@@ -6157,7 +6162,17 @@ function onlHtml(){if(!homeTabs()||!ON.ok)return '<aside class="onl" hidden></as
   return '<aside class="onl" aria-label="Online now"><div class="onlh">Online now'+(ps.length?' <span class="muted">'+ps.length+'</span>':'')+'</div>'+
     (ps.length?ps.map(p=>'<div class="onlr'+(p.a?' aw':'')+'" title="'+esc(p.n+' · '+(p.a?'Away · ':'')+p.w)+'"><i class="dot" aria-hidden="true"></i><span class="onln">'+esc(p.n)+'</span><span class="onlw">'+(p.a?'Away · ':'')+esc(p.w)+'</span></div>').join('')
       :'<div class="muted small onl0">Only you right now</div>')+'</aside>'}
-function onPaint(){const el=$('#app .onl');if(el)el.outerHTML=onlHtml()}
+/* the faces (like Excel's co-authors): one initials bubble per office person online, in the top bar next to ☰, green ring = active, yellow = away. Hover (computer) or tap shows name + where. */
+const onInit=n=>{const w=String(n||'?').trim().split(/\s+/).filter(Boolean);return ((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase()};
+const ON_BG=['#1565c0','#6a1b9a','#00838f','#ad1457','#4e342e','#283593','#2e7d32','#ef6c00'];
+const onBg=n=>{let h=0;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))>>>0;return ON_BG[h%ON_BG.length]};
+function onFacesHtml(){if(!homeTabs()||!ON.ok)return '<span class="onf" hidden></span>';const ps=onPeople(),max=4,sh=ps.slice(0,max),more=ps.length-sh.length;
+  if(!ps.length)return '<span class="onf" hidden></span>';
+  return '<span class="onf" role="group" aria-label="Online now">'+sh.map(p=>{const t=p.n+' · '+(p.a?'Away · ':'')+p.w;return '<button type="button" class="onfc'+(p.a?' aw':'')+'" style="background:'+onBg(p.n)+'" title="'+esc(t)+'" aria-label="'+esc(t)+'" data-onf="'+esc(t)+'">'+esc(onInit(p.n))+'</button>'}).join('')+
+    (more?'<button type="button" class="onfc onfm" title="'+esc(ps.slice(max).map(p=>p.n+' · '+(p.a?'Away · ':'')+p.w).join('\n'))+'" data-onf="'+esc(ps.slice(max).map(p=>p.n+' · '+(p.a?'Away · ':'')+p.w).join(' / '))+'">+'+more+'</button>':'')+'</span>'}
+function onFacesMount(){const tr=$('#app .hhead .top .tr');if(!tr)return;let el=tr.querySelector('.onf');const h=onFacesHtml();if(el)el.outerHTML=h;else tr.insertAdjacentHTML('afterbegin',h);
+  $$('#app .hhead .onf [data-onf]').forEach(b=>b.onclick=()=>toast(b.dataset.onf))}
+function onPaint(){const el=$('#app .onl');if(el)el.outerHTML=onlHtml();onFacesMount()}
 function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   /* the page row: Bid list and Takeoff get theirs from bidScopeBar (My / All bids + actions); the Summary's has the Year menu on the left and the tracker export on the right */
   const yr=pane==='pipe'&&S.jobsLoaded&&!S.tkPick;

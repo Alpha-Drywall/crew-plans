@@ -37,6 +37,9 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' 
           await pg.eval("__PR.state=Object.assign(" + others + ",{[S.me.id]:[{n:'Ken',w:'Estimating',a:0,t:3}]});__PR.sync()");
           const rows = await pg.eval("[...document.querySelectorAll('#app .onl .onlr')].map(r=>r.querySelector('.onln').textContent+'|'+r.querySelector('.onlw').textContent+'|'+r.classList.contains('aw'))");
           assert.deepStrictEqual(rows, ['Josh|Takeoff: Dalling|false', 'Rob|Away · Estimating|true'], 'at ' + w);
+          const faces = await pg.eval("[...document.querySelectorAll('#app .hhead .onf .onfc')].map(b=>b.textContent+'|'+b.classList.contains('aw'))");
+          assert.deepStrictEqual(faces, ['J|false', 'R|true'], 'faces in the top bar at ' + w);
+          if (w >= 600) assert.ok(await pg.eval("(()=>{const f=document.querySelector('#app .hhead .onf').getBoundingClientRect(),a=document.querySelector('#acct').getBoundingClientRect();return f.right<=a.left+1&&f.left>=0})()"), 'faces sit left of the menu at ' + w);
           const box = await pg.eval("(()=>{const o=document.querySelector('#app .onl').getBoundingClientRect(),l=document.querySelector('#app main .bidc').getBoundingClientRect();return {side:o.left>=l.right,inView:o.right<=innerWidth,left:o.left,right:o.right,lr:l.right}})()");
           if (w >= 1660) assert.ok(box.side && box.inView, 'beside the list at ' + w + ': ' + JSON.stringify(box));
           else assert.ok(!box.side && box.right <= w, 'above the list at ' + w + ': ' + JSON.stringify(box));
@@ -49,6 +52,8 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' 
           await pg.eval("homeGo('jobs')");
           await pg.wait("__PR.tracked[__PR.tracked.length-1].w==='Jobs'", 3000);
           assert.strictEqual(await pg.eval("!!document.querySelector('#app .onl')"), false, 'panel only on Estimating');
+          assert.strictEqual(await pg.eval("document.querySelectorAll('#app .hhead .onf .onfc').length"), 2, 'faces stay on Operations too');
+          assert.strictEqual(await pg.eval("getComputedStyle(document.querySelector('#app .hhead .onf')).display==='none'"), w < 600, 'phones hide the faces (no room), computers show them at ' + w);
           if (w === 1920 && process.env.SHOT) { await pg.eval("homeGo('bids')"); await new Promise(r => setTimeout(r, 300)); await pg.eval("__PR.sync()"); await pg.shot(process.env.SHOT); }
           if (w === 390 && process.env.SHOT2) { await pg.eval("homeGo('bids')"); await new Promise(r => setTimeout(r, 300)); await pg.eval("__PR.sync()"); await pg.shot(process.env.SHOT2); }
           assert.deepStrictEqual(pg.errors, [], 'no page errors');
@@ -71,7 +76,7 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' 
       const pg = await open(1280);
       try { await pg.eval("homeGo('bids')"); await pg.wait("__PR.tracked.length>0", 5000);
         await pg.eval("S.viewAs='field';S.isAdmin=false;render()");
-        assert.strictEqual(await pg.eval("ON.ch===null&&!document.querySelector('#app .onl')"), true); } finally { await pg.close(); }
+        assert.strictEqual(await pg.eval("ON.ch===null&&!document.querySelector('#app .onl')&&!document.querySelector('#app .onfc')"), true); } finally { await pg.close(); }
     });
   } finally { await B.close(); }
   console.log(n + ' online now tests passed');
