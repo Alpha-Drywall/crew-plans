@@ -61,4 +61,14 @@ const J = x => JSON.parse(JSON.stringify(x));
   assert.ok(m.every(r => r.wb && r.s === 'A00.33'));
   ok('A1-S, B5K, C.4 and M6AA link to their type; FEC-1, A501, equipment codes, room numbers and grid bubbles do not');
 }
+{ // Midvale A1.2: equipment E1, E2, E4 ... E10 in boxes are not wall type E (Ken, Dec 8), even E1 which is also a type; real wall tags still link
+  const L = ['A1', 'A2', 'C1', 'C2', 'D', 'E1', 'A', 'C', 'E'];
+  assert.strictEqual(f.lnkWallCode('E2', L, 'r'), null, 'E2 is not type E when the list numbers its E types');
+  const box = (d, x) => ({ d, x, y: .5, boxed: true, k: 'r', sh: 'r' });
+  const raw = ['E1', 'E2', 'E4', 'E5', 'E7', 'E8', 'E10'].map((d, i) => box(d, .1 + i * .05)).concat([box('A1', .8), box('C1', .85)]);
+  assert.deepStrictEqual(J(f.lnkWallBoxMatch(raw, L, 'G0.2', 'A1.2', []).map(r => r.d)), ['A1', 'C1']);
+  const mav = ['A3', 'A6', 'B3', 'B6', 'C3', 'D6'].map((d, i) => box(d, .1 + i * .05));
+  assert.strictEqual(f.lnkWallBoxMatch(mav, ['A3', 'A6', 'B3', 'B6', 'C3', 'C6', 'D3', 'D6', 'D8'], 'A5.01', 'A1.01', []).length, 6, 'a series the list has (Maverik) still links');
+  ok('an equipment series (E1..E10) the wall list mostly lacks is not wall tags; Maverik-style typed series still link');
+}
 console.log('1..' + n);

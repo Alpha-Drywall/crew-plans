@@ -231,6 +231,8 @@ jobs:
         run: node .github/scripts/link-filter-test.js
       - name: Test window type sheets (type number beside its title, W-1 STOREFRONT, lone S1..S8, GUESTROOM WINDOW A, letter-spaced titles; details and table cells are not types)
         run: node .github/scripts/window-types-test.js
+      - name: Test ceiling plans (fixture letters on the tile grid are not windows, doors, wall tags or keynotes)
+        run: node .github/scripts/rcp-tags-test.js
       - name: Test wall type lists (bare-code titles, PARTITION TYPE letters, WALL / TYPE header, WALL TYPE(S) caption; A1-S, B5K, C.4 link to their type)
         run: node .github/scripts/wall-types-test.js
       - name: Test receipt filing (tries again after an edit; filed copy is a PDF with the info strip over the photo)
