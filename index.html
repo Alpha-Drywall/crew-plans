@@ -12428,18 +12428,32 @@ function visiblePins(){return V.pins.filter(p=>S.pinFilter==='all'||(S.pinFilter
 async function prevLegend(sid){const jid=S.job&&S.job.id;if(!jid)return;
   if(!S.prevInfo||S.prevInfo.job!==jid){try{const [m,p]=await Promise.all([qAll(()=>sb.from('marks').select('phase,created_at').eq('job_id',jid).like('phase','prev%').order('id')),q(sb.from('pins').select('created_at').eq('job_id',jid).eq('kind','prev').order('created_at',{ascending:false}).limit(1))]);
     const per={};m.forEach(r=>{const o=prevOf(r);if(!o.d)return;const e=per[o.d]||(per[o.d]={d:o.d,note:'',sc:new Set(),old:false});if(o.note)e.note=o.note;if(o.k)e.sc.add(o.k);if(r.phase==='prev')e.old=true});
+    /* takeoff progress locks (period 'date|note') belong on the legend too */
+    try{const t=await qAll(()=>sb.from('takeoff_progress').select('id,period,stage').eq('job_id',jid).not('period','is',null).order('id'));(t||[]).forEach(r=>{const a=String(r.period||'').split('|'),dd=a[0];if(!/^\d{4}-\d{2}-\d{2}$/.test(dd))return;const e=per[dd]||(per[dd]={d:dd,note:'',sc:new Set(),old:false});if(!e.note&&a[1])e.note=a.slice(1).join('|');if(r.stage)e.sc.add(r.stage)})}catch(e){}
     const dates=Object.keys(per).sort();S.prevInfo={job:jid,dates,per,p:p[0]&&String(p[0].created_at).slice(0,10)};if(V)drawMarks()}catch(e){return}}
   const I=S.prevInfo;if(!V||V.id!==sid||(!I.dates.length&&!I.p))return;const st=$('#stage');if(!st)return;const old=$('#prevLg');if(old)old.remove();
   const d=x=>new Date(x+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});const thru=I.dates.concat(I.p?[I.p]:[]).sort().pop();
   const sw=PHASES.map(p=>'<span class="plsw"><i style="background:'+p.c+'"></i>'+esc(p.n)+'</span>').join('');
   const rows=I.dates.map(x=>{const e=I.per[x];const sc=[...e.sc].map(k=>(PHASES.find(p=>p.k===k)||{n:k}).n).join(', ');
-    return '<div class="plrow"><i class="pldash" style="border-top-color:'+prevCol(x)+'"></i><span><b>Thru '+d(x)+'</b> – '+esc(e.note||(e.old?'done before the app, per Pepe':'locked'))+(sc?' ('+esc(sc)+')':'')+' 🔒</span></div>'}).join('');
+    return '<div class="plrow"><i class="pldash" style="border-top-color:'+prevCol(x)+'"></i><span><b>Thru '+d(x)+'</b> – '+esc(e.note||(e.old?'done before the app, per Pepe':'locked'))+(sc?' ('+esc(sc)+')':'')+' 🔒</span>'+(isAdminRole()&&!e.old?'<button class="btn small" data-unl="'+esc(x)+'" style="margin-left:6px;padding:2px 8px">'+vl('Unlock','Desbloquear')+'</button>':'')+'</div>'}).join('');
   const el=document.createElement('div');el.id='prevLg';el.className='prevlg'+(lsGet('crewplans.prevLgMin')==='1'?' min':'');
   el.innerHTML='<div class="plhd"><b>Legend</b><span class="grow"></span><span class="plcu">Caught up to '+d(thru)+'</span><span class="pltg">▾</span></div><div class="plbd">'+rows+
     (I.p?'<div class="plrow"><i class="plpin">i</i><span>% complete per Pepe ('+d(I.p)+') 🔒</span></div>':'')+
     '<div class="plrow"><span>'+sw+'</span></div><div class="muted" style="margin-top:2px">Solid colors = new work after '+d(thru)+'. Dashed = locked, can\'t be drawn over.</div></div>';
   ['pointerdown','touchstart','wheel'].forEach(t=>el.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
-  el.onclick=()=>{el.classList.toggle('min');lsSet('crewplans.prevLgMin',el.classList.contains('min')?'1':'0')};st.appendChild(el)}
+  el.onclick=e=>{const ub=e.target.closest('[data-unl]');if(ub){unlockProgress(ub.dataset.unl);return}el.classList.toggle('min');lsSet('crewplans.prevLgMin',el.classList.contains('min')?'1':'0')};st.appendChild(el)}
+/* office only: undo one Lock progress date. Its highlights go back to their stage colors and its takeoff pieces become normal done pieces, so a mistake can be fixed and locked again.
+   Running it twice finds nothing the second time. Imported 'prev' field markups (no stage) are not touched. */
+async function unlockProgress(d){if(!isAdminRole()||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!S.job)return;const jid=S.job.id;
+  if(!await confirmBox(vl('Unlock the progress locked thru '+d+'? Its highlights and takeoff pieces go back to normal, so you can fix them and lock again.','¿Desbloquear el avance hasta '+d+'?'),vl('Unlock','Desbloquear'),false))return;
+  const pb=progressBox(vl('Unlocking…','Desbloqueando…'));let n=0,nt=0;
+  try{const m=await qAll(()=>sb.from('marks').select('id,phase').eq('job_id',jid).like('phase','prev|'+d+'|%').order('id'));const tags=[...new Set(m.map(r=>r.phase))];
+    for(const tag of tags){const k=tag.split('|')[2];if(!k)continue;const r=await sb.from('marks').update({phase:k}).eq('job_id',jid).eq('phase',tag).select('id');if(r.error)throw r.error;n+=(r.data||[]).length}
+    const r=await sb.from('takeoff_progress').update({period:null}).eq('job_id',jid).like('period',d+'|%').select('id');if(r.error){if(!tpNeedSetup(r.error))throw r.error}else nt=(r.data||[]).length}
+  catch(e){pb.close();toast(vl("Couldn't unlock: ","No se pudo desbloquear: ")+errMsg(e));return}
+  pb.close();S.prevInfo=null;if(TPG&&TPG.job===jid)TPG.ok=false;
+  toast(vl('Unlocked ','Desbloqueado ')+[n?n+' highlight'+(n>1?'s':''):'',nt?nt+' takeoff piece'+(nt>1?'s':''):''].filter(Boolean).join(' and ')+(n||nt?'':vl('nothing','nada'))+'.');
+  if(V&&V.layer==='progress'){const id=V.id,o=$('#prevLg');if(o)o.remove();loadSheetData();prevLegend(id)}}
 /* Progress tab → 🔒 Lock progress (office): every scope highlight on the job's Progress sheets becomes locked previous work for that date, with a note; Undo puts them back */
 async function lockProgress(){const v=await formBox('Lock progress',[{k:'date',label:'Caught up to (date)',type:'date',value:today(),req:true},{k:'note',label:'Note for the legend',value:'% complete per Pepe',req:true}],'Lock','Every framing, board, tape and finish highlight on this job\'s Progress sheets becomes locked previous work for this date, in its own color on the legend. Nothing new can be drawn over it.');
   if(!v||!/^\d{4}-\d{2}-\d{2}$/.test(v.date))return;const note=String(v.note).replace(/\|/g,'/').trim().slice(0,80);const jid=S.job.id;let n=0;const done=[];

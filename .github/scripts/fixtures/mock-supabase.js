@@ -19,7 +19,7 @@ var _bd=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.getFullYear()+'
   function builder(table){
     let op='select',payload=null,filters=[],single=false,maybe=false,sel=false;
     const b={
-      select(){sel=true;return b},eq(k,v){filters.push(r=>r[k]===v);return b},neq(k,v){filters.push(r=>r[k]!==v);return b},in(k,v){filters.push(r=>v.includes(r[k]));return b},
+      select(){sel=true;return b},eq(k,v){filters.push(r=>r[k]===v);return b},neq(k,v){filters.push(r=>r[k]!==v);return b},in(k,v){filters.push(r=>v.includes(r[k]));return b},like(k,v){const re=new RegExp('^'+String(v).split('%').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.*')+'$');filters.push(r=>re.test(String(r[k]==null?'':r[k])));return b},
       gte(){return b},lte(){return b},lt(){return b},gt(){return b},not(){return b},or(){return b},order(){return b},limit(){return b},range(){return b},is(){return b},filter(){return b},contains(){return b},
       maybeSingle(){maybe=true;return b},single(){single=true;return b},
       insert(v){op='insert';payload=v;return b},update(v){op='update';payload=v;return b},upsert(v){op='upsert';payload=v;return b},delete(){op='delete';return b},
