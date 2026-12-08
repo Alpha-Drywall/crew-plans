@@ -21,7 +21,7 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' + name); };
-const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrPmOf', 'jrWhoOk', 'jrPeople', 'jrGroups', 'jrNeedSetup', 'jrOhRows'];
+const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrPmOf', 'jrBidOf', 'jrPerson', 'jrWhoOk', 'jrPeople', 'jrGroups', 'jrNeedSetup', 'jrOhRows'];
 const F = (() => { const c = { Math, Number, String, Set, Object, Array, vl: (a) => a }; vm.runInNewContext(NAMES.map(grab).join('\n') + '\n;globalThis.__f={' + NAMES.join(',') + '}', Object.assign(c, { globalThis: c })); return c.__f; })();
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, (m || '') + ' ' + a + ' vs ' + b);
 // made-up jobs
@@ -69,9 +69,14 @@ const ROWS = [
   });
   await t('person chips: All, Mine (my own name), each other first name, No PM; a saved pick that is gone falls back to All', async () => {
     const p = F.jrPeople(ROWS, 'Pat', 'Lee');
-    assert.deepStrictEqual(Array.from(p.chips, c => c.join('=')), ['=All', 'Pat=Mine', 'Lee=Lee', '@none=No PM']); assert.strictEqual(p.pick, 'Lee');
-    assert.deepStrictEqual(Array.from(F.jrPeople(ROWS, 'Sam Jones', 'Gone').chips, c => c[1]), ['All', 'Lee', 'Pat', 'No PM'], 'no Mine when I have no jobs here');
+    assert.deepStrictEqual(Array.from(p.chips, c => c.join('=')), ['=All', 'Pat=Mine', 'Lee=Lee', '@none=No name']); assert.strictEqual(p.pick, 'Lee');
+    assert.deepStrictEqual(Array.from(F.jrPeople(ROWS, 'Sam Jones', 'Gone').chips, c => c[1]), ['All', 'Lee', 'Pat', 'No name'], 'no Mine when I have no jobs here');
     assert.strictEqual(F.jrPeople(ROWS, '', 'Gone').pick, '');
+    const B2 = [{ who: 'Lee', est: 'Pat', status: 'done' }, { who: 'Lee', ests: ['Kim Long'], status: 'done' }, { who: 'Pat', status: 'done' }, { who: '', status: 'done' }];
+    assert.deepStrictEqual(B2.map(r => F.jrBidOf(r)), ['Pat', 'Kim Long', 'Pat', ''], 'Bid by: saved estimator, else app estimator, else the PM');
+    assert.deepStrictEqual(Array.from(F.jrPeople(B2, 'Pat', '', 'bid').chips, c => c.join('=')), ['=All', 'Pat=Mine', 'Kim Long=Kim', '@none=No name']);
+    assert.deepStrictEqual(Array.from(F.jrPeople(B2, 'Pat', '', 'ran').chips, c => c.join('=')), ['=All', 'Pat=Mine', 'Lee=Lee', '@none=No name']);
+    assert.ok(F.jrWhoOk(B2[0], 'Pat', 'bid') && !F.jrWhoOk(B2[0], 'Pat', 'ran') && F.jrWhoOk(B2[0], 'Lee', 'ran'), 'a shared job counts for the estimator under Bid by and the PM under Ran by');
     assert.deepStrictEqual(Array.from(F.jrPeople([{ who: 'Kim Long (est. Pat)' }], '', '').chips, c => c.join('=')), ['=All', 'Kim Long=Kim'], 'first name on the chip, est. note ignored, no No PM when all named');
   });
   await t('Group by: blank goes to (not set), biggest contract first, PM group ignores the est. note', async () => {
@@ -106,7 +111,7 @@ const ROWS = [
   if (!B) { if (process.env.CI) throw new Error('Chrome not found (set CHROME=...)'); console.log('skip - no Chrome here; browser checks not run'); console.log(n + ' tests passed'); return; }
   const MOCK0 = fs.readFileSync(path.join(__dirname, 'fixtures', 'mock-supabase.js'), 'utf8'), SEED = fs.readFileSync(path.join(__dirname, 'fixtures', 'seed-office.js'), 'utf8');
   const CLEAN = "document.querySelectorAll('.mwrap,.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())";
-  const SEEDJR = "window.__db.job_results=" + JSON.stringify(ROWS.map(r => { const x = Object.assign({}, r); delete x.who; x.pm = r.who.split(' (')[0] || null; return x; })) + ";window.__db.job_overhead=[{year:2025,rate:0.2},{year:2024,rate:0.1}];";
+  const SEEDJR = "window.__db.job_results=" + JSON.stringify(ROWS.map(r => { const x = Object.assign({}, r); delete x.who; x.pm = r.who.split(' (')[0] || null; if (r.job_no === '902') x.est = 'Pat'; return x; })) + ";window.__db.job_overhead=[{year:2025,rate:0.2},{year:2024,rate:0.1}];";
   async function withApp(w, mock, fn) {
     const pg = await openApp(B, { width: w, height: w < 700 ? 844 : 900, app: html, mock, init: BASE_INIT + SEED });
     try { await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN); await fn(pg); assert.deepStrictEqual(pg.errors, [], 'no page errors'); }
@@ -136,11 +141,16 @@ const ROWS = [
         await pg.eval("{const s=document.querySelector('#jrType');s.value='';s.onchange();const g=document.querySelector('#jrGroup');g.value='gc';g.onchange()}"); await pg.wait("!!document.querySelector('.jrgrp')");
         assert.strictEqual(await pg.eval("document.querySelectorAll('.jrgrp tr').length"), 4, 'header + 3 GC groups');
         await pg.eval("lsSet('acv.jrGroup',null)");
-        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jrw]')].map(b=>b.textContent+(b.classList.contains('on')?'*':''))"), ['All*', 'Lee', 'Pat', 'No PM'], 'person chips, All by default');
+        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jrw]')].map(b=>b.textContent+(b.classList.contains('on')?'*':''))"), ['All*', 'Lee', 'Pat', 'No name'], 'person chips, All by default');
         await clickEl(pg, '[data-jrw="Pat"]'); await pg.wait("document.querySelectorAll('.jrhd').length===1&&lsGet('acv.jrWho')==='Pat'");
         assert.strictEqual(await pg.eval("document.querySelectorAll('.jrtv')[0].textContent"), '$100K', 'tiles follow the person');
         assert.strictEqual(await pg.eval("document.querySelectorAll('.jrop').length"), 1, 'Pat still has the open job');
         await clickEl(pg, '[data-jrw="Lee"]'); await pg.wait("document.querySelectorAll('.jrhd').length===1&&document.querySelectorAll('.jrop').length===0");
+        await clickEl(pg, '[data-jrw="@none"]'); await pg.wait("document.querySelector('.jrhd').dataset.jrj==='903'");
+        await clickEl(pg, '[data-jrw=""]'); await clickEl(pg, '[data-jrby=bid]'); await pg.wait("lsGet('acv.jrBy')==='bid'&&!!document.querySelector('[data-jrby=bid].on')");
+        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jrw]')].map(b=>b.textContent)"), ['All', 'Pat', 'No name'], 'Bid by: 902 was bid by Pat');
+        await clickEl(pg, '[data-jrw="Pat"]'); await pg.wait("document.querySelectorAll('.jrhd').length===2");
+        await clickEl(pg, '[data-jrby=ran]'); await pg.wait("!lsGet('acv.jrBy')&&document.querySelectorAll('.jrhd').length===1");
         await clickEl(pg, '[data-jrw="@none"]'); await pg.wait("document.querySelector('.jrhd').dataset.jrj==='903'");
         await pg.eval('location.reload()'); await pg.sleep(300); await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN);
         await pg.eval(SEEDJR + "jrLoad(true);homeGo('jobs')"); await pg.wait("!!document.querySelector('.jr .jrrow')&&!!document.querySelector('.pgrow [data-jhv=results].on')");
@@ -173,6 +183,9 @@ const ROWS = [
         await pg.wait("window.__db.job_results.find(r=>r.job_no==='903').pm===" + JSON.stringify(names[0]) + "&&document.querySelector('[data-jrj=\"903\"] .jrwho').textContent.includes(" + JSON.stringify(names[0]) + ")");
         await pg.eval("{const s=document.querySelector('[data-jrpm=\"903\"]');s.value='';s.onchange()}");
         await pg.wait("window.__db.job_results.find(r=>r.job_no==='903').pm===null&&!document.querySelector('[data-jrj=\"903\"] .jrwho')");
+        assert.strictEqual(await pg.eval("document.querySelector('[data-jrpm=\"903\"][data-jrf=est] option').textContent"), 'Same as PM');
+        await pg.eval("{const s=document.querySelector('[data-jrpm=\"903\"][data-jrf=est]');s.value=" + JSON.stringify(names[0]) + ";s.onchange()}");
+        await pg.wait("window.__db.job_results.find(r=>r.job_no==='903').est===" + JSON.stringify(names[0]) + "&&document.querySelector('[data-jrj=\"903\"] .jrwho').textContent.includes(" + JSON.stringify(names[0]) + ")");
       });
     });
     await t('office: table not set up yet -> one-time setup message, no error', async () => {
