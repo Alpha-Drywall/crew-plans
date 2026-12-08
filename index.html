@@ -1028,6 +1028,21 @@ html.t-wd .bidc>.grow{flex:1 1 260px;min-width:230px}
 html.t-wd .bidc .bxc{display:block;flex:none;font-size:14px;color:#38414b;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.t-wd .bidc .bxe,html.t-wd .bxh .bxe{width:128px}html.t-wd .bidc .bxd,html.t-wd .bxh .bxd{width:132px}html.t-wd .bidc .bxg,html.t-wd .bxh .bxg{flex:0 1 190px;min-width:80px}
 html.t-wd main.mw-list{container-type:inline-size}
+/* Online now (Estimating, office only): a row of names above the bid list; on screens with room beside the centered list it sits in the right-hand margin */
+.onl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 10px;padding:6px 10px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);font-size:13px}
+.onl[hidden]{display:none}
+.onlh{font-weight:700}
+.onlr{display:flex;align-items:center;gap:4px;min-width:0}
+.onlr .dot{background:var(--ok);margin-right:2px;width:9px;height:9px;flex:none}
+.onlr.aw .dot{background:#e0a800}
+.onlr.aw .onln{color:var(--muted)}
+.onlw{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.onlw::before{content:'· '}
+@media(min-width:1660px){html.t-wd:not(.pw-wide) main.mw-list>.onl{position:absolute;left:calc(100% + 4px);top:12px;width:200px;flex-direction:column;align-items:stretch;gap:6px;margin:0}
+  html.t-wd:not(.pw-wide) main.mw-list>.onl .onlr{flex-wrap:wrap}html.t-wd:not(.pw-wide) main.mw-list>.onl .onlw{flex-basis:100%;padding-left:13px;max-width:none}html.t-wd:not(.pw-wide) main.mw-list>.onl .onlw::before{content:none}}
+@media(min-width:1820px){html.t-wd.pw-wide main.mw-list>.onl{position:absolute;left:calc(100% + 4px);top:12px;width:200px;flex-direction:column;align-items:stretch;gap:6px;margin:0}
+  html.t-wd.pw-wide main.mw-list>.onl .onlr{flex-wrap:wrap}html.t-wd.pw-wide main.mw-list>.onl .onlw{flex-basis:100%;padding-left:13px;max-width:none}html.t-wd.pw-wide main.mw-list>.onl .onlw::before{content:none}}
+html.t-wd main.mw-list{position:relative}
 @container (max-width:1000px){html.t-wd .bidc .bxg,html.t-wd .bxh .bxg{display:none}html.t-wd .bidc>.grow,html.t-wd .bxh>.grow{min-width:0}}
 html.t-wd .bidc .bxe .best{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 html.t-wd .bidr{flex-direction:row;align-items:center;gap:12px}
@@ -3313,6 +3328,7 @@ function render(){
   if(typeof tkCover==='function')tkCover(false);
   if(PO.el&&(S.view!=='job'||!S.job||S.job.id!==PO.job||S.tab!=='mat'))poClose();
   queueMicrotask(fnPaint);
+  try{onSync()}catch(e){}
   if(S.view==='exp'&&!expAccess(S).mine)S.view='jobs';
   if(S.view!=='exp'&&expHash)expHashDrop();
   if(S.sliding){S.pendingRender=true;return}
@@ -6108,11 +6124,46 @@ function bidCard(j,td,sel,est){const s=bidStat(j,td),g=bidGcs(j),notes=bidPlainN
     '<div class="muted small bl2">'+l2+'</div>'+(l3?'<div class="small bl3">'+l3+'</div>':'')+
     '</div>'+xc+
     '<div class="bidr"><div class="amt">'+(j.bid_amount!=null&&j.bid_amount!==''?money(j.bid_amount):'<span class="muted">No $ yet</span>')+'</div>'+bidPill(s)+'</div>'+(sel?'':'<button class="bgo bmore" data-bm="'+esc(j.id)+'" title="More: didn’t bid, delete (can be restored)" aria-label="More for '+esc(j.name||'bid')+'">⋯</button><button class="bgo" data-go="'+esc(j.id)+'" title="Open takeoff" aria-label="Open takeoff for '+esc(j.name||'bid')+'">›</button>')+'</div>'}
+/* Online now (Estimating page, office only): every office login's app joins the private Supabase Realtime Presence channel 'office-online'
+   (docs/office-online.sql lets only office logins join or read it). Each device sends {n: name, w: where, a: away, t: last activity}; nothing is stored.
+   Away = no tap / key / scroll for 5 minutes, or the app hidden. A closed app or a sleeping computer drops off on its own (~30 s).
+   Field users (and office viewing as field / as a person) never join and never see it. If the channel is refused (SQL not run yet) the panel stays hidden. */
+const ON={ch:null,ok:false,st:{},last:Date.now(),away:false,sent:'',retry:0,iv:0,ev:false};
+const ON_IDLE=5*60*1000;
+const onMine=()=>!!(sb&&S.me&&S.isAdmin&&S.realAdmin&&!S.asUser&&!S.viewAs&&!S.me.is_anonymous);
+function onWhere(){const tk=(typeof TKV!=='undefined'&&TKV)||S.tab==='takeoff';
+  if(S.view==='job'&&S.job){const n=S.job.name||'';return (tk?'Takeoff':S.job.stage==='bid'?'Bid':'Job')+(n?': '+n:'')}
+  const v=S.view==='tc'?'tc':S.view==='exp'?'exp':S.view==='look'?'look':homeTabs()?homeCur():'jobs';
+  return {bids:'Estimating',jobs:'Jobs',tc:'Time cards',exp:'Expenses',look:'Lookahead'}[v]||'Operations'}
+function onName(){const o=(S.office||[]).find(x=>x&&x.user_id===S.me.id);return String(o&&o.name||(S.people||{})[S.me.id]||S.me.email||'Office').slice(0,40)}
+function onTrack(force){if(!ON.ch||!ON.ok)return;const p={n:onName(),w:String(onWhere()).slice(0,80),a:ON.away?1:0},k=JSON.stringify(p);
+  if(!force&&k===ON.sent)return;ON.sent=k;try{ON.ch.track(Object.assign({t:ON.last},p))}catch(e){}}
+function onTick(){const a=document.hidden||Date.now()-ON.last>ON_IDLE;if(a!==ON.away){ON.away=a;onTrack()}else onTrack()}
+function onPoke(){ON.last=Date.now();if(ON.away&&!document.hidden){ON.away=false;onTrack()}}
+function onStop(){if(ON.iv){clearInterval(ON.iv);ON.iv=0}const c=ON.ch;ON.ch=null;ON.ok=false;ON.st={};ON.sent='';if(c)try{sb.removeChannel(c)}catch(e){}onPaint()}
+function onStart(){if(ON.ch||Date.now()<ON.retry)return;
+  if(!ON.ev){ON.ev=true;['pointerdown','keydown','wheel','touchstart'].forEach(e=>addEventListener(e,onPoke,{passive:true,capture:true}));document.addEventListener('visibilitychange',()=>{if(!document.hidden)ON.last=Date.now();if(ON.ch)onTick()})}
+  let ch;try{ch=sb.channel('office-online',{config:{private:true,presence:{key:S.me.id}}})}catch(e){return}
+  ON.ch=ch;ch.on('presence',{event:'sync'},()=>{if(ON.ch!==ch)return;ON.st=ch.presenceState()||{};onPaint()});
+  ch.subscribe(st=>{if(ON.ch!==ch)return;if(st==='SUBSCRIBED'){ON.ok=true;onTrack(true);onPaint()}
+    else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){ON.retry=Date.now()+10*60*1000;onStop()}}); /* refused (SQL not run) or no network: try again in 10 minutes, not in a loop */
+  ON.iv=setInterval(onTick,30000)}
+function onSync(){if(onMine())onStart();else if(ON.ch)onStop();if(ON.ch)onTrack()}
+/* everyone else online, one row per person: the device with the latest activity that isn't away wins */
+function onPeople(){const out=[];Object.keys(ON.st||{}).forEach(id=>{if(S.me&&id===S.me.id)return;const ms=(ON.st[id]||[]).filter(m=>m&&m.n);if(!ms.length)return;
+    ms.sort((x,y)=>(x.a?1:0)-(y.a?1:0)||(+y.t||0)-(+x.t||0));out.push(ms[0])});
+  return out.sort((x,y)=>(x.a?1:0)-(y.a?1:0)||String(x.n).localeCompare(String(y.n)))}
+function onlHtml(){if(!homeTabs()||!ON.ok)return '<aside class="onl" hidden></aside>';const ps=onPeople();
+  return '<aside class="onl" aria-label="Online now"><div class="onlh">Online now'+(ps.length?' <span class="muted">'+ps.length+'</span>':'')+'</div>'+
+    (ps.length?ps.map(p=>'<div class="onlr'+(p.a?' aw':'')+'" title="'+esc(p.n+' · '+(p.a?'Away · ':'')+p.w)+'"><i class="dot" aria-hidden="true"></i><span class="onln">'+esc(p.n)+'</span><span class="onlw">'+(p.a?'Away · ':'')+esc(p.w)+'</span></div>').join('')
+      :'<div class="muted small onl0">Only you right now</div>')+'</aside>'}
+function onPaint(){const el=$('#app .onl');if(el)el.outerHTML=onlHtml()}
 function renderBidsSec(){const pane=lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   /* the page row: Bid list and Takeoff get theirs from bidScopeBar (My / All bids + actions); the Summary's has the Year menu on the left and the tracker export on the right */
   const yr=pane==='pipe'&&S.jobsLoaded&&!S.tkPick;
   let h=S.jobsLoaded&&pane==='list'||S.tkPick?'':pageRow({id:S.jobsLoaded?'pipe':'bids',title:pane==='pipe'?vl('Summary','Resumen'):vl('Bids','Licitaciones'),switches:yr?pipeYearHtml():'',actions:trkBtnHtml()});
   if(!S.jobsLoaded)return h+'<div class="empty">Loading bids…</div>';
+  h+=onlHtml(); /* Online now (office only) */
   if(S.tkPick)return h+tkPickHtml();
   return h+(pane==='pipe'?renderPipe():bidScopeBar()+bidNextHtml()+bidFuHtml()+renderBidList()+bidDeletedHtml())}
 const trkBtnHtml=()=>'<button class="btn sm" id="trkDl" title="Download the bid tracker as an Excel file, one tab per month, Josh / Ken / Rob blocks">⤓ Tracker .xlsx</button>';
