@@ -3675,9 +3675,9 @@ const jrBidOf=r=>String(r.est||'').trim()||String((r.ests||[])[0]||'').trim()||j
 /* by = 'ran' (PM) or 'bid' (estimator) */
 const jrPerson=(r,by)=>by==='bid'?jrBidOf(r):jrPmOf(r);
 function jrWhoOk(r,pm,by){const p=jrPerson(r,by);return !pm||(pm==='@none'?!p:p.toLowerCase()===String(pm).toLowerCase())}
-/* person chips: All, Mine (my own name, if any of my jobs are here), each other name, No PM; saved pick falls back to All */
+/* person chips: All, my own name first (if any of my jobs are here), each other name, No name; saved pick falls back to All */
 function jrPeople(done,me,saved,by){const ns=[...new Set(done.map(r=>jrPerson(r,by)).filter(Boolean))].sort(),lc=s=>String(s||'').toLowerCase();
-  const mine=me&&ns.find(n=>lc(n)===lc(me)),out=[['',vl('All','Todos')]];if(mine)out.push([mine,vl('Mine','Míos')]);
+  const mine=me&&ns.find(n=>lc(n)===lc(me)),out=[['',vl('All','Todos')]];if(mine)out.push([mine,mine.split(/\s+/)[0]]);
   ns.filter(n=>n!==mine).forEach(n=>out.push([n,n.split(/\s+/)[0]]));if(done.some(r=>!jrPerson(r,by)))out.push(['@none',vl('No name','Sin nombre')]);
   return {chips:out,pick:out.some(c=>c[0]===saved)?saved:''}}
 /* groups for the "Group by" table: [{k, rows}] largest contract first */
