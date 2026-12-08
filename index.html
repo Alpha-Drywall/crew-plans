@@ -6897,6 +6897,80 @@ async function downloadJob(){
     pb.close();toast('Downloaded. Save it to the job\'s OneDrive folder.');
   }catch(e){pb.close();toast("Couldn't build the download: "+errMsg(e))}
 }
+/* ===== Share PDF (Plans tab, everyone): pick pages, then Plain / With markups (crew marks and pins on the Plans layer) / With takeoff (office only: item colors and
+   numbers plus a legend page; never prices), one PDF to share (phone share sheet: Outlook, Mail, Messages) or save.
+   Email size = long side up to 3600 px, JPEG .7 (about 0.5-1 MB a page); Print quality = the stored picture (up to 6000 px), JPEG .85.
+   Pages are the sheet's real size when known (pw / ph inches), so a print is to scale. A detail bubble whose sheet is also in the PDF becomes a tappable link.
+   One page is drawn at a time and its pictures are let go before the next (phone memory). */
+const SHARE_MB=20;
+const shareMbEach=big=>big?2.5:.8;
+function sharePts(sh,W,H){let L=+sh.pw>0&&+sh.ph>0?Math.max(+sh.pw,+sh.ph)*72:0;if(!(L>=360&&L<=14400))L=2592;const s=L/Math.max(W,H,1);return [Math.round(W*s*100)/100,Math.round(H*s*100)/100]}
+function sharePdfBox(){
+  const job=S.job;if(!job)return;const list=plOrder(curSheets());if(!list.length){toast(vl('No sheets yet.','Todavía no hay hojas.'));return}
+  const off=billTabOk(),kinds=[['plain',vl('Plain','Sin marcas')],['marks',vl('With markups','Con marcas')]].concat(off?[['tk',vl('With takeoff','Con takeoff')]]:[]);
+  const rad=(nm,opts)=>'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">'+opts.map((o,i)=>'<label class="btn sm" style="gap:6px"><input type="radio" name="'+nm+'" value="'+o[0]+'"'+(i?'':' checked')+'>'+esc(o[1])+'</label>').join('')+'</div>';
+  const m=modal('<h2>'+vl('Share PDF','Compartir PDF')+'</h2><p class="muted small" style="margin:0 0 8px">'+vl('Pick the pages and what to show. You get one PDF to email or save.','Escoge las hojas y qué mostrar. Sale un PDF para mandar o guardar.')+'</p>'+
+    rad('spk',kinds)+rad('sps',[['e',vl('Email size','Tamaño para correo')],['p',vl('Print quality','Calidad para imprimir')]])+
+    '<label class="small" style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" data-sl checked>'+vl('Tappable detail links between the pages','Enlaces de detalle entre las hojas')+'</label>'+
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><input type="search" data-sq placeholder="'+esc(vl('Find a sheet','Buscar hoja'))+'" style="flex:1;min-width:0"><button class="btn sm" data-all>'+vl('All','Todas')+'</button><button class="btn sm" data-none>'+vl('None','Ninguna')+'</button></div>'+
+    '<div data-sp style="max-height:40vh;overflow:auto;border:1px solid #ccc;border-radius:8px;padding:2px 10px">'+list.map(s=>'<label style="display:flex;gap:8px;align-items:center;padding:6px 0" data-n="'+esc(String(s.name||'').toUpperCase())+'"><input type="checkbox" value="'+esc(s.id)+'">'+esc(s.name||'Sheet')+'</label>').join('')+'</div>'+
+    '<p class="small muted" data-est style="margin:6px 0 0"></p><div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" data-go disabled>'+vl('Make PDF','Hacer PDF')+'</button></div>');
+  const boxes=()=>$$('[data-sp] input',m),picked=()=>boxes().filter(b=>b.checked).map(b=>b.value),val=nm=>($('input[name="'+nm+'"]:checked',m)||{}).value;
+  const est=()=>{const n=picked().length,mb=n*shareMbEach(val('sps')==='p');$('[data-go]',m).disabled=!n;
+    $('[data-est]',m).textContent=!n?vl('No pages picked yet.','No hay hojas escogidas.'):n+vl(n>1?' pages':' page',n>1?' hojas':' hoja')+vl(' · about ',' · aprox. ')+(mb<1?'1':Math.round(mb))+' MB'+(mb>SHARE_MB?vl('. Too big for most email: pick fewer pages or Email size.','. Muy grande para correo: escoge menos hojas o Tamaño para correo.'):'')};
+  $('[data-sp]',m).onchange=est;$$('input[type=radio]',m).forEach(r=>r.onchange=est);
+  $('[data-sq]',m).oninput=e=>{const q=e.target.value.trim().toUpperCase();$$('[data-sp] label',m).forEach(l=>{l.style.display=!q||l.dataset.n.includes(q)?'':'none'})};
+  const setAll=on=>{boxes().forEach(b=>{if(b.parentNode.style.display!=='none')b.checked=on});est()};
+  $('[data-all]',m).onclick=()=>setAll(true);$('[data-none]',m).onclick=()=>setAll(false);
+  $('[data-x]',m).onclick=()=>m.close();
+  $('[data-go]',m).onclick=()=>{const ids=new Set(picked()),sh=list.filter(s=>ids.has(s.id)),k=val('spk'),big=val('sps')==='p',ln=$('[data-sl]',m).checked;m.close();sharePdfMake(sh,k,big,ln)};
+  est();return m;
+}
+async function sharePdfMake(sheets,k,big,links){
+  const job=S.job;if(!job||!sheets.length)return;if(k==='tk'&&!billTabOk())k='plain';
+  const pb=progressBox(vl('Making the PDF…','Haciendo el PDF…'));
+  try{
+    await loadPdfLib();const {jsPDF}=window.jspdf;let marks=[],pins=[],d=null,ino={},pdf=null;const skipped=[],pageOf={},lk=[];
+    if(k==='marks'){pb.set(vl('Getting the markups…','Trayendo las marcas…'));
+      [marks,pins]=await Promise.all([qAll(()=>sb.from('marks').select('*').eq('job_id',job.id).eq('layer','plans').order('created_at').order('id')),
+        qAll(()=>sb.from('pins').select('*').eq('job_id',job.id).eq('layer','plans').order('created_at').order('id'))])}
+    if(k==='tk'){pb.set(vl('Getting the takeoff…','Trayendo el takeoff…'));const T=tkFor(job.id);if(!T.loaded)await tkLoad(job.id,true);d=T.data;
+      const tot=tkTotals(d,sheets),its=d.items.filter(it=>tot[it.id]&&tot[it.id].shapes>0).sort((a,b)=>TK_SECS.indexOf(a.sec)-TK_SECS.indexOf(b.sec)||(a.n||0)-(b.n||0));
+      d.items.slice().sort((a,b)=>TK_SECS.indexOf(a.sec)-TK_SECS.indexOf(b.sec)||(a.n||0)-(b.n||0)).forEach((it,i)=>ino[it.id]=i+1);
+      pdf=new jsPDF({orientation:'landscape',unit:'pt',format:[1224,792]});
+      if(its.length)tkPdfLegend(pdf,d,its,ino,tot,sheets.length+(sheets.length>1?' pages':' page')+' (quantities on these pages only)');
+      else{pdf.setFontSize(20);pdf.text((job.name||'Job')+' — Takeoff',40,50);pdf.setFontSize(12);pdf.text('No takeoff marks on these pages.',40,80)}}
+    for(let i=0;i<sheets.length;i++){const sh=sheets[i];pb.set(vl('Page ','Hoja ')+(i+1)+vl(' of ',' de ')+sheets.length+'…');
+      let img;try{img=await sheetImage(sh)}catch(e){skipped.push(sh.name||'Sheet');continue}
+      const c=k==='marks'?drawSheet(img,marks.filter(x=>x.sheet_id===sh.id),pins.filter(x=>x.sheet_id===sh.id)):k==='tk'?tkSheetMarks(img,sh,d,ino):null;
+      const W=c?c.width:img.naturalWidth,H=c?c.height:img.naturalHeight,sc=Math.min(1,(big?8000:3600)/Math.max(W,H,1));
+      const o=document.createElement('canvas');o.width=Math.max(1,Math.round(W*sc));o.height=Math.max(1,Math.round(H*sc));const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.drawImage(c||img,0,0,o.width,o.height);
+      if(c)c.width=c.height=0;const data=o.toDataURL('image/jpeg',big?.85:.7);o.width=o.height=0;
+      const [pw,ph]=sharePts(sh,W,H),ori=pw>ph?'landscape':'portrait';if(!pdf)pdf=new jsPDF({orientation:ori,unit:'pt',format:[pw,ph]});else pdf.addPage([pw,ph],ori);
+      pdf.addImage(data,'JPEG',0,0,pw,ph,undefined,'FAST');const pg=pdf.getNumberOfPages();pageOf[sh.id]=pg;
+      if(k!=='plain'){pdf.setFontSize(Math.max(9,Math.round(Math.max(pw,ph)/220)));pdf.setTextColor(90);pdf.text((job.name||'')+' · '+(sh.name||''),8,ph-8);pdf.setTextColor(0)}
+      if(links){const L=await lnkGet(sh).catch(()=>null),Mp=Math.max(pw,ph);
+        ((L&&L.refs)||[]).forEach(r=>{if(r.kn!==undefined)return;const t=lnkTarget(r.s);if(!t||t.id===sh.id)return;const bx=lnkBox(r),w=Math.max(8,bx.w*Mp),h=Math.max(8,bx.h*Mp);
+          lk.push({pg,to:t.id,x:clamp(num(r.x),0,1)*pw-w/2,y:clamp(num(r.y),0,1)*ph-h/2,w,h})})}}
+    if(!pdf||!Object.keys(pageOf).length){pb.close();toast(vl("Couldn't load those sheets. Check your signal and try again.",'No se pudieron cargar esas hojas. Revisa la señal y vuelve a intentar.'));return}
+    let nl=0;lk.forEach(x=>{const to=pageOf[x.to];if(!to)return;pdf.setPage(x.pg);pdf.link(x.x,x.y,x.w,x.h,{pageNumber:to});nl++});
+    pb.set(vl('Writing the file…','Escribiendo el archivo…'));
+    const blob=pdf.output('blob'),name=fileSafe(job.name)+' - '+(k==='tk'?'Takeoff':k==='marks'?'Plans with markups':'Plans')+' '+today()+'.pdf';
+    pb.close();return shareResult(new File([blob],name,{type:'application/pdf'}),Object.keys(pageOf).length,skipped,nl);
+  }catch(e){pb.close();toast(vl("Couldn't make the PDF: ",'No se pudo hacer el PDF: ')+errMsg(e))}
+}
+function shareResult(file,n,skipped,nl){
+  const mb=file.size/1048576,can=!!(navigator.canShare&&(()=>{try{return navigator.canShare({files:[file]})}catch(e){return false}})());
+  const m=modal('<h2>'+vl('PDF ready','PDF listo')+'</h2><p style="margin:0 0 6px;word-break:break-word"><b>'+esc(file.name)+'</b></p>'+
+    '<p class="small muted" data-info style="margin:0 0 6px">'+n+vl(n>1?' pages':' page',n>1?' hojas':' hoja')+' · '+(mb<.1?'0.1':mb.toFixed(1))+' MB'+(nl?' · '+nl+vl(' tappable links',' enlaces'):'')+'</p>'+
+    (mb>SHARE_MB?'<p class="small" data-big style="margin:0 0 6px;color:#b45309">'+vl('Over 20 MB: most email will bounce it. Save it to the job folder and send a link, or make it again with fewer pages or Email size.','Más de 20 MB: casi todo correo lo rechaza. Guárdalo en la carpeta del trabajo y manda el enlace, o hazlo otra vez con menos hojas o Tamaño para correo.')+'</p>':'')+
+    (skipped.length?'<p class="small" data-skip style="margin:0 0 6px;color:#b91c1c">'+vl('Left out (could not load): ','Faltan (no cargaron): ')+esc(skipped.join(', '))+'</p>':'')+
+    '<div class="mbtns"><button class="btn" data-x>'+vl('Done','Listo')+'</button><button class="btn'+(can?'':' primary')+'" data-save>'+vl('Save','Guardar')+'</button>'+(can?'<button class="btn primary" data-share>'+vl('Share…','Compartir…')+'</button>':'')+'</div>');
+  $('[data-x]',m).onclick=()=>m.close();
+  $('[data-save]',m).onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000)};
+  const sh=$('[data-share]',m);if(sh)sh.onclick=()=>navigator.share({files:[file],title:file.name}).catch(()=>{});
+  m.file=file;return m;
+}
 
 /* SOV dollars per scope item (office only); crews only get each item's weight */
 function sovEditor(){
@@ -7330,7 +7404,7 @@ function renderPlans(){
   {if(f.rev&&!spec.includes(f.rev)&&!ro.some(r=>r.k===f.rev))f.rev='';
     const so=(v,l,n)=>'<option value="'+v+'"'+(f.rev===v?' selected':'')+'>'+l+' ('+n+')</option>';
     h+='<div class="ptools"><div class="pbar">'+addB+nameB+lnkB+'<select id="revFilt" aria-label="Show revisions"><option value="">Current sheets</option>'+(nOld?so('__all','All sheets incl. old versions',S.sheets.length):'')+so('__revised','Revised sheets',nRev)+(nChg||nDoc?so('__changed','Sheets changed by RFI / PR / ASI',nChg)+so('__docs','RFI / PR / ASI pages',nDoc):'')+ro.map(r=>'<option value="'+esc(r.k)+'"'+(f.rev===r.k?' selected':'')+'>'+esc(r.k)+' ('+r.n+' sheet'+(r.n>1?'s':'')+')</option>').join('')+'</select>'+
-      '</div><div class="pbar2"><span class="muted grow">'+cs.length+' sheets · '+(nRev||nChg?nRev+' revised'+(nChg?' · '+nChg+' RFI/PR':''):'no revisions')+(nOld?' · '+nOld+' old version'+(nOld>1?'s':'')+(f.rev==='__all'?' shown':' hidden'):'')+'</span>'+offH+'<button class="btn sm" id="plView" title="Grid or list, thumbnail size, sort (this device)" aria-haspopup="dialog" aria-expanded="false">⚙ View</button></div></div>';}
+      '</div><div class="pbar2"><span class="muted grow">'+cs.length+' sheets · '+(nRev||nChg?nRev+' revised'+(nChg?' · '+nChg+' RFI/PR':''):'no revisions')+(nOld?' · '+nOld+' old version'+(nOld>1?'s':'')+(f.rev==='__all'?' shown':' hidden'):'')+'</span>'+offH+'<button class="btn sm" id="plShare" title="'+esc(vl('Pick pages and make one PDF to email or save: plain, with markups or with takeoff','Escoge hojas y haz un PDF para mandar o guardar: sin marcas, con marcas o con takeoff'))+'" aria-label="'+esc(vl('Share PDF','Compartir PDF'))+'">📤<span class="dsk"> '+vl('Share PDF','Compartir PDF')+'</span></button>'+'<button class="btn sm" id="plView" title="Grid or list, thumbnail size, sort (this device)" aria-haspopup="dialog" aria-expanded="false">⚙ View</button></div></div>';}
   const list=plOrder(shownSheets()),pv=plvGet(),lst=pv.layout==='list';
   if(!list.length)return h+'<div class="empty">No sheets match this filter.</div>';
   return h+'<div class="grid'+(lst?' lst':pv.size!=='M'?' g'+pv.size:'')+'">'+list.map(s=>'<div class="sheet'+(s.is_current===false?' oldv':'')+'" data-id="'+esc(s.id)+'"'+(lst?' role="button" tabindex="0"':'')+'>'+(lst?'':'<img loading="lazy" alt="" data-path="'+esc(s.thumb_path||s.path)+'">')+sheetBadge(s)+'<div class="sname">'+esc(s.name||'Sheet')+'</div>'+(Array.isArray(s.changes)&&s.changes.length?'<div class="sfor">'+esc((s.change_ref?s.change_ref+' · ':'')+'changes '+s.changes.join(', '))+'</div>':'')+(admin&&s.is_current!==false?'<button class="ico" data-edit aria-label="Edit sheet">✎</button>':'')+'</div>').join('')+'</div>';
@@ -7338,6 +7412,7 @@ function renderPlans(){
 function bindPlans(){
   const an=$('#autoName');if(an)an.onclick=organizeSheets;
   const pv=$('#plView');if(pv)pv.onclick=()=>plansViewPop(pv);
+  const psh=$('#plShare');if(psh)psh.onclick=sharePdfBox;
   const so=$('#saveOff');if(so)so.onclick=saveJobOffline;
   const ro=$('#rmOff');if(ro)ro.onclick=removeJobOffline;
   const rf=$('#revFilt');if(rf)rf.onchange=()=>{const x=sheetFilter();x.rev=rf.value;setSheetFilter(x);render()};
@@ -12376,6 +12451,33 @@ function tkPdfFrame(g,s,it,sh,scl,W,H,M,labels,lab){
     g.lineCap='round';{const lp=tkFrLabelAt(p,W,H,Math.round(M*.011));lx=lp[0];ly=lp[1]}if(tkdrGet().lyTag==='on')lab+=' '+tkLayTag(it,r)}
   g.strokeStyle=g.fillStyle=it.color;g.globalAlpha=1;labels.push([lab,lx,ly]);
 }
+/* the takeoff legend on the PDF's current page: one row per item, numbered like the marks on the sheets (framing items list their rows); sub = a note after the date */
+function tkPdfLegend(pdf,d,its,num,tot,sub){
+  pdf.setFontSize(20);pdf.text((S.job.name||'Job')+' — Takeoff legend',40,50);pdf.setFontSize(10);pdf.text(new Date().toLocaleDateString()+(sub?' · '+sub:''),40,68);
+  let y=96;const col=[40,80,160,560,960,1060];pdf.setFont(undefined,'bold');['#','Section','Code (TAKEOFF col A)','Description','Qty','Height / width'].forEach((t,i)=>pdf.text(t,col[i],y));pdf.setFont(undefined,'normal');
+  its.forEach(it=>{y+=20;if(y>760){pdf.addPage([1224,792],'landscape');y=50}const t=tot[it.id]||{qty:0};pdf.setFillColor(it.color);pdf.rect(col[0],y-9,12,12,'F');pdf.text(String(num[it.id]),col[0]+16,y);pdf.text(it.sec,col[1],y);pdf.text(String(it.code).slice(0,70),col[2],y);pdf.text(String(it.desc||'').slice(0,70),col[3],y);pdf.text(tkFmtQty(t.qty,it.unit),col[4],y);pdf.text(it.fr?tkLaySh(it.fr).slice(0,40):[it.h?tkFtIn(+it.h):'',it.unit==='LF'?tkInStr(tkItemWidthIn(it))+' wide':''].filter(Boolean).join(' · '),col[5],y);
+    if(it.fr){const fi=tkFrItem(d,tkSheets(),it),ST=TK_LAY_ST[tkLayPre(it.fr)];tkFrRows(it,fi.sum,fi.un,fi.cnt).forEach(r=>{y+=15;if(y>760){pdf.addPage([1224,792],'landscape');y=50}pdf.setFontSize(9);
+      const st=ST.filter(x=>x[0]===TK_LAY_ROWR[r.id.split(':').pop()]&&!x[4]).pop();if(st){pdf.setDrawColor(it.color);pdf.setLineWidth(Math.max(.5,st[1]*.9));pdf.setLineDashPattern(st[3]===1?[6,3]:st[3]===2?[2,2]:[],0);pdf.line(col[1]+20,y-3,col[2]-12,y-3);pdf.setLineDashPattern([],0);pdf.setLineWidth(.5);pdf.setDrawColor(0)}
+      pdf.text('· '+r.code,col[2]+10,y);pdf.text(r.desc.slice(0,80),col[3],y);pdf.text(r.qty.toLocaleString()+' '+r.unit,col[4],y);pdf.setFontSize(10)})}});
+}
+/* a sheet picture with its takeoff marks drawn on, in item colors, labeled with the item number (Markup PDF and Share PDF) */
+function tkSheetMarks(img,sh,d,num){
+  const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);
+  const W=c.width,H=c.height,M=Math.max(W,H),scl=tkScaleOf(sh.id),wmul=tkWmulGet(),ends=tkdrGet().ends;g.globalCompositeOperation='multiply';g.lineCap='round';g.lineJoin='round';
+  const labels=[],lab=(n,s)=>String(n)+(s.k==='line'&&+s.h>0?' @'+tkFtIn(+s.h):'')+(s.note?' '+String(s.note):'');d.shapes.filter(s=>s.sheet===sh.id).forEach(s=>{const it=d.items.find(x=>x.id===s.item);if(!it)return;let p=s.p||[];g.strokeStyle=it.color;g.fillStyle=it.color;
+    if(s.k==='frame'){tkPdfFrame(g,s,it,sh,scl,W,H,M,labels,lab(num[it.id],s));return}
+    if(s.k==='count'){g.globalAlpha=.6;g.beginPath();g.arc(p[0]*W,p[1]*H,M*.007,0,7);g.fill();labels.push([lab(num[it.id],s),p[0]*W+M*.009,p[1]*H]);return}
+    if(s.k==='line'&&s.al){const lw0=Math.max(tkItemWidthIn(it)/12/tkDrawFpp(sh,W,H)*wmul,M*.0006,1.5);p=tkOffsetLine(s.arc?tkFlat(p,s.arc,W,H,false):p,W,H,tkSideOff(s.al,lw0))}
+    g.beginPath();{const AR=s.arc&&!(s.k==='line'&&s.al)?tkArcPx(s.arc,W,H):null;if(AR){const pp=[];for(let i=0;i+1<p.length;i+=2)pp.push({x:p[i]*W,y:p[i+1]*H});tkArcCanvas(g,pp,AR,s.k==='poly')}else for(let i=0;i+1<p.length;i+=2){const x=p[i]*W,yy=p[i+1]*H;if(i)g.lineTo(x,yy);else g.moveTo(x,yy)}}
+    if(s.k==='poly'&&s.deduct){g.closePath();g.globalAlpha=.85;g.fillStyle='#fff';g.fill();g.setLineDash([M*.004,M*.003]);g.lineWidth=M*.002;g.stroke();g.setLineDash([]);const ip=tkInsidePt(p,W,H);labels.push([lab('-'+num[it.id],s),ip[0],ip[1]])}
+    else if(s.k==='poly'){g.closePath();g.globalAlpha=.25;g.fill();g.globalAlpha=.8;g.lineWidth=M*.002;g.stroke();const ip=tkInsidePt(p,W,H);labels.push([lab(num[it.id],s),ip[0],ip[1]])}
+    else{g.globalAlpha=tkdrGet().op==='def'?.55:tkMarkOp(false);const lw=Math.max(tkItemWidthIn(it)/12/tkDrawFpp(sh,W,H)*wmul,M*.0006,1.5);g.lineWidth=lw;g.lineCap='butt';g.lineJoin='miter';g.stroke();
+      /* end marks like on screen (ticks / dots / arrows from ⚙ View → Drawing) */
+      tkPdfEnds(g,p,W,H,M,ends,(lw/2+M*.005)*(TK_ENDSZ[tkdrGet().endSz]||1));
+      g.lineCap='round';g.lineJoin='round';const i=Math.floor((p.length/2-1)/2)*2;labels.push([lab(num[it.id],s),(p[i]+p[i+2])/2*W,(p[i+1]+p[i+3])/2*H])}});
+  g.globalCompositeOperation='source-over';g.globalAlpha=1;const fs=Math.round(M*.011);g.font='bold '+fs+'px sans-serif';g.textAlign='center';g.textBaseline='middle';
+  labels.forEach(([n,x,yy])=>{const t=String(n);const w=g.measureText(t).width+fs*.6;g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=Math.max(1,fs*.08);g.beginPath();g.rect(x-w/2,yy-fs*.65,w,fs*1.3);g.fill();g.stroke();g.fillStyle='#000';g.fillText(t,x,yy)});
+  return c}
 /* markup PDF: a legend page, then every sheet that has takeoff marks, colored and labeled with the item number */
 async function tkMarkupPdf(){
   if(!TK)return;await tkFlush();const d=TK.data,sheets=tkSheets().filter(s=>d.shapes.some(x=>x.sheet===s.id));if(!sheets.length){toast('No takeoff marks yet.');return}
@@ -12383,29 +12485,10 @@ async function tkMarkupPdf(){
   try{await loadPdfLib();const {jsPDF}=window.jspdf;const tot=tkTotals(d,tkSheets());
     const its=d.items.slice().sort((a,b)=>TK_SECS.indexOf(a.sec)-TK_SECS.indexOf(b.sec)||(a.n||0)-(b.n||0));const num={};its.forEach((it,i)=>num[it.id]=i+1);
     const pdf=new jsPDF({orientation:'landscape',unit:'pt',format:[1224,792]});
-    pdf.setFontSize(20);pdf.text((S.job.name||'Job')+' — Takeoff legend',40,50);pdf.setFontSize(10);pdf.text(new Date().toLocaleDateString(),40,68);
-    let y=96;const col=[40,80,160,560,960,1060];pdf.setFont(undefined,'bold');['#','Section','Code (TAKEOFF col A)','Description','Qty','Height / width'].forEach((t,i)=>pdf.text(t,col[i],y));pdf.setFont(undefined,'normal');
-    its.forEach(it=>{y+=20;if(y>760){pdf.addPage([1224,792],'landscape');y=50}const t=tot[it.id]||{qty:0};pdf.setFillColor(it.color);pdf.rect(col[0],y-9,12,12,'F');pdf.text(String(num[it.id]),col[0]+16,y);pdf.text(it.sec,col[1],y);pdf.text(String(it.code).slice(0,70),col[2],y);pdf.text(String(it.desc||'').slice(0,70),col[3],y);pdf.text(tkFmtQty(t.qty,it.unit),col[4],y);pdf.text(it.fr?tkLaySh(it.fr).slice(0,40):[it.h?tkFtIn(+it.h):'',it.unit==='LF'?tkInStr(tkItemWidthIn(it))+' wide':''].filter(Boolean).join(' · '),col[5],y);
-      if(it.fr){const fi=tkFrItem(d,tkSheets(),it),ST=TK_LAY_ST[tkLayPre(it.fr)];tkFrRows(it,fi.sum,fi.un,fi.cnt).forEach(r=>{y+=15;if(y>760){pdf.addPage([1224,792],'landscape');y=50}pdf.setFontSize(9);
-        const st=ST.filter(x=>x[0]===TK_LAY_ROWR[r.id.split(':').pop()]&&!x[4]).pop();if(st){pdf.setDrawColor(it.color);pdf.setLineWidth(Math.max(.5,st[1]*.9));pdf.setLineDashPattern(st[3]===1?[6,3]:st[3]===2?[2,2]:[],0);pdf.line(col[1]+20,y-3,col[2]-12,y-3);pdf.setLineDashPattern([],0);pdf.setLineWidth(.5);pdf.setDrawColor(0)}
-        pdf.text('· '+r.code,col[2]+10,y);pdf.text(r.desc.slice(0,80),col[3],y);pdf.text(r.qty.toLocaleString()+' '+r.unit,col[4],y);pdf.setFontSize(10)})}});
+    tkPdfLegend(pdf,d,its,num,tot);
     let k=0;for(const sh of sheets){pb.set('Sheet '+(++k)+' of '+sheets.length+'…');
       let img;try{img=await sheetImage(sh)}catch(e){continue}
-      const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);
-      const W=c.width,H=c.height,M=Math.max(W,H),scl=tkScaleOf(sh.id),wmul=tkWmulGet(),ends=tkdrGet().ends;g.globalCompositeOperation='multiply';g.lineCap='round';g.lineJoin='round';
-      const labels=[],lab=(n,s)=>String(n)+(s.k==='line'&&+s.h>0?' @'+tkFtIn(+s.h):'')+(s.note?' '+String(s.note):'');d.shapes.filter(s=>s.sheet===sh.id).forEach(s=>{const it=d.items.find(x=>x.id===s.item);if(!it)return;let p=s.p||[];g.strokeStyle=it.color;g.fillStyle=it.color;
-        if(s.k==='frame'){tkPdfFrame(g,s,it,sh,scl,W,H,M,labels,lab(num[it.id],s));return}
-        if(s.k==='count'){g.globalAlpha=.6;g.beginPath();g.arc(p[0]*W,p[1]*H,M*.007,0,7);g.fill();labels.push([lab(num[it.id],s),p[0]*W+M*.009,p[1]*H]);return}
-        if(s.k==='line'&&s.al){const lw0=Math.max(tkItemWidthIn(it)/12/tkDrawFpp(sh,W,H)*wmul,M*.0006,1.5);p=tkOffsetLine(s.arc?tkFlat(p,s.arc,W,H,false):p,W,H,tkSideOff(s.al,lw0))}
-        g.beginPath();{const AR=s.arc&&!(s.k==='line'&&s.al)?tkArcPx(s.arc,W,H):null;if(AR){const pp=[];for(let i=0;i+1<p.length;i+=2)pp.push({x:p[i]*W,y:p[i+1]*H});tkArcCanvas(g,pp,AR,s.k==='poly')}else for(let i=0;i+1<p.length;i+=2){const x=p[i]*W,yy=p[i+1]*H;if(i)g.lineTo(x,yy);else g.moveTo(x,yy)}}
-        if(s.k==='poly'&&s.deduct){g.closePath();g.globalAlpha=.85;g.fillStyle='#fff';g.fill();g.setLineDash([M*.004,M*.003]);g.lineWidth=M*.002;g.stroke();g.setLineDash([]);const ip=tkInsidePt(p,W,H);labels.push([lab('-'+num[it.id],s),ip[0],ip[1]])}
-        else if(s.k==='poly'){g.closePath();g.globalAlpha=.25;g.fill();g.globalAlpha=.8;g.lineWidth=M*.002;g.stroke();const ip=tkInsidePt(p,W,H);labels.push([lab(num[it.id],s),ip[0],ip[1]])}
-        else{g.globalAlpha=tkdrGet().op==='def'?.55:tkMarkOp(false);const lw=Math.max(tkItemWidthIn(it)/12/tkDrawFpp(sh,W,H)*wmul,M*.0006,1.5);g.lineWidth=lw;g.lineCap='butt';g.lineJoin='miter';g.stroke();
-          /* end marks like on screen (ticks / dots / arrows from ⚙ View → Drawing) */
-          tkPdfEnds(g,p,W,H,M,ends,(lw/2+M*.005)*(TK_ENDSZ[tkdrGet().endSz]||1));
-          g.lineCap='round';g.lineJoin='round';const i=Math.floor((p.length/2-1)/2)*2;labels.push([lab(num[it.id],s),(p[i]+p[i+2])/2*W,(p[i+1]+p[i+3])/2*H])}});
-      g.globalCompositeOperation='source-over';g.globalAlpha=1;const fs=Math.round(M*.011);g.font='bold '+fs+'px sans-serif';g.textAlign='center';g.textBaseline='middle';
-      labels.forEach(([n,x,yy])=>{const t=String(n);const w=g.measureText(t).width+fs*.6;g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=Math.max(1,fs*.08);g.beginPath();g.rect(x-w/2,yy-fs*.65,w,fs*1.3);g.fill();g.stroke();g.fillStyle='#000';g.fillText(t,x,yy)});
+      const c=tkSheetMarks(img,sh,d,num),W=c.width,H=c.height;
       const land=W>=H;const pw=land?1224:792,ph=land?792:1224;pdf.addPage([pw,ph],land?'landscape':'portrait');const sc=Math.min((pw-40)/W,(ph-60)/H);
       pdf.setFontSize(12);pdf.text(sh.name||'Sheet',20,22);pdf.addImage(c.toDataURL('image/jpeg',.82),'JPEG',20,34,W*sc,H*sc);c.width=c.height=0}
     pdf.save(fileSafe(S.job.name)+' TAKEOFF MARKUPS.pdf');pb.close();
