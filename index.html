@@ -13211,11 +13211,14 @@ function lnkWallBig(items,W,H){const its=(items||[]).filter(o=>o&&o.s),med=lnkMe
   const out=[];for(const o of big){
     /* a finish / furring family titled "FAx - METAL STUD" or "FE - EIFS" (GSBS): the code before the dash, x = any number (FA1, FA2-P link to FA) */
     const fx=/^([A-Z]{2,3}\d?)x?(?:-[A-Z])?\s+-\s*[A-Z]/.exec(o.s.trim());
-    const c=fx?fx[1]:o.s.replace(/\s+/g,'').toUpperCase();if(!/^(?:\d{1,2}[A-Z]{1,2}|[A-Z]{1,3}\d{0,2}[A-Z]?)$/.test(c))continue;if(/^(?:TYPE|WALL|NOTE|NOTES|SEE|AND|OR|THE|UL|GA|STC|N\/A|HR|DATE|NO|BY|\d+HRS?|STC\d*)$/.test(c))continue;
+    const c=fx?fx[1]:o.s.replace(/\s+/g,'').toUpperCase();
+    /* type.subtype titles (Corestates A.2 = type A, framing subtype 2), but not the legend's sample tag drawn beside a placeholder (A.6 next to X'-Y") */
+    const dot=/^[A-Z]{1,2}\.(?:\d{1,2}|E)$/.test(c);if(dot&&its.some(q=>q!==o&&Math.abs(q.y-o.y)<(o.size||9)&&Math.abs(q.x-o.x)<(o.size||9)*8&&/^X+(?:['’]|\b)/i.test(q.s.trim())))continue;
+    if(!dot&&!/^(?:\d{1,2}[A-Z]{1,2}|[A-Z]{1,3}\d{0,2}[A-Z]?)$/.test(c))continue;if(/^(?:TYPE|WALL|NOTE|NOTES|SEE|AND|OR|THE|UL|GA|STC|N\/A|HR|DATE|NO|BY|\d+HRS?|STC\d*)$/.test(c))continue;
     /* a lone letter must be a real title (1.7x the text), not the drawing frame's zone letters A, B, C */if(/^[A-Z]$/.test(c)&&(o.size||0)<med*1.7)continue;
     /* not the sheet frame's zone letters / numbers along the border */if(o.x<W*.025||o.x>W*.975||o.y<H*.025||o.y>H*.975)continue;
     if(!out.some(q=>q.d===c))out.push({d:c,x:lnkR4(o.x/W),y:lnkR4(o.y/H)})}
-  return out.length>=2&&out.length<=60?out:[]}
+  return (out.length>=2||out.some(o=>/\./.test(o.d)))&&out.length<=60?out:[]}
 /* "WALL TYPE(S): 9A4a, 9A4, 9A6a, 9A6" captions under a wall section (MINT) */
 function lnkWallCap(items,W,H){const its=(items||[]).filter(o=>o&&o.s),out=[];
   its.forEach((o,i)=>{const m=/(?:WALL|PARTITION)\s+TYPE(?:\(S\)|S)?\s*:\s*(.*)$/i.exec(o.s);if(!m)return;let txt=m[1];
@@ -13795,7 +13798,9 @@ function lnkRcpKeynotes(dia){return (dia||[]).filter(f=>/\d/.test(f.d||''))}
 function lnkWallCode(code,list,sh){const L=new Map((list||[]).map(w=>[lnkKey(w),w])),c=String(code||'').toUpperCase().replace(/\s+/g,'');if(!c||!/[A-Z]/.test(c))return null;
   const ok=k=>L.has(k)&&/[A-Z]/.test(k)&&(/\d/.test(k)||sh==='r'||sh==='s');
   /* E2 is not wall type E when the list numbers its E types (E1): the list would say E2 */
-  const fam=k=>/^[A-Z]+$/.test(k)&&[...L.keys()].some(w=>w!==k&&new RegExp('^'+k+'\\d').test(w));
+  const fam=k=>/^[A-Z]+$/.test(k)&&[...L.entries()].some(([w,o])=>w!==k&&!/\./.test(o)&&new RegExp('^'+k+'\\d').test(w));
+  /* a type.subtype the sheet titles itself (Line 29 C.4, Corestates A.2) links to that title; other subtypes fall back to the type (C.9 -> C) */
+  if(/\./.test(c)&&L.has(lnkKey(c))&&/\./.test(L.get(lnkKey(c))))return L.get(lnkKey(c));
   if(!/[.\-]/.test(c)&&ok(lnkKey(c)))return L.get(lnkKey(c));if(sh==='c')return null;
   let b=c.split(/[.\-]/)[0];if(!b||!/^[A-Z0-9]+$/.test(b))return null;
   for(;;){if(b!==c&&ok(lnkKey(b))&&!fam(lnkKey(b)))return L.get(lnkKey(b));const m=/^(.*?)([A-Z]+|\d+)$/.exec(b);if(!m||!m[1])return null;
