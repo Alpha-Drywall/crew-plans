@@ -190,6 +190,19 @@ let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' 
     ['logs', 'marks', 'areas', 'sheets', 'timecards'].forEach(tb => { const r = db.reqs.filter(x => x.table === tb); assert.ok(r.length >= (tb === 'timecards' ? 1 : 2) && r.every(x => x.ranged && x.ord[x.ord.length - 1] === 'id'), tb + ' paged with id last') });
   });
 
+  await t('loadNudges: a takeoff progress piece (📐 Takeoff) counts as marking progress, so the reminder goes away', async () => {
+    const now = Date.now(), iso = d => new Date(now - d * 864e5).toISOString();
+    const J = JOBS.slice(0, 2);
+    const logs = [5, 6, 7].map((d, i) => ({ id: uuid('n', i), job_id: J[1].id, date: iso(d).slice(0, 10), hours: 8 }));
+    const sheets = [{ id: uuid('p', 1), job_id: J[1].id, on_progress: true, is_current: true }];
+    const run = async tp => { const db = fakeDb(Object.assign({ marks: [], areas: [], logs, sheets, timecards: TCS }, tp ? { takeoff_progress: tp } : {})); const S = { jobs: J };
+      const T = load(BASE.concat(['loadNudges']), { sb: db.sb, S, NUDGE_DAYS: 2, num: Number, tcPeriodOf: d => d, tcToday: () => '2099-01-01', tcJobKey: () => ['', ''], tcJobLive: () => ({ days: [] }), render: () => { } });
+      await T.loadNudges(); return S };
+    assert.ok((await run(null)).nudges[J[1].id], 'no pieces: reminder');
+    const S = await run([{ id: uuid('t', 1), job_id: J[1].id, created_at: iso(1) }]);
+    assert.ok(!S.nudges[J[1].id], 'piece marked after the hours: no reminder'); assert.strictEqual(S.jobAct[J[1].id], iso(1));
+  });
+
   // ---------- (d) time cards ----------
   await t('billTcRead and laborTcRead: every time card (laborTcRead keeps its job cost date cut)', async () => {
     const db = fakeDb({ timecards: TCS });
