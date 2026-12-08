@@ -10,10 +10,11 @@ Who sees what in the app: view-only crew see Field topics; foremen see Field and
 
 ### What's new {#whatsnew}
 
-1. Receipts: Turning in a receipt with a photo saves again. Turned in now shows only after the office really has it; if it could not be saved you see why and can try again.
-2. Time cards: New cost code 124 Out-of-town travel (gas, hotel) on time cards.
-3. Plans: Sharper sheets, and bubbles keep their size when you zoom.
-4. Detail links: More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.
+1. Receipts: iPhone photos (HEIC) picked from photos on a computer or Android phone now convert and save. Before, many showed "Couldn't read that photo" and needed a screenshot.
+2. Receipts: Turning in a receipt with a photo saves again. Turned in now shows only after the office really has it; if it could not be saved you see why and can try again.
+3. Time cards: New cost code 124 Out-of-town travel (gas, hotel) on time cards.
+4. Plans: Sharper sheets, and bubbles keep their size when you zoom.
+5. Detail links: More bubbles are found automatically (section cuts, elevation markers, details on the same page). Tap one to jump there, Back to return.
 
 ### Find and view plans {#plans}
 
