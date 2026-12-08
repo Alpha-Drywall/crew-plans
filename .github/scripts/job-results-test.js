@@ -21,7 +21,7 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok - ' + name); };
-const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrGroups', 'jrNeedSetup'];
+const NAMES = ['jrNum', 'jrPct', 'jrPctS', 'jrOverS', 'jrCalc', 'jrSum', 'jrWho', 'jrFilter', 'jrGroups', 'jrNeedSetup', 'jrOhRows'];
 const F = (() => { const c = { Math, Number, String, Set, Object, Array }; vm.runInNewContext(NAMES.map(grab).join('\n') + '\n;globalThis.__f={' + NAMES.join(',') + '}', Object.assign(c, { globalThis: c })); return c.__f; })();
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, (m || '') + ' ' + a + ' vs ' + b);
 // made-up jobs
@@ -75,6 +75,12 @@ const ROWS = [
     assert.ok(!F.jrNeedSetup({ code: '42501', message: 'permission denied' }));
   });
 
+  await t('overhead rates: % typed -> rate, blank years left alone, anything outside 0-99.9 refused', async () => {
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(F.jrOhRows([['2025', '23.5'], ['2024', ''], ['2026', ' 0 ']]))), [{ year: 2025, rate: 0.235 }, { year: 2026, rate: 0 }]);
+    assert.strictEqual(F.jrOhRows([['2025', '100']]), null); assert.strictEqual(F.jrOhRows([['2025', '-1']]), null); assert.strictEqual(F.jrOhRows([['2025', 'abc']]), null);
+    assert.strictEqual(F.jrOhRows([]).length, 0);
+  });
+
   /* ---- part 2: source ---- */
   await t('source: Results is office-only and the SQL holds no job rows, keeps foremen out and connectors read-only', async () => {
     assert.ok(/const jhView=\(\)=>\{[^\n]*v==='results'&&homeTabs\(\)/.test(src), 'jhView gives results only to the office');
@@ -125,6 +131,19 @@ const ROWS = [
         await pg.eval('location.reload()'); await pg.sleep(300); await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN);
         await pg.eval(SEEDJR + "jrLoad(true);homeGo('jobs')"); await pg.wait("!!document.querySelector('.jr .jrrow')&&!!document.querySelector('.pgrow [data-jhv=results].on')");
         await clickEl(pg, '.pgrow [data-jhv=app]'); await pg.wait("lsGet('acv.jobsView')==='app'&&!document.querySelector('.jr')");
+      });
+    });
+    await t('office: Overhead rates: open, a bad % is refused, Save writes job_overhead and the After overhead tile follows', async () => {
+      await withApp(1280, MOCK0, async pg => {
+        await pg.eval(SEEDJR + "lsSet('acv.jrYear','2025');lsSet('acv.jobsView','results');S.jr=null;homeGo('jobs')"); await pg.wait("!!document.querySelector('.jr .jrrow')&&!!document.querySelector('#jrOhEd')");
+        assert.strictEqual(await pg.eval("document.querySelectorAll('.jrtv')[3].textContent"), '-15%');
+        await clickEl(pg, '#jrOhEd'); await pg.wait("!!document.querySelector('[data-jroh=\"2025\"]')");
+        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jroh]')].map(i=>i.dataset.jroh+'='+i.value)"), ['2024=10', '2025=20', '2026='], 'every year, open year blank');
+        await pg.eval("document.querySelector('[data-jroh=\"2025\"]').value='150'"); await clickEl(pg, '#jrOhSave');
+        await pg.wait("/0 to 99.9/.test(document.querySelector('#jrOhMsg').textContent)");
+        await pg.eval("document.querySelector('[data-jroh=\"2025\"]').value='10'"); await clickEl(pg, '#jrOhSave');
+        await pg.wait("!document.querySelector('.jroh')&&document.querySelectorAll('.jrtv')[3].textContent==='-5%'");
+        assert.ok(await pg.eval("window.__calls.includes('job_overhead:upsert')&&window.__db.job_overhead.some(r=>r.year===2025&&r.rate===0.1)"), 'saved to job_overhead');
       });
     });
     await t('office: table not set up yet -> one-time setup message, no error', async () => {

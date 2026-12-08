@@ -773,6 +773,7 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .jrtab{border-collapse:collapse;font-size:13px;width:100%;max-width:560px}.jrtab th,.jrtab td{padding:3px 6px;border-bottom:1px solid #eaecf0;text-align:right;white-space:nowrap}
 .jrtab th:first-child,.jrtab td:first-child{text-align:left;white-space:normal}.jrtab th{font-size:12px;color:#667085;font-weight:600}
 .jrcodes summary{cursor:pointer;font-size:13px;font-weight:600;min-height:28px}.jrgrp{margin:0 0 14px;background:#fff;max-width:720px}
+.jrohb{margin:0 0 10px}.jroh{margin:0 0 12px;display:flex;flex-direction:column;gap:8px;max-width:720px}.jrohl{display:flex;flex-wrap:wrap;gap:10px}.jrohl label{display:flex;align-items:center;gap:4px;font-weight:600}.jrohl input{width:72px;min-height:32px}
 .jrh{font-size:15px;margin:14px 2px 6px}.jrop{display:grid;grid-template-columns:minmax(0,2fr) auto auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 4px}
 @media (max-width:640px){.jrtiles{grid-template-columns:repeat(2,minmax(0,1fr))}.jrlh,.jrhd{grid-template-columns:minmax(0,1fr) 76px 46px;row-gap:2px}
   .jrhd .jrbar{grid-column:1/-1;grid-row:2}.jrhd .jrbp,.jrlh span:nth-child(4){display:none}.jrlh span:first-child{grid-column:1}
@@ -3713,9 +3714,25 @@ function jrHtml(){if(!homeTabs())return '';const J=S.jr;if(!J){jrLoad();return '
     op.map(r=>{const sp=jrPct(jrNum(r.cost),jrNum(r.bid_cost)),bl=jrPct(jrNum(r.billed),jrNum(r.contract)),hot=sp!=null&&bl!=null&&sp>bl+.05;
       return '<div class="jrop"><span class="jrnm"><b>'+esc(r.job_no)+'</b> '+esc(r.name)+(r.who?'<span class="jrwho"> · '+esc(r.who)+'</span>':'')+'</span><span class="small'+(hot?' jrr':'')+'">'+vl('Spent ','Gastado ')+'<b>'+jrPctS(sp)+'</b>'+vl(' of budget',' del presupuesto')+'</span><span class="small">'+vl('Billed ','Facturado ')+'<b>'+jrPctS(bl)+'</b></span></div>'}).join(''):'';
   return '<div class="jr"><div class="small muted jrnote">'+vl('Office only. Job profit before office overhead, from each job’s QuickBooks Job Cost sheet. Each job counts in the year most of its cost was spent.','Solo oficina. Ganancia del trabajo antes de gastos de oficina, de la hoja de costos de QuickBooks. Cada trabajo cuenta en el año en que se gastó la mayor parte.')+'</div>'+
-    chips+sels+tiles+sub+'<div class="jrlh small muted"><span>'+vl('Best to worst · tap a job for labor, material and cost codes','Mejor a peor · toca un trabajo para ver detalles')+'</span><span>'+vl('Made / lost','Ganado / perdido')+'</span><span>%</span><span>'+vl('Bid %','Oferta %')+'</span></div>'+
+    chips+sels+tiles+sub+jrOhHtml(J,all)+'<div class="jrlh small muted"><span>'+vl('Best to worst · tap a job for labor, material and cost codes','Mejor a peor · toca un trabajo para ver detalles')+'</span><span>'+vl('Made / lost','Ganado / perdido')+'</span><span>%</span><span>'+vl('Bid %','Oferta %')+'</span></div>'+
     (list||'<div class="empty">'+vl('No jobs match','Ningún trabajo coincide')+'</div>')+'<div class="jrgw">'+gsel+'</div>'+grp+opn+'</div>'}
-function jrBind(){$$('[data-jry]').forEach(b=>b.onclick=()=>{lsSet(JR_YEAR,b.dataset.jry);S.jrOpen=null;render()});
+/* overhead rates (office): one % per year, used for "after overhead"; rate = office cost not charged to any job / income */
+function jrOhHtml(J,all){const ys=[...new Set(all.map(r=>r.year).filter(Boolean).concat(Object.keys(J.oh).map(Number)))].sort();
+  if(!S.jrOhOpen)return '<div class="jrohb"><button type="button" class="btn sm" id="jrOhEd">'+vl('Overhead rates','Tasas de gastos')+'</button></div>';
+  return '<div class="card jroh"><b>'+vl('Office overhead rate per year','Tasa de gastos de oficina por año')+'</b><div class="small muted">'+vl('Office cost not charged to any job ÷ income. Used for “after overhead”.','Costo de oficina no cargado a ningún trabajo ÷ ingresos. Se usa en “después de gastos”.')+'</div>'+
+    '<div class="jrohl">'+ys.map(y=>'<label>'+y+' <input type="number" inputmode="decimal" min="0" max="99.9" step="0.1" data-jroh="'+y+'" value="'+(J.oh[y]!=null?+(J.oh[y]*100).toFixed(1):'')+'">%</label>').join('')+'</div>'+
+    '<div class="row" style="gap:6px"><button type="button" class="btn primary sm" id="jrOhSave">'+vl('Save','Guardar')+'</button><button type="button" class="btn sm" id="jrOhX">'+vl('Cancel','Cancelar')+'</button><span class="small" id="jrOhMsg"></span></div></div>'}
+/* inputs -> rows to save; null when a value is not a % from 0 to 99.9 (blank = leave that year as it is) */
+function jrOhRows(vals){const out=[];for(const [y,v] of vals){const t=String(v==null?'':v).trim();if(!t)continue;const x=Number(t);if(!isFinite(x)||x<0||x>=100)return null;out.push({year:+y,rate:Math.round(x*10)/1000})}return out}
+async function jrOhSave(){const msg=$('#jrOhMsg'),rows=jrOhRows($$('[data-jroh]').map(i=>[i.dataset.jroh,i.value]));
+  if(!rows){if(msg)msg.textContent=vl('Use a % from 0 to 99.9','Usa un % de 0 a 99.9');return}
+  const b=$('#jrOhSave');if(b)b.disabled=true;
+  const {error}=rows.length?await sb.from('job_overhead').upsert(rows.map(r=>({...r,updated_at:new Date().toISOString()})),{onConflict:'year'}):{error:null};
+  if(error){if(b)b.disabled=false;if(msg)msg.textContent=vl('Couldn’t save: ','No se pudo guardar: ')+(error.message||error);return}
+  rows.forEach(r=>S.jr.oh[r.year]=r.rate);S.jrOhOpen=false;render()}
+function jrBind(){const oe=$('#jrOhEd');if(oe)oe.onclick=()=>{S.jrOhOpen=true;render()};const ox=$('#jrOhX');if(ox)ox.onclick=()=>{S.jrOhOpen=false;render()};
+  const os=$('#jrOhSave');if(os)os.onclick=jrOhSave;
+  $$('[data-jry]').forEach(b=>b.onclick=()=>{lsSet(JR_YEAR,b.dataset.jry);S.jrOpen=null;render()});
   [['jrType','type'],['jrSize','size'],['jrGc','gc'],['jrPm','pm']].forEach(([id,k])=>{const s=$('#'+id);if(s)s.onchange=()=>{S.jrF=Object.assign({},S.jrF||{},{[k]:s.value});render()}});
   const g=$('#jrGroup');if(g)g.onchange=()=>{lsSet(JR_GROUP,g.value||null);render()};
   $$('[data-jrj]').forEach(b=>b.onclick=()=>{S.jrOpen=S.jrOpen===b.dataset.jrj?null:b.dataset.jrj;render()});
