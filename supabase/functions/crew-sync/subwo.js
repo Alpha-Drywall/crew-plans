@@ -201,8 +201,10 @@
   function tabNames(files) { return sheetsOf(txt(files, 'xl/workbook.xml')).map((s) => unx(s.name)); }
 
   // ---------- Graph (SharePoint) ----------
-  async function locate(g, sub, end) {
+  async function locate(g, sub, end, test) {
     const year = +String(end).slice(0, 4);
+    // office test run: a copy of the sub's workbook in another folder (body.test_folder), never the real one
+    if (test) { const tp = String(test).replace(/^\/+|\/+$/g, ''); const b = pickBook(await g.children(tp), year); if (!b.cur && !b.prev) throw new Error('No WO workbook in ' + tp); return { path: tp, year, cur: b.cur, prev: b.prev }; }
     const top = await g.children(ROOT);
     const folder = pickFolder(top, sub);
     if (!folder) throw new Error(`No folder for ${sub} in ${ROOT}. Make the folder (or fix the name on Crew list & rates), then try again.`);
@@ -216,7 +218,7 @@
   async function info(g, body) {
     const sub = String(body.sub || '').trim(), end = String(body.end || '');
     if (!sub || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error('sub and end (YYYY-MM-DD) required');
-    const L = await locate(g, sub, end), book = L.cur || L.prev, tab = tabName(end);
+    const L = await locate(g, sub, end, body.test_folder), book = L.cur || L.prev, tab = tabName(end);
     const sheets = await g.retry(() => g.sheets(book.id));
     const recent = sheets.filter(isTab).slice(-6).reverse();
     const tabs = [];
@@ -230,7 +232,7 @@
     const sub = String(body.sub || '').trim(), end = String(body.end || '');
     if (!sub || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error('sub and end (YYYY-MM-DD) required');
     const lines = cleanLines(body.lines), tab = tabName(end), dr = await g.drive();
-    const L = await locate(g, sub, end);
+    const L = await locate(g, sub, end, body.test_folder);
     let book = L.cur, made = '';
     const sheets = book ? await g.retry(() => g.sheets(book.id)) : [];
     if (!book || !sheets.includes(tab)) {
