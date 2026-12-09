@@ -89,7 +89,7 @@
   }
   function rcptPath(r) { return rcptFolder(r) + '/' + rcptFileName(r); }
   // same names as the app's Expenses cost code picker (EXP_CC in index.html; expenses-test checks they match)
-  const CODES = { '001': '001 Office', '111': '111 Framing', '121': '121 Hanging / Board', '131': '131 Finishing', '141': '141 Misc / Clean / Sup', '151': '151 Acoustical', '161': '161 Insulation', '171': '171 Extra work' };
+  const CODES = { '001': '001 Office', '111': '111 Framing', '121': '121 Hanging / Board', '124': '124 Travel (gas/hotel)', '131': '131 Finishing', '141': '141 Misc / Clean / Sup', '151': '151 Acoustical', '161': '161 Insulation', '171': '171 Extra work' };
   function rcptCode(c) { c = String(c || '').trim(); return c ? (CODES[c] || c) : ''; }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
   /** The Teams note. kind: 'new' | 'updated' | 'deleted'. imgRef: hosted image id to show the photo inline (or null). */

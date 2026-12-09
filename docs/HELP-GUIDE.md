@@ -47,7 +47,7 @@ Foremen and office only: view-only crew don't see this topic.
 2. Tap 📷 Take photo (or 🖼 From photos) and get the whole receipt in the picture. Tap the photo to see it big and zoom in.
 3. Fill in the Date. Amount and Store / vendor are optional when there is a photo (the office fills them in from it); without a photo they are needed.
 4. Paid with: Alpha card, or My own money (reimburse me) if you paid and need it back.
-5. Always pick the Job (or No job / shop) and the Cost code (001 Office when it is not for a job). Receipts use the material codes (111 Framing, 121 Board, 131 Finishing, 141 Misc, 161 Insulation), not the time card codes. Category is optional when there is a photo.
+5. Always pick the Job (or No job / shop) and the Cost code (001 Office when it is not for a job). Receipts use the material codes (111 Framing, 121 Board, 131 Finishing, 141 Misc, 161 Insulation), not the time card codes. Gas and hotel for out-of-town work go on 124 Travel. Category is optional when there is a photo.
 6. Tap Turn in receipt. You can change or delete it for 7 days; after that it is locked.
 
 ### No signal and save problems {#offline}
