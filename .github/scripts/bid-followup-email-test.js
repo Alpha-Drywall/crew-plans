@@ -1,5 +1,5 @@
 // Tests for Email follow-up on a bid: one GC = To: with "Hi <first name>", several = all blind copied with "Hello,", Alpha's follow-up wording, the log line;
-// nothing logged on click (a Log it toast logs it, with Undo), All GCs the default; the 30-day Follow up reminder rule (bidFuDue) and where it shows.
+// the follow-up is logged as the email opens (Undo on the toast; once a day per GC line), All GCs the default; the 30-day Follow up reminder rule (bidFuDue) and where it shows.
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
@@ -40,35 +40,34 @@ t('no bid date or contact name: still a clean email', () => {
   assert(m.body.startsWith('Hello,') && m.body.includes('proposal for Big-O Tires. Do you'));
   assert.strictEqual(m.log, 'Emailed Valley Design for results');
 });
-t('the bid panel has the button next to Log follow-up, and clicking it does not log anything', () => {
+t('the bid panel has the button next to Log follow-up; it opens the email, then logs the follow-up (no Log it tap needed)', () => {
   assert(/data-fumail[^>]*>✉ '\+vl\('Email follow-up','Enviar seguimiento'\)\+'<\/button><button class="btn sm primary" data-fu>Log follow-up/.test(html));
   assert(html.includes("$('[data-fumail]',b).onclick=()=>bidFuEmail(j);"));
   const fe = grab('bidFuEmail');
-  assert(fe.includes('location.href=mm.href') && fe.includes('bidFuLogToast(j,mm)'), 'opens the email, then the Log it toast');
-  assert(!/bidSave|bidNote|bid_notes/.test(fe), 'the email button itself never saves a log line');
+  assert(fe.includes('location.href=mm.href;\n  await bidFuLogNow(j,mm)'), 'opens the email, then logs it');
+  assert(!/bidFuLogToast/.test(html), 'the 20-second Log it toast is gone (it timed out while the estimator was in Outlook)');
 });
 t('several GCs: All (blind copied) is the default choice, one GC can still be picked; the reminder goes straight to all', () => {
   const fe = grab('bidFuEmail');
   assert(/type:'select',value:'',options:\[\['',vl\('All '\+g\.length\+' GCs \(blind copied\)'/.test(fe), 'All is the first option and the selected value');
   assert(fe.includes("if(v.who!=='')pick=[g[+v.who]]") && fe.includes('g.length>1&&!opt.all'));
 });
-t('Log it toast: one tap logs "Emailed <GC> for results" with Undo; ignoring it logs nothing; Ctrl+Z skips it', () => {
+t('log on open: saves "Emailed <GC> for results" (today, by me), clears the reminder, Undo puts the old notes back; same line twice in a day logs once', () => {
   const calls = [], saved = [];
   const c2 = { vl: (e) => e, today: () => '2026-11-30', meOffice: () => 'Ken', bidRefresh: () => calls.push('refresh'),
     toast: (msg, act) => { calls.push({ msg, act }); return act; },
-    bidSave: async (j, o) => { saved.push(o); Object.assign(j, o); return true; },
-    notesUndoToast: (j, prev, msg) => calls.push({ undo: msg, prev }) };
-  vm.runInNewContext(grab('bidFuLogToast') + ';globalThis.lt=bidFuLogToast', Object.assign(c2, { globalThis: c2 }));
-  const j = { bid_notes: [{ at: '2026-11-01', text: 'old' }] }, mm = { log: 'Emailed Okland for results' };
-  const act = c2.lt(j, mm, () => calls.push('after'));
-  assert.strictEqual(act.label, 'Log it'); assert.strictEqual(act.noUndo, true); assert(act.ms >= 15000);
-  assert(/Sent it\?/.test(calls[0].msg) && calls[0].msg.endsWith(mm.log));
-  assert.strictEqual(saved.length, 0, 'nothing logged until Log it is tapped');
-  return act.fn().then(() => {
-    assert.strictEqual(saved.length, 1); const last = saved[0].bid_notes.slice(-1)[0];
-    assert.strictEqual(JSON.stringify(last), JSON.stringify({ at: '2026-11-30', by: 'Ken', text: 'Emailed Okland for results' }));
-    const u = calls.find(x => x && x.undo); assert(u && u.undo === 'Logged: Emailed Okland for results' && u.prev.length === 1, 'Undo puts the old notes back');
-    ok2++;
+    bidSave: async (j, o) => { saved.push(o); Object.assign(j, o); return true; } };
+  vm.runInNewContext(grab('bidFuLogNow') + ';globalThis.ln=bidFuLogNow', Object.assign(c2, { globalThis: c2 }));
+  const old = [{ at: '2026-11-01', text: 'old' }], j = { bid_notes: old }, mm = { log: 'Emailed Okland for results' };
+  return c2.ln(j, mm, () => calls.push('after')).then(r => {
+    assert.strictEqual(r, true); assert.strictEqual(saved.length, 1);
+    assert.strictEqual(JSON.stringify(saved[0].bid_notes.slice(-1)[0]), JSON.stringify({ at: '2026-11-30', by: 'Ken', text: 'Emailed Okland for results' }));
+    const tt = calls.find(x => x && x.act); assert(/^Logged: Emailed Okland for results\. Didn’t send it\? Undo$/.test(tt.msg), tt.msg);
+    assert(!tt.act.noUndo && tt.act.ms >= 15000, 'a real Undo (Ctrl+Z works), shown 20 s');
+    return c2.ln(j, mm).then(r2 => {
+      assert.strictEqual(r2, false); assert.strictEqual(saved.length, 1, 'no second line the same day');
+      return tt.act.fn().then(() => { assert.strictEqual(saved.length, 2); assert.strictEqual(saved[1].bid_notes, old, 'Undo puts the old notes back'); ok2++; });
+    });
   });
 });
 t('Ctrl+Z and the menu Undo skip action toasts (noUndo)', () => {
@@ -77,7 +76,7 @@ t('Ctrl+Z and the menu Undo skip action toasts (noUndo)', () => {
 
 /* ---- the 30-day Follow up reminder ---- */
 const rc = {};
-vm.runInNewContext(['BID_ST', 'BID_NOWORD_DAYS', 'dayDiff', 'bidNoWord', 'bidStat', 'BID_FU_DAYS', 'bidFuNote', 'bidFuDue'].map(grab).join('\n') + ';globalThis.due=bidFuDue;globalThis.D=BID_FU_DAYS', Object.assign(rc, { globalThis: rc }));
+vm.runInNewContext(['BID_ST', 'BID_NOWORD_DAYS', 'dayDiff', 'bidNoWord', 'bidStat', 'BID_FU_DAYS', 'bidFuNote', 'BID_NOFU', 'bidNoFu', 'bidFuDue'].map(grab).join('\n') + ';globalThis.due=bidFuDue;globalThis.D=BID_FU_DAYS', Object.assign(rc, { globalThis: rc }));
 const due = rc.due, TD = '2026-11-30';
 const B = o => Object.assign({ stage: 'bid', bid_date: '2026-10-30' }, o);
 t('reminder: 30 days, submitted (set or by date), no result, counted from bid_date', () => {
@@ -104,6 +103,18 @@ t('reminder: a follow-up logged since the bid date clears it; it comes back 30 d
   assert(due(fu('2026-11-10', 'Bid date moved to 9/15'), TD), 'a plain note is not a follow-up');
   assert(due(B({ bid_date: '2026-09-15', bid_notes: [{ kind: 'review', state: 'done', at: '2026-11-10', text: 'Reviewed' }] }), TD), 'review / claude entries are not follow-ups');
 });
+t('No more follow-ups: the note stops the reminder for good (no email); deleting the note brings it back; it is not counted as a follow-up', () => {
+  const b = B({ bid_date: '2026-09-15', bid_notes: [{ at: '2026-11-20', by: 'Ken', text: 'No more follow-ups' }] });
+  assert.strictEqual(due(b, TD), null);
+  assert.strictEqual(due(B({ bid_date: '2026-09-15', bid_notes: [{ at: '2026-11-20', by: 'Ken', text: 'Will need more follow-ups' }] }), TD) !== null, true, 'other notes do not stop it');
+  assert(due(B({ bid_date: '2026-09-15', bid_notes: [] }), TD), 'no note: due');
+  assert(due(B({ bid_date: '2026-09-15', bid_notes: [{ kind: 'review', at: '2026-11-20', text: 'No more follow-ups' }] }), TD), 'only plain notes count');
+  assert(html.includes('data-fux="') && grab('bindBidFu').includes('bidFuStop(j)'), 'No more button on each reminder row');
+  assert(grab('bidPanelHtml').includes("bidNoFu(j)?'':'<button class=\"btn sm\" data-fux"), 'bid panel button, hidden once stopped');
+  const st = grab('bidFuStop');
+  assert(st.includes('if(bidNoFu(j))return false') && st.includes('text:BID_NOFU') && st.includes('notesUndoToast(j,pn,'), 'adds the note once, with Undo');
+  assert(!/location\.href|mailto/.test(st), 'no email');
+});
 t('reminder shows on the Bid list (My / All like the list), as a Follow up badge on rows and in the bid panel, with one-tap email; no push', () => {
   assert(html.includes('bidScopeBar()+bidNextHtml()+bidFuHtml()+renderBidList()'));
   assert(html.includes("const bidFuList=(bv,td)=>(S.bids||[]).filter(j=>(bv==='all'||(j.pm&&j.pm===S.myOfficeId))&&bidFuDue(j,td))"));
@@ -114,4 +125,4 @@ t('reminder shows on the Bid list (My / All like the list), as a Follow up badge
   assert(grab('bidPanelHtml').includes('bidFuDue(j,td)'));
   assert(!/bidFu[^\n]*(Notification|pushManager|push_)/.test(html), 'no push notifications');
 });
-setTimeout(() => { assert.strictEqual(ok2, 1, 'Log it saved'); console.log(n + ' bid follow-up email tests passed'); }, 50);
+setTimeout(() => { assert.strictEqual(ok2, 1, 'logged on open'); console.log(n + ' bid follow-up email tests passed'); }, 50);
