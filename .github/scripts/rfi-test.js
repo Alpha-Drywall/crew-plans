@@ -200,7 +200,7 @@ async function officeRun(B) {
     await pg.wait(`V.pins.some(p=>p.id==='${r2.pin_id}')`); await pg.eval(`pinDialog(V.pins.find(p=>p.id==='${r2.pin_id}'))`); await pg.wait("!!document.querySelector('.mwrap .mbtns')");
     const oldPin = await pg.eval("[...document.querySelectorAll('.mwrap .mbtns button')].map(b=>b.textContent.trim()).join('|')");
     assert.strictEqual(oldPin, 'Delete|Copy to Progress|Move to Progress|Mark done|RFI 002|Cancel|Save', 'pin dialog keeps Delete, Copy / Move, Mark done, Cancel, Save');
-    assert.strictEqual(await pg.eval("document.querySelectorAll('.mwrap .chips [data-k]').length"), 4, 'pin kinds unchanged (Issue, Question, Extra work, Note)');
+    assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('.mwrap .chips [data-k]')].map(b=>b.dataset.k)"), ['issue', 'question', 'extra', 'note', 'punch'], 'pin kinds unchanged (Issue, Question, Extra work, Note), plus Punch on plans sheets');
     await tap(pg, '.mwrap [data-rfipin]'); await pg.wait("!!document.querySelector('.mwrap [data-rfisend]')");
     assert.ok(/RFI 002/.test(await pg.eval("document.querySelector('.mwrap h2').textContent")), 'the pin opens its RFI');
     await pg.eval("document.querySelectorAll('.mwrap').forEach(m=>m.close())");
