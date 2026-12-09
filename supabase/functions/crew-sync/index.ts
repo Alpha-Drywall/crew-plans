@@ -382,7 +382,7 @@ const cellVal = (v: string) => (/^\d+(\.\d+)?$/.test(v) ? Number(v) : v);
 /** JOB NAME cell for a filled line: the app's name (plain text, over any formula); no name = keep a formula, else blank. */
 export function tcJobNameCell(cur: unknown, name: unknown) { const n = String(name ?? '').trim(); return n ? n : (isF(cur) ? cur : ''); }
 /** Receipts (Expenses) turned in this pay period by the card's workers, matched by name: { name key: { name, n, cents } }. */
-export type TcRcpt = { name: string; n: number; cents: number; own: number; items: { id?: string; d: string; vendor: string; cents: number; own: boolean }[] };
+export type TcRcpt = { name: string; n: number; cents: number; own: number; items: { id?: string; d: string; vendor: string; cents: number; own: boolean; job?: string; code?: string }[] };
 export function tcReceipts(workers: any[], exps: any[], start: string) {
   const end = tcEnd(start); const key = (v: unknown) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const out: Record<string, TcRcpt> = {};
@@ -392,7 +392,7 @@ export function tcReceipts(workers: any[], exps: any[], start: string) {
     const k = key(e.payee_name || e.user_name); if (!k || !on.has(k)) continue;
     const o = out[k] = out[k] || { name: on.get(k) as string, n: 0, cents: 0, own: 0, items: [] }; const c = Math.round(num(e.amount) * 100);
     o.n++; o.cents += c; if (e.paid_with === 'own') o.own += c;
-    o.items.push({ ...(e.id ? { id: String(e.id) } : {}), d, vendor: String(e.vendor || '').trim().slice(0, 30), cents: c, own: e.paid_with === 'own' });
+    o.items.push({ ...(e.id ? { id: String(e.id) } : {}), d, vendor: String(e.vendor || '').trim().slice(0, 30), cents: c, own: e.paid_with === 'own', ...(e.job_name || e.cost_code ? { job: String(e.job_name || '').trim().slice(0, 30), code: String(e.cost_code || '').trim().slice(0, 8) } : {}) });
   }
   return out;
 }
@@ -405,7 +405,7 @@ export const TC_RCPT_LINES = 3;
 export const tcRcptLineRe = /^(\d{1,2}\/\d{1,2} .* – (own money, pay back|Alpha card)|and \d+ more in Expenses)$/;
 export function tcReceiptLines(r: TcRcpt, max = TC_RCPT_LINES) {
   const it = (r.items || []).slice().sort((a, b) => a.d.localeCompare(b.d));
-  const line = (i: TcRcpt['items'][number]) => `${+i.d.slice(5, 7)}/${+i.d.slice(8, 10)} ${i.vendor || 'receipt'} ${tcRcptMoney(i.cents)} – ${i.own ? 'own money, pay back' : 'Alpha card'}`;
+  const line = (i: TcRcpt['items'][number]) => `${+i.d.slice(5, 7)}/${+i.d.slice(8, 10)} ${i.vendor || 'receipt'} ${tcRcptMoney(i.cents)}${i.job || i.code ? ` · ${i.job || 'No job'} · ${i.code ? 'code ' + i.code : 'no code'}` : ''} – ${i.own ? 'own money, pay back' : 'Alpha card'}`;
   if (it.length <= max) return it.map(line);
   return [...it.slice(0, max - 1).map(line), `and ${it.length - max + 1} more in Expenses`];
 }
@@ -1017,14 +1017,14 @@ Deno.serve(async (req) => {
     if (action === 'timecards' || action === 'all') out.timecards = await fileTimecards(g, {
       pendingTimecards: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,submitted_at,filed_at,file_tries').eq('status', 'submitted').lt('file_tries', 6).order('submitted_at').limit(20))) as any[]).filter((c) => !c.filed_at || c.filed_at < c.submitted_at),
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
-      receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
+      receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with,job_name,cost_code').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
     });
     if (action === 'timecards' || action === 'all') out.teams = await sendTimecardPdfs(g, {
       teamsPending: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,teams_to,pdf_path,submitted_at,teams_sent_at,teams_error,teams_tries').eq('status', 'submitted').not('teams_to', 'is', null).not('pdf_path', 'is', null).lt('teams_tries', 4).limit(10))) as any[]).filter((c) => !c.teams_sent_at || c.teams_sent_at < c.submitted_at),
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
       pdf: db.pdf,
       rcptLinks: async (ids: string[]) => ids.length ? must(sb.from('expense_filing').select('expense_id,file_url').in('expense_id', ids)) : [],
-      receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
+      receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with,job_name,cost_code').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
     });
     if (action === 'receipts' || action === 'all') out.receipts = await fileReceipts(g, {
       settings: async () => ((await must(sb.from('office_settings').select('value').eq('key', 'receipts').maybeSingle())) || {}).value || null,
