@@ -185,8 +185,12 @@ function tabGrid(ls) {
     ['Trona Valley Credit Union', '321', '142', 4, 35], ['Trona Valley Credit Union', '321', '112', 34, 35], ['Trona Valley Credit(PERD)', '321', '124', 3, 25], ['Dalling Hangar Elko', '328', '112', 10, 35]]);
   assert.ok(L.every(l => !l.flag), 'known jobs/codes need no check');
   const L2 = H.swoLines({ lines: [{ job: '340', jobName: 'NEW JOB', code: '132', hrs: 5 }, { job: '340', jobName: 'NEW JOB', code: '112', hrs: 5 }], perdiem: [] }, info, {});
-  assert.strictEqual(L2[0].price, '', 'no price anywhere = blank'); assert.ok(/type the price/.test(L2[0].flag));
-  assert.strictEqual(L2[1].price, 35); assert.ok(/another job/.test(L2[1].flag), 'code price from another job is flagged');
+  assert.strictEqual(L2[0].price, 35, 'new job + new code = the sub\'s newest labor rate (11.24.26 $35, not 10.13.26 $30)'); assert.strictEqual(L2[0].flag, '');
+  assert.strictEqual(L2[1].price, 35); assert.strictEqual(L2[1].flag, '');
+  const L3 = H.swoLines({ lines: [{ job: '326', jobName: 'FIRST WATCH', code: '162', hrs: 5 }], perdiem: [] }, info, {});
+  assert.strictEqual(L3[0].price, 30, 'new code on a job = that job\'s labor rate');
+  const L4 = H.swoLines({ lines: [{ job: '340', jobName: 'X', code: '112', hrs: 5 }], perdiem: [] }, { prices: {}, codePrices: {}, names: {}, perd: {} }, {});
+  assert.strictEqual(L4[0].price, ''); assert.ok(/type the price/.test(L4[0].flag), 'no rate anywhere = blank and flagged');
   assert.strictEqual(L2[0].name, 'New Job');
   ok('2 lines: names + prices from the workbook, per diem after its job, unknown prices blank and flagged');
 
