@@ -4827,11 +4827,17 @@ function swoLines(tot,info,on){const I=info||{},P=I.prices||{},C=I.codePrices||{
 const tcTitleCase=s=>String(s||'').toLowerCase().replace(/\b[a-z]/g,m=>m.toUpperCase());
 /** per diem default: on for jobs that had a per diem line on the sub's recent tabs */
 function swoPerdDefault(tot,info){const o={};(tot.perdiem||[]).forEach(p=>{o[p.who+'|'+p.job]=!!((info&&info.perd)||{})[p.job]});return o}
+/** a flat-amount line (gas money, a bonus): one line, qty 1 x the amount, on a job; default code 124 travel. null = cancelled. */
+async function swoAskExtra(tot,info){const jobs=[...new Set((tot.lines||[]).map(l=>l.job).filter(Boolean))];
+  const f=await formBox('Add a line',[{k:'job',label:'Job #',value:jobs[0]||'',req:true},{k:'what',label:'What for',ph:'e.g. Gas - Juan Romero',req:true},{k:'code',label:'Code',value:'124'},{k:'amt',label:'Amount $',type:'number',req:true}],'Add','Goes on the work order as one line (1 x the amount).');
+  if(!f)return null;const amt=Math.round(parseFloat(f.amt)*100)/100;if(!(amt>0)){toast('Type an amount.');return null}
+  const job=f.job.replace(/\D/g,'')||f.job,nm=((info&&info.names)||{})[job]||tcTitleCase(((tot.lines||[]).find(l=>l.job===job)||{}).jobName)||job;
+  return {kind:'extra',name:(nm+' ('+f.what+')').slice(0,60),job,code:(f.code||'124').trim(),qty:1,price:amt,flag:'',edited:true}}
 async function swoOpen(sub){
   if(!S.isAdmin)return;const end=isoAddD(TC.start,13),tab=(+end.slice(5,7))+'.'+(+end.slice(8,10))+'.'+end.slice(2,4);
   const pb=progressBox('Reading '+sub+"'s work order workbook…");let info;
   try{info=await pfCall({action:'sub_wo_info',sub,end})}catch(e){pb.close();toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e));return}pb.close();
-  const tot=swoTotals(TC.list||[],sub,S.jobs);const on=swoPerdDefault(tot,info);let rows=swoLines(tot,info,on);
+  const tot=swoTotals(TC.list||[],sub,S.jobs);const on=swoPerdDefault(tot,info);let rows=swoLines(tot,info,on);const extra=[];
   const notes=[];
   if(info.exists)notes.push('Tab '+info.tab+' is already in the workbook. Its lines will be replaced with these.');
   if(info.newBook)notes.push('No '+end.slice(0,4)+' workbook yet: a new one ('+info.newBookName+') is started from the last tab of '+info.file+'. Move last year\'s file into its year folder when you\'re ready.');
@@ -4839,15 +4845,17 @@ async function swoOpen(sub){
   if(tot.skipped124)notes.push(tot.skipped124+' hrs of 124 travel on the cards were left off (per diem is by days below).');
   if((info.badTabs||[]).length)notes.push('Older tab totals that are not hours × price: '+info.badTabs.join(', ')+'.');
   const m=modal('<h2>Work order · '+esc(sub)+' · '+esc(tab)+'</h2><p class="small muted" style="margin:-4px 0 8px">'+esc(info.folder+'/'+(info.newBook?info.newBookName:info.file))+'</p><div data-swo></div>');
-  const draw=()=>{rows=swoLines(tot,info,on).map(r=>{const o=rows.find(x=>x.kind===r.kind&&x.job===r.job&&x.code===r.code);return o&&o.edited?Object.assign(r,{price:o.price,qty:r.kind==='perd'?r.qty:o.qty,edited:true}):r});
+  const draw=()=>{rows=swoLines(tot,info,on).map(r=>{const o=rows.find(x=>x.kind===r.kind&&x.job===r.job&&x.code===r.code);return o&&o.edited?Object.assign(r,{price:o.price,qty:r.kind==='perd'?r.qty:o.qty,edited:true}):r}).concat(extra);
     const total=rows.reduce((a,r)=>a+num(r.qty)*num(r.price),0),many=rows.length>7;
     $('[data-swo]',m).innerHTML=(notes.length?'<div class="small" style="background:var(--soft,#f4f4f4);border-radius:8px;padding:8px 10px;margin-bottom:8px">'+notes.map(n=>'<div>• '+esc(n)+'</div>').join('')+'</div>':'')+
-      (rows.length?'<table class="small" style="width:100%;border-collapse:collapse"><tr class="muted"><th align="left">Job</th><th>#</th><th>Code</th><th>Hrs/days</th><th>Price</th><th align="right">Total</th></tr>'+rows.map((r,i)=>'<tr style="border-top:1px solid var(--line)"><td>'+esc(r.name)+(r.flag?'<div style="color:#b45309">'+esc(r.flag)+'</div>':'')+'</td><td align="center">'+esc(r.job)+'</td><td align="center">'+esc(r.code)+'</td><td align="center">'+(r.kind==='perd'?esc(String(r.qty))+' days':'<input data-swq="'+i+'" inputmode="decimal" style="width:64px" value="'+esc(String(r.qty))+'">')+'</td><td align="center">$<input data-swp="'+i+'" inputmode="decimal" style="width:56px" value="'+esc(String(r.price))+'"></td><td align="right">'+tcMoney(num(r.qty)*num(r.price))+'</td></tr>').join('')+'<tr style="border-top:2px solid var(--line)"><td colspan="5"><b>Total</b></td><td align="right"><b>'+tcMoney(total)+'</b></td></tr></table>':'<p class="muted">No submitted hours for '+esc(sub)+' this pay period.</p>')+
+      (rows.length?'<table class="small" style="width:100%;border-collapse:collapse"><tr class="muted"><th align="left">Job</th><th>#</th><th>Code</th><th>Hrs/days</th><th>Price</th><th align="right">Total</th></tr>'+rows.map((r,i)=>'<tr style="border-top:1px solid var(--line)"><td>'+esc(r.name)+(r.kind==='extra'?' <button class="ico" data-swx="'+extra.indexOf(r)+'" aria-label="Remove line">✕</button>':'')+(r.flag?'<div style="color:#b45309">'+esc(r.flag)+'</div>':'')+'</td><td align="center">'+esc(r.job)+'</td><td align="center">'+esc(r.code)+'</td><td align="center">'+(r.kind==='perd'?esc(String(r.qty))+' days':'<input data-swq="'+i+'" inputmode="decimal" style="width:64px" value="'+esc(String(r.qty))+'">')+'</td><td align="center">$<input data-swp="'+i+'" inputmode="decimal" style="width:56px" value="'+esc(String(r.price))+'"></td><td align="right">'+tcMoney(num(r.qty)*num(r.price))+'</td></tr>').join('')+'<tr style="border-top:2px solid var(--line)"><td colspan="5"><b>Total</b></td><td align="right"><b>'+tcMoney(total)+'</b></td></tr></table>':'<p class="muted">No submitted hours for '+esc(sub)+' this pay period.</p>')+
       (many?'<p style="color:#b91c1c" class="small">The form has 7 lines; this has '+rows.length+'. Ask to combine lines or make this one in Excel.</p>':'')+
       (tot.perdiem.length?'<div style="margin-top:10px"><b>Per diem (124)</b> <span class="muted small">days worked on the job · checked = paid per diem</span>'+tot.perdiem.map(p=>'<label class="small" style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" data-swd="'+esc(p.who+'|'+p.job)+'"'+(on[p.who+'|'+p.job]?' checked':'')+'> '+esc(p.who)+' · '+esc(p.job+' '+tcTitleCase(p.jobName))+' · '+p.days+' days</label>').join('')+'</div>':'')+
-      '<div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" data-go'+(!rows.length||many?' disabled':'')+'>'+(info.exists?'Replace tab '+esc(tab):'Add tab '+esc(tab))+'</button></div>';
+      '<div style="margin-top:8px"><button class="btn small" data-swa title="A flat amount, like gas money or a bonus">+ Add line ($)</button></div><div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" data-go'+(!rows.length||many?' disabled':'')+'>'+(info.exists?'Replace tab '+esc(tab):'Add tab '+esc(tab))+'</button></div>';
     $('[data-x]',m).onclick=()=>m.close();
     $$('[data-swd]',m).forEach(el=>el.onchange=()=>{on[el.dataset.swd]=el.checked;draw()});
+    $$('[data-swx]',m).forEach(el=>el.onclick=()=>{extra.splice(+el.dataset.swx,1);draw()});
+    $('[data-swa]',m).onclick=async()=>{const r=await swoAskExtra(tot,info);if(r){extra.push(r);draw()}};
     $$('[data-swp]',m).forEach(el=>el.onchange=()=>{const r=rows[+el.dataset.swp];r.price=el.value.trim();r.edited=true;draw()});
     $$('[data-swq]',m).forEach(el=>el.onchange=()=>{const r=rows[+el.dataset.swq];r.qty=el.value.trim();r.edited=true;draw()});
     $('[data-go]',m).onclick=async()=>{const bad=rows.filter(r=>!(num(r.price)>0));if(bad.length){toast('Type a price for: '+bad.map(r=>r.name+' '+r.code).join(', '));return}
