@@ -11,7 +11,6 @@
 --     not emailed, so turning this on doesn't send the whole history. Until this row exists nothing is emailed.
 --     The emails are sent as timecards@ (the Microsoft login connected in the app needs Send As on that mailbox); without that right they are
 --     sent from the connected login with replies going to timecards@.
---   * office_settings 'tc_packet': the print packet built for each pay period (written by the server; nothing to set up).
 begin;
 
 alter table public.timecards add column if not exists mail_sent_at  timestamptz;
@@ -30,5 +29,5 @@ values ('tc_mail', jsonb_build_object('to', 'timecards@alpha-drywall.com', 'sinc
 on conflict (key) do nothing;
 
 commit;
--- CHECK: select * from public.office_settings where key in ('tc_mail', 'tc_packet');
+-- CHECK: select * from public.office_settings where key = 'tc_mail';
 --        select id, foreman, submitted_at, mail_sent_at, mail_error from public.timecards order by submitted_at desc limit 10;

@@ -4550,12 +4550,6 @@ const TC_LOGO='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAw
 /** The office card PDF, drawn like the printed Excel time card. */
 async function tcPdf(c,w,x){
   await loadPdfLib();const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});
-  tcPdfPage(doc,c,w,x);
-  if(typeof tcRcptPdfPage==='function')await tcRcptPdfPage(doc,c);
-  return doc.output('blob');
-}
-/** Draw one worker's printed time card on the current page of doc (Alpha's paper card: days, job / code summary, rate, totals). x = {days, paid, on, ...} (tcBankCalc, or tcPktX for the print packet). */
-function tcPdfPage(doc,c,w,x){
   const X=[60,117,163,265,371,456,551],T=56,mid=(a,b)=>(X[a]+X[b])/2,R=d=>r2(d).toFixed(2);
   const ln=(x1,y1,x2,y2,wd)=>{doc.setLineWidth(wd||.5);doc.line(x1,y1,x2,y2)},box=(x1,y1,x2,y2)=>{ln(x1,y1,x2,y1);ln(x1,y2,x2,y2);ln(x1,y1,x1,y2);ln(x2,y1,x2,y2)};
   const txt=(t,x2,y,o)=>{o=o||{};doc.setFont('helvetica',(o.b?'bold':'normal')+(o.i?'italic':'').replace('normalitalic','italic').replace('bolditalic','bolditalic'));doc.setFontSize(o.s||8);doc.setTextColor(...(o.c||[0,0,0]));doc.text(String(t),x2,y,{align:o.a||'left'});doc.setTextColor(0,0,0)};
@@ -4564,7 +4558,7 @@ function tcPdfPage(doc,c,w,x){
   doc.setLineWidth(1.6);doc.line(X[0],T,272,T);doc.line(368,T,X[6],T);doc.line(X[0],T,X[0],736);doc.line(X[6],T,X[6],736);doc.line(X[0],736,272,736);doc.line(368,736,X[6],736);
   try{doc.addImage(TC_LOGO,'JPEG',275,58,90,36.5)}catch(e){}
   doc.setFillColor(255,255,0);doc.rect(X[2],95,X[3]-X[2],10,'F');
-  const sub=tcSubOf(w);txt('EMPLOYEE:',X[2]-3,103,{b:true,a:'right'});txt((w.name||c.foreman||'')+(sub&&tcSubTag(sub)?' ('+tcSubTag(sub)+')':''),mid(2,3),103,{b:true,a:'center'});txt('TIME CARD',318,103,{b:true,a:'center'});ln(296,104.5,340,104.5,.6);
+  txt('EMPLOYEE:',X[2]-3,103,{b:true,a:'right'});txt(w.name||c.foreman||'',mid(2,3),103,{b:true,a:'center'});txt('TIME CARD',318,103,{b:true,a:'center'});ln(296,104.5,340,104.5,.6);
   const H=108,HH=12;ln(X[0],H,X[6],H,1.2);ln(X[0],H+HH,X[6],H+HH,1.2);X.forEach(v=>ln(v,H,v,H+HH,.8));
   ['DATE','JOB #','JOB NAME','DESCRIPTION','HRS PER JOB','TOTAL HRS'].forEach((t,i)=>txt(t,mid(i,i+1),H+8.5,{b:true,a:'center'}));
   let y=H+HH+4;const BH=37.2,RH=BH/3,codes=new Map();let anyOff=false;
@@ -4599,7 +4593,8 @@ function tcPdfPage(doc,c,w,x){
   const by=B0+(736-B0)/2+3;txt('TOTAL HOURS FOR WEEKENDING',X[4]-8,by,{a:'right',b:true,i:true,c:[220,0,0]});txt(md(end),mid(4,5),by,{a:'center',b:true,i:true,c:[220,0,0]});ln(X[4]+8,by+2,X[5]-8,by+2,.6);
   txt(R(x.paid),X[6]-8,by,{a:'right',b:true,i:true,c:[220,0,0]});
   if(x.on)txt('Banked hours: brought forward '+x.start+' · used '+x.fromBank+' · added '+x.toBank+' · bank after '+x.end+'   (worked '+x.worked+')',X[0],752,{s:7.5,c:[90,90,90]});
-  if(sub)txt(sub,X[6],50,{a:'right',b:true});
+  if(typeof tcRcptPdfPage==='function')await tcRcptPdfPage(doc,c);
+  return doc.output('blob');
 }
 function openTimecards(){S.view='tc';TC.start=TC.start||tcPeriodOf(tcToday());TC.open=-1;window.scrollTo(0,0);if(!tcAllowed()){TC.force=true;render();return}loadTc()}
 function closeTimecards(){tcFlush();const b=TC.backJob;TC.backJob=null;if(b&&(S.jobs||[]).some(j=>j.id===b)){S.tab='log';openJob(b);return}S.view='jobs';render()}
@@ -4782,66 +4777,6 @@ async function tcRcptPdfPage(doc,c){if(!c||!tcSeeMoney())return;let L;try{L=awai
     for(const r of o.it){if(y>740){doc.addPage();y=70}doc.text(md(r.date)+'   '+String(r.vendor||'Receipt').slice(0,28)+'   '+tcMoney(num(r.amount))+'   '+expPaidLabel(r.paid_with),72,y);doc.setTextColor(90,90,90);doc.setFontSize(9);doc.text(tcRcptWhere(r),84,y+11);doc.setFontSize(10);doc.setTextColor(0,0,0);
       if(/^https:\/\//.test(r.file_url||'')){doc.setTextColor(0,90,200);doc.textWithLink('receipt',500,y,{url:r.file_url});doc.setTextColor(0,0,0)}y+=26}
     y+=10}}
-/* ===== Print packet (office): once every time card for a pay period is in, one PDF for Alpha employees and one for subcontractors.
-   Each worker's printed time card is followed straight away by their reimbursement receipts (paid with own money, one page each with the photo),
-   so the stack prints in input order. crew-sync ('tc_packet') files them in Timecards/Ready to Print Time Cards as
-   "Alpha Employees Time Cards M.D.YY.pdf" / "Subcontractor Time Cards M.D.YY.pdf" (period end date) and emails them to the Alpha Time Cards mailbox.
-   Status: office_settings 'tc_packet' = {<period start>:{at, sig, files, mailed_at, mail_error}}. sig = the submitted cards (id@submitted_at):
-   a new or re-submitted card makes the packet out of date. Built on its own when an office login has the app open and nothing is missing
-   for a pay period that has ended (Home count or the Missing time cards box); Build / Rebuild on that box any time. ===== */
-const TCP={set:null,busy:null,tried:{}};
-/** A worker's days for the paper card as entered (no bank math). A banked-hours card prints its paid days. */
-function tcPktX(w){if(w&&w.paid&&w.bankRes)return Object.assign({},w.bankRes,{days:w.paid,paid:w.bankRes.paid!=null?w.bankRes.paid:tcWHrs({days:w.paid})});
-  const days={};let t=0;for(let d=0;d<12;d++){const L=((w&&w.days&&w.days[d])||[]).filter(l=>tcHrs(l)>0).map(l=>({kind:l.kind||'job',job:l.job,name:l.name,code:l.code,hrs:r2(tcHrs(l))}));if(L.length){days[d]=L;L.forEach(l=>t+=l.hrs)}}
-  return {days,paid:r2(t),on:false}}
-const tcPktSig=cards=>(cards||[]).filter(c=>c&&c.status==='submitted').map(c=>String(c.id)+'@'+String(c.submitted_at||'')).sort().join(',');
-/** Print order: cards by foreman name, workers in card order (the foreman first). */
-const tcPktOrder=cards=>(cards||[]).filter(c=>c&&c.status==='submitted').slice().sort((a,b)=>String(a.foreman||'').localeCompare(String(b.foreman||''),undefined,{sensitivity:'base'})||String(a.id).localeCompare(String(b.id)));
-/** One reimbursement receipt page: who and how much to pay back on top, store / date / job / cost code, then the photo. */
-async function tcPktRcptPage(doc,r,who){doc.addPage();const L=54,R=558,md=d=>{const [y,m,dd]=String(d||'').split('-');return y?+m+'/'+ +dd+'/'+String(y).slice(2):''};
-  doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(192,0,0);doc.text('REIMBURSE '+tcMoney(num(r.amount))+'  ·  '+String(who||''),L,60);doc.setTextColor(0,0,0);
-  doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.text([md(r.date),String(r.vendor||'Receipt').slice(0,40),tcMoney(num(r.amount)),'Paid with own money'].filter(Boolean).join('   ·   '),L,80);
-  doc.setFontSize(9.5);doc.setTextColor(80,80,80);doc.text(tcRcptWhere(r),L,95);doc.setTextColor(0,0,0);doc.setDrawColor(200);doc.line(L,104,R,104);
-  const t=r.receipt_path?await expThumb(r.receipt_path,1600):null;
-  if(t){const bw=R-L,bh=740-116,k=Math.min(bw/t.w,bh/t.h);try{doc.addImage(t.d,'JPEG',L+(bw-t.w*k)/2,116,t.w*k,t.h*k)}catch(e){doc.text('Photo could not be added',L,130)}}
-  else{doc.setFontSize(10);doc.text(r.receipt_path?'Photo not available (open it in Expenses).':'No photo was turned in with this receipt.',L,130)}}
-/** Build both PDFs for the pay period starting per, file and email them (crew-sync). Returns the saved status. o.set(text) shows progress. */
-async function tcPacketBuild(per,o){o=o||{};if(!S.isAdmin)throw new Error('Office only');
-  const cards=await qAll(()=>sb.from('timecards').select('id,owner,foreman,folder,period_start,status,submitted_at,workers').eq('period_start',per).eq('status','submitted').order('id'));
-  if(!(cards||[]).length)throw new Error('No submitted time cards for this pay period yet.');
-  const [roster,L]=await Promise.all([q(sb.from('crew_roster').select('name,rate,works_for')).catch(()=>[]),tcRcptGet(per,true)]);
-  await loadPdfLib();const {jsPDF}=window.jspdf;const docs={},cnt={alpha:{pages:0,people:0},sub:{pages:0,people:0}},used=new Set();
-  const list=[];tcPktOrder(cards).forEach(c=>(c.workers||[]).forEach(w=>{if(w&&tcWHrs(w)>0)list.push([c,w])}));
-  for(let n=0;n<list.length;n++){const [c,w0]=list[n];if(o.set)o.set('Building print packet '+(n+1)+' / '+list.length+'…');
-    const ro=(roster||[]).find(r=>tcKey(r.name)===tcKey(w0.name)),w=Object.assign({},w0);if(!(num(w.rate)>0)&&ro&&num(ro.rate)>0)w.rate=ro.rate;
-    w.sub=typeof w0.sub==='string'?w0.sub.trim():String((ro&&ro.works_for)||'').trim();const k=w.sub?'sub':'alpha';
-    if(!docs[k])docs[k]=new jsPDF({unit:'pt',format:'letter'});else docs[k].addPage();
-    tcPdfPage(docs[k],c,w,tcPktX(w0));cnt[k].pages++;cnt[k].people++;
-    for(const r of tcRcptOf(w0,L).it.filter(r=>r.paid_with==='own'&&!used.has(r.id))){used.add(r.id);await tcPktRcptPage(docs[k],r,w0.name);cnt[k].pages++}}
-  if(!docs.alpha&&!docs.sub)throw new Error('No hours on the submitted time cards yet.');
-  if(o.set)o.set('Saving print packet…');const files=[];
-  for(const k of ['alpha','sub'])if(docs[k]){const path=await putFile(S.me.id+'/packets/'+per+'_'+k+'_'+Date.now()+'.pdf',docs[k].output('blob'),'application/pdf');files.push({kind:k,path,pages:cnt[k].pages,people:cnt[k].people})}
-  const r=await pfCall({action:'tc_packet',period_start:per,sig:tcPktSig(cards),files});
-  TCP.set=Object.assign({},TCP.set||{},{[per]:r});return r}
-async function tcPktLoad(){try{TCP.set=(await q(sb.from('office_settings').select('value').eq('key','tc_packet').maybeSingle())||{}).value||{}}catch(e){TCP.set=TCP.set||{}}return TCP.set}
-/** The packet line on the Missing time cards box. */
-function tcPktHtml(per,cards,n){const rec=(TCP.set||{})[per],sig=tcPktSig((cards||[]).filter(c=>c.period_start===per)),busy=TCP.busy===per;
-  const when=t=>{try{return new Date(t).toLocaleString(undefined,{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return ''}};
-  let t;if(busy)t='Building the print packet…';
-  else if(rec){const stale=rec.sig!==sig;t='🖨 Print packet built '+esc(when(rec.at))+': '+(rec.files||[]).map(f=>(/^https:\/\//.test(f.url||'')?'<a target="_blank" rel="noopener" href="'+esc(f.url)+'">':'<b>')+esc(f.kind==='sub'?'Subcontractors':'Alpha employees')+(/^https:\/\//.test(f.url||'')?'</a>':'</b>')+' ('+(f.people|0)+')').join(' · ')+
-    (rec.mailed_at?' · emailed to '+esc(rec.mail_to||'timecards@'):rec.mail_error?' · <span style="color:#b91c1c">not emailed: '+esc(rec.mail_error)+'</span>':'')+(stale?' · <b style="color:#b45309">out of date, a card changed</b>':'')}
-  else t=n?'🖨 Print packet: builds on its own once every card is in.':'🖨 Print packet: not built yet.';
-  return '<div class="row tcpkt small" style="gap:8px;align-items:center;margin-top:6px"><span class="grow">'+t+'</span>'+(busy?'':'<button type="button" class="btn sm" data-tcpkt="'+esc(per)+'">'+(rec?'Rebuild':'Build print packet')+'</button>')+'</div>'}
-async function tcPktRun(per,quiet){if(TCP.busy)return;TCP.busy=per;tcMissPaint();
-  try{const r=await tcPacketBuild(per,{set:t=>{const el=$('#tcMiss .tcpkt .grow');if(el)el.textContent=t}});
-    toast('Print packet for '+tcMd(per)+' - '+tcMd(isoAddD(per,13))+' is in Ready to Print Time Cards'+(r.mailed_at?' and emailed to '+(r.mail_to||'timecards@'):'')+'.')}
-  catch(e){if(!quiet||!/Office only/.test(String(e&&e.message)))toast('Print packet: '+(e&&e.code==='not_connected'?pfErr(e):String((e&&e.message)||e)))}
-  finally{TCP.busy=null;tcMissPaint()}}
-/** Build it on its own: office login, pay period over, nobody missing, at least one card in, and no packet for these exact cards yet (once per session per set of cards). */
-function tcPktAuto(per,rows,cards){if(!homeTabs()||TCP.busy||!per||isoAddD(per,13)>=tcToday())return;
-  const inN=(rows||[]).filter(r=>r.st==='in').length;if(!inN||tcMissN(rows))return;
-  const go=()=>{const sig=tcPktSig((cards||[]).filter(c=>c.period_start===per)),rec=(TCP.set||{})[per];if(!sig||(rec&&rec.sig===sig)||TCP.tried[per+'|'+sig])return;TCP.tried[per+'|'+sig]=1;tcPktRun(per,true)};
-  if(TCP.set)go();else tcPktLoad().then(go)}
 function tcSubSel(i,w){return tcShowSub()?'<label class="field tcwsub"><span>Works for</span><select data-wsub="'+i+'">'+tcSubOpts(tcSubOf(w))+'</select></label>':''}
 function tcAppWorkers(c,mine,wide,money){const o=tcOwnIdx(c),crew=tcCrewIdx(c),open=tcCrewOpen(crew.length);let h='';
   if(o>=0)h+=tcWorkerCard(c,o,mine,wide,money);
@@ -5125,9 +5060,9 @@ function tcMissNudge(r,per){const m=tcMissMsg(r,per);if(r.email&&isAlphaMail(r.e
   if(r.email)return '<a class="btn sm" href="'+esc('mailto:'+r.email+'?subject='+encodeURIComponent('Time card '+tcMd(per)+' - '+tcMd(isoAddD(per,13)))+'&body='+encodeURIComponent(m))+'">Email</a>';
   return '<button type="button" class="btn sm" data-tcmcopy="'+esc(r.key)+'">Copy text</button>'}
 async function tcMissLoad(per){const from=isoAddD(per,-42);
-  const [fms,cards,set]=await Promise.all([q(sb.rpc('foreman_accounts')).catch(()=>[]),qAll(()=>sb.from('timecards').select('id,owner,foreman,period_start,status,submitted_at,workers').gte('period_start',from).lte('period_start',per).order('period_start').order('id')).catch(()=>[]),
+  const [fms,cards,set]=await Promise.all([q(sb.rpc('foreman_accounts')).catch(()=>[]),qAll(()=>sb.from('timecards').select('id,owner,foreman,period_start,status,workers').gte('period_start',from).lte('period_start',per).order('period_start').order('id')).catch(()=>[]),
     q(sb.from('office_settings').select('value').eq('key','tc_missing').maybeSingle()).then(r=>(r&&r.value)||{}).catch(()=>({}))]);
-  TCM.set=set;await tcPktLoad();return {per,fms:fms||[],cards:cards||[],at:Date.now()}}
+  TCM.set=set;return {per,fms:fms||[],cards:cards||[],at:Date.now()}}
 const TCM_ST={draft:['Draft, not submitted',' wait'],none:['Nothing yet',' miss'],nologin:['No app login yet',' miss'],skip:['Skipped this period',''],in:['Submitted',' ok']};
 function tcMissHtml(){const B=TCM.box;if(!B||B.per!==TC.start)return '<div id="tcMiss" class="tcall tcmiss"><b>Missing time cards</b> <span class="muted small">Checking…</span></div>';
   const rows=tcMissRows(B.per,B.fms,B.cards,TCM.set),n=tcMissN(rows),inN=rows.filter(r=>r.st==='in').length,per=tcMd(B.per)+' - '+tcMd(isoAddD(B.per,13));
@@ -5136,7 +5071,7 @@ function tcMissHtml(){const B=TCM.box;if(!B||B.per!==TC.start)return '<div id="t
     return '<div class="tcmr"><div class="grow"><b>'+esc(r.name||'?')+'</b><div class="muted small">'+(r.card?(r.card.workers||[]).length+' workers · '+r.hrs+' hrs':r.st==='nologin'?'Added by the office':'No card yet')+'</div></div><span class="tcst'+cl+'">'+t+'</span>'+
       (miss?tcMissNudge(r,B.per):'')+(miss?'<button type="button" class="btn sm" data-tcmskip="'+esc(r.key)+'" title="Didn\'t work this pay period">Skip</button>':r.st==='skip'?'<button type="button" class="btn sm" data-tcmunskip="'+esc(r.key)+'">Undo</button>':'')+(r.card&&r.card.owner!==S.me.id?'<button type="button" class="btn sm" data-tc="'+esc(r.card.id)+'">Open</button>':'')+'</div>'}).join('')+'</div>'
     :'<div class="muted small" style="padding:6px 2px">Nobody yet. Foremen show up once they make their login, or add names with People.</div>';
-  return h+tcPktHtml(B.per,B.cards,n)+'</div>'}
+  return h+'</div>'}
 async function tcMissSave(fn){let cur={};try{cur=(await q(sb.from('office_settings').select('value').eq('key','tc_missing').maybeSingle())||{}).value||{}}catch(e){}
   cur={expect:Array.isArray(cur.expect)?cur.expect:[],skip:cur.skip&&typeof cur.skip==='object'?cur.skip:{}};fn(cur);
   const keep=isoAddD(tcPeriodOf(tcToday()),-84);Object.keys(cur.skip).forEach(k=>{if(k<keep||!(cur.skip[k]||[]).length)delete cur.skip[k]});
@@ -5149,9 +5084,7 @@ function tcMissBind(){const el=$('#tcMiss');if(!el)return;const B=TCM.box;
   $$('[data-tcmcopy]',el).forEach(b=>b.onclick=()=>{const r=byKey(b.dataset.tcmcopy);if(!r)return;const t=tcMissMsg(r,B.per);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied. Paste it in a text to '+r.name+'.'),()=>modal('<h2>Message for '+esc(r.name)+'</h2><textarea style="width:100%;min-height:180px">'+esc(t)+'</textarea><div class="mbtns"><button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>'))});
   $$('[data-tcmskip],[data-tcmunskip]',el).forEach(b=>b.onclick=async()=>{const k=b.dataset.tcmskip||b.dataset.tcmunskip,on=!!b.dataset.tcmskip;
     if(await tcMissSave(s=>{const a=new Set(s.skip[B.per]||[]);on?a.add(k):a.delete(k);s.skip[B.per]=[...a]}))tcMissPaint()});
-  if($('#tcmPeople'))$('#tcmPeople').onclick=()=>tcMissPeople(rows);
-  $$('[data-tcpkt]',el).forEach(b=>b.onclick=()=>tcPktRun(b.dataset.tcpkt));
-  tcPktAuto(B.per,rows,B.cards)}
+  if($('#tcmPeople'))$('#tcmPeople').onclick=()=>tcMissPeople(rows)}
 /** People: who else should turn in a card (foremen with no login yet, office staff with cards). Foreman logins and recent cards are added on their own. */
 async function tcMissPeople(rows){const ex=((TCM.set||{}).expect||[]);
   const auto=rows.filter(r=>r.uid).map(r=>r.name);
@@ -5162,7 +5095,7 @@ async function tcMissPeople(rows){const ex=((TCM.set||{}).expect||[]);
 /** Home: the count on Operations and the Time cards tab (office only). Loaded once, again after 5 minutes. */
 function tcMissBadge(){const H=TCM.home;if(!H||H.per!==tcDuePeriod(tcToday()))return '';const n=tcMissN(tcMissRows(H.per,H.fms,H.cards,TCM.set));return n?'<i class="tcmb" title="'+n+' time card'+(n===1?'':'s')+' missing for '+tcMd(H.per)+' - '+tcMd(isoAddD(H.per,13))+'" aria-label="'+n+' time cards missing">'+n+'</i>':''}
 function tcMissHome(){if(!homeTabs()||TCM.homeLoading)return;const per=tcDuePeriod(tcToday());if(TCM.home&&TCM.home.per===per&&Date.now()-TCM.home.at<3e5)return;
-  TCM.homeLoading=true;tcMissLoad(per).then(h=>{TCM.homeLoading=false;TCM.home=h;try{tcPktAuto(h.per,tcMissRows(h.per,h.fms,h.cards,TCM.set),h.cards)}catch(e){}const b=tcMissBadge(),w=$('#app>.hhead');if(!w||!b)return;
+  TCM.homeLoading=true;tcMissLoad(per).then(h=>{TCM.homeLoading=false;TCM.home=h;const b=tcMissBadge(),w=$('#app>.hhead');if(!w||!b)return;
     const sec=w.querySelector('.hsec [data-sec="tc"] span');if(sec&&!sec.querySelector('.tcmb'))sec.insertAdjacentHTML('beforeend',b);
     const dv=w.querySelector('.hdiv [data-div="ops"]');if(dv&&!dv.querySelector('.tcmb')){let x=dv.querySelector('.hdb');if(!x){x=document.createElement('span');x.className='hdb';dv.appendChild(x)}x.insertAdjacentHTML('beforeend',b)}},()=>{TCM.homeLoading=false})}
 function tcAddWorkers(c){

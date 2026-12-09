@@ -1078,33 +1078,6 @@ Deno.serve(async (req) => {
     const out: Record<string, unknown> = {};
     // the Alpha Time Cards mailbox (office_settings 'tc_mail', added by docs/timecards-mail.sql); null = nothing is emailed yet
     const tcMail = async () => { try { return TcMail.mailSet(((await must(sb.from('office_settings').select('value').eq('key', 'tc_mail').maybeSingle())) || {}).value); } catch { return null; } };
-    // ---- print packet (office, from the app): file both PDFs in Timecards/Ready to Print Time Cards and email them to the mailbox ----
-    if (action === 'tc_packet') {
-      const start = String(body.period_start || '').slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !Array.isArray(body.files) || !body.files.length) return json({ error: 'period_start and files required' }, 400);
-      const names = TcMail.packetNames(start), set = await tcMail(), now = new Date().toISOString();
-      const files: any[] = [], atts: { name: string; bytes: Uint8Array }[] = []; let size = 0;
-      for (const f of (body.files as any[]).slice(0, 2)) {
-        const kind = f && f.kind === 'sub' ? 'sub' : 'alpha', path = String((f && f.path) || '');
-        if (!/^[0-9a-f-]{36}\/packets\/[\w.-]+\.pdf$/i.test(path)) return json({ error: 'Bad packet file path' }, 400);
-        const bytes = await db.pdf(path); const name = names[kind];
-        const item: any = await g.put(`${names.folder}/${name}`, bytes);
-        files.push({ kind, name, url: item && item.webUrl || '', pages: Number(f.pages) || 0, people: Number(f.people) || 0, path });
-        atts.push({ name, bytes }); size += bytes.length;
-      }
-      let mailed: string | null = null, mailError: string | null = null;
-      if (set && body.mail !== false) {
-        // Graph takes about 3 MB of attachments in one sendMail; bigger packets go as links to the filed copies
-        const attach = size < 2_800_000, m = TcMail.packetMail(start, files, attach);
-        try { await g.sendMail(set.from, [set.to], m.subject, { html: m.html }, attach ? atts : undefined); mailed = now; } catch (e) { mailError = String((e as Error).message || e).slice(0, 300); }
-      }
-      const rec = { at: now, by: who, sig: String(body.sig || '').slice(0, 4000), files, mailed_at: mailed, mail_to: set ? set.to : null, mail_error: mailError };
-      try {
-        const cur = ((await must(sb.from('office_settings').select('value').eq('key', 'tc_packet').maybeSingle())) || {}).value || {};
-        await must(sb.from('office_settings').upsert({ key: 'tc_packet', value: TcMail.packetKeep(cur, start, rec), updated_at: now }, { onConflict: 'key' }));
-      } catch (e) { return json({ ...rec, warn: 'Filed, but the packet status was not saved: ' + String((e as Error).message || e).slice(0, 200) }); }
-      return json(rec);
-    }
     // office test: file one card into a test folder without marking it filed
     if (action === 'tc_test') {
       if (!body.card_id || !body.folder) return json({ error: 'card_id and folder required' }, 400);

@@ -1,4 +1,4 @@
-/* supabase/functions/crew-sync/tcmail.js: the Alpha Time Cards mailbox (timecards@alpha-drywall.com) and the print packet.
+/* supabase/functions/crew-sync/tcmail.js: the Alpha Time Cards mailbox (timecards@alpha-drywall.com).
    PURE LOGIC: no network, no database, no clock (callers pass "now"). Same input -> same output.
    Loading
      Deno (crew-sync/index.ts: import './tcmail.js')  -> globalThis.TcMail
@@ -9,13 +9,10 @@
         A card that has a PDF (Ken's banked-hours card) has it attached.
      2. every receipt, once it is filed in OFFICE FOLDERS/Receipts/<year>: one email with the filed copy (info strip + photo) attached
         (edited later = one "Updated" email).
-     3. the print packet (built by an office login in the app once every time card for the pay period is in): both PDFs, filed in
-        Timecards/Ready to Print Time Cards and emailed (attached when small enough, else links).
    Settings: office_settings 'tc_mail' = {to, since}. Nothing is emailed until it exists (docs/timecards-mail.sql adds it), and only cards and
    receipts turned in after "since" are emailed, so turning it on doesn't send the whole history. Status: timecards.mail_* / expense_filing.mail_*. */
 (function () {
   const TO = 'timecards@alpha-drywall.com';
-  const PACKET_FOLDER = 'Timecards/Ready to Print Time Cards';
   const DAY_OFFSETS = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 13];
   const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
   const r2 = (n) => Math.round(n * 100) / 100;
@@ -112,31 +109,6 @@
     return 'Receipt – ' + who + ' – ' + d + ' ' + (String((r && r.vendor) || '').trim() || 'receipt') + amt + ' – ' + (r && r.paid_with === 'own' ? 'REIMBURSE' : 'Alpha card') + (kind === 'updated' ? ' (updated)' : '');
   }
 
-  /** Print packet file names for a pay period, by its end date like the Excel tabs: Alpha Employees Time Cards 12.8.26.pdf */
-  function packetNames(start) {
-    const [y, m, d] = isoAdd(String(start).slice(0, 10), 13).split('-'); const t = +m + '.' + +d + '.' + y.slice(2);
-    return { folder: PACKET_FOLDER, alpha: 'Alpha Employees Time Cards ' + t + '.pdf', sub: 'Subcontractor Time Cards ' + t + '.pdf', tag: t };
-  }
-  /** Same set of cards, each submitted at the same time = same packet (an edit or a new card makes it stale). */
-  function packetSig(cards) {
-    return (cards || []).filter((c) => c && c.status === 'submitted').map((c) => String(c.id) + '@' + String(c.submitted_at || '')).sort().join(',');
-  }
-  /** The packet email: subject and body. files = [{kind:'alpha'|'sub', name, url, pages, people}], attached = true when the PDFs are attached. */
-  function packetMail(start, files, attached) {
-    const s = String(start).slice(0, 10), e = isoAdd(s, 13);
-    const subj = 'Time cards ready to print – ' + md(s) + '–' + mdy(e);
-    let h = '<p><b>' + esc(subj) + '</b></p><p>Every time card for the pay period is in. Each person\'s time card is followed by their reimbursement receipts, in print order.</p><ul>';
-    (files || []).forEach((f) => { h += '<li>' + (f.url && /^https:\/\//.test(f.url) ? '<a href="' + esc(f.url) + '">' + esc(f.name) + '</a>' : esc(f.name)) + ' – ' + num(f.people) + ' ' + (num(f.people) === 1 ? 'person' : 'people') + ', ' + num(f.pages) + ' page' + (num(f.pages) === 1 ? '' : 's') + '</li>'; });
-    h += '</ul><p>Filed in ' + esc(PACKET_FOLDER) + '.' + (attached ? ' The PDFs are attached.' : ' Open them from the links (too big to attach).') + '</p><p style="color:#777;font-size:12px">Sent by Alpha Operations.</p>';
-    return { subject: subj, html: h };
-  }
-  /** Keep the last 8 pay periods in office_settings 'tc_packet'. */
-  function packetKeep(all, start, rec) {
-    const o = Object.assign({}, all && typeof all === 'object' ? all : {}); o[String(start).slice(0, 10)] = rec;
-    Object.keys(o).sort().reverse().slice(8).forEach((k) => { delete o[k]; });
-    return o;
-  }
-
-  const api = { TO, PACKET_FOLDER, mailSet, cardTodo, cardSubject, cardHtml, workerHrs, rcptTodo, rcptSubject, packetNames, packetSig, packetMail, packetKeep };
+  const api = { TO, mailSet, cardTodo, cardSubject, cardHtml, workerHrs, rcptTodo, rcptSubject };
   globalThis.TcMail = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
