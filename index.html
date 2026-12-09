@@ -4482,6 +4482,8 @@ async function tcFeedLogs(c){if(!c||!c.owner||!c.period_start)return;let ls;
   try{ls=(await q(sb.from('logs').select('id,job_id,date,hours,hours_by_code').eq('user_id',c.owner).gte('date',c.period_start).lte('date',isoAddD(c.period_start,13))))||[]}catch(e){return}
   for(const l of ls){const j=(S.jobs||[]).find(x=>x.id===l.job_id);if(!j||String(l.id).startsWith('local-'))continue;const K=tcJobKey(j);const r=tcJobDay([c],l.date,K[0],K[1]);
     if(r.hours===num(l.hours)&&sameBy(r.by,l.hours_by_code))continue;try{await q(sb.from('logs').update({hours:r.hours,hours_by_code:r.by}).eq('id',l.id))}catch(e){}}}
+/** Opened from a job's daily report: a new line on an empty day starts on that job (no "Pick job…"). Same shape the job picker saves. */
+function tcBackLine(){const j=TC.backJob&&(S.jobs||[]).find(x=>x.id===TC.backJob);return j&&tcJobNo(j.name)?{kind:'job',job:tcJobNo(j.name),name:tcJobShort(j.name)||j.name,code:''}:null}
 function tcOpenDay(iso){TC.start=tcPeriodOf(iso);TC.backJob=jobId();TC.openFirst=true;openTimecards()}
 function tcFeedHtml(x){const d=x.d,day=d===today()?'today’s time card':'the time card for '+fmtDay(d);const btn='<button type="button" class="btn sm'+(x.card&&x.r.hours?'':' primary')+'" data-tcopen style="margin-top:6px">⏱ Open time card for '+esc(tcFmt(d,{weekday:'short',month:'numeric',day:'numeric'}))+'</button>';
   if(x.card===undefined)return '<div class="muted small">Couldn’t check the time card right now. Hours fill in from it once it’s saved.</div>';
@@ -5430,7 +5432,7 @@ function tcBindLines(c,root){
     tcChanged(true);
     if(v==='off'||v==='vac')toast(v==='off'?'Marked day off.':'Marked vacation.',{fn:()=>{if(!TC||TC.card!==c)return;c.workers=JSON.parse(snap0);TC.open=-1;tcChanged(true)}});
   });
-  $$('[data-addl]',root).forEach(el=>el.onclick=()=>{const [i,d]=el.dataset.addl.split('-').map(Number);const w=c.workers[i];w.days=w.days||{};const L=w.days[d]=w.days[d]||[];const prev=L[L.length-1]||((w.days[d-1]||[])[0]);L.push(prev&&prev.kind!=='off'?{kind:prev.kind||'job',job:prev.job,name:prev.name,code:prev.code,hrs:''}:{kind:'job',hrs:''});tcChanged(true)});
+  $$('[data-addl]',root).forEach(el=>el.onclick=()=>{const [i,d]=el.dataset.addl.split('-').map(Number);const w=c.workers[i];w.days=w.days||{};const L=w.days[d]=w.days[d]||[];const prev=L[L.length-1]||(typeof tcBackLine==='function'&&tcBackLine())||((w.days[d-1]||[])[0]);L.push(prev&&prev.kind!=='off'?{kind:prev.kind||'job',job:prev.job,name:prev.name,code:prev.code,hrs:''}:{kind:'job',hrs:''});tcChanged(true)});
   $$('[data-same]',root).forEach(el=>el.onclick=()=>{const [i,d]=el.dataset.same.split('-').map(Number);const w=c.workers[i];tcDoU(c,'Day copied.',()=>{w.days=w.days||{};w.days[d]=JSON.parse(JSON.stringify(w.days[tcSameFrom(w,d)]||[]))})});
   $$('[data-addday]',root).forEach(el=>el.onclick=()=>{TC.addUpTo={start:TC.start,d:+el.dataset.addday};render()});
   $$('[data-rml]',root).forEach(el=>el.onclick=()=>{const x=tcLine(el.dataset.rml);tcDoU(c,'Line removed.',()=>x.lines.splice(x.k,1))});
