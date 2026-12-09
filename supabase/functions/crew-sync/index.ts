@@ -382,7 +382,7 @@ const cellVal = (v: string) => (/^\d+(\.\d+)?$/.test(v) ? Number(v) : v);
 /** JOB NAME cell for a filled line: the app's name (plain text, over any formula); no name = keep a formula, else blank. */
 export function tcJobNameCell(cur: unknown, name: unknown) { const n = String(name ?? '').trim(); return n ? n : (isF(cur) ? cur : ''); }
 /** Receipts (Expenses) turned in this pay period by the card's workers, matched by name: { name key: { name, n, cents } }. */
-export type TcRcpt = { name: string; n: number; cents: number; own: number; items: { d: string; vendor: string; cents: number; own: boolean }[] };
+export type TcRcpt = { name: string; n: number; cents: number; own: number; items: { id?: string; d: string; vendor: string; cents: number; own: boolean }[] };
 export function tcReceipts(workers: any[], exps: any[], start: string) {
   const end = tcEnd(start); const key = (v: unknown) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const out: Record<string, TcRcpt> = {};
@@ -392,7 +392,7 @@ export function tcReceipts(workers: any[], exps: any[], start: string) {
     const k = key(e.payee_name || e.user_name); if (!k || !on.has(k)) continue;
     const o = out[k] = out[k] || { name: on.get(k) as string, n: 0, cents: 0, own: 0, items: [] }; const c = Math.round(num(e.amount) * 100);
     o.n++; o.cents += c; if (e.paid_with === 'own') o.own += c;
-    o.items.push({ d, vendor: String(e.vendor || '').trim().slice(0, 30), cents: c, own: e.paid_with === 'own' });
+    o.items.push({ ...(e.id ? { id: String(e.id) } : {}), d, vendor: String(e.vendor || '').trim().slice(0, 30), cents: c, own: e.paid_with === 'own' });
   }
   return out;
 }
@@ -403,11 +403,18 @@ const tcRcptWhat = (r: TcRcpt) => r.own > 0 ? `reimburse ${tcRcptMoney(r.own)} (
 export const tcReceiptCell = (r: TcRcpt) => r.own > 0 ? `Receipts: reimburse ${tcRcptMoney(r.own)}, see below` : 'Receipts: Alpha card, nothing owed';
 export const TC_RCPT_LINES = 3;
 export const tcRcptLineRe = /^(\d{1,2}\/\d{1,2} .* – (own money, pay back|Alpha card)|and \d+ more in Expenses)$/;
-export function tcReceiptLines(r: TcRcpt) {
+export function tcReceiptLines(r: TcRcpt, max = TC_RCPT_LINES) {
   const it = (r.items || []).slice().sort((a, b) => a.d.localeCompare(b.d));
   const line = (i: TcRcpt['items'][number]) => `${+i.d.slice(5, 7)}/${+i.d.slice(8, 10)} ${i.vendor || 'receipt'} ${tcRcptMoney(i.cents)} – ${i.own ? 'own money, pay back' : 'Alpha card'}`;
-  if (it.length <= TC_RCPT_LINES) return it.map(line);
-  return [...it.slice(0, TC_RCPT_LINES - 1).map(line), `and ${it.length - TC_RCPT_LINES + 1} more in Expenses`];
+  if (it.length <= max) return it.map(line);
+  return [...it.slice(0, max - 1).map(line), `and ${it.length - max + 1} more in Expenses`];
+}
+/** Teams: per worker "Receipts – Juan romero: reimburse $72.69", then each receipt with a link to its filed copy. '' when nobody has any. */
+export function tcReceiptTeamsHtml(rc: Record<string, TcRcpt>, links: Record<string, string> = {}) {
+  const h = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return Object.values(rc || {}).filter((r) => r.n > 0).map((r) => `<p><b>Receipts – ${h(r.name)}: ${h(tcRcptWhat(r))}</b>` +
+    tcReceiptLines({ ...r, items: r.items }, 99).map((l, k) => { const it = r.items.slice().sort((a, b) => a.d.localeCompare(b.d))[k]; const u = it && it.id && links[it.id];
+      return `<br>• ${h(l)}${u && /^https:\/\//.test(u) ? ` <a href="${h(u)}">receipt</a>` : ''}`; }).join('') + '</p>').join('');
 }
 export function tcReceiptNote(rc: Record<string, TcRcpt>) {
   const l = Object.values(rc || {}).filter((r) => r.n > 0).map((r) => `${r.name} – ${tcRcptWhat(r)}, ${r.n} receipt${r.n > 1 ? 's' : ''} ${tcRcptMoney(r.cents)}`);
@@ -497,7 +504,7 @@ export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string,
   return [...patches, ...extra];
 }
 /** Post the office card's PDF in a 1:1 Teams chat (file goes to the signed-in user's OneDrive, shared with the other person). */
-export async function sendTimecardPdfs(g: Graph, db: { teamsPending(): Promise<any[]>; setTimecard(id: string, p: Record<string, unknown>): Promise<void>; pdf(path: string): Promise<Uint8Array>; receipts?(start: string, end: string): Promise<any[]> }) {
+export async function sendTimecardPdfs(g: Graph, db: { teamsPending(): Promise<any[]>; setTimecard(id: string, p: Record<string, unknown>): Promise<void>; pdf(path: string): Promise<Uint8Array>; receipts?(start: string, end: string): Promise<any[]>; rcptLinks?(ids: string[]): Promise<any[]> }) {
   const out: any[] = [];
   for (const c of await db.teamsPending()) {
     const tries = num(c.teams_tries) + 1;
@@ -517,8 +524,12 @@ export async function sendTimecardPdfs(g: Graph, db: { teamsPending(): Promise<a
       const att = (String(item.eTag || '').match(/\{([0-9a-f-]{36})\}/i) || [])[1] || crypto.randomUUID();
       const w0 = (c.workers || [])[0] || {}; const br = w0.bankRes || {};
       const text = `${who} time card ${+ms}/${+ds} – ${+m}/${+d}/${y}${br.paid != null ? `: ${br.paid} hrs` : ''}`;
-      const rn = db.receipts ? tcReceiptNote(tcReceipts(c.workers || [], await db.receipts(c.period_start, end), c.period_start)) : '';
-      await g.req('POST', `/chats/${chat.id}/messages`, { body: { contentType: 'html', content: `<p>${text.replace(/[<>&]/g, '')}</p>${rn ? `<p>${rn.replace(/[<>&]/g, '')}</p>` : ''}<attachment id="${att}"></attachment>` }, attachments: [{ id: att, contentType: 'reference', contentUrl: item.webUrl, name }] });
+      // each worker's receipts for the period, one line each, with a link to the filed copy in SharePoint
+      const rc = db.receipts ? tcReceipts(c.workers || [], await db.receipts(c.period_start, end), c.period_start) : {};
+      const ids = Object.values(rc).flatMap((r) => r.items.map((i) => i.id || '')).filter(Boolean);
+      const links: Record<string, string> = {}; if (ids.length && db.rcptLinks) for (const f of (await db.rcptLinks(ids)) || []) if (f && f.file_url) links[f.expense_id] = f.file_url;
+      const rn = tcReceiptTeamsHtml(rc, links);
+      await g.req('POST', `/chats/${chat.id}/messages`, { body: { contentType: 'html', content: `<p>${text.replace(/[<>&]/g, '')}</p>${rn}<attachment id="${att}"></attachment>` }, attachments: [{ id: att, contentType: 'reference', contentUrl: item.webUrl, name }] });
       const p = { teams_sent_at: new Date().toISOString(), teams_error: null, teams_tries: tries }; await db.setTimecard(c.id, p); out.push({ id: c.id, ok: true, to });
     } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setTimecard(c.id, { teams_tries: tries, teams_error: /403|Forbidden|scope|consent|Authorization/i.test(msg) ? 'Teams needs one more Microsoft permission. Office: ☰ → Microsoft connection → Connect again. (' + msg + ')' : msg }); out.push({ id: c.id, error: msg }); }
   }
@@ -1006,13 +1017,14 @@ Deno.serve(async (req) => {
     if (action === 'timecards' || action === 'all') out.timecards = await fileTimecards(g, {
       pendingTimecards: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,submitted_at,filed_at,file_tries').eq('status', 'submitted').lt('file_tries', 6).order('submitted_at').limit(20))) as any[]).filter((c) => !c.filed_at || c.filed_at < c.submitted_at),
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
-      receipts: async (a: string, b: string) => must(sb.from('expenses').select('user_name,payee_name,amount,date,deleted_at,vendor,paid_with').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
+      receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
     });
     if (action === 'timecards' || action === 'all') out.teams = await sendTimecardPdfs(g, {
       teamsPending: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,teams_to,pdf_path,submitted_at,teams_sent_at,teams_error,teams_tries').eq('status', 'submitted').not('teams_to', 'is', null).not('pdf_path', 'is', null).lt('teams_tries', 4).limit(10))) as any[]).filter((c) => !c.teams_sent_at || c.teams_sent_at < c.submitted_at),
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
       pdf: db.pdf,
-      receipts: async (a: string, b: string) => must(sb.from('expenses').select('user_name,payee_name,amount,date,deleted_at,vendor,paid_with').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
+      rcptLinks: async (ids: string[]) => ids.length ? must(sb.from('expense_filing').select('expense_id,file_url').in('expense_id', ids)) : [],
+      receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
     });
     if (action === 'receipts' || action === 'all') out.receipts = await fileReceipts(g, {
       settings: async () => ((await must(sb.from('office_settings').select('value').eq('key', 'receipts').maybeSingle())) || {}).value || null,

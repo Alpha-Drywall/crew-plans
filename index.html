@@ -863,6 +863,7 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .tcp-tt{text-decoration:underline;white-space:nowrap}
 .tcp-co{text-align:right;font-weight:700;margin:-4px 2px 4px}
 .tcsub{color:var(--accent,#1f5fbf);font-weight:600}
+.tcrcpt{margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-left:4px solid var(--danger,#c00000);border-radius:8px}.tcrcl{display:flex;gap:8px;align-items:center;padding:3px 0}.tcrch{color:var(--danger,#c00000);font-weight:600}
 .tcwf:has(.tcwsub){flex-wrap:wrap}.tcwsub{max-width:190px}@media(max-width:699px){.tcwf .tcwsub{flex:1 1 100%;max-width:none}}
 .tcp-g{border:1px solid #000}
 .tcp-r{display:grid;grid-template-columns:15% 10% minmax(0,1fr) 12% 12% 12%}
@@ -4576,6 +4577,7 @@ async function tcPdf(c,w,x){
   const by=B0+(736-B0)/2+3;txt('TOTAL HOURS FOR WEEKENDING',X[4]-8,by,{a:'right',b:true,i:true,c:[220,0,0]});txt(md(end),mid(4,5),by,{a:'center',b:true,i:true,c:[220,0,0]});ln(X[4]+8,by+2,X[5]-8,by+2,.6);
   txt(R(x.paid),X[6]-8,by,{a:'right',b:true,i:true,c:[220,0,0]});
   if(x.on)txt('Banked hours: brought forward '+x.start+' · used '+x.fromBank+' · added '+x.toBank+' · bank after '+x.end+'   (worked '+x.worked+')',X[0],752,{s:7.5,c:[90,90,90]});
+  if(typeof tcRcptPdfPage==='function')await tcRcptPdfPage(doc,c);
   return doc.output('blob');
 }
 function openTimecards(){S.view='tc';TC.start=TC.start||tcPeriodOf(tcToday());TC.open=-1;window.scrollTo(0,0);if(!tcAllowed()){TC.force=true;render();return}loadTc()}
@@ -4717,6 +4719,42 @@ function tcXtraDecorate(c){if(!tcShowSub()||!c)return;
     w.extra=(Array.isArray(w.extra)?w.extra:[]).concat([{what:f.what.slice(0,40),amt,code:(f.code||'124').trim().slice(0,8),job:(f.job||'').replace(/\D/g,'').slice(0,8)}]);tcChanged(true);toast('Extra pay added for '+(w.name||'worker')+'.')});
   $$('[data-xdel]').forEach(el=>el.onclick=e=>{e.preventDefault();const [i,k]=el.dataset.xdel.split('-').map(Number);const w=c.workers[i];if(!w||!Array.isArray(w.extra))return;w.extra.splice(k,1);if(!w.extra.length)delete w.extra;tcChanged(true)})}
 function tcSubPaper(c){const p=$('#tcPaper');if(!p||!c||!tcShowSub())return;const s=tcSubOf(c.workers[+p.dataset.i]),nm=$('.tcp-nm',p),e=$('.tcp-emp',p);if(!s||!nm||!e||$('.tcp-co',p))return;nm.textContent+=' ('+tcSubTag(s)+')';e.insertAdjacentHTML('afterend','<div class="tcp-co">'+esc(s)+'</div>')}
+/* ===== Receipts on the time card (office only, tcSeeMoney): each worker's receipts for the card's pay period, matched by name like crew-sync's
+   tcReceipts (payee or turned-in-by name, any capitals/spaces). App view: a line under the name + a box when open; Form view: a box under the paper card.
+   Ken's own PDF gets a "Receipts" page (tcRcptPdfPage). Read only: receipts are changed in Expenses. ===== */
+const tcRcptKey=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ');
+async function tcRcptGet(start,force){const R=TC.rc;if(!force&&R&&R.k===start&&Date.now()-R.t<120000)return R.L;
+  const L=await q(sb.from('expenses').select('id,user_name,payee_name,amount,date,vendor,paid_with,receipt_path,deleted_at').gte('date',start).lte('date',isoAddD(start,13)).is('deleted_at',null).limit(1000),'id');
+  const rows=(L||[]).filter(r=>r&&!r.deleted_at),ids=rows.map(r=>r.id).filter(Boolean),fu={};
+  if(ids.length)try{(await q(sb.from('expense_filing').select('expense_id,file_url').in('expense_id',ids),'expense_id')||[]).forEach(f=>{if(f&&f.file_url)fu[f.expense_id]=f.file_url})}catch(e){}
+  rows.forEach(r=>r.file_url=fu[r.id]||'');TC.rc={k:start,t:Date.now(),L:rows};return rows}
+/** the receipts for worker w out of the period's list, oldest first, with what is owed back */
+function tcRcptOf(w,L){const k=tcRcptKey(w&&w.name);const it=k?(L||[]).filter(r=>tcRcptKey(r.payee_name||r.user_name)===k).sort((a,b)=>String(a.date).localeCompare(String(b.date))):[];
+  return {it,own:it.reduce((a,r)=>a+(r.paid_with==='own'?num(r.amount):0),0),tot:it.reduce((a,r)=>a+num(r.amount),0)}}
+const tcRcptHead=o=>(o.own>0?vl('pay back','devolver')+' '+tcMoney(o.own):vl('Alpha card, nothing owed','tarjeta Alpha, no se debe nada'));
+function tcRcptBox(i,o){const md=d=>{const [,m,dd]=String(d).split('-');return +m+'/'+ +dd};
+  return '<div class="tcrcpt small" data-rcw="'+i+'"><b>🧾 '+esc(vl('Receipts','Recibos'))+': '+esc(tcRcptHead(o))+'</b>'+o.it.map(r=>'<div class="tcrcl"><span class="grow">'+esc(md(r.date)+' '+(r.vendor||vl('Receipt','Recibo'))+' '+tcMoney(num(r.amount))+' · '+expPaidLabel(r.paid_with))+'</span>'+(r.receipt_path?'<button class="btn sm" data-rcph="'+esc(r.id)+'">'+esc(vl('Photo','Foto'))+'</button>':'')+'</div>').join('')+'<div class="muted">'+esc(vl('Change them in Expenses.','Se cambian en Gastos.'))+'</div></div>'}
+function tcRcptDecorate(c){if(!c||!tcSeeMoney()||!c.period_start)return;const k=c.period_start;
+  const R=TC.rc;if(!R||R.k!==k||Date.now()-R.t>=120000){if(TC.rcBusy!==k){TC.rcBusy=k;tcRcptGet(k).then(()=>{TC.rcBusy=null;if(TC.card===c&&c.period_start===k)tcRcptDraw(c)}).catch(()=>{TC.rcBusy=null})}if(!R||R.k!==k)return}
+  tcRcptDraw(c)}
+function tcRcptDraw(c){const L=(TC.rc&&TC.rc.L)||[];
+  $$('[data-w]').forEach(el=>{const i=+el.dataset.w,o=tcRcptOf(c.workers[i],L),m=$('.tcwh .muted',el);$$('.tcrch,[data-rcw]',el).forEach(x=>x.remove());if(!o.it.length)return;
+    if(m)m.insertAdjacentHTML('beforeend','<span class="tcrch"> · 🧾 '+o.it.length+' · '+esc(tcRcptHead(o))+'</span>');const b=$('.tcwb',el);if(b)b.insertAdjacentHTML('beforeend',tcRcptBox(i,o))});
+  const p=$('#tcPaper');$$('.tcfw > [data-rcw]').forEach(x=>x.remove());
+  if(p){const i=+p.dataset.i,o=tcRcptOf(c.workers[i],L);if(o.it.length)p.insertAdjacentHTML('afterend',tcRcptBox(i,o))}
+  $$('[data-rcph]').forEach(b=>b.onclick=async e=>{e.preventDefault();e.stopPropagation();const r=L.find(x=>x.id===b.dataset.rcph);if(!r||!r.receipt_path)return;const w=window.open('','_blank');const [u]=await urlsFor([r.receipt_path]);if(u){if(w)w.location=u;else location.href=u}else{if(w)w.close();toast(vl("Couldn't open the photo. Check your signal.",'No se pudo abrir la foto. Revisa tu señal.'))}})}
+/** Ken's own PDF (Send my PDF in Teams): one more page listing every worker's receipts on the card, with a link to each filed copy. Nothing when none. */
+async function tcRcptPdfPage(doc,c){if(!c||!tcSeeMoney())return;let L;try{L=await tcRcptGet(c.period_start,true)}catch(e){return}
+  const ws=(c.workers||[]).map(w=>({w,o:tcRcptOf(w,L)})).filter(x=>x.o.it.length);if(!ws.length)return;
+  const md=d=>{const [y,m,dd]=String(d).split('-');return +m+'/'+ +dd+'/'+String(y).slice(2)},end=isoAddD(c.period_start,13);
+  doc.addPage();doc.setTextColor(0,0,0);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('Receipts',60,70);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Pay period '+md(c.period_start)+' – '+md(end)+'  ·  '+(c.foreman||'')+'  ·  photos and details in Expenses',60,86);let y=112;
+  for(const {w,o} of ws){if(y>700){doc.addPage();y=70}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...(o.own>0?[192,0,0]:[0,0,0]));doc.text(String(w.name||'')+': '+(o.own>0?'reimburse '+tcMoney(o.own):'Alpha card, nothing owed'),60,y);doc.setTextColor(0,0,0);y+=16;
+    doc.setFont('helvetica','normal');doc.setFontSize(10);
+    for(const r of o.it){if(y>740){doc.addPage();y=70}doc.text(md(r.date)+'   '+String(r.vendor||'Receipt').slice(0,40)+'   '+tcMoney(num(r.amount))+'   '+expPaidLabel(r.paid_with),72,y);
+      if(/^https:\/\//.test(r.file_url||'')){doc.setTextColor(0,90,200);doc.textWithLink('receipt',500,y,{url:r.file_url});doc.setTextColor(0,0,0)}y+=15}
+    y+=10}}
 function tcSubSel(i,w){return tcShowSub()?'<label class="field tcwsub"><span>Works for</span><select data-wsub="'+i+'">'+tcSubOpts(tcSubOf(w))+'</select></label>':''}
 function tcAppWorkers(c,mine,wide,money){const o=tcOwnIdx(c),crew=tcCrewIdx(c),open=tcCrewOpen(crew.length);let h='';
   if(o>=0)h+=tcWorkerCard(c,o,mine,wide,money);
@@ -5358,7 +5396,7 @@ function bindTc(){
   $$('input[data-rate]').forEach(el=>{el.oninput=()=>{const i=+el.dataset.rate;c.workers[i].rate=el.value.trim();tcTotals(i);tcChanged()};el.onchange=()=>{const w=c.workers[+el.dataset.rate];tcRosterSave(w.name,w.rate,w)}});
   $$('input[data-name]').forEach(el=>el.addEventListener('change',()=>{const w=c.workers[+el.dataset.name];if(w.name.trim())tcRosterSave(w.name,w.rate,w)}));
   tcSubDecorate(c);
-  tcPaySet(c);['#tcBankStart','#tcBankOn'].forEach(k=>{const e=$(k);if(e)e.addEventListener('input',()=>tcPaySet(c))});
+  tcPaySet(c);tcRcptDecorate(c);['#tcBankStart','#tcBankOn'].forEach(k=>{const e=$(k);if(e)e.addEventListener('input',()=>tcPaySet(c))});
   $$('select[data-wsub]').forEach(el=>el.onchange=async()=>{const w=c.workers[+el.dataset.wsub];if(!w)return;let v=el.value;if(v==='__new'){v=await tcAskSub();if(v==null){el.innerHTML=tcSubOpts(tcSubOf(w));return}}
     w.sub=v;tcChanged(true);toast((w.name||'Worker')+(v?' works for '+v:' works for Alpha')+' on this card.')});
   tcBankBind(c);

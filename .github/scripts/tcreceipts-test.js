@@ -14,7 +14,7 @@ function strip(code) {
     .replace(/^export /gm, '')
     .replace(/new Map<[^(]*>\(/g, 'new Map(')
     .replace(/: Record<string, \{[^}]*\}>/g, '')
-    .replace(/: Record<string, TcRcpt>/g, '').replace(/: TcRcpt\['items'\]\[number\]/g, '').replace(/: TcRcpt\b/g, '')
+    .replace(/: Record<string, string> = \{\}/g, ' = {}').replace(/: Record<string, string>/g, '').replace(/: Record<string, TcRcpt>/g, '').replace(/: TcRcpt\['items'\]\[number\]/g, '').replace(/: TcRcpt\b/g, '')
     .replace(/\(\s*\{\s*address: string; formulas: unknown\[\]\[\] \}\s*\)/g, '()')
     .replace(/: \{ address: string; formulas: unknown\[\]\[\] \}\[\]/g, '')
     .replace(/: \{ n: number; cents: number \}/g, '')
@@ -28,7 +28,7 @@ function strip(code) {
 const a = ts.indexOf('export const TC_DAY_OFFSETS'), b = ts.indexOf('/** Post the office card');
 const numLine = (ts.match(/const num = [^\n]*\n/) || [])[0];
 const code = strip(numLine + ts.slice(a, b));
-const T = new Function(code + ';return { tcReceipts, tcReceiptNote, tcReceiptCell, tcReceiptLines, tcRcptLineRe, tcPatches };')();
+const T = new Function(code + ';return { tcReceipts, tcReceiptTeamsHtml, tcReceiptNote, tcReceiptCell, tcReceiptLines, tcRcptLineRe, tcPatches };')();
 
 const START = '2026-11-25'; // period 11/25 - 12/8
 const workers = [{ name: 'Ken VanSickle', days: {} }, { name: 'Juan romero', days: { 0: [{ kind: 'job', job: '328', name: 'Dalling Hangar', code: '112', hrs: 8 }] } }, { name: 'Luis Duarte', days: {} }];
@@ -85,13 +85,39 @@ assert.strictEqual(T.tcPatches(g3, workers, START, rc).filter(p => p.address.sta
 ok('Excel: note under each worker\'s totals, old note cleared, other text and other layouts left alone, same result when run twice');
 
 assert.ok(/const rc = db\.receipts \? tcReceipts\(workers, await db\.receipts\(card\.period_start, tcEnd\(card\.period_start\)\), card\.period_start\) : \{\};\n\s*const patches = tcPatches\(grid, workers, card\.period_start, rc\);/.test(ts), 'filing passes receipts');
-assert.ok(/const rn = db\.receipts \? tcReceiptNote\(/.test(ts) && /\$\{rn \? `<p>\$\{rn\.replace/.test(ts), 'Teams message carries the line');
-assert.strictEqual((ts.match(/receipts: async \(a: string, b: string\) => must\(sb\.from\('expenses'\)\.select\('user_name,payee_name,amount,date,deleted_at,vendor,paid_with'\)\.gte\('date', a\)\.lte\('date', b\)\.is\('deleted_at', null\)/g) || []).length, 2, 'both filing and Teams read the period\'s receipts');
+assert.ok(/const rn = tcReceiptTeamsHtml\(rc, links\);/.test(ts) && /\$\{text\.replace\(\/\[<>&\]\/g, ''\)\}<\/p>\$\{rn\}<attachment/.test(ts), 'Teams message carries the receipts');
+assert.ok(/rcptLinks: async \(ids: string\[\]\) => ids\.length \? must\(sb\.from\('expense_filing'\)\.select\('expense_id,file_url'\)/.test(ts), 'links come from the filed copies');
+assert.strictEqual((ts.match(/receipts: async \(a: string, b: string\) => must\(sb\.from\('expenses'\)\.select\('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with'\)\.gte\('date', a\)\.lte\('date', b\)\.is\('deleted_at', null\)/g) || []).length, 2, 'both filing and Teams read the period\'s receipts');
 assert.ok(/numberFormat: \[\['General'\]\]/.test(ts) && /\/format\/font`, \{ color: '#C00000', bold: true \}/.test(ts), 'the note cell gets its own visible look');
 assert.ok(/const blocks = patches\.filter\(\(p\) => \/\^A\\d\+:F\\d\+\$\/\.test\(p\.address\)\)/.test(ts), 'worker blocks are the A:F patches only');
 assert.ok(/\/\^A\\d\+:A\\d\+\$\/\.test\(p\.address\) && !skip\(p\)/.test(ts), 'receipt lines get the visible look too');
 ok('crew-sync wires receipts into filing and the Teams message, note cell made visible');
 
+// Teams: each worker's receipts with a link to the filed copy (only https links; text escaped)
+{
+  const ex = [{ id: 'a', user_name: 'Juan romero', amount: 10.7, date: '2026-12-07', vendor: 'AutoZone', paid_with: 'own' }, { id: 'b', user_name: 'Juan romero', amount: 61.99, date: '2026-12-07', vendor: 'Home <Depot>', paid_with: 'card' }];
+  const r2 = T.tcReceipts(workers, ex, START);
+  assert.strictEqual(r2['juan romero'].items[0].id, 'a');
+  assert.strictEqual(T.tcReceiptTeamsHtml(r2, { a: 'https://x.sharepoint.com/r/a.pdf', b: 'javascript:alert(1)' }),
+    '<p><b>Receipts – Juan romero: reimburse $10.70 (paid with own money)</b><br>• 12/7 AutoZone $10.70 – own money, pay back <a href="https://x.sharepoint.com/r/a.pdf">receipt</a><br>• 12/7 Home &lt;Depot&gt; $61.99 – Alpha card</p>');
+  assert.strictEqual(T.tcReceiptTeamsHtml({}, {}), '');
+  ok('Teams message: who, what to pay back, each receipt with a link to its filed copy');
+}
+// app: office sees each worker's receipts on the time card; the PDF gets a Receipts page; field users see nothing
+{
+  const grabF = n => { const m = html.match(new RegExp('\\n(async )?function ' + n + '\\([^]*?\\n(?=(async )?function |const |/\\*)')); assert.ok(m, n); return m[0]; };
+  const kf = html.match(/const tcRcptKey=[^\n]*\n/)[0], hd = html.match(/const tcRcptHead=[^\n]*\n/)[0];
+  const A = new Function('vl', 'tcMoney', 'num', kf + hd + grabF('tcRcptOf') + ';return {tcRcptOf,tcRcptHead};')((e) => e, (n) => '$' + n.toFixed(2), Number);
+  const L = [{ id: 'a', payee_name: 'Juan  Romero', user_name: 'Ken', amount: 61.99, date: '2026-12-07', paid_with: 'card' }, { id: 'b', user_name: 'juan romero', amount: 10.7, date: '2026-12-06', paid_with: 'own' }, { id: 'c', user_name: 'Luis', amount: 5, date: '2026-12-01' }];
+  const o = A.tcRcptOf({ name: 'Juan romero' }, L);
+  assert.deepStrictEqual(o.it.map(r => r.id), ['b', 'a'], 'by worker name, oldest first');
+  assert.strictEqual(A.tcRcptHead(o), 'pay back $10.70');
+  assert.strictEqual(A.tcRcptHead(A.tcRcptOf({ name: 'Luis' }, L)), 'Alpha card, nothing owed');
+  assert.ok(/function tcRcptDecorate\(c\)\{if\(!c\|\|!tcSeeMoney\(\)/.test(html) && /async function tcRcptPdfPage\(doc,c\)\{if\(!c\|\|!tcSeeMoney\(\)\)return;/.test(html), 'office only');
+  assert.ok(html.includes("tcPaySet(c);tcRcptDecorate(c);"), 'drawn after each time card render');
+  assert.ok(html.includes("  if(typeof tcRcptPdfPage==='function')await tcRcptPdfPage(doc,c);\n  return doc.output('blob');"), 'PDF gets the Receipts page last');
+  ok('app: receipts box per worker (office only), Receipts page on the PDF');
+}
 // app: submitting again after Teams already got it asks first; Cancel = Excel only
 assert.ok(html.includes("const skipTeams=!!(up.pdf_path&&c.teams_sent_at&&c.status==='submitted')&&!await confirmBox(vl('Send the PDF to the office in Teams again?"), 'asks only when it was already sent');
 assert.ok(html.includes('up.submitted_at=now;if(skipTeams)up.teams_sent_at=now;'), 'No: marked as sent at the same time, so crew-sync files the Excel but sends nothing');
