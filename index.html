@@ -82,7 +82,7 @@ button{cursor:pointer}
 .tcst.ok{background:#dcf5e3;color:#14632e}.tcst.wait{background:#fff2d6;color:#7a4b00}
 /* Missing time cards box (office): red-ish when someone is missing; each row wraps its buttons under the name on phones */
 .tcst.miss{background:#fde3e1;color:#9b1c13}.tcmiss.has{border-color:#f0b4ae}.tcmr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 2px;border-bottom:1px solid var(--line)}.tcmr:last-child{border-bottom:0}.tcmr>.grow{min-width:150px}
-i.tcmb{font-style:normal;background:#d92d20;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;font-weight:800;line-height:17px;margin-left:4px}.hdiv .hdb i.tcmb{margin-left:0}
+i.tcmb{font-style:normal;background:#d92d20;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;font-weight:800;line-height:17px;margin-left:4px}.hdiv .hdb i.tcmb{margin-left:0}i.tcmb.insb{background:#b45309}.ttline.insrow{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;color:inherit;font:inherit;cursor:pointer}.hdiv .hdb i.tcmb+i.insb{margin-left:3px}
 .tchq{display:flex;gap:4px}.tchq button{min-width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:700;font-size:14px;color:var(--ink)}.tchq button.on{background:var(--accent);border-color:transparent}
 .tcwx{position:static;flex:none;width:36px;height:36px;background:none;color:var(--muted);border:0;font-size:16px}
 .tcrate{min-height:44px;display:flex;align-items:center;font-weight:700}
@@ -4998,6 +4998,7 @@ async function swoOpen(sub){
   let pset={};try{[info,pset]=await Promise.all([pfCall({action:'sub_wo_info',sub,end}),q(sb.from('office_settings').select('value').eq('key','sub_perdiem').maybeSingle()).then(r=>(r&&r.value)||{}).catch(()=>({}))])}catch(e){pb.close();toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e));return}pb.close();
   const tot=swoTotals(TC.list||[],sub,S.jobs);const on=swoPerdDefault(tot,info,pset);let rows=swoLines(tot,info,on);const extra=swoExtraRows(tot,info);
   const notes=[];
+  try{const w=insSubWarn(await insLoad(),sub);if(w&&!INS.err)notes.push('⚠ '+w)}catch(e){}
   if(info.exists)notes.push('Tab '+info.tab+' is already in the workbook. Its lines will be replaced with these.');
   if(info.newBook)notes.push('No '+end.slice(0,4)+' workbook yet: a new one ('+info.newBookName+') is started from the last tab of '+info.file+'. Move last year\'s file into its year folder when you\'re ready.');
   if(tot.drafts.length)notes.push('Not submitted yet, so left off: '+tot.drafts.join(', ')+'.');
@@ -6111,7 +6112,7 @@ function acctMenu(){
     const m=modal('<h2>Account</h2><p class="muted">'+(S.isAdmin?'Signed in as office: '+esc(S.me.email||who(S.me.id)):S.realAdmin?'Office login, looking at the field view.':isForeman()?'Signed in as foreman: '+esc(S.me.email||''):'Crew access on this phone. Your access comes from invite links; signing out would remove it from this phone.')+'</p><div style="display:grid;gap:10px;margin-top:12px">'+
       (expAccess(S).mine?H(vl('Expenses','Gastos'))+'<button class="btn" data-exp>🧾 '+vl('Turn in a receipt / my receipts','Entregar un recibo / mis recibos')+'</button>':'')+
       H(vl('Account','Cuenta'))+(S.isAdmin||isForeman()?'<button class="btn" data-pw>Change password</button><button class="btn" data-out>Sign out</button>':'<button class="btn primary" data-fm>Make a foreman login</button><button class="btn" data-off>Office or foreman sign in on this device</button>')+
-      (S.isAdmin?H(vl('Admin tools','Herramientas de administración'))+'<button class="btn" data-users>Office users</button><button class="btn" data-vend>🏬 '+vl('Vendors','Proveedores')+'</button><button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><div class="mnote">One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.</div>':'')+
+      (S.isAdmin?H(vl('Admin tools','Herramientas de administración'))+'<button class="btn" data-users>Office users</button><button class="btn" data-vend>🏬 '+vl('Vendors','Proveedores')+'</button><button class="btn" data-ins>🛡 Insurance &amp; certs'+insBadge()+'</button><button class="btn" data-trk>Import bid tracker (.xlsx)</button><button class="btn" data-msc>Microsoft connection</button><div class="mnote">One company-wide connection for time cards, daily reports and labor filing. Set up once; only reconnect if the password changes.</div>':'')+
       (S.realAdmin?H(vl('View as','Ver como'))+(S.isAdmin?'<button class="btn" data-vam>'+vl('View as…','Ver como…')+'</button>':'<button class="btn primary" data-vas="office">'+vl('Switch back to office view','Volver a la vista de oficina')+'</button>'):'')+
       H(vl('Display & app','Pantalla y app'))+appInstTop()+'<button class="btn" data-disp>Display: text size &amp; high contrast</button>'+appBtns()+'<button class="btn" data-autooff>'+(autoOffOn()?vl('Auto-save my jobs for offline: On','Guardar mis trabajos sin señal: Sí'):vl('Auto-save my jobs for offline: Off','Guardar mis trabajos sin señal: No'))+'</button><div class="mnote">'+vl('On by default on iPads and tablets. Keeps '+(S.realAdmin?'your PM jobs':'every job you are on')+' ready with no signal, and updates them whenever there is Wi-Fi.','Activado en iPads y tabletas. Deja '+(S.realAdmin?'tus trabajos como PM':'todos tus trabajos')+' listos sin señal y los actualiza cuando hay Wi-Fi.')+'</div>'+
       H(vl('Help','Ayuda'))+'<button class="btn" data-help>📖 '+vl('Help guide: how do I…?','Guía de ayuda: ¿cómo…?')+'</button><button class="btn" data-tips>'+(es?'Consejos e idioma':'Tips & language')+'</button><button class="btn" data-intro>▶ Play intro</button>'+failLogHtml()+'<button class="btn" data-x>Close</button></div>');
@@ -6131,6 +6132,7 @@ function acctMenu(){
     const vam=$('[data-vam]',m);if(vam)vam.onclick=()=>{m.close();viewAsMenu()};
     const ou=$('[data-users]',m);if(ou)ou.onclick=()=>{m.close();officeUsers()};
     const vd=$('[data-vend]',m);if(vd)vd.onclick=()=>{m.close();vendorsPage()};
+    const ins=$('[data-ins]',m);if(ins)ins.onclick=()=>{m.close();insPage()};
     const msc=$('[data-msc]',m);if(msc)msc.onclick=()=>{m.close();msPanel()};
     const trk=$('[data-trk]',m);if(trk)trk.onclick=()=>{m.close();trkImport()};
     const pw=$('[data-pw]',m);if(pw)pw.onclick=()=>{m.close();setPasswordBox('Change password')};
@@ -6264,6 +6266,7 @@ function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.que
    if(!a){a=document.createElement('button');a.id='acct';a.setAttribute('aria-label','Account');a.textContent='☰';a.onclick=acctMenu}tr.appendChild(a);top.appendChild(tr)}
   try{onFacesMount()}catch(e){}
   try{tcMissHome()}catch(e){}
+  try{insHome()}catch(e){}
   hdrFit(w);pageRowMount();
   $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{if(b.dataset.bpane==='tk'){S.tkPick=true;S.tkHasAt=0}else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}window.scrollTo(0,0);render()});$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
   tkContBind(w);
@@ -7489,6 +7492,68 @@ async function vendorsPage(){
   const body=$('[data-body]',m);if(!body)return;body.className='';
   body.innerHTML=L.length?vendGroups(L).map(g=>'<h3 style="margin:12px 0 2px">'+esc(g.title)+' <span class="muted small">'+g.list.length+'</span></h3>'+(g.sub?'<div class="muted small" style="margin-bottom:4px">'+esc(g.sub)+'</div>':'')+g.list.map(vendCard).join('')).join('')
     :'<p class="muted">'+esc(vl('No vendors on the list yet.','Todavía no hay proveedores en la lista.'))+'</p>'}
+
+/* ===== Insurance & certs (office only, ☰ → Admin tools): Alpha's own insurance, each sub's insurance (COI) and worker cards
+   (lift, OSHA 10/30…), each with an expiry date and a link to the PDF in SharePoint. Expired or due within 30 days = a count on
+   Operations and a warning on that sub's work order. Table compliance_docs (docs/insurance-certs.sql, office only). */
+const INS_SOON=30;
+const INS_KINDS=[['alpha','Alpha Drywall insurance'],['sub','Sub insurance (COI)'],['cert','Worker cards']];
+const INS_WHAT={alpha:['General liability','Auto','Workers comp','Umbrella','COI (all)'],sub:['COI (all)','General liability','Workers comp','Auto'],
+  cert:['Lift / MEWP','OSHA 10','OSHA 30','Silica','Fall protection','Forklift','First aid / CPR']};
+const INS={rows:null,at:0,loading:false};
+const insNoTable=e=>/compliance_docs|relation .* does not exist|42P01|PGRST205|schema cache/i.test(String((e&&e.message)||e||'')+(e&&e.code||''));
+const insSetupMsg='Insurance & certs needs a one-time setup (docs/insurance-certs.sql).';
+/** days until it expires (negative = expired); null = no date */
+function insLeft(r,now){if(!r||!r.expires)return null;const a=Date.parse((now||today())+'T00:00:00Z'),b=Date.parse(r.expires+'T00:00:00Z');return isNaN(b)?null:Math.round((b-a)/864e5)}
+function insState(r,now){const d=insLeft(r,now);return d==null?'none':d<0?'expired':d<=INS_SOON?'soon':'ok'}
+/** rows that need action: expired or due soon, newest problem first */
+function insDue(rows,now){rows=rows||[];const renewed=r=>rows.some(x=>x!==r&&!x.retired&&x.kind===r.kind&&insKey(x.who)===insKey(r.who)&&x.what===r.what&&insState(x,now)==='ok');
+  return rows.filter(r=>!r.retired&&(insState(r,now)==='expired'||insState(r,now)==='soon')&&!renewed(r)).sort((a,b)=>(a.expires||'')<(b.expires||'')?-1:1)}
+const insKey=s=>String(s||'').toLowerCase().replace(/\b(llc|inc|co|company|corp)\b\.?/g,'').replace(/[^a-z0-9]+/g,'');
+/** a sub's insurance problem for its work order: the newest COI-type row for that sub, if expired or due soon */
+function insSubWarn(rows,sub,now){const k=insKey(sub);if(!k)return '';const mine=(rows||[]).filter(r=>r.kind==='sub'&&!r.retired&&insKey(r.who)===k);
+  if(!mine.length)return 'No insurance (COI) on file for '+sub+' in ☰ → Insurance & certs.';
+  const bad=mine.filter(r=>insState(r,now)==='expired');if(bad.length&&!mine.some(r=>r.what===bad[0].what&&insState(r,now)==='ok'))return sub+"'s "+bad[0].what+' expired '+fmtDay(bad[0].expires)+'. Get a current COI before paying.';
+  const soon=mine.find(r=>insState(r,now)==='soon'&&!mine.some(x=>x.what===r.what&&insState(x,now)==='ok'));return soon?sub+"'s "+soon.what+' expires '+fmtDay(soon.expires)+'.':''}
+async function insLoad(){INS.loading=true;try{INS.rows=await qAll(()=>sb.from('compliance_docs').select('*').order('expires').order('id'));INS.err=null}
+  catch(e){INS.rows=INS.rows||[];INS.err=insNoTable(e)?'setup':errMsg(e)}finally{INS.loading=false;INS.at=Date.now()}return INS.rows}
+function insBadge(){if(!INS.rows)return '';const n=insDue(INS.rows).length;return n?'<i class="tcmb insb" title="'+n+' insurance / card'+(n===1?'':'s')+' expired or due in '+INS_SOON+' days (☰ → Insurance & certs)" aria-label="'+n+' insurance or cards due">'+n+'</i>':''}
+function insHome(){if(!homeTabs()||INS.loading||(INS.rows&&Date.now()-INS.at<6e5))return;
+  insLoad().then(()=>{const b=insBadge(),w=$('#app>.hhead');if(!w||!b)return;const dv=w.querySelector('.hdiv [data-div="ops"]');
+    if(dv&&!dv.querySelector('.insb')){let x=dv.querySelector('.hdb');if(!x){x=document.createElement('span');x.className='hdb';dv.appendChild(x)}x.insertAdjacentHTML('beforeend',b)}})}
+function insChip(r){const s=insState(r),d=insLeft(r);
+  const t=s==='expired'?['Expired','#fde2e1','#b42318']:s==='soon'?[d===0?'Today':d+' days','#fff1d0','#7a4f00']:s==='ok'?['OK','#e3f4e6','#1e6b2e']:['No date','#eee','#555'];
+  return '<span class="badge" style="background:'+t[1]+';color:'+t[2]+'">'+t[0]+'</span>'}
+async function insPage(){if(!S.isAdmin)return;
+  const m=modal('<h2>🛡 Insurance &amp; certs</h2><p class="muted small" style="margin-top:0">Expired or due in '+INS_SOON+' days shows as a count on Operations and on that sub\'s work order. Office only.</p><div data-body class="muted">Loading…</div><div class="mbtns"><button class="btn" data-x>Close</button></div>');
+  $('[data-x]',m).onclick=()=>m.close();
+  const paint=()=>{const body=$('[data-body]',m);if(!body)return;body.className='';
+    if(INS.err==='setup'){body.innerHTML='<p class="muted">'+esc(insSetupMsg)+'</p>';return}if(INS.err){body.innerHTML='<p class="muted">'+esc(INS.err)+'</p>';return}
+    body.innerHTML=INS_KINDS.map(([k,t])=>{const L=(INS.rows||[]).filter(r=>r.kind===k&&!r.retired);
+      return '<div class="row" style="margin:14px 0 4px;align-items:center"><h3 class="grow" style="margin:0">'+esc(t)+' <span class="muted small">'+L.length+'</span></h3><button class="btn sm primary" data-insnew="'+k+'">+ Add</button></div>'+
+        (L.length?L.map(r=>'<button class="ttline insrow" data-insr="'+esc(r.id)+'"><span class="grow"><b>'+esc(r.who)+'</b> · '+esc(r.what)+'<br><span class="muted small">'+(r.expires?'Expires '+esc(fmtDay(r.expires)):'No expiry date')+(r.file_url?' · 📄 PDF':'')+(r.note?' · '+esc(r.note):'')+'</span></span>'+insChip(r)+'</button>').join('')
+          :'<p class="muted small" style="margin:2px">None yet.</p>')}).join('');
+    $$('[data-insnew]',body).forEach(b=>b.onclick=()=>insEdit({kind:b.dataset.insnew},paint));
+    $$('[data-insr]',body).forEach(b=>b.onclick=()=>{const r=INS.rows.find(x=>x.id===b.dataset.insr);if(r)insEdit(r,paint)})};
+  await insLoad();paint()}
+async function insEdit(r,done){const isNew=!r.id,k=r.kind||'sub';
+  let roster=[];try{roster=await q(sb.from('crew_roster').select('name,works_for').eq('active',true).order('name'))||[]}catch(e){}
+  const who=k==='alpha'?['Alpha Drywall']:k==='sub'?[...new Set(roster.map(x=>x.works_for).filter(Boolean).concat((INS.rows||[]).filter(x=>x.kind==='sub').map(x=>x.who)))]:roster.map(x=>x.name);
+  const m=modal('<h2>'+(isNew?'Add ':'')+esc((INS_KINDS.find(x=>x[0]===k)||[])[1]||'')+'</h2><form>'+
+    '<label class="field"><span>'+(k==='cert'?'Worker':k==='sub'?'Sub':'Company')+'</span><input name="who" list="insWhoDL" required maxlength="80" value="'+esc(r.who||(k==='alpha'?'Alpha Drywall':''))+'"></label><datalist id="insWhoDL">'+who.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+
+    '<label class="field"><span>What</span><input name="what" list="insWhatDL" required maxlength="60" value="'+esc(r.what||INS_WHAT[k][0])+'"></label><datalist id="insWhatDL">'+INS_WHAT[k].map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+
+    '<label class="field"><span>Expires</span><input name="expires" type="date" value="'+esc(r.expires||'')+'"></label>'+
+    '<label class="field"><span>Link to the PDF (SharePoint)</span><input name="file_url" type="url" maxlength="600" placeholder="https://…sharepoint.com/…" value="'+esc(r.file_url||'')+'"></label>'+
+    '<label class="field"><span>Note</span><input name="note" maxlength="200" placeholder="'+(k==='sub'?'policy #, agent':'card #')+'" value="'+esc(r.note||'')+'"></label>'+
+    (r.file_url?'<p class="small"><a href="'+esc(r.file_url)+'" target="_blank" rel="noopener">📄 Open the PDF</a></p>':'')+
+    '<div class="mbtns">'+(isNew?'':'<button type="button" class="btn danger" data-del>Remove</button>')+'<button type="button" class="btn" data-x>Cancel</button><button class="btn primary" type="submit">Save</button></div></form>');
+  const f=$('form',m);$('[data-x]',m).onclick=()=>m.close();
+  const d=$('[data-del]',m);if(d)d.onclick=async()=>{if(!await confirmBox('Remove '+r.who+' · '+r.what+' from the list?','Remove'))return;m.close();
+    try{await q(sb.from('compliance_docs').delete().eq('id',r.id));toast('Removed.')}catch(e){toast(errMsg(e))}await insLoad();done&&done()};
+  f.onsubmit=async e=>{e.preventDefault();const url=f.file_url.value.trim();if(url&&!/^https:\/\//i.test(url)){toast('The link must start with https://');return}
+    const v={kind:k,who:f.who.value.trim(),what:f.what.value.trim(),expires:f.expires.value||null,file_url:url||null,note:f.note.value.trim()||null,updated_at:new Date().toISOString()};if(!v.who||!v.what)return;m.close();
+    try{if(isNew)await q(sb.from('compliance_docs').insert(Object.assign({id:uuid()},v)));else await q(sb.from('compliance_docs').update(v).eq('id',r.id));toast('Saved.')}
+    catch(e){toast(insNoTable(e)?insSetupMsg:errMsg(e))}await insLoad();done&&done()}}
 
 /* people & invites */
 function inviteLink(t){return location.origin+location.pathname+'?invite='+encodeURIComponent(t)}
