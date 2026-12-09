@@ -155,7 +155,7 @@ function tabGrid(ls) {
   ok('1 crew-sync: sub_wo_info / sub_wo_write, office only');
 
   /* ---- 2 app helpers ---- */
-  const names = ['r2', 'tcKey', 'tcHrs', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcFormJobName', 'tcSubOf', 'tcTopJob', 'swoKey', 'swoTotals', 'tcTitleCase', 'swoLines', 'swoPerdDefault', 'swoExtraRows'];
+  const names = ['r2', 'tcKey', 'tcHrs', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcFormJobName', 'tcSubOf', 'tcTopJob', 'swoKey', 'swoTotals', 'tcTitleCase', 'swoLines', 'swoPerdJobOn', 'swoPerdDefault', 'swoExtraRows'];
   const H = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { S: {}, TC: { roster: [] }, tcRoster: () => null, String, Map, Set, Math, isFinite, parseFloat, Number });
   const day = (job, code, hrs) => ({ job, code, hrs });
   const cards = [
@@ -179,6 +179,11 @@ function tabGrid(ls) {
   const info = { prices: P.byJob, codePrices: P.byCode, names: P.names, perd: { '321': 'Trona Valley Credit(PERD)' } };
   const on = H.swoPerdDefault(tot, info);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(on)), { 'Juan Adame|321': true, 'Yobani Sanchez|321': true, 'Yobani Sanchez|328': false }, 'prefilled for jobs that had per diem last time');
+  const set = { jobs: { '321': { on: true, off: ['yobani sanchez'] }, '328': { on: true } } };
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(H.swoPerdDefault(tot, info, set))), { 'Juan Adame|321': true, 'Yobani Sanchez|321': false, 'Yobani Sanchez|328': true }, 'per diem job switch: everyone on, except the worker unchecked for that job');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(H.swoPerdDefault(tot, info, { jobs: { '321': { on: false } } }))), { 'Juan Adame|321': false, 'Yobani Sanchez|321': false, 'Yobani Sanchez|328': false }, 'local job switched off: nobody gets per diem');
+  const LP = H.swoLines({ lines: [{ job: '340', jobName: 'X', code: '112', hrs: 5 }], perdiem: [{ who: 'A', job: '340', jobName: 'X', days: 2 }] }, { prices: {}, codePrices: {}, names: {}, perd: {} }, { 'A|340': true });
+  assert.strictEqual(LP[1].price, 25, 'no per diem rate on any tab = $25/day'); assert.strictEqual(LP[1].qty, 2);
   on['Yobani Sanchez|321'] = false;
   const L = JSON.parse(JSON.stringify(H.swoLines(tot, info, on)));
   assert.deepStrictEqual(L.map(l => [l.name, l.job, l.code, l.qty, l.price]), [
@@ -228,8 +233,16 @@ function tabGrid(ls) {
         const txt = await pg.eval("document.querySelector('[data-swo]').textContent");
         assert.ok(/\$630\.00/.test(txt) && /2 days/.test(txt) && /\$50\.00/.test(txt) && /\$700\.00/.test(txt) && /Bonus - /.test(txt), w + ': 18 hrs x $35 + 2 per diem days x $25 + $20 extra pay from the card: ' + txt);
         await pg.eval("(()=>{const c=document.querySelector('[data-swd]');c.checked=false;c.onchange()})()");
+        await pg.wait("(()=>{const r=(window.__db.office_settings||[]).find(r=>r.key==='sub_perdiem');return !!r&&Object.values(r.value.jobs)[0].off.length===1})()");
         await pg.wait("!/2 days/.test(document.querySelector('[data-swo] table').textContent)");
         await pg.eval("(()=>{const c=document.querySelector('[data-swd]');c.checked=true;c.onchange()})()");
+        await pg.wait("(()=>{const r=(window.__db.office_settings||[]).find(r=>r.key==='sub_perdiem');const J=r&&Object.values(r.value.jobs)[0];return !!J&&J.on===true&&J.off.length===0})()");
+        await pg.eval("(()=>{const c=document.querySelector('[data-swj]');c.checked=false;c.onchange()})()");
+        await pg.wait("!/2 days/.test(document.querySelector('[data-swo] table').textContent)&&/Local job/.test(document.querySelector('[data-swo]').textContent)");
+        await pg.eval("(()=>{const c=document.querySelector('[data-swj]');c.checked=true;c.onchange()})()");
+        await pg.wait("/2 days/.test(document.querySelector('[data-swo] table').textContent)");
+        await pg.wait("Object.values(window.__db.office_settings.find(r=>r.key==='sub_perdiem').value.jobs)[0].on===true");
+        await pg.eval("window.__db.office_settings=[]");
         await pg.eval("(()=>{const i=document.querySelector('[data-swp=\"0\"]');i.value='40';i.onchange()})()");
         await pg.wait("/\\$790\\.00/.test(document.querySelector('[data-swo]').textContent)");
         // a flat amount (Ken: $100 gas for the driver)
