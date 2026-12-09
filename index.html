@@ -8884,7 +8884,8 @@ function bindBilling(){const B=S.billing;if(!B||!B.lines||!$('#billCard')||!($('
   $$('[data-blv]').forEach(b=>b.onclick=()=>{if(billView()===b.dataset.blv)return;billSetView(b.dataset.blv);render()});
   const X=billCtx();const {cur,pv,mine}=X;
   const vals=()=>billDraft(X);
-  const upd=()=>{const v=vals();let td=0,th=0;B.lines.forEach((l,i)=>{const d=num(l.v)*v[i]/100;td+=d;th+=d-num(l.v)*(pv?pv[i]:0)/100;const c=$('[data-bd="'+i+'"]');if(c)c.textContent=money(d)});const t=$('[data-btot]');if(t)t.textContent=money(td);const x=$('[data-bthis]');if(x)x.textContent='Billed to date '+money(td)+' · this month '+money(th)};
+  /* footer: what was billed BEFORE this month (last confirmed month), this month's bill, and the total once this month is billed. td includes this month's typed %s, so it is never called "billed" (Dec 9: it read as already billed). */
+  const upd=()=>{const v=vals();let td=0,th=0;B.lines.forEach((l,i)=>{const d=num(l.v)*v[i]/100;td+=d;th+=d-num(l.v)*(pv?pv[i]:0)/100;const c=$('[data-bd="'+i+'"]');if(c)c.textContent=money(d)});const t=$('[data-btot]');if(t)t.textContent=money(td);const x=$('[data-bthis]');if(x)x.textContent='Billed before '+billMonthText(cur)+': '+money(td-th)+' · this month '+money(th)+' · total after this month '+money(td)};
   $$('[data-bp]').forEach(el=>el.oninput=()=>{billDraftSet(X,+el.dataset.bp,el.value);upd()});upd();
   payFormBind(X,upd);
   const ok=$('#billOk');if(ok&&canEditLaborRate())ok.onclick=async()=>{const v=vals();
