@@ -773,6 +773,13 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .jr{max-width:1100px;margin:0 auto;padding:0 2px 24px}.jrnote{margin:2px 2px 8px}
 .jryr,.jrwhoc{margin:0 0 8px;flex-wrap:wrap}.jrwhoc .jrby{margin-right:4px}.jrpms{display:flex;gap:8px;flex-wrap:wrap}.jrsels,.jrgw{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .jrsel{display:flex;flex-direction:column;font-size:12px;color:var(--mut,#667085);gap:2px}.jrsel select{min-height:32px;max-width:200px}
+.jrhero,.jrfb{display:none}
+.jrhero{background:linear-gradient(135deg,#101828,#1d2939);color:#fff;border-radius:16px;padding:14px 16px 12px;margin:2px 0 10px;box-shadow:0 4px 14px rgba(16,24,40,.18)}
+.jrhl{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#98a2b3;font-weight:700}
+.jrhv{font-size:44px;font-weight:800;line-height:1.05;margin:2px 0}.jrhero .jrg{color:#32d583}.jrhero .jrr{color:#fd6f5e}
+.jrhm{font-size:13px;color:#d0d5dd}.jrhg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}
+.jrhs{display:flex;flex-direction:column;gap:1px;min-width:0}.jrhs span{font-size:10.5px;color:#98a2b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jrhs b{font-size:16px;font-weight:800}
+.jrfb{align-items:center;min-height:30px;padding:3px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:12.5px;font-weight:600;margin:0 0 10px}
 .jrtiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 6px}
 .jrtile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.jrtl{font-size:12px;color:#667085}
 .jrtv{font-size:22px;font-weight:800;line-height:1.2}.jrts{font-size:12px;color:#667085}.jrsub{margin:0 2px 10px}
@@ -781,7 +788,7 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .jrlh{margin:0 0 4px;padding:0 10px}.jrlh span:first-child{grid-column:1/3}.jrlh span{text-align:right}.jrlh span:first-child{text-align:left}
 .jrrow{background:#fff;border:1px solid var(--line);border-radius:8px;margin:0 0 4px}.jrrow.open{border-color:var(--head)}
 .jrhd{width:100%;border:0;background:none;text-align:left;padding:7px 10px;font:inherit;color:inherit;cursor:pointer;min-height:40px}
-.jrnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.jrwho{color:#667085;font-size:12px}
+.jrnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.jrwho{color:#667085;font-size:12px}.jrwho::before{content:' · '}
 .jrbar{height:10px;background:#f2f4f7;border-radius:5px;overflow:hidden}.jrbar i{display:block;height:100%;border-radius:5px}
 .jrv,.jrp,.jrbp{text-align:right;font-weight:700;font-size:13px;white-space:nowrap}.jrbp{color:#667085;font-weight:600}
 .jrdet{padding:0 10px 10px;display:flex;flex-direction:column;gap:6px}
@@ -792,7 +799,19 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .jrh{font-size:15px;margin:14px 2px 6px}.jrop{display:grid;grid-template-columns:minmax(0,2fr) auto auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 4px}
 @media (max-width:640px){.jrtiles{grid-template-columns:repeat(2,minmax(0,1fr))}.jrlh,.jrhd{grid-template-columns:minmax(0,1fr) 76px 46px;row-gap:2px}
   .jrhd .jrbar{grid-column:1/-1;grid-row:2}.jrhd .jrbp,.jrlh span:nth-child(4){display:none}.jrlh span:first-child{grid-column:1}
-  .jrop{grid-template-columns:1fr auto;row-gap:2px}.jrop .jrnm{grid-column:1/-1}}
+  .jrop{grid-template-columns:1fr auto;row-gap:2px}.jrop .jrnm{grid-column:1/-1}
+  /* phone (Ken, Dec 9): summary card, swipe rows of chips, filters behind one button, list cards */
+  .jrnote{font-size:11.5px;margin-bottom:8px}
+  .jryr,.jrwhoc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;margin:0 -12px 8px;padding:0 12px;align-items:center}.jryr::-webkit-scrollbar,.jrwhoc::-webkit-scrollbar{display:none}
+  .jryr .chip,.jrwhoc .chip{flex:none;min-height:34px;padding:3px 13px;font-size:13.5px;border-width:1.5px}
+  .jrwhoc .jrby{flex:none}.jrwhoc .jrby button{min-height:34px;padding:3px 10px;font-size:12.5px}
+  .jrhero{display:block}.jrtiles,.jrsub{display:none}
+  .jrfb{display:inline-flex}.jrflt{display:none}.jrflt.open{display:block}
+  .jrsels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}.jrsel select{max-width:none;width:100%;min-height:34px;font-size:13px}
+  .jrohb{margin:-34px 0 10px;text-align:right}.jrflt.open~.jrohb{margin-top:0}.jrohb .btn{min-height:30px;padding:3px 10px;font-size:12px}
+  .jrlh{padding:0 12px}.jrrow{border-radius:12px;margin-bottom:6px;box-shadow:0 1px 2px rgba(16,24,40,.05)}.jrhd{padding:9px 12px}
+  .jrbar{height:6px}.jrhd .jrnm{white-space:normal}.jrwho::before{content:none}.jrop .jrwho{display:block}.jrhd .jrwho{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .jrhd .jrv{font-size:14px}.jrhd .jrp{font-size:13px}.jrlh{font-size:11.5px}}
 .drvw{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
 .drvw button{border:0;background:#fff;color:var(--ink);padding:4px 10px;font-size:13px;font-weight:600;min-height:32px}
 .drvw button+button{border-left:1px solid var(--line)}.drvw button.on{background:var(--head);color:#fff}
@@ -3733,10 +3752,9 @@ const jrBidOf=r=>String(r.est||'').trim()||String((r.ests||[])[0]||'').trim()||j
 /* by = 'ran' (PM) or 'bid' (estimator) */
 const jrPerson=(r,by)=>by==='bid'?jrBidOf(r):jrPmOf(r);
 function jrWhoOk(r,pm,by){const p=jrPerson(r,by);return !pm||(pm==='@none'?!p:p.toLowerCase()===String(pm).toLowerCase())}
-/* person chips: All, my own name first (if any of my jobs are here), each other name, No name; saved pick falls back to All */
-function jrPeople(done,me,saved,by){const ns=[...new Set(done.map(r=>jrPerson(r,by)).filter(Boolean))].sort(),lc=s=>String(s||'').toLowerCase();
-  const mine=me&&ns.find(n=>lc(n)===lc(me)),out=[['',vl('All','Todos')]];if(mine)out.push([mine,mine.split(/\s+/)[0]]);
-  ns.filter(n=>n!==mine).forEach(n=>out.push([n,n.split(/\s+/)[0]]));if(done.some(r=>!jrPerson(r,by)))out.push(['@none',vl('No name','Sin nombre')]);
+/* person chips: All, every name A to Z (Ken, Dec 9), No name last; saved pick falls back to All */
+function jrPeople(done,me,saved,by){const ns=[...new Set(done.map(r=>jrPerson(r,by)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'})),out=[['',vl('All','Todos')]];
+  ns.forEach(n=>out.push([n,n.split(/\s+/)[0]]));if(done.some(r=>!jrPerson(r,by)))out.push(['@none',vl('No name','Sin nombre')]);
   return {chips:out,pick:out.some(c=>c[0]===saved)?saved:''}}
 /* groups for the "Group by" table: [{k, rows}] largest contract first */
 function jrGroups(rows,key){const g={};rows.forEach(r=>{let k=key==='bid'?jrBidOf(r):String(r[key]||'').trim();if(key==='who')k=k.split(/[,(]/)[0].trim();k=k||'(not set)';(g[k]=g[k]||[]).push(r)});
@@ -3800,7 +3818,7 @@ function jrHtml(){if(!homeTabs())return '';const J=S.jr;if(!J){jrLoad();return '
     T.lost+vl(' lost money',' perdieron dinero')+'</div>';
   const mx=Math.max(1,...rows.map(r=>Math.abs(jrNum(r.contract)-jrNum(r.cost))));
   const list=rows.map(r=>({r,k:jrCalc(r,ohOf(r.year))})).sort((a,b)=>b.k.profit-a.k.profit).map(({r,k})=>{const open=S.jrOpen===r.job_no;
-    return '<div class="jrrow'+(open?' open':'')+'"><button type="button" class="jrhd" data-jrj="'+esc(r.job_no)+'" aria-expanded="'+open+'"><span class="jrnm"><b>'+esc(r.job_no)+'</b> '+esc(r.name)+(r.who?'<span class="jrwho"> · '+esc(r.who)+'</span>':'')+'</span>'+
+    return '<div class="jrrow'+(open?' open':'')+'"><button type="button" class="jrhd" data-jrj="'+esc(r.job_no)+'" aria-expanded="'+open+'"><span class="jrnm"><b>'+esc(r.job_no)+'</b> '+esc(r.name)+(r.who?'<span class="jrwho">'+esc(r.who)+'</span>':'')+'</span>'+
       '<span class="jrbar"><i class="'+(k.profit<0?'jrr':'jrg')+'" style="width:'+Math.max(2,Math.round(Math.abs(k.profit)/mx*100))+'%"></i></span><span class="jrv '+jrCls(k.profit)+'">'+jrMoney(k.profit)+'</span><span class="jrp '+jrCls(k.profit)+'">'+jrPctS(k.pct)+'</span>'+
       '<span class="jrbp" title="'+esc(vl('Bid %','% de oferta'))+'">'+jrPctS(k.bidPct)+'</span></button>'+(open?jrDetail(r,k):'')+'</div>'}).join('');
   const gk=lsGet(JR_GROUP)||'',gopts=[['',vl('No groups','Sin grupos')],['type',vl('Type','Tipo')],['size',vl('Size','Tamaño')],['gc','GC'],['loc',vl('Location','Ubicación')],['who',vl('Ran by (PM)','Dirigido por (PM)')],['bid',vl('Bid by','Ofertado por')]];
@@ -3809,10 +3827,17 @@ function jrHtml(){if(!homeTabs())return '';const J=S.jr;if(!J){jrLoad();return '
     jrGroups(rows,gk).map(g=>{const t=jrSum(g.rows,ohOf);return '<tr><td>'+esc(g.k)+'</td><td>'+t.n+'</td><td>'+moneyK(t.contract)+'</td><td class="'+jrCls(t.profit)+'">'+jrPctS(t.pct)+'</td><td>'+jrPctS(t.bidPct)+'</td><td class="'+jrOCls(t.laborOver)+'">'+jrOverS(t.laborOver)+'</td></tr>'}).join('')+'</tbody></table>':'';
   const op=all.filter(r=>r.status==='open'&&jrWhoOk(r,F.pm,F.by)),opn=op.length?'<h3 class="jrh">'+vl('Still open','Aún abiertos')+' <span class="small muted">'+vl('(not in the numbers above)','(no está en los números de arriba)')+'</span></h3>'+
     op.map(r=>{const sp=jrPct(jrNum(r.cost),jrNum(r.bid_cost)),bl=jrPct(jrNum(r.billed),jrNum(r.contract)),hot=sp!=null&&bl!=null&&sp>bl+.05;
-      return '<div class="jrop"><span class="jrnm"><b>'+esc(r.job_no)+'</b> '+esc(r.name)+(r.who?'<span class="jrwho"> · '+esc(r.who)+'</span>':'')+'</span><span class="small'+(hot?' jrr':'')+'">'+vl('Spent ','Gastado ')+'<b>'+jrPctS(sp)+'</b>'+vl(' of budget',' del presupuesto')+'</span><span class="small">'+vl('Billed ','Facturado ')+'<b>'+jrPctS(bl)+'</b></span></div>'}).join(''):'';
+      return '<div class="jrop"><span class="jrnm"><b>'+esc(r.job_no)+'</b> '+esc(r.name)+(r.who?'<span class="jrwho">'+esc(r.who)+'</span>':'')+'</span><span class="small'+(hot?' jrr':'')+'">'+vl('Spent ','Gastado ')+'<b>'+jrPctS(sp)+'</b>'+vl(' of budget',' del presupuesto')+'</span><span class="small">'+vl('Billed ','Facturado ')+'<b>'+jrPctS(bl)+'</b></span></div>'}).join(''):'';
   return '<div class="jr"><div class="small muted jrnote">'+vl('Office only. Job profit before office overhead, from each job’s QuickBooks Job Cost sheet. Each job counts in the year most of its cost was spent.','Solo oficina. Ganancia del trabajo antes de gastos de oficina, de la hoja de costos de QuickBooks. Cada trabajo cuenta en el año en que se gastó la mayor parte.')+'</div>'+
-    chips+sels+tiles+sub+jrOhHtml(J,all)+'<div class="jrlh small muted"><span>'+vl('Best to worst · tap a job for labor, material and cost codes','Mejor a peor · toca un trabajo para ver detalles')+'</span><span>'+vl('Made / lost','Ganado / perdido')+'</span><span>%</span><span>'+vl('Bid %','Oferta %')+'</span></div>'+
+    chips+jrHero(T,F,ohY)+'<button type="button" class="jrfb" id="jrFb" aria-expanded="'+!!S.jrFltOpen+'">'+vl('Filters','Filtros')+(['type','size','gc'].filter(k=>F[k]).length?' · '+['type','size','gc'].filter(k=>F[k]).length:'')+' ▾</button>'+
+    '<div class="jrflt'+(S.jrFltOpen?' open':'')+'">'+sels+'</div>'+tiles+sub+jrOhHtml(J,all)+'<div class="jrlh small muted"><span>'+vl('Best to worst · tap a job for labor, material and cost codes','Mejor a peor · toca un trabajo para ver detalles')+'</span><span>'+vl('Made / lost','Ganado / perdido')+'</span><span>%</span><span>'+vl('Bid %','Oferta %')+'</span></div>'+
     (list||'<div class="empty">'+vl('No jobs match','Ningún trabajo coincide')+'</div>')+'<div class="jrgw">'+gsel+'</div>'+grp+opn+'</div>'}
+/* phone summary card (shown under 641px instead of the four tiles): job profit big, then bid, after overhead, labor, material */
+function jrHero(T,F,ohY){const st=(l,v,c)=>'<div class="jrhs"><span>'+esc(l)+'</span><b class="'+(c||'')+'">'+v+'</b></div>';
+  return '<div class="jrhero"><div class="jrhl">'+vl('Job profit','Ganancia')+' · '+esc(F.y==='all'?vl('all years','todos los años'):String(F.y))+'</div>'+
+    '<div class="jrhv '+jrCls(T.profit)+'">'+jrPctS(T.pct)+'</div><div class="jrhm">'+jrMoney(T.profit)+vl(' on ',' de ')+moneyK(T.contract)+' · '+T.n+' '+vl(T.n===1?'job':'jobs',T.n===1?'trabajo':'trabajos')+(T.lost?' · '+T.lost+vl(' lost money',' perdieron'):'')+'</div>'+
+    '<div class="jrhg">'+st(vl('Bid','Oferta'),jrPctS(T.bidPct))+st(vl('After overhead','Tras gastos'),jrPctS(T.netPct),jrCls(T.net))+
+    st(vl('Labor','M. obra'),jrOverS(T.laborOver),jrOCls(T.laborOver))+st(vl('Material','Material'),jrOverS(T.matOver),jrOCls(T.matOver))+'</div></div>'}
 /* overhead rates (office): one % per year, used for "after overhead"; rate = office cost not charged to any job / income */
 function jrOhHtml(J,all){const ys=[...new Set(all.map(r=>r.year).filter(Boolean).concat(Object.keys(J.oh).map(Number)))].sort();
   if(!S.jrOhOpen)return '<div class="jrohb"><button type="button" class="btn sm" id="jrOhEd">'+vl('Overhead rates','Tasas de gastos')+'</button></div>';
@@ -3828,7 +3853,8 @@ async function jrOhSave(){const msg=$('#jrOhMsg'),rows=jrOhRows($$('[data-jroh]'
   if(error){if(b)b.disabled=false;if(msg)msg.textContent=vl('Couldn’t save: ','No se pudo guardar: ')+(error.message||error);return}
   rows.forEach(r=>S.jr.oh[r.year]=r.rate);S.jrOhOpen=false;render()}
 function jrBind(){const oe=$('#jrOhEd');if(oe)oe.onclick=()=>{S.jrOhOpen=true;render()};const ox=$('#jrOhX');if(ox)ox.onclick=()=>{S.jrOhOpen=false;render()};
-  const os=$('#jrOhSave');if(os)os.onclick=jrOhSave;
+  const os=$('#jrOhSave');if(os)os.onclick=jrOhSave;const fb=$('#jrFb');if(fb)fb.onclick=()=>{S.jrFltOpen=!S.jrFltOpen;render()};
+  $$('.jryr,.jrwhoc').forEach(r=>{const o=r.querySelector('.chip.on');if(o&&r.scrollWidth>r.clientWidth){const x=o.offsetLeft-r.offsetLeft;if(x+o.offsetWidth>r.scrollLeft+r.clientWidth||x<r.scrollLeft)r.scrollLeft=Math.max(0,x-r.clientWidth/2+o.offsetWidth/2)}});
   $$('[data-jrpm]').forEach(s=>s.onchange=()=>jrPmSave(s.dataset.jrpm,s.value,s.dataset.jrf));
   $$('[data-jrby]').forEach(b=>b.onclick=()=>{lsSet(JR_BY,b.dataset.jrby==='bid'?'bid':null);S.jrOpen=null;render()});
   $$('[data-jry]').forEach(b=>b.onclick=()=>{lsSet(JR_YEAR,b.dataset.jry);S.jrOpen=null;render()});
