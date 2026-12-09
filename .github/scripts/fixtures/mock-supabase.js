@@ -31,7 +31,7 @@ var _bd=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.getFullYear()+'
       if(op==='insert'){const arr=[].concat(payload).map(x=>({id:x.id||('id'+Math.random()),created_at:new Date().toISOString(),...JSON.parse(JSON.stringify(x))}));
         if(table==='takeoffs'&&arr.some(a=>t.some(r=>r.job_id===a.job_id)))return {data:null,error:{code:'23505',message:'dup'}};t.push(...arr);data=arr}
       else if(op==='update'){rows.forEach(r=>Object.assign(r,JSON.parse(JSON.stringify(payload))));data=rows}
-      else if(op==='upsert'){const arr=[].concat(payload);arr.forEach(x=>{const k=x.job_id&&table==='job_budget'?t.find(r=>r.job_id===x.job_id):t.find(r=>r.id&&r.id===x.id);if(k)Object.assign(k,x);else t.push({...x})});data=arr}
+      else if(op==='upsert'){const arr=[].concat(payload);arr.forEach(x=>{const k=x.job_id&&table==='job_budget'?t.find(r=>r.job_id===x.job_id):(table==='office_settings'&&x.key?t.find(r=>r.key===x.key):t.find(r=>r.id&&r.id===x.id));if(k)Object.assign(k,x);else t.push({...x})});data=arr}
       else if(op==='delete'){db[table]=t.filter(r=>!rows.includes(r));data=rows}
       else data=JSON.parse(JSON.stringify(rows));
       if(single||maybe)data=data&&data.length?data[0]:null;
