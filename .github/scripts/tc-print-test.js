@@ -14,7 +14,7 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['num', 'isoAddD', 'tcMoney', 'tcpEndTag', 'tcpName', 'tcpKey', 'tcpPlan', 'tcpTxt', 'tcpLines', 'tcpPack'];
+const names = ['num', 'isoAddD', 'tcMoney', 'tcpEndTag', 'tcpName', 'tcpKey', 'tcpPlan', 'tcpTxt', 'tcpLines', 'tcpPack', 'r2', 'tcHrs', 'tcpSame', 'tcpAppX', 'tcpAppList'];
 const code = names.map(grab).join('\n') + '\n;({' + names.join(',') + '})';
 const ctx = { vl: en => en, esc: s => String(s), tcRcptWhere: r => (r.job_name || '') + ' · ' + (r.cost_code || 'No code'), Math, Date, String, Number, Object, Array, JSON, isFinite, parseFloat, RegExp, Map };
 const T = vm.runInNewContext(code, ctx);
@@ -77,6 +77,27 @@ t('2 receipts to a page when both print big enough: tall side by side, wide stac
   assert.deepStrictEqual(J(T.tcpPack([wide, null, wide])), [{ i: [0, 1], side: false }, { i: [2], side: false }]);
   assert.deepStrictEqual(J(T.tcpPack([tall, wide, wide])), [{ i: [0], side: false }, { i: [1, 2], side: false }]);
   assert.deepStrictEqual(J(T.tcpPack([])), []);
+});
+t('app cards: one page per worker with hours, foremen A to Z, nobody in a Ready to Print PDF printed again', () => {
+  const d = h => ({ 0: [{ job: '328', name: 'Dalling', code: '111', hrs: String(h) }] });
+  const ken = { status: 'submitted', foreman: 'Ken VanSickle', workers: [{ name: 'Ken VanSickle', days: d(8) }, { name: 'Juan Romero', days: d(10) }, { name: 'Nobody', days: {} }, { name: 'Off Guy', days: { 0: [{ kind: 'off', hrs: '8' }] } }] };
+  const hugo = { status: 'submitted', foreman: 'Hugo Agua', workers: [{ name: 'Hugo Agua', days: d(9) }, { name: 'juan romero', days: d(1) }] };
+  const draft = { status: 'draft', foreman: 'Aaron', workers: [{ name: 'Aaron', days: d(8) }] };
+  assert.deepStrictEqual(J(T.tcpAppList([ken, hugo, draft], []).map(a => a.name)), ['Hugo Agua', 'juan romero', 'Ken VanSickle', 'Juan Romero'], 'Hugo\'s card first (A to Z); a man on two cards gets both pages');
+  assert.deepStrictEqual(J(T.tcpAppList([ken], []).map(a => a.name)), ['Ken VanSickle', 'Juan Romero'], 'no hours / off only = no page; drafts never print');
+  assert.deepStrictEqual(J(T.tcpAppList([ken, hugo], ['JUAN P ROMERO (A.C)', 'KEN VANSICKLE']).map(a => a.name)), ['Hugo Agua'], 'already in a Ready to Print PDF: printed from the PDF only');
+  assert.ok(T.tcpSame('Juan Romero', 'JUAN P ROMERO (A.C)') && !T.tcpSame('Juan Romero', 'JUAN ADAME') && !T.tcpSame('', 'JUAN'));
+});
+t('app card hours are what went to Excel: banked-hours paid days when saved, never the bank line', () => {
+  const w = { name: 'Ken', days: { 0: [{ job: '1', code: '001', hrs: '10' }], 1: [{ job: '1', code: '001', hrs: '9' }] }, bank: { on: true, start: '12' },
+    bankRes: { on: true, paid: 16 }, paid: { 0: [{ kind: 'job', job: '1', code: '001', hrs: 8 }], 1: [{ kind: 'job', job: '1', code: '001', hrs: 8 }] } };
+  const x = T.tcpAppX(w);
+  assert.strictEqual(x.paid, 16); assert.strictEqual(x.on, false, 'no "Banked hours" line on the printed card');
+  assert.deepStrictEqual(J(x.days[0]), [{ kind: 'job', job: '1', code: '001', hrs: 8 }]);
+  assert.strictEqual(T.tcpAppX({ days: { 3: [{ job: '2', code: '112', hrs: '7.5' }, { kind: 'off', hrs: '8' }] } }).paid, 7.5);
+  const pdf = grab('tcPdf');
+  assert.ok(/async function tcPdf\(c,w,x,into\)/.test(pdf) && /if\(into\)return doc;[^\n]*\n  if\(typeof tcRcptPdfPage/.test(pdf), 'drawn into the print PDF without the Receipts list page');
+  assert.ok(!/bank/i.test(grab('tcpAppList')), 'no bank fields read for the list');
 });
 t('office only: the button is behind tcSeeMoney and the crew-sync actions sit in the office-login branch', () => {
   assert.ok(/if\(tcSeeMoney\(\)\)h\+=' <button type="button" class="btn sm" id="tcPrintR"/.test(html));
