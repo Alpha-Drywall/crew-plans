@@ -378,6 +378,26 @@ export function tcSummary(w: TcWorker) {
 const cellVal = (v: string) => (/^\d+(\.\d+)?$/.test(v) ? Number(v) : v);
 /** JOB NAME cell for a filled line: the app's name (plain text, over any formula); no name = keep a formula, else blank. */
 export function tcJobNameCell(cur: unknown, name: unknown) { const n = String(name ?? '').trim(); return n ? n : (isF(cur) ? cur : ''); }
+/** Receipts (Expenses) turned in this pay period by the card's workers, matched by name: { name key: { name, n, cents } }. */
+export function tcReceipts(workers: any[], exps: any[], start: string) {
+  const end = tcEnd(start); const key = (v: unknown) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const out: Record<string, { name: string; n: number; cents: number }> = {};
+  const on = new Map((workers || []).map((w: any) => [key(w && w.name), String((w && w.name) || '').trim()]));
+  for (const e of exps || []) {
+    if (!e || e.deleted_at) continue; const d = String(e.date || '').slice(0, 10); if (!d || d < start || d > end) continue;
+    const k = key(e.payee_name || e.user_name); if (!k || !on.has(k)) continue;
+    const o = out[k] = out[k] || { name: on.get(k) as string, n: 0, cents: 0 }; o.n++; o.cents += Math.round(num(e.amount) * 100);
+  }
+  return out;
+}
+const tcRcptMoney = (c: number) => '$' + (c / 100).toFixed(2);
+/** One worker's note for the Excel card, e.g. "Receipts this period: 2 ($84.12)". */
+export const tcReceiptCell = (r: { n: number; cents: number }) => `Receipts this period: ${r.n} (${tcRcptMoney(r.cents)})`;
+/** The office's Teams line, e.g. "Receipts this period: Juan Romero – 2 ($84.12); Luis Duarte – 1 ($20.00)". Blank when nobody has any. */
+export function tcReceiptNote(rc: Record<string, { name: string; n: number; cents: number }>) {
+  const l = Object.values(rc || {}).filter((r) => r.n > 0).map((r) => `${r.name} – ${r.n} (${tcRcptMoney(r.cents)})`);
+  return l.length ? 'Receipts this period: ' + l.join('; ') : '';
+}
 /**
  * Fill a copy of the foreman's workbook. `grid` is the sheet's formulas from A1 (columns A-F).
  * Returns one patch per worker block: { address, formulas } with existing formulas kept.
@@ -392,7 +412,7 @@ export function tcBankBlock(grid: unknown[][], base: number) {
 export function tcSubTag(n: unknown) { return String(n || '').replace(/\b(llc|inc|co|corp|company|the)\b\.?/gi, ' ').split(/[^A-Za-z0-9]+/).filter(Boolean).map((x) => x[0].toUpperCase()).join('.'); }
 /** EMPLOYEE name cell: the worker's name, plus (initials) when the app says he works for a sub. */
 export function tcNameCell(w: TcWorker) { const n = String(w.name || ''); const s = String((w as any).sub || '').trim(); const t = s ? tcSubTag(s) : ''; return t ? `${n} (${t})` : n; }
-export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string) {
+export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string, rcpt: Record<string, { n: number; cents: number }> = {}) {
   const starts: number[] = [];
   for (let r = 0; r < grid.length; r++) if (/^\s*EMPLOYEE/i.test(String((grid[r] || [])[0] ?? ''))) starts.push(r + 1);
   if (!starts.length) throw new Error('No EMPLOYEE blocks found on the time card sheet');
@@ -442,6 +462,12 @@ export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string)
       setIfPlain(r, 0, s ? cellVal(s.job) : ''); setIfPlain(r, 1, s ? cellVal(s.code) : ''); setIfPlain(r, 2, s ? Math.round(s.hrs * 100) / 100 : '');
       if (!(bank && !(w && num(w.rate) > 0))) setIfPlain(r, 3, s && w && num(w.rate) > 0 ? num(w.rate) : '');
     }
+    // receipts note on the row under TOTAL HOURS FOR WEEKENDING (column A, only when blank or our own old note, which is cleared when none)
+    const cur = String(g[49][0] ?? '').trim();
+    if (/^\s*TOTAL HOURS/i.test(String(g[48][0] ?? '')) && (!cur || /^Receipts this period/i.test(cur))) {
+      const r = w ? rcpt[String(w0!.name || '').trim().toLowerCase().replace(/\s+/g, ' ')] : null;
+      g[49][0] = r && r.n > 0 ? tcReceiptCell(r) : '';
+    }
     patches.push({ address: `A${base}:F${base + rows - 1}`, formulas: g });
     if (bank) extra.push({ address: `K${base + 2}:K${base + 37}`, formulas: k });
     const br = w0 && (w0 as any).bankRes;
@@ -450,7 +476,7 @@ export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string)
   return [...patches, ...extra];
 }
 /** Post the office card's PDF in a 1:1 Teams chat (file goes to the signed-in user's OneDrive, shared with the other person). */
-export async function sendTimecardPdfs(g: Graph, db: { teamsPending(): Promise<any[]>; setTimecard(id: string, p: Record<string, unknown>): Promise<void>; pdf(path: string): Promise<Uint8Array> }) {
+export async function sendTimecardPdfs(g: Graph, db: { teamsPending(): Promise<any[]>; setTimecard(id: string, p: Record<string, unknown>): Promise<void>; pdf(path: string): Promise<Uint8Array>; receipts?(start: string, end: string): Promise<any[]> }) {
   const out: any[] = [];
   for (const c of await db.teamsPending()) {
     const tries = num(c.teams_tries) + 1;
@@ -470,7 +496,8 @@ export async function sendTimecardPdfs(g: Graph, db: { teamsPending(): Promise<a
       const att = (String(item.eTag || '').match(/\{([0-9a-f-]{36})\}/i) || [])[1] || crypto.randomUUID();
       const w0 = (c.workers || [])[0] || {}; const br = w0.bankRes || {};
       const text = `${who} time card ${+ms}/${+ds} – ${+m}/${+d}/${y}${br.paid != null ? `: ${br.paid} hrs` : ''}`;
-      await g.req('POST', `/chats/${chat.id}/messages`, { body: { contentType: 'html', content: `<p>${text.replace(/[<>&]/g, '')}</p><attachment id="${att}"></attachment>` }, attachments: [{ id: att, contentType: 'reference', contentUrl: item.webUrl, name }] });
+      const rn = db.receipts ? tcReceiptNote(tcReceipts(c.workers || [], await db.receipts(c.period_start, end), c.period_start)) : '';
+      await g.req('POST', `/chats/${chat.id}/messages`, { body: { contentType: 'html', content: `<p>${text.replace(/[<>&]/g, '')}</p>${rn ? `<p>${rn.replace(/[<>&]/g, '')}</p>` : ''}<attachment id="${att}"></attachment>` }, attachments: [{ id: att, contentType: 'reference', contentUrl: item.webUrl, name }] });
       const p = { teams_sent_at: new Date().toISOString(), teams_error: null, teams_tries: tries }; await db.setTimecard(c.id, p); out.push({ id: c.id, ok: true, to });
     } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setTimecard(c.id, { teams_tries: tries, teams_error: /403|Forbidden|scope|consent|Authorization/i.test(msg) ? 'Teams needs one more Microsoft permission. Office: ☰ → Microsoft connection → Connect again. (' + msg + ')' : msg }); out.push({ id: c.id, error: msg }); }
   }
@@ -542,7 +569,7 @@ export async function fileReceipts(g: Graph, db: RcptDb, now = new Date().toISOS
   }
   return out;
 }
-export type TcDb = { pendingTimecards(): Promise<any[]>; setTimecard(id: string, patch: Record<string, unknown>): Promise<void> };
+export type TcDb = { pendingTimecards(): Promise<any[]>; setTimecard(id: string, patch: Record<string, unknown>): Promise<void>; receipts?(start: string, end: string): Promise<any[]> };
 export async function fileTimecards(g: Graph, db: TcDb, opt: { folder?: string; dryRun?: boolean } = {}) {
   const cards = await db.pendingTimecards(); const results: any[] = [];
   for (const card of cards) {
@@ -587,7 +614,8 @@ export async function fileTimecards(g: Graph, db: TcDb, opt: { folder?: string; 
         if (f.some((row) => /^\s*EMPLOYEE/i.test(String((row || [])[0] ?? '')))) { sheet = s; grid = f; break; }
       }
       if (!sheet) throw new Error(tmplName + ' has no time card sheet (EMPLOYEE blocks)');
-      const patches = tcPatches(grid, workers, card.period_start);
+      const rc = db.receipts ? tcReceipts(workers, await db.receipts(card.period_start, tcEnd(card.period_start)), card.period_start) : {};
+      const patches = tcPatches(grid, workers, card.period_start, rc);
       // the foreman's own card is first; with no hours it shows one "see below" line and the rest of his card is hidden
       const b0 = +patches[0].address.match(/^A(\d+)/)![1];
       const blocks = patches.filter((p) => p.address.startsWith('A'));
@@ -931,11 +959,13 @@ Deno.serve(async (req) => {
     if (action === 'timecards' || action === 'all') out.timecards = await fileTimecards(g, {
       pendingTimecards: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,submitted_at,filed_at,file_tries').eq('status', 'submitted').lt('file_tries', 6).order('submitted_at').limit(20))) as any[]).filter((c) => !c.filed_at || c.filed_at < c.submitted_at),
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
+      receipts: async (a: string, b: string) => must(sb.from('expenses').select('user_name,payee_name,amount,date,deleted_at').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
     });
     if (action === 'timecards' || action === 'all') out.teams = await sendTimecardPdfs(g, {
       teamsPending: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,teams_to,pdf_path,submitted_at,teams_sent_at,teams_error,teams_tries').eq('status', 'submitted').not('teams_to', 'is', null).not('pdf_path', 'is', null).lt('teams_tries', 4).limit(10))) as any[]).filter((c) => !c.teams_sent_at || c.teams_sent_at < c.submitted_at),
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
       pdf: db.pdf,
+      receipts: async (a: string, b: string) => must(sb.from('expenses').select('user_name,payee_name,amount,date,deleted_at').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
     });
     if (action === 'receipts' || action === 'all') out.receipts = await fileReceipts(g, {
       settings: async () => ((await must(sb.from('office_settings').select('value').eq('key', 'receipts').maybeSingle())) || {}).value || null,

@@ -5190,10 +5190,12 @@ function bindTc(){
     if(w0&&w0.bank&&c.owner===S.me.id&&tcBankUser()){const x=tcBankCalc(w0);w0.paid=x.days;w0.bankRes={on:x.on,start:x.start,worked:x.worked,paid:x.paid,fromBank:x.fromBank,toBank:x.toBank,end:x.end};
       if(c.teams_to){try{const blob=await tcPdf(c,w0,x);up.pdf_path=await putFile(S.me.id+'/timecards/'+c.period_start+'_'+Date.now()+'.pdf',blob,'application/pdf');up.teams_sent_at=null;up.teams_error=null;up.teams_tries=0}catch(e){toast("Couldn't make the PDF: "+errMsg(e));return}}}
     else if(w0){delete w0.paid;delete w0.bankRes}
+    // submitted again after the office already got it in Teams: ask before sending it again (the Excel is updated either way)
+    const skipTeams=!!(up.pdf_path&&c.teams_sent_at&&c.status==='submitted')&&!await confirmBox(vl('Send the PDF to the office in Teams again? Your Excel copy is updated either way. Cancel = don\'t send it again.','¿Enviar el PDF a la oficina en Teams otra vez? Tu copia de Excel se actualiza de todos modos. Cancelar = no enviarlo otra vez.'),vl('Send again','Enviar otra vez'),false);
     c.dirty=true;await tcFlush();if(!c.id)return;
-    const now=new Date().toISOString();up.submitted_at=now;
+    const now=new Date().toISOString();up.submitted_at=now;if(skipTeams)up.teams_sent_at=now;
     if(await run(sb.from('timecards').update(up).eq('id',c.id))==null)return;
-    Object.assign(c,up,{updated_at:now});TC.force=true;render();toast(isPractice()?'Practice card submitted. Nothing was sent to the office.':up.pdf_path?'Submitted. Your PDF is going to '+c.teams_to+' in Teams.':'Time cards submitted.');
+    Object.assign(c,up,{updated_at:now});TC.force=true;render();toast(isPractice()?'Practice card submitted. Nothing was sent to the office.':skipTeams?'Submitted. Your Excel is updated; nothing new was sent in Teams.':up.pdf_path?'Submitted. Your PDF is going to '+c.teams_to+' in Teams.':'Time cards submitted.');
     if(navigator.onLine!==false&&!S.asUser)sb.functions.invoke('crew-sync',{body:{action:'timecards'}}).then(async()=>{const r=await q(sb.from('timecards').select('status,submitted_at,filed_at,file_name,file_error,updated_at,teams_sent_at,teams_error').eq('id',c.id).single()).catch(()=>null);if(r&&TC.card&&TC.card.id===c.id){Object.assign(TC.card,r);tcStatus()}}).catch(()=>{});
   };
 }
