@@ -5,6 +5,7 @@ import './jobresults.js';
 import './subwo.js';
 import './bidsheet.js';
 import './tkmatch.js';
+import './talks.js';
 import { unzipSync, zipSync } from 'npm:fflate@0.8.2';
 const Rcpt = (globalThis as any).Rcpt;
 const TkFiles = (globalThis as any).TkFiles;
@@ -12,6 +13,7 @@ const BidSheet = (globalThis as any).BidSheet;
 const JobRes = (globalThis as any).JobRes;
 const SubWo = (globalThis as any).SubWo;
 const TkMatch = (globalThis as any).TkMatch;
+const Talks = (globalThis as any).Talks;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -277,6 +279,8 @@ export type Db = {
   pdf(path: string): Promise<Uint8Array>;
   result?(jobNo: string): Promise<any>;
   setResult?(row: Record<string, unknown>, insert: boolean): Promise<void>;
+  pendingTalks?(): Promise<any[]>;
+  setTalk?(id: string, patch: Record<string, unknown>): Promise<void>;
 };
 
 export async function syncLabor(g: Graph, db: Db, jobIds?: string[]) {
@@ -335,6 +339,34 @@ export async function fileReports(g: Graph, db: Db, from: string) {
       }
       await db.setLog(log.id, patch); results.push({ id: log.id, ok: true, ...patch });
     } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setLog(log.id, { file_error: msg, file_tries: tries }); results.push({ id: log.id, error: msg }); }
+  }
+  return results;
+}
+
+/** Toolbox talks: file each saved talk's PDF to <job folder>/Safety/Toolbox Talks and email the GC when asked. Names: talks.js. */
+export async function fileTalks(g: Graph, db: Db, from: string) {
+  if (!db.pendingTalks || !db.setTalk) return [];
+  let talks: any[];
+  try { talks = await db.pendingTalks(); } catch (e) { const m = String((e as Error).message || e); if (/safety_talks|does not exist|schema cache/i.test(m)) return []; throw e; }
+  const cache: { list?: any[] } = {}; const jobs = new Map<string, any>(); const results: any[] = [];
+  if (!talks.length) return results;
+  for (const job of await db.jobs([...new Set(talks.map((t) => t.job_id))])) jobs.set(job.id, job);
+  for (const t of talks) {
+    const job = jobs.get(t.job_id); const tries = num(t.file_tries) + 1;
+    try {
+      if (!job) throw new Error('Job not found');
+      const folder = await jobFolder(g, job, cache);
+      if (folder !== job.sp_folder) { await db.setJob(job.id, { sp_folder: folder }); job.sp_folder = folder; }
+      const n = Talks.talkNames(t, job); const bytes = await db.pdf(t.pdf_path); const patch: Record<string, unknown> = { file_error: null, file_tries: tries };
+      if (!t.filed_at) { await g.put(`${folder}/${n.folder}/${n.file}`, bytes); patch.filed_at = new Date().toISOString(); await db.setTalk(t.id, { filed_at: patch.filed_at }); }
+      if (t.send_gc && !t.sent_at) {
+        const to = emailsOf(job.gc_email); if (!to.length) throw new Error('No GC email on the job');
+        await g.sendMail(from, to, n.subject, n.body, { name: n.file, bytes });
+        patch.sent_at = new Date().toISOString();
+      }
+      patch.updated_at = new Date().toISOString();
+      await db.setTalk(t.id, patch); results.push({ id: t.id, ok: true, ...patch });
+    } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setTalk(t.id, { file_error: msg, file_tries: tries }); results.push({ id: t.id, error: msg }); }
   }
   return results;
 }
@@ -912,6 +944,8 @@ Deno.serve(async (req) => {
       setBudget: async (id, labor) => { await must(sb.from('job_budget').upsert({ job_id: id, labor }, { onConflict: 'job_id' })); },
       pendingReports: () => must(sb.from('logs').select('id,job_id,date,name,pdf_path,send_gc,filed_at,sent_at,file_tries').not('pdf_path', 'is', null).lt('file_tries', 6).or('filed_at.is.null,and(send_gc.eq.true,sent_at.is.null)').order('updated_at').limit(25)),
       setLog: async (id, patch) => { await must(sb.from('logs').update(patch).eq('id', id)); },
+      pendingTalks: () => must(sb.from('safety_talks').select('id,job_id,date,topic,title,leader,crew,pdf_path,send_gc,filed_at,sent_at,file_tries').not('pdf_path', 'is', null).lt('file_tries', 6).or('filed_at.is.null,and(send_gc.eq.true,sent_at.is.null)').order('updated_at').limit(25)),
+      setTalk: async (id, patch) => { await must(sb.from('safety_talks').update(patch).eq('id', id)); },
       result: async (no) => must(sb.from('job_results').select('job_no,status,source').eq('job_no', no).maybeSingle()),
       setResult: async (row, insert) => { await must(insert ? sb.from('job_results').insert(row) : sb.from('job_results').update(row).eq('job_no', String(row.job_no))); },
       pdf: async (path) => { const { data, error } = await sb.storage.from('files').download(path); if (error) throw new Error('PDF download: ' + error.message); return new Uint8Array(await data.arrayBuffer()); },
@@ -1022,6 +1056,7 @@ Deno.serve(async (req) => {
       photo: async (path) => { const { data, error } = await sb.storage.from('files').download(path); if (error) throw new Error('Photo download: ' + error.message); return new Uint8Array(await data.arrayBuffer()); },
     });
     if (action === 'reports' || action === 'all') out.reports = await fileReports(g, db, Deno.env.get('DAILY_FROM') || 'dailyreports@alpha-drywall.com');
+    if (action === 'reports' || action === 'all') { try { out.talks = await fileTalks(g, db, Deno.env.get('DAILY_FROM') || 'dailyreports@alpha-drywall.com'); } catch (e) { out.talks = { error: String((e as Error).message || e).slice(0, 300) }; } }
     if (action === 'labor' || action === 'all') {
       if (!isCron && !body.job_id) return json({ error: 'job_id required' }, 400);
       out.results = await syncLabor(g, db, body.job_id ? [body.job_id] : undefined);
