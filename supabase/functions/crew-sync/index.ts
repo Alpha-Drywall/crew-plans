@@ -627,6 +627,13 @@ export async function fileTimecards(g: Graph, db: TcDb, opt: { folder?: string; 
       const own0 = !(tcBankBlock(grid, b0 - 1) && (!workers.length || tcHours(workers[0]) === 0));
       const skip = (p: { address: string }) => !own0 && (p.address === patches[0].address || p.address === `K${b0 + 2}:K${b0 + 37}`);
       for (const p of patches) if (!skip(p)) await g.setFormulas(item.id, sheet, p.address, p.formulas);
+      // receipts notes: give the cell its own look (Ken's card hid the text with the template's format: Dec 8)
+      for (const p of blocks) if (!skip(p) && /^Receipts this period/.test(String((p.formulas[49] || [])[0] ?? ''))) {
+        const cell = `A${+p.address.match(/^A(\d+)/)![1] + 49}`;
+        await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${cell}')`, { numberFormat: [['General']] }));
+        await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${cell}')/format`, { horizontalAlignment: 'Left', wrapText: false }));
+        await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${cell}')/format/font`, { color: '#C00000', bold: true }));
+      }
       if (own0) {
       const note = `D${b0 + 2}`;
       await g.retry(() => g.rowsHidden(item.id, sheet, `A${b0}:A${end0}`, false));

@@ -70,7 +70,8 @@ ok('Excel: note under each worker\'s totals, old note cleared, other text and ot
 assert.ok(/const rc = db\.receipts \? tcReceipts\(workers, await db\.receipts\(card\.period_start, tcEnd\(card\.period_start\)\), card\.period_start\) : \{\};\n\s*const patches = tcPatches\(grid, workers, card\.period_start, rc\);/.test(ts), 'filing passes receipts');
 assert.ok(/const rn = db\.receipts \? tcReceiptNote\(/.test(ts) && /\$\{rn \? `<p>\$\{rn\.replace/.test(ts), 'Teams message carries the line');
 assert.strictEqual((ts.match(/receipts: async \(a: string, b: string\) => must\(sb\.from\('expenses'\)\.select\('user_name,payee_name,amount,date,deleted_at'\)\.gte\('date', a\)\.lte\('date', b\)\.is\('deleted_at', null\)/g) || []).length, 2, 'both filing and Teams read the period\'s receipts');
-ok('crew-sync wires receipts into filing and the Teams message');
+assert.ok(/numberFormat: \[\['General'\]\]/.test(ts) && /\/format\/font`, \{ color: '#C00000', bold: true \}/.test(ts), 'the note cell gets its own visible look');
+ok('crew-sync wires receipts into filing and the Teams message, note cell made visible');
 
 // app: submitting again after Teams already got it asks first; Cancel = Excel only
 assert.ok(html.includes("const skipTeams=!!(up.pdf_path&&c.teams_sent_at&&c.status==='submitted')&&!await confirmBox(vl('Send the PDF to the office in Teams again?"), 'asks only when it was already sent');
