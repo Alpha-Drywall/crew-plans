@@ -121,7 +121,7 @@ function matParseText(s){s=String(s||'').trim();let m=s.match(/^(\d[\d,]*(?:\.\d
   if(m&&MAT_UNITS[m[3].toLowerCase().replace(/\./g,'')])return {item:m[1].trim(),qty:num(m[2].replace(/,/g,'')),unit:m[3]};
   return {item:s,qty:0,unit:''}}
 function matCalc(M,logs,day){
-  const lines=((M&&M.lines)||[]).filter(l=>l&&l.item).map(l=>Object.assign({},l,{tok:matTok(l.item),got:0,last:'',short:null,unitDiff:''}));
+  const lines=((M&&M.lines)||[]).filter(l=>l&&l.item).map(l=>Object.assign({},l,{tok:matTok(l.item),got:0,ret:0,last:'',short:null,unitDiff:''}));
   const rows=[];(logs||[]).forEach(lg=>{const ms=Array.isArray(lg.materials)&&lg.materials.length?lg.materials:(lg.deliveries?[{text:lg.deliveries}]:[]);
     ms.forEach(x=>{if(!x||!(x.text||x.qty))return;const p=num(x.qty)>0||x.line?{item:String(x.text||''),qty:num(x.qty),unit:String(x.unit||'')}:matParseText(x.text);rows.push(Object.assign({},x,p,{date:String(lg.date||''),by:lg.name||''}))})});
   rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
@@ -131,11 +131,14 @@ function matCalc(M,logs,day){
       const po=matPO(r.po);if(po){const c2=c.filter(x=>matPOEq(matPO(x.l.po),po));if(c2.length)c=c2}
       if(c.length){const best=Math.max(...c.map(x=>x.s));c=c.filter(x=>best-x.s<1e-6).sort((a,b)=>(num(b.l.qty)-b.l.got)-(num(a.l.qty)-a.l.got));ln=c[0].l}}
     if(!ln){extra.push(r);return}
+    if(r.ret){ln.ret+=num(r.qty);return}
     ln.got+=num(r.qty);if(num(r.qty)>0)ln.last=r.date;
     if(r.unit&&ln.unit&&matUnit(r.unit)!==matUnit(ln.unit))ln.unitDiff=r.unit;
     if(r.short&&(!ln.short_ok||r.date>ln.short_ok))ln.short={date:r.date,note:r.note||'',by:r.by}});
   const flags=[];
   lines.forEach(l=>{if(l.pre){const pq=num(l.qty);if(l.got<pq)l.got=pq;if(!l.last||(l.pre.date&&l.pre.date>l.last))l.last=String(l.pre.date||'');l.short=null}});
+  /* sent back (not needed): comes off both what was received and what the job needs, so the line can still be Complete; ordered keeps the PO's qty */
+  lines.forEach(l=>{l.ordered=num(l.qty);const r=Math.round(num(l.ret)*100)/100;l.ret=r;if(r>0){l.qty=Math.max(0,Math.round((num(l.qty)-r)*100)/100);l.got=Math.max(0,l.got-r)}});
   lines.forEach(l=>{const q=num(l.qty),g=Math.round(l.got*100)/100;l.got=g;
     l.st=!g?'none':!q?'got':g<q-1e-9?'partial':g>q+1e-9?'over':'complete';l.pct=q?Math.min(100,Math.round(g/q*100)):(g?100:0);
     const done=l.st==='complete'||l.st==='over';if(done)l.short=null;

@@ -748,7 +748,7 @@ details.mpo>summary{list-style:none;cursor:pointer;align-items:center;flex-wrap:
 .poln.done{background:#f4faf4}.poln.short{box-shadow:inset 5px 0 0 #b42318;background:#fff5f4}
 .poshort{display:inline-block;background:#b42318;color:#fff;font-weight:800;font-size:12px;border-radius:6px;padding:1px 6px;margin-right:2px}
 .poln.done .pod b{color:#38414b}.poln.picked{background:#f6fbf6}.poln.editing{background:#fffaf0}
-.poed{border-top:1px dashed #999;background:#fffaf0;padding:10px 10px 12px}.poed .field{margin-bottom:8px}.poed input[data-pq]{font-size:20px;max-width:180px}
+.poed{border-top:1px dashed #999;background:#fffaf0;padding:10px 10px 12px}.poed .field{margin-bottom:8px}.poed input[data-pq],.poed input[data-pr]{font-size:20px;max-width:180px}
 .pochk{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 8px}.pochk label{display:flex;align-items:center;gap:8px;font-weight:700;min-height:44px}.pochk input{width:24px;height:24px}
 .poed [data-pn]{width:100%;box-sizing:border-box;min-height:44px}.poedb{justify-content:flex-end;gap:8px;margin-top:8px}.poedb .btn{min-width:96px}
 .pofoot{font-size:12px;color:#555;text-align:center;margin-top:8px}
@@ -9282,7 +9282,7 @@ function poRows(items){
   const its=(items||[]).filter(i=>i&&String(i.s||'').trim()).map(i=>({s:String(i.s).replace(/\s+/g,' ').trim(),x:num(i.x),y:num(i.y),w:num(i.w)})).sort((a,b)=>b.y-a.y||a.x-b.x);
   const rows=[];its.forEach(i=>{const r=rows.find(r=>Math.abs(r.y-i.y)<=3);if(r)r.c.push(i);else rows.push({y:i.y,c:[i]})});
   rows.forEach(r=>r.c.sort((a,b)=>a.x-b.x));return rows.sort((a,b)=>b.y-a.y)}
-const poDate=s=>{const m=String(s||'').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/);if(!m)return '';const y=m[3].length===2?2000+num(m[3]):num(m[3]),mo=num(m[1]),d=num(m[2]);return mo>=1&&mo<=12&&d>=1&&d<=31?y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'):''};
+const poDate=s=>{const m=String(s||'').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})(?![\d\/.-]*\d)/);if(!m)return '';const y=m[3].length===2?2000+num(m[3]):num(m[3]),mo=num(m[1]),d=num(m[2]);return mo>=1&&mo<=12&&d>=1&&d<=31?y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'):''};
 const poColKey=s=>{s=String(s||'').toLowerCase().replace(/[.:]/g,'').trim();return /^(qty|quantity|qnty|qty ordered)$/.test(s)?'q':/^(description|desc|item|material|item description)$/.test(s)?'d':/^(length|len)$/.test(s)?'l':/^(cost ?code|code)$/.test(s)?'c':/price|cost|amount|total/.test(s)?'p':/^location/.test(s)?'loc':/^(unit|units|uom|um)$/.test(s)?'u':'x'};
 function poParse(pages){
   const R={job:'',num:'',po:'',sup:'',jobName:'',pm:'',ordered:'',orderedRaw:'',exp:'',expRaw:'',lines:[],skipped:[]};let cols=null,stop=false,top='';
@@ -9324,7 +9324,7 @@ function poParse(pages){
   R.exp=poDate(R.expRaw);R.ordered=poDate(R.orderedRaw);return R}
 /* ordered vs delivered for every PO line, plus deliveries that match no line and the flags */
 function matCalc(M,logs,day){
-  const lines=((M&&M.lines)||[]).filter(l=>l&&l.item).map(l=>Object.assign({},l,{tok:matTok(l.item),got:0,last:'',short:null,unitDiff:''}));
+  const lines=((M&&M.lines)||[]).filter(l=>l&&l.item).map(l=>Object.assign({},l,{tok:matTok(l.item),got:0,ret:0,last:'',short:null,unitDiff:''}));
   const rows=[];(logs||[]).forEach(lg=>{const ms=Array.isArray(lg.materials)&&lg.materials.length?lg.materials:(lg.deliveries?[{text:lg.deliveries}]:[]);
     ms.forEach(x=>{if(!x||!(x.text||x.qty))return;const p=num(x.qty)>0||x.line?{item:String(x.text||''),qty:num(x.qty),unit:String(x.unit||'')}:matParseText(x.text);rows.push(Object.assign({},x,p,{date:String(lg.date||''),by:lg.name||''}))})});
   rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
@@ -9334,11 +9334,14 @@ function matCalc(M,logs,day){
       const po=matPO(r.po);if(po){const c2=c.filter(x=>matPOEq(matPO(x.l.po),po));if(c2.length)c=c2}
       if(c.length){const best=Math.max(...c.map(x=>x.s));c=c.filter(x=>best-x.s<1e-6).sort((a,b)=>(num(b.l.qty)-b.l.got)-(num(a.l.qty)-a.l.got));ln=c[0].l}}
     if(!ln){extra.push(r);return}
+    if(r.ret){ln.ret+=num(r.qty);return}
     ln.got+=num(r.qty);if(num(r.qty)>0)ln.last=r.date;
     if(r.unit&&ln.unit&&matUnit(r.unit)!==matUnit(ln.unit))ln.unitDiff=r.unit;
     if(r.short&&(!ln.short_ok||r.date>ln.short_ok))ln.short={date:r.date,note:r.note||'',by:r.by}});
   const flags=[];
   lines.forEach(l=>{if(l.pre){const pq=num(l.qty);if(l.got<pq)l.got=pq;if(!l.last||(l.pre.date&&l.pre.date>l.last))l.last=String(l.pre.date||'');l.short=null}});
+  /* sent back (not needed): comes off both what was received and what the job needs, so the line can still be Complete; ordered keeps the PO's qty */
+  lines.forEach(l=>{l.ordered=num(l.qty);const r=Math.round(num(l.ret)*100)/100;l.ret=r;if(r>0){l.qty=Math.max(0,Math.round((num(l.qty)-r)*100)/100);l.got=Math.max(0,l.got-r)}});
   lines.forEach(l=>{const q=num(l.qty),g=Math.round(l.got*100)/100;l.got=g;
     l.st=!g?'none':!q?'got':g<q-1e-9?'partial':g>q+1e-9?'over':'complete';l.pct=q?Math.min(100,Math.round(g/q*100)):(g?100:0);
     const done=l.st==='complete'||l.st==='over';if(done)l.short=null;
@@ -9351,7 +9354,7 @@ function matCalc(M,logs,day){
   extra.forEach(r=>{if(r.short&&(!day||matDays(r.date,day)<=14))flags.unshift({lvl:'short',id:'',t:(r.item||'Material')+' short ('+(r.note||'backordered')+')'})});
   const rank={short:0,late:1,unit:2,over:3,early:4};flags.sort((a,b)=>rank[a.lvl]-rank[b.lvl]);
   return {lines,extra,flags}}
-const matRowText=x=>x&&!x.text&&!num(x.qty)&&!x.line&&(x.ticket||x.emailed)?(x.emailed?String(x.emailed):'Delivery ticket photo')+(x.po?' (PO '+x.po+')':''):[num(x.qty)?matQ(x.qty)+(x.unit?' '+x.unit:''):'',x.text||''].filter(Boolean).join(' ')+(x.po?' (PO '+x.po+')':'')+(x.short?' – SHORT/BACKORDERED'+(x.note?': '+x.note:''):(x.note?' – '+x.note:''));
+const matRowText=x=>x&&x.ret?'SENT BACK: '+[num(x.qty)?matQ(x.qty)+(x.unit?' '+x.unit:''):'',x.text||''].filter(Boolean).join(' ')+(x.po?' (PO '+x.po+')':'')+(x.note?' – '+x.note:''):x&&!x.text&&!num(x.qty)&&!x.line&&(x.ticket||x.emailed)?(x.emailed?String(x.emailed):'Delivery ticket photo')+(x.po?' (PO '+x.po+')':''):[num(x.qty)?matQ(x.qty)+(x.unit?' '+x.unit:''):'',x.text||''].filter(Boolean).join(' ')+(x.po?' (PO '+x.po+')':'')+(x.short?' – SHORT/BACKORDERED'+(x.note?': '+x.note:''):(x.note?' – '+x.note:''));
 const matClean=m=>Object.assign({lines:Array.isArray(m&&m.lines)?m.lines.filter(l=>l&&l.item):[],updated_at:(m&&m.updated_at)||null,by:(m&&m.by)||null},m&&m.pos&&typeof m.pos==='object'&&!Array.isArray(m.pos)?{pos:m.pos}:{});
 /* PO order on the Materials tab: by PO number (the last number in it, e.g. 321-013 → 13), newest first by default; the choice is kept on this device */
 const matPoNewest=()=>{try{return localStorage.getItem('acv.matPoOrder')!=='old'}catch(e){return true}};
@@ -9376,7 +9379,7 @@ function matLineHtml(l,ad){const s=MAT_ST[l.st]||MAT_ST.none;const tag=(t,bg,c)=
   return '<div class="mline"'+(ad?' data-ml="'+esc(l.id)+'"':'')+'><div class="row" style="align-items:flex-start;gap:8px"><div class="grow"><b>'+esc(l.item)+'</b>'+(l.short?tag('Short','#fdecea','#b42318'):'')+(l.late?tag('Late','#fdecea','#b42318'):'')+(l.early?tag('Early','#e3f4e4','#1b5e20'):'')+'</div>'+
     '<span class="badge" style="background:'+s[1]+';color:'+s[2]+';white-space:nowrap">'+s[0]+(l.st==='partial'?' ('+matQ(l.got)+' of '+matQ(l.qty)+')':'')+'</span></div>'+
     '<div class="mbar"><i style="width:'+l.pct+'%;background:'+s[3]+'"></i></div>'+
-    '<div class="muted small">'+matQ(l.got)+' of '+matQ(l.qty)+(l.unit?' '+esc(l.unit):'')+' received'+(l.pre?' · delivered before the app'+(l.pre.date?' ('+matDay(l.pre.date)+')':''):(l.last?' · last '+matDay(l.last):''))+(l.exp?' · expected '+matDay(l.exp):'')+(l.unitDiff?' · check units ('+esc(l.unitDiff)+' logged)':'')+(ad&&(l.code||l.loc)?'<br>'+(l.code?'Code '+esc(l.code):'')+(l.code&&l.loc?' · ':'')+(l.loc?esc(l.loc):''):'')+
+    '<div class="muted small">'+matQ(l.got)+' of '+matQ(l.qty)+(l.unit?' '+esc(l.unit):'')+' received'+(l.ret>0?' · '+matQ(l.ret)+(l.unit?' '+esc(l.unit):'')+' sent back':'')+(l.pre?' · delivered before the app'+(l.pre.date?' ('+matDay(l.pre.date)+')':''):(l.last?' · last '+matDay(l.last):''))+(l.exp?' · expected '+matDay(l.exp):'')+(l.unitDiff?' · check units ('+esc(l.unitDiff)+' logged)':'')+(ad&&(l.code||l.loc)?'<br>'+(l.code?'Code '+esc(l.code):'')+(l.code&&l.loc?' · ':'')+(l.loc?esc(l.loc):''):'')+
     (l.short?'<br><span style="color:#b42318">Marked short '+matDay(l.short.date)+(l.short.by?' by '+esc(l.short.by):'')+(l.short.note?': '+esc(l.short.note):'')+'</span>':'')+'</div></div>'}
 /* the short / late summary at the top of Materials: one calm line per PO ("PO 328-001 · LKL: 9 short · 6 late"), tap opens the PO.
    Replaces the long red list (Ken: "It's alarming. We don't need to be so alarmed.") */
@@ -9390,7 +9393,7 @@ function renderMat(){if(!matHere())return '<div class="empty">Loading materials�
   const ad=isAdminRole();const C=matNow();const M=S.mat.M;
   let h='<div class="card"><b style="font-size:17px">Materials vs. the order</b><div class="muted small">Ordered from the PO'+(ad?'':' (entered by the office)')+'. Received = what foremen log under Materials delivered on the daily report'+(ad?'':', or check in from a PO below')+'.'+(M.updated_at?' Order updated '+esc(fmtWhen(M.updated_at))+'.':'')+'</div>'+
     (S.mat.err?'<div class="small" style="color:#b42318;margin-top:6px">Couldn’t load the order: '+esc(S.mat.err)+'</div>':'')+
-    (ad?'<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm primary" id="matPaste">📋 Paste PO from Excel</button><label class="btn sm primary" id="matPdf" title="Load the PO PDF you sent the supplier. The PDF is kept for the office only.">📄 Upload PO PDF<input type="file" id="poPdfFile" accept="application/pdf,.pdf" hidden></label><button class="btn sm" id="matAdd">+ Add line</button></div>':'')+'</div>';
+    (ad?'<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm primary" id="matPaste">📋 Paste PO from Excel</button><label class="btn sm primary" id="matPdf" title="Load the PO PDF you sent the supplier. The PDF is kept for the office only.">📄 Upload PO PDF<input type="file" id="poPdfFile" accept="application/pdf,.pdf" hidden></label>'+(pfOk()?'<button class="btn sm primary" id="matPoFolder" title="'+esc(vl('Pick a PO PDF from the job folder in SharePoint (MATERIAL)','Escoge una orden PDF de la carpeta del trabajo en SharePoint (MATERIAL)'))+'">📁 '+esc(vl('PO from job folder','Orden de la carpeta'))+'</button>':'')+'<button class="btn sm" id="matAdd">+ Add line</button></div>':'')+'</div>';
   h+=matSumHtml(C);
   if(!C.lines.length)h+='<div class="empty"><b>No order yet</b>'+(ad?'Tap <b>Upload PO PDF</b> to load the PO you sent the supplier, or <b>Paste PO from Excel</b> and paste the item, qty and unit columns from the PO, or add lines one at a time. Foremen then pick these items on the daily report.':'The office hasn’t entered the material order for this job yet. Keep logging deliveries on the daily report.')+'</div>';
   else{const G={};C.lines.forEach(l=>{const k=(l.po||'')+'|'+(l.sup||'');(G[k]=G[k]||[]).push(l)});S.matOpen=S.matOpen||{};
@@ -9407,7 +9410,7 @@ function renderMat(){if(!matHere())return '<div class="empty">Loading materials�
         (ex?'<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">'+ex+'</div>':'')+'</div>'}).join('');
     if(ad)h+='<p class="muted small" style="margin:-4px 2px 12px">'+esc(vl('To change a line (qty, item, expected date, clear a short), open the PO and tap the line, then ✎ Edit line.','Para cambiar una línea (cantidad, material, fecha esperada, quitar un faltante), abre la orden, toca la línea y luego ✎ Editar línea.'))+'</p>'}
   if(C.extra.length)h+='<details class="card"><summary><b>Delivered, not matched to the order</b> <span class="muted small">('+C.extra.length+')</span></summary><div class="muted small" style="margin:6px 0">These daily report lines didn’t match an order item. Picking items from the list on the daily report keeps them matched.</div>'+
-    C.extra.slice().reverse().map(r=>'<div class="kv">'+matDay(r.date)+' · '+esc(matRowText({text:r.item,qty:r.qty,unit:r.unit,po:r.po,short:r.short,note:r.note}))+(r.by?' <span class="muted small">('+esc(r.by)+')</span>':'')+'</div>').join('')+'</details>';
+    C.extra.slice().reverse().map(r=>'<div class="kv">'+matDay(r.date)+' · '+esc(matRowText({text:r.item,qty:r.qty,unit:r.unit,po:r.po,short:r.short,note:r.note,ret:r.ret}))+(r.by?' <span class="muted small">('+esc(r.by)+')</span>':'')+'</div>').join('')+'</details>';
   return h+'<div id="rentBox"></div>'}
 function bindMat(){$$('details.mpo').forEach(d=>d.ontoggle=()=>{S.matOpen=S.matOpen||{};S.matOpen[matPoOpenKey(d.dataset.pok)]=d.open});
   $$('[data-mposort]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('acv.matPoOrder',matPoNewest()?'old':'new')}catch(e){}render()});
@@ -9415,6 +9418,7 @@ function bindMat(){$$('details.mpo').forEach(d=>d.ontoggle=()=>{S.matOpen=S.matO
   $$('[data-pocopy]').forEach(b=>{b.onclick=e=>{e.preventDefault();e.stopPropagation();poOpen(b.dataset.pocopy)};if(b.classList.contains('pocard'))b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();poOpen(b.dataset.pocopy)}}});
   if(PO.el)poDraw();
   if(!isAdminRole())return;const p=$('#matPaste');if(p)p.onclick=matPasteBox;
+  const pfb=$('#matPoFolder');if(pfb)pfb.onclick=matPoFolder;
   const pf=$('#poPdfFile');if(pf)pf.onchange=()=>{const f=pf.files&&pf.files[0];pf.value='';if(f)matPoFromFile(f,{})};
   $$('[data-popdf]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();matPdfOpen(b.dataset.popdf)});
   $$('[data-popre]').forEach(b=>b.onclick=async e=>{e.preventDefault();e.stopPropagation();const po=b.dataset.popre;
@@ -9490,6 +9494,26 @@ async function matPoFromFile(file,opt){opt=opt||{};
   if(opt.autoSave){const po=P.po,ok=await matPoSave(file,{po,sup:P.sup,exp:P.exp,rep:opt.replace!==false&&has(po),lines:P.lines});return ok?{po,sup:P.sup,lines:P.lines.length}:null}
   matPoBox(file,P,opt,has);return {po:P.po,sup:P.sup,lines:P.lines.length,preview:true}}
 window.matPoFromFile=matPoFromFile;
+/* PO from job folder (office): crew-sync po_files lists the PDFs in <job #>-NAME/MATERIAL (receipts left out); tap one -> downloaded in the browser -> the same preview as Upload PO PDF.
+   "Already added": a PO on this job came from a file with that name, or its PO number ends in the number after "PO" in the file name (PO #004 -> 328-004). */
+const poFileNo=n=>{const m=String(n||'').match(/\bP\.?\s*O\.?\s*(?:#|no\.?|_)?\s*(\d{1,6})\b/i);return m?String(+m[1]):''};
+function poFileList(files,M){const P=(M&&M.pos)||{},names=new Set(Object.values(P).map(x=>x&&String(x.name||'').toLowerCase()).filter(Boolean));
+  const nos=new Set([...((M&&M.lines)||[]).map(l=>l.po),...Object.keys(P)].map(x=>{const m=String(x||'').match(/(\d+)(?!.*\d)/);return m?String(+m[1].slice(-3)):''}).filter(Boolean));
+  const all=(files||[]).filter(f=>!/(^|\/)receipts?(\/|$)/i.test(String(f.folder||'')));
+  const po=all.filter(f=>poFileNo(f.name)||/purchase\s*order/i.test(f.name));
+  return (po.length?po:all).map(f=>Object.assign({},f,{added:names.has(String(f.name||'').toLowerCase())||(!!poFileNo(f.name)&&nos.has(poFileNo(f.name)))}))}
+async function matPoFolder(){if(!pfOk()||!matPdfOk())return;const jid=S.job.id;
+  const m=modal('<h2>'+esc(vl('PO from job folder','Orden de la carpeta'))+'</h2><div data-b><p class="muted">'+esc(vl('Looking in the job folder…','Buscando en la carpeta del trabajo…'))+'</p></div><div class="mbtns"><button class="btn" data-x>'+esc(vl('Cancel','Cancelar'))+'</button></div>');
+  const b=$('[data-b]',m);$('[data-x]',m).onclick=()=>m.close();
+  let d;try{d=await pfCall({action:'po_files',job_id:jid})}catch(e){b.innerHTML='<p>'+esc(pfErr(e))+'</p>';return}
+  if(jobId()!==jid)return;const files=poFileList(d.files,matHere()?S.mat.M:null);
+  if(!files.length){b.innerHTML='<p>'+esc(vl('No PDF files in ','No hay archivos PDF en ')+(d.folder||''))+'</p>';return}
+  b.innerHTML='<p class="muted small" style="margin-top:0">'+esc(d.folder||'')+' · '+esc(vl('newest first. Tap the PO to add.','lo más nuevo primero. Toca la orden para agregarla.'))+'</p>'+
+    '<div style="max-height:56vh;overflow:auto;border:1px solid var(--line);border-radius:10px">'+files.map((f,i)=>'<button type="button" data-i="'+i+'" style="display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;min-height:48px;cursor:pointer;color:inherit;font:inherit"><b style="word-break:break-word">'+esc(f.name)+'</b>'+(f.added?' <span class="muted small" style="white-space:nowrap">✓ '+esc(vl('already added','ya agregado'))+'</span>':'')+'<br><span class="muted small">'+esc([f.folder,f.lastModified?fmtWhen(f.lastModified):''].filter(Boolean).join(' · '))+'</span></button>').join('')+'</div>';
+  $$('[data-i]',b).forEach(x=>x.onclick=async()=>{const f=files[+x.dataset.i];m.close();const pb=progressBox(vl('Getting the PO…','Bajando la orden…'));let file=null;
+    try{const u=await pfCall({action:'po_file_url',job_id:jid,item_id:f.id});const r=await fetch(u.url);if(!r.ok)throw new Error('SharePoint '+r.status);
+      file=new File([await r.blob()],u.name||f.name,{type:'application/pdf'})}catch(e){pb.close();toast(pfErr(e));return}
+    pb.close();if(jobId()!==jid)return;matPoFromFile(file,{})})}
 function matPoBox(file,P,opt,has){
   const info=[P.job?'Job '+P.job:'',P.jobName,P.orderedRaw?'ordered '+P.orderedRaw:'',P.expRaw?'wanted on site: '+P.expRaw:'',P.pm?'PM '+P.pm:''].filter(Boolean).join(' · ');
   const m=modal('<h2>PO from PDF</h2><p class="small muted" style="margin:-4px 0 10px">'+esc(file.name||'PO.pdf')+(info?'<br>'+esc(info):'')+'</p><form>'+
@@ -9519,7 +9543,7 @@ async function matPoSave(file,v){if(!matPdfOk())return false;const id=S.job.id;l
 /* daily report: delivered rows pick from the order (datalist), free text still OK */
 function matDLOpts(){if(!matHere())return '';return S.mat.M.lines.map(l=>'<option value="'+esc(l.item)+'">'+esc((l.po?'PO '+l.po+' · ':'')+matQ(l.qty)+(l.unit?' '+l.unit:'')+' ordered')+'</option>').join('')}
 function matRowsEditor(){const r='<div class="lrow mrow" data-row><input data-c="text" list="matDL" autocomplete="off" placeholder="Item – pick from the order"><button type="button" class="ico" data-rm aria-label="Remove">✕</button>'+
-    '<input data-c="qty" type="number" inputmode="decimal" min="0" step="any" placeholder="Qty"><input data-c="unit" placeholder="Unit"><input data-c="po" placeholder="PO #"><input type="hidden" data-c="line"><input type="hidden" data-c="photo"><input type="hidden" data-c="at">'+
+    '<input data-c="qty" type="number" inputmode="decimal" min="0" step="any" placeholder="Qty"><input data-c="unit" placeholder="Unit"><input data-c="po" placeholder="PO #"><input type="hidden" data-c="line"><input type="hidden" data-c="photo"><input type="hidden" data-c="at"><input type="hidden" data-c="ret">'+
     '<label class="mshort"><input type="checkbox" data-c="short"> Short / backordered</label><input data-c="note" maxlength="200" placeholder="Note, e.g. 40 sheets coming Tue"></div>';
   return '<datalist id="matDL">'+matDLOpts()+'</datalist><div data-rows="mat">'+r+'</div><button type="button" class="btn sm" data-add="mat">+ Add line</button><template data-tpl="mat">'+r+'</template>'}
 /* link a typed/picked item to its order line; fill unit and PO from the order when empty */
@@ -9547,10 +9571,13 @@ function poGroups(lines){const G=new Map();(lines||[]).forEach(l=>{const k=poKey
 function poLen(s){s=String(s||'').trim();const m=s.match(/^(.*\S)\s+(\d+(?:\.\d+)?\s*(?:'|’|ft)(?:\s*-?\s*\d+(?:\s+\d+\/\d+)?\s*(?:"|”|in)?)?)$/i);return m?{desc:m[1],len:m[2]}:{desc:s,len:''}}
 /** what was tapped -> daily report Materials delivered rows. picks = {lineId:{qty,all,short,dmg,note}}. A line with no qty and no short / damaged mark is left off. */
 function poDelRows(lines,picks,o){o=o||{};const out=[];
-  (lines||[]).forEach(l=>{const p=picks&&picks[l.id];if(!p)return;const q=Math.max(0,Math.round(num(p.qty)*100)/100),flag=!!(p.short||p.dmg);if(!(q>0)&&!flag)return;
-    const r={text:String(l.item||'').slice(0,300),qty:q,unit:String(l.unit||'').slice(0,20),po:String(l.po||'').slice(0,30),line:String(l.id)};
-    if(flag)r.short=true;const nt=[p.dmg?'Damaged':'',String(p.note||'').trim()].filter(Boolean).join(': ');if(nt)r.note=nt.slice(0,200);
-    if(o.photo)r.photo=o.photo;if(o.at)r.at=o.at;out.push(r)});
+  (lines||[]).forEach(l=>{const p=picks&&picks[l.id];if(!p)return;const q=Math.max(0,Math.round(num(p.qty)*100)/100),flag=!!(p.short||p.dmg),rt=Math.max(0,Math.round(num(p.ret)*100)/100);if(!(q>0)&&!flag&&!(rt>0))return;
+    const base=()=>({text:String(l.item||'').slice(0,300),unit:String(l.unit||'').slice(0,20),po:String(l.po||'').slice(0,30),line:String(l.id)});
+    const nt=[p.dmg?'Damaged':'',String(p.note||'').trim()].filter(Boolean).join(': ');
+    if(q>0||flag){const r=base(),k={text:r.text,qty:q,unit:r.unit,po:r.po,line:r.line};
+      if(flag)k.short=true;if(nt)k.note=nt.slice(0,200);if(o.photo)k.photo=o.photo;if(o.at)k.at=o.at;out.push(k)}
+    /* sent back (not needed): its own row, qty = how many went back; matCalc takes it off the line */
+    if(rt>0){const b=base(),k={text:b.text,qty:rt,unit:b.unit,po:b.po,line:b.line,ret:true};if(nt&&!(q>0||flag))k.note=nt.slice(0,200);if(o.photo)k.photo=o.photo;if(o.at)k.at=o.at;out.push(k)}});
   return out}
 /** today's report rows + the new ones (blank form rows dropped; an old free-text Deliveries line is kept as a row) */
 function poMerge(row,add){const old=row?(Array.isArray(row.materials)&&row.materials.length?row.materials:(row.deliveries?[{text:row.deliveries}]:[])):[];
@@ -9719,11 +9746,13 @@ function poCopyHtml(g,job,picks,edit,o){o=o||{};job=job||{};picks=picks||{};cons
     (!o.ro&&open>1?'<button type="button" class="btn poevery" data-pevery>'+esc(vl('Everything left came','Llegó todo lo que faltaba'))+'</button>':'')+
     '<div class="potbl" role="list"><div class="poth" aria-hidden="true"><span>'+esc(vl('Qty','Cant.'))+'</span><span>'+esc(vl('Unit','Unidad'))+'</span><span>'+esc(vl('Description','Descripción'))+'</span><span>'+esc(vl('Length','Largo'))+'</span><span>'+esc(vl('Received','Recibido'))+'</span></div>';
   g.lines.forEach(l=>{const left=poLeft(l),done=poLineDone(l),p=picks[l.id],L=poLen(l.item),u=l.unit?' '+l.unit:'';
-    const st=l.pre?vl('Delivered before the app','Entregado antes de la app'):matQ(l.got)+' '+vl('of','de')+' '+matQ(l.qty)+u+' '+vl('here','aquí')+(left>0&&!done?' · '+matQ(left)+' '+vl('left','faltan'):'')+(l.short?' · '+vl('Short','Faltante')+(l.short.note?': '+l.short.note:''):'')+(l.short_ok&&!l.short&&left>0?' · '+vl('short closed by the office','faltante cerrado por la oficina'):'');
+    const st=l.pre?vl('Delivered before the app','Entregado antes de la app'):matQ(l.got)+' '+vl('of','de')+' '+matQ(l.qty)+u+' '+vl('here','aquí')+(left>0&&!done?' · '+matQ(left)+' '+vl('left','faltan'):'')+(l.short?' · '+vl('Short','Faltante')+(l.short.note?': '+l.short.note:''):'')+(l.short_ok&&!l.short&&left>0?' · '+vl('short closed by the office','faltante cerrado por la oficina'):'')+(l.ret>0?' · '+matQ(l.ret)+u+' '+vl('sent back','devuelto'):'');
     const pq=p?matQ(p.qty):'';
     const got=num(l.got),over=Math.round((got-num(l.qty))*100)/100,good=done||!(left>0),shortNow=!p&&!good&&!!l.short;
     /* the right box says the result (read down the column), and is still the tap target: picked now = what will be saved; else the saved state */
-    const bx=p?[p.all?'on':'part'+(p.short||p.dmg?' bad':''),(p.all?'✓ ':'')+'<b>'+esc(pq)+'</b> '+esc(vl('here','aquí'))+(p.short||p.dmg?' · '+esc(p.dmg?vl('Damaged','Dañado'):vl('Short','Faltante')):''),'']
+    const pr=p&&num(p.ret)>0?'↩ <b>'+esc(matQ(p.ret))+'</b> '+esc(vl('sent back','devuelto')):'';
+    const bx=p&&!(num(p.qty)>0)&&!p.short&&!p.dmg&&pr?['part',pr,'']
+      :p?[p.all?'on':'part'+(p.short||p.dmg?' bad':''),(p.all?'✓ ':'')+'<b>'+esc(pq)+'</b> '+esc(vl('here','aquí'))+(p.short||p.dmg?' · '+esc(p.dmg?vl('Damaged','Dañado'):vl('Short','Faltante')):'')+(pr?' · '+pr:''),'']
       :good?['done','✓ '+esc(vl('Good','Bien'))+(over>0&&!l.pre?' · +'+esc(matQ(over))+' '+esc(vl('extra','de más')):''),'']
       :l.short?['miss',esc(vl('Missing','Faltan'))+' '+esc(matQ(left)+u),vl('Tap if it came','Toca si llegó')]
       :got>0?['amb',esc(vl('Missing','Faltan'))+' '+esc(matQ(left)+u),matQ(got)+' '+vl('of','de')+' '+matQ(l.qty)+' '+vl('here','aquí')]
@@ -9731,10 +9760,11 @@ function poCopyHtml(g,job,picks,edit,o){o=o||{};job=job||{};picks=picks||{};cons
     const btn=o.ro||(good&&!p)?'<span class="poall '+bx[0]+'">'+bx[1]+(bx[2]?'<small>'+esc(bx[2])+'</small>':'')+'</span>'
       :'<button type="button" class="poall '+bx[0]+'" data-pall="'+esc(l.id)+'" aria-pressed="'+(p?'true':'false')+'">'+bx[1]+(bx[2]?'<small>'+esc(bx[2])+'</small>':'')+'</button>';
     h+='<div class="poln'+(done?' done':'')+(shortNow?' short':'')+(p?' picked':'')+(edit===l.id?' editing':'')+'" role="listitem"><div class="porow"'+(o.ro?'':' data-pl="'+esc(l.id)+'" tabindex="0" role="button"')+'>'+
-      '<span class="poq">'+esc(matQ(l.qty))+'</span><span class="pou">'+esc(l.unit||'')+'</span><span class="pod"><b>'+esc(L.desc)+'</b><small class="pomob">'+esc([matQ(l.qty)+u,L.len].filter(Boolean).join(' · '))+'</small><small>'+(shortNow?'<span class="poshort">'+esc(vl('Short','Faltante'))+'</span> ':'')+esc(st)+'</small></span><span class="pol">'+esc(L.len)+'</span></div>'+btn+'</div>';
+      '<span class="poq">'+esc(matQ(l.ordered!=null?l.ordered:l.qty))+'</span><span class="pou">'+esc(l.unit||'')+'</span><span class="pod"><b>'+esc(L.desc)+'</b><small class="pomob">'+esc([matQ(l.ordered!=null?l.ordered:l.qty)+u,L.len].filter(Boolean).join(' · '))+'</small><small>'+(shortNow?'<span class="poshort">'+esc(vl('Short','Faltante'))+'</span> ':'')+esc(st)+'</small></span><span class="pol">'+esc(L.len)+'</span></div>'+btn+'</div>';
     if(edit===l.id&&!o.ro){const v=p?p.qty:(left>0?left:'');
       h+='<div class="poed" data-ped="'+esc(l.id)+'"><label class="field"><span>'+esc(vl('How many came now?','¿Cuántos llegaron ahora?'))+(left>0?' ('+esc(matQ(left)+u)+' '+esc(vl('left','faltan'))+')':'')+'</span><input type="number" inputmode="decimal" min="0" step="any" data-pq value="'+esc(v)+'"></label>'+
         '<div class="pochk"><label><input type="checkbox" data-ps'+(p&&p.short?' checked':'')+'> '+esc(vl('Short / backordered','Faltante / pendiente'))+'</label><label><input type="checkbox" data-pdm'+(p&&p.dmg?' checked':'')+'> '+esc(vl('Damaged','Dañado'))+'</label></div>'+
+        '<label class="field poret"><span>↩ '+esc(vl('Sent back (not needed)','Devuelto (no se necesita)'))+(l.ret>0?' · '+esc(matQ(l.ret)+u)+' '+esc(vl('so far','hasta ahora')):'')+'</span><input type="number" inputmode="decimal" min="0" step="any" data-pr value="'+esc(p&&num(p.ret)>0?p.ret:'')+'" placeholder="0"></label>'+
         '<input data-pn maxlength="200" placeholder="'+esc(vl('Note, e.g. 10 coming Tue, 4 sheets broken','Nota, ej. 10 llegan el martes, 4 hojas rotas'))+'" value="'+esc(p&&p.note||'')+'">'+
         '<div class="row poedb">'+(o.office?'<button type="button" class="btn" data-pedit="'+esc(l.id)+'" title="'+esc(vl('Office: change the qty, item or expected date, or clear a short','Oficina: cambiar cantidad, material o fecha esperada, o quitar un faltante'))+'">✎ '+esc(vl('Edit line','Editar línea'))+'</button>':'')+'<button type="button" class="btn" data-pclr>'+esc(vl('Clear','Borrar'))+'</button><button type="button" class="btn primary" data-pok>'+esc(vl('Done','Listo'))+'</button></div></div>'}});
   h+='</div><div class="pofoot">'+esc(vl('Crew copy for checking in deliveries. No prices.','Copia para la cuadrilla para recibir entregas. Sin precios.'))+'</div></div>';
@@ -9760,7 +9790,7 @@ function poDraw(){const w=PO.el;if(!w)return;if(S.view!=='job'||!S.job||S.job.id
   w.innerHTML='<div class="pocbar"><button type="button" class="btn" data-pox>‹ '+esc(vl('Materials','Materiales'))+'</button><b class="grow">'+esc(g.po?'PO '+g.po:vl('No PO #','Sin PO #'))+(g.sup?' · '+esc(g.sup):'')+'</b>'+poStChip(g.st)+'</div>'+
     '<div class="pocin">'+(ro?'<div class="card small" style="background:#fff8e6">'+esc(roMsg()||vl('View only.','Solo lectura.'))+'</div>':'<p class="muted small pohint">'+esc(vl('Tap the box on the right when a line came in full. Tap the line itself for a partial, short or damaged count.','Toca el cuadro a la derecha cuando una línea llegó completa. Toca la línea para una cantidad parcial, faltante o dañada.'))+'</p>')+
     poCopyHtml(g,S.job,PO.picks,PO.edit,{ro,office:isAdminRole()&&!S.asUser})+
-    (hist.length?'<div class="card pohist"><b>'+esc(vl('Deliveries on this PO','Entregas de esta orden'))+'</b>'+hist.map(h=>'<div class="row" style="gap:8px;margin-top:6px"><span class="grow small">'+esc(matDay(h.date))+(h.by?' · '+esc(h.by):'')+' · '+h.n+' '+esc(h.n===1?vl('line','línea'):vl('lines','líneas'))+(h.rows.some(r=>r.short)?' · <b style="color:#b42318">'+esc(vl('short','faltante'))+'</b>':'')+'</span>'+(h.photo?'<button type="button" class="btn sm" data-pph="'+esc(h.photo)+'">📷 '+esc(vl('Ticket','Boleta'))+'</button>':'')+'</div>').join('')+'</div>':'')+poExtrasHtml(g,ro)+'</div>'+
+    (hist.length?'<div class="card pohist"><b>'+esc(vl('Deliveries on this PO','Entregas de esta orden'))+'</b>'+hist.map(h=>'<div class="row" style="gap:8px;margin-top:6px"><span class="grow small">'+esc(matDay(h.date))+(h.by?' · '+esc(h.by):'')+' · '+h.n+' '+esc(h.n===1?vl('line','línea'):vl('lines','líneas'))+(h.rows.some(r=>r.short)?' · <b style="color:#b42318">'+esc(vl('short','faltante'))+'</b>':'')+(h.rows.some(r=>r.ret)?' · ↩ '+esc(vl('sent back','devuelto')):'')+'</span>'+(h.photo?'<button type="button" class="btn sm" data-pph="'+esc(h.photo)+'">📷 '+esc(vl('Ticket','Boleta'))+'</button>':'')+'</div>').join('')+'</div>':'')+poExtrasHtml(g,ro)+'</div>'+
     (ro?'':'<div class="pobar"><div class="pobarin'+(nf?' tk':'')+'"><div class="pophs"><label class="btn poph'+(PO.file?' on':'')+(PO.pbusy?' busy':'')+'" id="poPhoto" title="'+esc(vl('Ticket photo','Foto de boleta'))+'">'+(PO.purl?'<img src="'+esc(PO.purl)+'" alt="">':'📷')+'<span>'+esc(PO.pbusy?vl('Loading photo…','Cargando foto…'):nf>1?vl(nf+' pages','Hojas: '+nf):PO.file?vl('Photo added','Foto lista'):vl('Take photo','Tomar foto'))+'</span><input type="file" accept="image/*,.heic,.heif" capture="environment" hidden></label>'+
       '<label class="btn poph" id="poPhotoLib" title="'+esc(vl('Pick the ticket photo from your photos','Escoge la foto de la boleta de tus fotos'))+'">🖼<span>'+esc(vl('From photos','De fotos'))+'</span><input type="file" accept="image/*,.heic,.heif" hidden></label></div>'+
       '<input id="poWho" maxlength="60" autocomplete="name" placeholder="'+esc(vl('Your name','Tu nombre'))+'" aria-label="'+esc(vl('Received by','Recibido por'))+'" value="'+esc(lsGet('crewplans.logName')||myName()||'')+'">'+
@@ -9781,8 +9811,8 @@ function poDraw(){const w=PO.el;if(!w)return;if(S.view!=='job'||!S.job||S.job.id
     sh.onchange=()=>{shTouched=true};qi.oninput=()=>{if(!shTouched&&l)sh.checked=num(qi.value)<poLeft(l)};
     $('[data-pclr]',ed).onclick=()=>{delete PO.picks[id];PO.edit='';poDraw()};
     const pe=$('[data-pedit]',ed);if(pe)pe.onclick=()=>{const l=((S.mat&&S.mat.M.lines)||[]).find(x=>x.id===id);if(l){PO.edit='';poDraw();matLineBox(l)}};
-    const ok=()=>{const q=Math.max(0,num(qi.value)),s=sh.checked,d=$('[data-pdm]',ed).checked,nt=$('[data-pn]',ed).value.trim();
-      if(!(q>0)&&!s&&!d)delete PO.picks[id];else PO.picks[id]={qty:q,all:!!l&&q===poLeft(l)&&!s&&!d&&!nt,short:s,dmg:d,note:nt};PO.edit='';poDraw()};
+    const ok=()=>{const q=Math.max(0,num(qi.value)),s=sh.checked,d=$('[data-pdm]',ed).checked,nt=$('[data-pn]',ed).value.trim(),pr=$('[data-pr]',ed),rt=pr?Math.max(0,num(pr.value)):0;
+      if(!(q>0)&&!s&&!d&&!(rt>0))delete PO.picks[id];else PO.picks[id]={qty:q,all:!!l&&q>0&&q===poLeft(l)&&!s&&!d&&!nt&&!(rt>0),short:s,dmg:d,note:nt,ret:rt};PO.edit='';poDraw()};
     $('[data-pok]',ed).onclick=ok;qi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}}}
   $$('#poPhoto input,#poPhotoLib input',w).forEach(ph=>ph.onchange=()=>{const fs=Array.from(ph.files||[]).filter(isImgFile);ph.value='';fs.forEach(f=>poPickPhoto(f))});
   const px=$('[data-pphx]',w);if(px)px.onclick=()=>{poFilesClear();poDraw()};
