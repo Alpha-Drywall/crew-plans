@@ -4798,7 +4798,7 @@ function tcCrewList(c){
   rows.sort((a,b)=>a.name.localeCompare(b.name));
   const done=rows.filter(r=>r.card&&r.card.status==='submitted').length;
   let h='<div class="tcall" style="margin-top:18px"><b>Crew time cards</b> <span class="muted small">'+done+' of '+rows.length+' submitted</span>';
-  h+=rows.length?'<div class="tcrows">'+rows.map(r=>{const x=r.card;const [st,cl]=tcCardStatus(x);const hrs=x?(x.workers||[]).reduce((a,w)=>a+tcWHrs(w),0):0;
+  h+=rows.length?'<div class="tcrows">'+rows.map(r=>{const x=r.card;const [st,cl]=tcCardStatus(x);const hrs=x?(x.workers||[]).reduce((a,w)=>a+tcPayHrs(w),0):0;
     return '<div class="tcrow'+(x&&x.id===c.id?' on':'')+'"'+(x?' data-tc="'+esc(x.id)+'"':'')+'><div class="grow"><b>'+esc(r.name)+'</b><div class="muted small">'+(x?(x.workers||[]).length+' workers'+(()=>{const n=(x.workers||[]).filter(w=>tcSubOf(w)).length;return n?' ('+n+' sub)':''})()+' · '+Math.round(hrs*100)/100+' hrs':'Nothing entered yet')+'</div></div><span class="tcst'+cl+'">'+st+'</span>'+(x?'<span class="chev">›</span>':'')+'</div>'}).join('')+'</div>':'<div class="muted small" style="padding:8px 2px">No foremen yet. They show up here once they make their login.</div>';
   return h+tcSubSummary(rows.map(r=>r.card).filter(Boolean))+'</div>';
 }
@@ -4838,10 +4838,15 @@ function tcTotals(i,d){
   const c=TC.card,w=c.workers[i];
   const set=(sel,v)=>{const e=$(sel);if(e)e.textContent=v};
   if(d!=null)set('[data-dh="'+i+'-'+d+'"]',tcDayHrs(w,d));
-  set('[data-wh="'+i+'"]',tcWHrs(w));set('[data-wd="'+i+'"]',tcMoney(tcWHrs(w)*tcRate(w)));
-  set('#tcTot',Math.round(c.workers.reduce((a,x)=>a+tcWHrs(x),0)*100)/100);set('#tcDol',tcMoney(c.workers.reduce((a,x)=>a+tcWHrs(x)*tcRate(x),0)));
+  tcPaySet(c);
   tcLiveRefresh();
 }
+/** Hours a worker is paid for this period: worked hours, or the paid hours when banked hours are on (a 128-hr card pays 80). */
+function tcPayHrs(w){if(!w)return 0;if(w.bank&&w.bank.on&&tcBankUser())return tcBankCalc(w).paid;if(w.bankRes&&w.bankRes.on&&w.bankRes.paid!=null)return w.bankRes.paid;return tcWHrs(w)}
+/** Worker rows and the period totals (hours and dollars) on the open card, in paid hours. Runs after each render and each edit. */
+function tcPaySet(c){if(!c||!c.workers)return;const set=(sel,v)=>{const e=$(sel);if(e)e.textContent=v};
+  c.workers.forEach((w,i)=>{set('[data-wh="'+i+'"]',tcPayHrs(w));set('[data-wd="'+i+'"]',tcMoney(tcPayHrs(w)*tcRate(w)))});
+  set('#tcTot',Math.round(c.workers.reduce((a,x)=>a+tcPayHrs(x),0)*100)/100);set('#tcDol',tcMoney(c.workers.reduce((a,x)=>a+tcPayHrs(x)*tcRate(x),0)))}
 function tcBankRefresh(){const e=$('#tcBankSum'),l=$('#tcBankLine'),w=TC.card&&TC.card.workers[0];if(!w||!w.bank||!(e||l)||!tcBankUser())return;const x=tcBankCalc(w);if(e)e.innerHTML=tcBankSum(x);if(l)l.innerHTML=tcBankLine(x)}
 /* a time card change that can be taken back: snapshot the workers, apply fn, save as usual, show an Undo toast (restores the snapshot and saves it) */
 function tcDoU(c,msg,fn){const snap=JSON.stringify(c.workers);fn();tcChanged(true);toast(msg,{fn:()=>{if(!TC||TC.card!==c){toast('That time card is closed now.');return}c.workers=JSON.parse(snap);TC.open=-1;tcChanged(true)}})}
@@ -5158,6 +5163,7 @@ function bindTc(){
   $$('input[data-rate]').forEach(el=>{el.oninput=()=>{const i=+el.dataset.rate;c.workers[i].rate=el.value.trim();tcTotals(i);tcChanged()};el.onchange=()=>{const w=c.workers[+el.dataset.rate];tcRosterSave(w.name,w.rate,w)}});
   $$('input[data-name]').forEach(el=>el.addEventListener('change',()=>{const w=c.workers[+el.dataset.name];if(w.name.trim())tcRosterSave(w.name,w.rate,w)}));
   tcSubDecorate(c);
+  tcPaySet(c);['#tcBankStart','#tcBankOn'].forEach(k=>{const e=$(k);if(e)e.addEventListener('input',()=>tcPaySet(c))});
   $$('select[data-wsub]').forEach(el=>el.onchange=async()=>{const w=c.workers[+el.dataset.wsub];if(!w)return;let v=el.value;if(v==='__new'){v=await tcAskSub();if(v==null){el.innerHTML=tcSubOpts(tcSubOf(w));return}}
     w.sub=v;tcChanged(true);toast((w.name||'Worker')+(v?' works for '+v:' works for Alpha')+' on this card.')});
   tcBankBind(c);
