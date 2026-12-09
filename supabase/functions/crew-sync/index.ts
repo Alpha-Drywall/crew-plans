@@ -376,6 +376,8 @@ export function tcSummary(w: TcWorker) {
   return [...m.values()];
 }
 const cellVal = (v: string) => (/^\d+(\.\d+)?$/.test(v) ? Number(v) : v);
+/** JOB NAME cell for a filled line: the app's name (plain text, over any formula); no name = keep a formula, else blank. */
+export function tcJobNameCell(cur: unknown, name: unknown) { const n = String(name ?? '').trim(); return n ? n : (isF(cur) ? cur : ''); }
 /**
  * Fill a copy of the foreman's workbook. `grid` is the sheet's formulas from A1 (columns A-F).
  * Returns one patch per worker block: { address, formulas } with existing formulas kept.
@@ -408,6 +410,9 @@ export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string)
     if (bank) for (let i = 0; i < 36; i++) { const v = ((grid[base + 1 + i] || [])[10]) ?? ''; k.push([v]); }
     const set = (r: number, c: number, v: unknown) => { g[r - base][c] = v; };
     const setIfPlain = (r: number, c: number, v: unknown) => { if (!isF(g[r - base][c])) g[r - base][c] = v; };
+    // JOB NAME (column C): the app's job name, written over a lookup formula. Cards that look the name up in their own Codes tab
+    // (=VLOOKUP(B6,Codes!A$2:B$29,...)) showed #N/A for every job missing from that old list (Ken's card, job 328, Dec 8).
+    const setName = (r: number, v: unknown) => { const c = tcJobNameCell(g[r - base][2], v); g[r - base][2] = c; };
     const setK = (r: number, v: unknown) => { const i = r - base - 2; if (bank && i >= 0 && i < 36 && !isF(k[i][0])) k[i][0] = v; };
     // banked-hours card: filled like every other card (hours straight into E), its K entry column cleared
     const setE = (r: number, v: unknown) => { if (bank) set(r, 4, v); else setIfPlain(r, 4, v); };
@@ -424,8 +429,8 @@ export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string)
         setK(r, '');
         if (!l) return;
         if (l.kind === 'off') { setIfPlain(r, 3, 'Off'); return; }
-        if (l.kind === 'vac') { setIfPlain(r, 2, 'Vacation day'); if (l.code) setIfPlain(r, 3, cellVal(String(l.code))); }
-        else { setIfPlain(r, 1, cellVal(String(l.job || ''))); setIfPlain(r, 2, String(l.name || '')); setIfPlain(r, 3, cellVal(String(l.code || ''))); }
+        if (l.kind === 'vac') { setName(r, 'Vacation day'); if (l.code) setIfPlain(r, 3, cellVal(String(l.code))); }
+        else { setIfPlain(r, 1, cellVal(String(l.job || ''))); setName(r, l.name); setIfPlain(r, 3, cellVal(String(l.code || ''))); }
         if (hrsOf(l) > 0) setE(r, hrsOf(l));
       });
     }
