@@ -15,8 +15,8 @@ const tcLineNo=l=>(String((l&&l.job)||'').match(/^\s*0*(\d+)/)||[])[1]||'';
 function tcIsJob(l,no,nm){if(!l||l.kind==='vac'||l.kind==='off')return false;const n=tcLineNo(l);if(no)return n===String(no).replace(/^0+(?=\d)/,'');return !n&&!!nm&&tcKey(l.name)===tcKey(nm)}
 function tcLabCode(code,sup){const s=String(code||'').trim().toLowerCase();if(!s||/^0*01\b|^office/.test(s))return '';const d=(s.match(/^(\d{3})/)||[])[1]||'';
   if(d==='142'||(!d&&/clean|sup/.test(s))){const c=/clean|cln|^142\s*-?\s*c/.test(s),p=/sup|^142\s*-?\s*s/.test(s);return c&&!p?'142c':p&&!c?'142s':sup?'142s':'142c'}
-  if(d==='162')return '161';if(['112','122','132','161','172'].includes(d))return d;
-  if(!d){const w=[[/fram/,'112'],[/hang|board/,'122'],[/finish|tap/,'132'],[/insul|batt|caulk/,'161']].find(x=>x[0].test(s));if(w)return w[1]}
+  if(d==='162')return '161';if(['112','122','124','132','161','172'].includes(d))return d;
+  if(!d){const w=[[/fram/,'112'],[/hang|board/,'122'],[/finish|tap/,'132'],[/insul|batt|caulk/,'161'],[/travel/,'124']].find(x=>x[0].test(s));if(w)return w[1]}
   return '172'}
 const BID_ST=[['open','Open'],['submitted','Submitted'],['won','Won'],['lost','Lost'],['nobid','No bid'],['rebid','Re-bid']];
 const dayDiff=(a,b)=>{const p=s=>{const [y,m,d]=String(s).split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((p(b)-p(a))/864e5)};

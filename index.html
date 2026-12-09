@@ -2464,7 +2464,7 @@ const tcAllowed=()=>S.isAdmin||(isForeman()&&S.viewAs!=='viewer');
 const canSeeTc=()=>tcAllowed()||(!!S.me&&S.me.is_anonymous&&(S.myRoles||[]).some(m=>m.role==='editor'));
 const canLog=()=>isAdminRole()||S.role==='editor';
 const canPin=()=>canWrite()||S.role==='viewer';
-const LABOR_CODES=[{k:'112',n:'112-Framing'},{k:'122',n:'122-Hanging'},{k:'132',n:'132-Finishing'},{k:'142c',n:'142-Cleanup'},{k:'142s',n:'142-Supervision'},{k:'161',n:'161-Batts & Caulk'},{k:'172',n:'172-Extra'}];
+const LABOR_CODES=[{k:'112',n:'112-Framing'},{k:'122',n:'122-Hanging'},{k:'124',n:'124-Travel'},{k:'132',n:'132-Finishing'},{k:'142c',n:'142-Cleanup'},{k:'142s',n:'142-Supervision'},{k:'161',n:'161-Batts & Caulk'},{k:'172',n:'172-Extra'}];
 const codeHrs=l=>{const h=(l&&l.hours_by_code)||{};return LABOR_CODES.reduce((a,c)=>a+num(h[c.k]),0)};
 function weekEnd(d){const [y,m,dd]=String(d).split('-').map(Number);const t=new Date(y,m-1,dd);t.setDate(t.getDate()+(6-t.getDay()));return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
 function myName(){return (S.me&&S.people[S.me.id])||''}
@@ -4333,7 +4333,7 @@ function parseLaborSheet(wb){
       if(!hpd&&/HRS PER DAY|HOURS PER DAY/.test(t)){for(let k=cn+1;k<cn+4;k++){const x=num(xlVal(row.getCell(k)));if(x>0){hpd=x;break}}}})});
     if(!hoursCol)continue;
     ws.eachRow({includeEmpty:false},(row,rn)=>{if(rn>60)return;let lab='';for(let k=1;k<hoursCol;k++){const x=String(xlVal(row.getCell(k))).trim();if(x){lab=x.toUpperCase();break}}
-      const m=lab.match(/^(112|122|132|142|161|172)\b/);if(!m)return;
+      const m=lab.match(/^(112|122|124|132|142|161|172)\b/);if(!m)return;
       const cell=row.getCell(hoursCol);const raw=cell.value;const v=num(xlVal(cell));
       if(raw&&typeof raw==='object'&&('formula' in raw||'sharedFormula' in raw)&&raw.result==null)missing++;
       let k=m[1];if(k==='142'){if(/SUPERVIS/.test(lab)&&/CLEAN|LAYOUT/.test(lab)){k='142c';combined=true}else k=/SUPERVIS/.test(lab)?'142s':'142c'}
@@ -4450,8 +4450,8 @@ function tcIsJob(l,no,nm){if(!l||l.kind==='vac'||l.kind==='off')return false;con
 /** Time card code -> Labor tab code. 142 is cleanup, or supervision for the card's own foreman. 162 insulation -> 161. Other codes (152 acoustical…) -> 172 Extra. Blank -> '' (no code). */
 function tcLabCode(code,sup){const s=String(code||'').trim().toLowerCase();if(!s||/^0*01\b|^office/.test(s))return '';const d=(s.match(/^(\d{3})/)||[])[1]||'';
   if(d==='142'||(!d&&/clean|sup/.test(s))){const c=/clean|cln|^142\s*-?\s*c/.test(s),p=/sup|^142\s*-?\s*s/.test(s);return c&&!p?'142c':p&&!c?'142s':sup?'142s':'142c'}
-  if(d==='162')return '161';if(['112','122','132','161','172'].includes(d))return d;
-  if(!d){const w=[[/fram/,'112'],[/hang|board/,'122'],[/finish|tap/,'132'],[/insul|batt|caulk/,'161']].find(x=>x[0].test(s));if(w)return w[1]}
+  if(d==='162')return '161';if(['112','122','124','132','161','172'].includes(d))return d;
+  if(!d){const w=[[/fram/,'112'],[/hang|board/,'122'],[/finish|tap/,'132'],[/insul|batt|caulk/,'161'],[/travel/,'124']].find(x=>x[0].test(s));if(w)return w[1]}
   return '172'}
 /** One job, one date: hours from the given time cards. filled = the card has that day filled in (any job, or Off). */
 /** Workforce trade for a worker that day: the card's foreman is Foreman; everyone else by the code he spent the most hours on. */
@@ -4460,7 +4460,7 @@ function tcJobDay(cards,iso,no,nm){const TC_TRADE={'112':'Framer','122':'Drywall
     (c.workers||[]).forEach(w=>{const L=(w.days&&w.days[d])||[];let wh=0;const wk={};const isFm=tcKey(w.name)===tcKey(c.foreman);
       L.forEach(l=>{const h=tcHrs(l);if(h||(l&&l.kind==='off'))o.filled=true;if(!h||!tcIsJob(l,no,nm))return;wh+=h;const k=tcLabCode(l.code,isFm);wk[k||'172']=(wk[k||'172']||0)+h;
         if(!k)o.unc=r2(o.unc+h);else{o.by[k]=r2((o.by[k]||0)+h);if(k==='172'&&!/^\s*172/.test(String(l.code)))o.other=r2(o.other+h)}});
-      if(wh>0){o.workers++;o.hours=r2(o.hours+wh);const top=Object.keys(wk).sort((a,b)=>wk[b]-wk[a])[0];const t=isFm?'Foreman':(TC_TRADE[top]||'Carpenter');o.trades[t]=(o.trades[t]||0)+1}})});
+      if(wh>0){o.workers++;o.hours=r2(o.hours+wh);const top=Object.keys(wk).filter(k=>k!=='124').sort((a,b)=>wk[b]-wk[a])[0];const t=isFm?'Foreman':(TC_TRADE[top]||'Carpenter');o.trades[t]=(o.trades[t]||0)+1}})});
   return o}
 /** One job: hours by Labor code on the time cards for dates after `after` (all dates when blank). */
 function tcJobLive(cards,no,nm,after){const by={},days=new Set();let hours=0;
