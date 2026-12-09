@@ -14,7 +14,7 @@ function strip(code) {
     .replace(/^export /gm, '')
     .replace(/new Map<[^(]*>\(/g, 'new Map(')
     .replace(/: Record<string, \{[^}]*\}>/g, '')
-    .replace(/: Record<string, TcRcpt>/g, '').replace(/: TcRcpt\b/g, '')
+    .replace(/: Record<string, TcRcpt>/g, '').replace(/: TcRcpt\['items'\]\[number\]/g, '').replace(/: TcRcpt\b/g, '')
     .replace(/\(\s*\{\s*address: string; formulas: unknown\[\]\[\] \}\s*\)/g, '()')
     .replace(/: \{ address: string; formulas: unknown\[\]\[\] \}\[\]/g, '')
     .replace(/: \{ n: number; cents: number \}/g, '')
@@ -28,7 +28,7 @@ function strip(code) {
 const a = ts.indexOf('export const TC_DAY_OFFSETS'), b = ts.indexOf('/** Post the office card');
 const numLine = (ts.match(/const num = [^\n]*\n/) || [])[0];
 const code = strip(numLine + ts.slice(a, b));
-const T = new Function(code + ';return { tcReceipts, tcReceiptNote, tcReceiptCell, tcPatches };')();
+const T = new Function(code + ';return { tcReceipts, tcReceiptNote, tcReceiptCell, tcReceiptLines, tcRcptLineRe, tcPatches };')();
 
 const START = '2026-11-25'; // period 11/25 - 12/8
 const workers = [{ name: 'Ken VanSickle', days: {} }, { name: 'Juan romero', days: { 0: [{ kind: 'job', job: '328', name: 'Dalling Hangar', code: '112', hrs: 8 }] } }, { name: 'Luis Duarte', days: {} }];
@@ -50,21 +50,34 @@ ok('receipts in the pay period, by worker name (any capitals/spaces), turn-in-fo
 
 assert.strictEqual(T.tcReceiptNote(rc), 'Receipts: Juan romero – reimburse $40.12 (paid with own money), 2 receipts $84.12; Luis Duarte – Alpha card, nothing to reimburse, 1 receipt $20.00. See Expenses.');
 assert.strictEqual(T.tcReceiptNote({}), '', 'nobody has receipts: no line');
-assert.strictEqual(T.tcReceiptCell(rc['juan romero']), 'Receipts: reimburse $40.12 (paid with own money). 11/26 Maverik $40.12 own; 12/8 Home Depot $44.00 Alpha card. See Expenses.');
-ok('note says what to do (reimburse own money or nothing), lists each receipt, points to Expenses');
+assert.strictEqual(T.tcReceiptCell(rc['juan romero']), 'Receipts: reimburse $40.12, see below');
+assert.strictEqual(T.tcReceiptCell(rc['luis duarte']), 'Receipts: Alpha card, nothing owed');
+assert.ok(T.tcReceiptCell(rc['juan romero']).length <= 40, 'short enough to stop before the date in column E');
+assert.deepStrictEqual(T.tcReceiptLines(rc['juan romero']), ['11/26 Maverik $40.12 – own money, pay back', '12/8 Home Depot $44.00 – Alpha card']);
+const many = { n: 5, cents: 500, own: 0, items: [5, 4, 3, 2, 1].map(d => ({ d: '2026-12-0' + d, vendor: 'V' + d, cents: 100, own: false })) };
+assert.deepStrictEqual(T.tcReceiptLines(many), ['12/1 V1 $1.00 – Alpha card', '12/2 V2 $1.00 – Alpha card', 'and 3 more in Expenses']);
+T.tcReceiptLines(rc['juan romero']).concat(T.tcReceiptLines(many)).forEach(l => assert.ok(T.tcRcptLineRe.test(l) && !/^[=+\-@]/.test(l), l));
+ok('note says what to do (reimburse own money or nothing owed); each receipt on its own line below (3 lines max), never read as a formula');
 
 // Excel: the note goes under TOTAL HOURS FOR WEEKENDING in each worker's block (rows like the real cards)
 const F = r => `=IF(B${r}="","",(VLOOKUP(B${r},Codes!A$2:B$29,2,FALSE)))`;
 const grid = []; for (let r = 0; r < 3 * 54 + 4; r++) grid.push(['', '', '', '', '', '']);
 for (let k = 0; k < 3; k++) { const e = 3 + 54 * k; grid[e][0] = 'EMPLOYEE:'; for (let i = 2; i < 38; i++) grid[e + i][2] = F(e + i + 1); grid[e + 48][0] = 'TOTAL HOURS FOR WEEKENDING'; grid[e + 49][4] = '=A39'; }
 grid[3 + 54 * 2 + 49][0] = 'Receipts this period: 9 ($1.00)'; // old note on Luis's block from an earlier submit
-const P = T.tcPatches(grid, workers, START, rc).filter(p => p.address.startsWith('A'));
+const ALL = T.tcPatches(grid, workers, START, rc); const P = ALL.filter(p => /^A\d+:F\d+$/.test(p.address));
 assert.strictEqual(P[0].formulas[49][0], '', 'Ken: none');
 assert.strictEqual(P[1].formulas[49][0], T.tcReceiptCell(rc['juan romero']), 'Juan');
-assert.strictEqual(P[2].formulas[49][0], 'Receipts: Alpha card, nothing to reimburse. 12/1 AutoZone $20.00 Alpha card. See Expenses.', 'Luis: old note replaced');
+assert.strictEqual(P[2].formulas[49][0], 'Receipts: Alpha card, nothing owed', 'Luis: old note replaced');
+const L = ALL.filter(p => /^A\d+:A\d+$/.test(p.address));
+assert.deepStrictEqual(J(L), [{ address: 'A108:A110', formulas: [['11/26 Maverik $40.12 – own money, pay back'], ['12/8 Home Depot $44.00 – Alpha card'], ['']] }, { address: 'A162:A164', formulas: [['12/1 AutoZone $20.00 – Alpha card'], [''], ['']] }], 'receipt lines in the blank rows under the note (Juan rows 108-110)');
 assert.strictEqual(P[1].formulas[49][4], '=A39', 'the date formula next to it is kept');
 const P2 = T.tcPatches(grid, workers, START, {}).filter(p => p.address.startsWith('A'));
 assert.strictEqual(P2[2].formulas[49][0], '', 'receipts gone: old note cleared');
+const g4 = grid.map(r => r.slice()); g4[107][0] = '11/26 Maverik $40.12 – own money, pay back'; g4[108][0] = '12/8 Home Depot $44.00 – Alpha card';
+assert.deepStrictEqual(J(T.tcPatches(g4, workers, START, {}).filter(p => /^A\d+:A\d+$/.test(p.address))), [{ address: 'A108:A110', formulas: [[''], [''], ['']] }], 'receipts gone: old lines cleared');
+assert.deepStrictEqual(J(T.tcPatches(g4, workers, START, rc).filter(p => p.address === 'A108:A110')[0].formulas), J(L[0].formulas), 'run twice: same lines');
+const g5 = grid.map(r => r.slice()); g5[108][0] = 'Josh: paid 12/9';
+assert.strictEqual(T.tcPatches(g5, workers, START, rc).filter(p => p.address === 'A108:A110').length, 0, 'office text under the note: lines left alone');
 const g2 = grid.map(r => r.slice()); g2[3 + 54 + 49][0] = 'Office note: call Juan';
 assert.strictEqual(T.tcPatches(g2, workers, START, rc).filter(p => p.address.startsWith('A'))[1].formulas[49][0], 'Office note: call Juan', 'someone else\'s text there is never overwritten');
 const g3 = grid.map(r => r.slice()); g3[3 + 54 + 48][0] = 'SOMETHING ELSE';
@@ -75,6 +88,8 @@ assert.ok(/const rc = db\.receipts \? tcReceipts\(workers, await db\.receipts\(c
 assert.ok(/const rn = db\.receipts \? tcReceiptNote\(/.test(ts) && /\$\{rn \? `<p>\$\{rn\.replace/.test(ts), 'Teams message carries the line');
 assert.strictEqual((ts.match(/receipts: async \(a: string, b: string\) => must\(sb\.from\('expenses'\)\.select\('user_name,payee_name,amount,date,deleted_at,vendor,paid_with'\)\.gte\('date', a\)\.lte\('date', b\)\.is\('deleted_at', null\)/g) || []).length, 2, 'both filing and Teams read the period\'s receipts');
 assert.ok(/numberFormat: \[\['General'\]\]/.test(ts) && /\/format\/font`, \{ color: '#C00000', bold: true \}/.test(ts), 'the note cell gets its own visible look');
+assert.ok(/const blocks = patches\.filter\(\(p\) => \/\^A\\d\+:F\\d\+\$\/\.test\(p\.address\)\)/.test(ts), 'worker blocks are the A:F patches only');
+assert.ok(/\/\^A\\d\+:A\\d\+\$\/\.test\(p\.address\) && !skip\(p\)/.test(ts), 'receipt lines get the visible look too');
 ok('crew-sync wires receipts into filing and the Teams message, note cell made visible');
 
 // app: submitting again after Teams already got it asks first; Cancel = Excel only

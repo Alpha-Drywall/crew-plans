@@ -399,9 +399,16 @@ export function tcReceipts(workers: any[], exps: any[], start: string) {
 const tcRcptMoney = (c: number) => '$' + (c / 100).toFixed(2);
 const tcRcptWhat = (r: TcRcpt) => r.own > 0 ? `reimburse ${tcRcptMoney(r.own)} (paid with own money)` : 'Alpha card, nothing to reimburse';
 /** One worker's note for the Excel card, e.g. "Receipts: reimburse $10.70 (paid with own money). 12/7 Maverik $10.70 own; 12/7 Home Depot $61.99 Alpha card. See Expenses." */
-export const tcReceiptCell = (r: TcRcpt) => `Receipts: ${tcRcptWhat(r)}. ` +
-  (r.items || []).slice().sort((a, b) => a.d.localeCompare(b.d)).map((i) => `${+i.d.slice(5, 7)}/${+i.d.slice(8, 10)} ${i.vendor || 'receipt'} ${tcRcptMoney(i.cents)} ${i.own ? 'own' : 'Alpha card'}`).join('; ') + '. See Expenses.';
-/** The office's Teams line, e.g. "Receipts: Juan Romero – reimburse $10.70 (paid with own money), 2 receipts $72.69. See Expenses." Blank when nobody has any. */
+/** Short line in col A under TOTAL HOURS (stops before the date in col E); the receipts go one per line in the blank rows below it. */
+export const tcReceiptCell = (r: TcRcpt) => r.own > 0 ? `Receipts: reimburse ${tcRcptMoney(r.own)}, see below` : 'Receipts: Alpha card, nothing owed';
+export const TC_RCPT_LINES = 3;
+export const tcRcptLineRe = /^(\d{1,2}\/\d{1,2} .* – (own money, pay back|Alpha card)|and \d+ more in Expenses)$/;
+export function tcReceiptLines(r: TcRcpt) {
+  const it = (r.items || []).slice().sort((a, b) => a.d.localeCompare(b.d));
+  const line = (i: TcRcpt['items'][number]) => `${+i.d.slice(5, 7)}/${+i.d.slice(8, 10)} ${i.vendor || 'receipt'} ${tcRcptMoney(i.cents)} – ${i.own ? 'own money, pay back' : 'Alpha card'}`;
+  if (it.length <= TC_RCPT_LINES) return it.map(line);
+  return [...it.slice(0, TC_RCPT_LINES - 1).map(line), `and ${it.length - TC_RCPT_LINES + 1} more in Expenses`];
+}
 export function tcReceiptNote(rc: Record<string, TcRcpt>) {
   const l = Object.values(rc || {}).filter((r) => r.n > 0).map((r) => `${r.name} – ${tcRcptWhat(r)}, ${r.n} receipt${r.n > 1 ? 's' : ''} ${tcRcptMoney(r.cents)}`);
   return l.length ? 'Receipts: ' + l.join('; ') + '. See Expenses.' : '';
@@ -475,6 +482,12 @@ export function tcPatches(grid: unknown[][], workers: TcWorker[], start: string,
     if (/^\s*TOTAL HOURS/i.test(String(g[48][0] ?? '')) && (!cur || /^Receipts\b/i.test(cur))) {
       const r = w ? rcpt[String(w0!.name || '').trim().toLowerCase().replace(/\s+/g, ' ')] : null;
       g[49][0] = r && r.n > 0 ? tcReceiptCell(r) : '';
+      // the receipts themselves, one per blank row under the note (rows 51-53 of the block, before the next EMPLOYEE row)
+      const below = [0, 1, 2].map((j) => String((grid[base - 1 + 50 + j] || [])[0] ?? '').trim());
+      const want = r && r.n > 0 ? tcReceiptLines(r) : [];
+      if (below.every((v) => !v || tcRcptLineRe.test(v)) && (want.length || below.some((v) => v)) && !/^\s*EMPLOYEE/i.test(String((grid[base - 1 + 52] || [])[0] ?? ''))) {
+        extra.push({ address: `A${base + 50}:A${base + 52}`, formulas: [0, 1, 2].map((j) => [want[j] ?? '']) });
+      }
     }
     patches.push({ address: `A${base}:F${base + rows - 1}`, formulas: g });
     if (bank) extra.push({ address: `K${base + 2}:K${base + 37}`, formulas: k });
@@ -626,7 +639,7 @@ export async function fileTimecards(g: Graph, db: TcDb, opt: { folder?: string; 
       const patches = tcPatches(grid, workers, card.period_start, rc);
       // the foreman's own card is first; with no hours it shows one "see below" line and the rest of his card is hidden
       const b0 = +patches[0].address.match(/^A(\d+)/)![1];
-      const blocks = patches.filter((p) => p.address.startsWith('A'));
+      const blocks = patches.filter((p) => /^A\d+:F\d+$/.test(p.address));
       const end0 = blocks[1] ? +blocks[1].address.match(/^A(\d+)/)![1] - 1 : b0 + 53;
       // a banked-hours card he fills in himself (no hours on his app card) is left exactly as it is
       const own0 = !(tcBankBlock(grid, b0 - 1) && (!workers.length || tcHours(workers[0]) === 0));
@@ -638,6 +651,11 @@ export async function fileTimecards(g: Graph, db: TcDb, opt: { folder?: string; 
         await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${cell}')`, { numberFormat: [['General']] }));
         await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${cell}')/format`, { horizontalAlignment: 'Left', wrapText: false }));
         await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${cell}')/format/font`, { color: '#C00000', bold: true }));
+      }
+      for (const p of patches) if (/^A\d+:A\d+$/.test(p.address) && !skip(p) && p.formulas.some((r) => r[0])) {
+        await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${p.address}')`, { numberFormat: [['General'], ['General'], ['General']] }));
+        await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${p.address}')/format`, { horizontalAlignment: 'Left', wrapText: false }));
+        await g.retry(() => g.req('PATCH', `${g.ws(item.id, sheet)}/range(address='${p.address}')/format/font`, { color: '#C00000', bold: false }));
       }
       if (own0) {
       const note = `D${b0 + 2}`;
