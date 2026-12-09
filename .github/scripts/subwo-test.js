@@ -232,15 +232,23 @@ function tabGrid(ls) {
         await pg.wait("!!document.querySelector('[data-swo] [data-go]')");
         const txt = await pg.eval("document.querySelector('[data-swo]').textContent");
         assert.ok(/\$630\.00/.test(txt) && /2 days/.test(txt) && /\$50\.00/.test(txt) && /\$700\.00/.test(txt) && /Bonus - /.test(txt), w + ': 18 hrs x $35 + 2 per diem days x $25 + $20 extra pay from the card: ' + txt);
+        // App view (default): one card per line; Form view: the tab's 7-row grid with Weekending
+        assert.ok(await pg.eval("document.querySelectorAll('[data-swo] .swoc').length>=3&&!document.querySelector('[data-swo] .swof')"), w + ': app view cards');
+        await pg.eval("document.querySelector('[data-swv=form]').click()");
+        await pg.wait("!!document.querySelector('[data-swo] .swof')");
+        assert.ok(await pg.eval("(()=>{const t=document.querySelector('[data-swo] .swof');return t.rows.length===10&&/Weekending/.test(t.textContent)&&/\\$700\\.00/.test(t.textContent)})()"), w + ': form view = header + 7 lines + total, same total');
+        await pg.eval("document.querySelector('[data-swv=app]').click()");
+        await pg.wait("!!document.querySelector('[data-swo] .swoc')");
+        if (w === 390) assert.ok(await pg.eval("document.querySelector('[data-swo]').scrollWidth<=document.querySelector('[data-swo]').clientWidth+1"), '390: app view fits the phone, no sideways scroll');
         await pg.eval("(()=>{const c=document.querySelector('[data-swd]');c.checked=false;c.onchange()})()");
         await pg.wait("(()=>{const r=(window.__db.office_settings||[]).find(r=>r.key==='sub_perdiem');return !!r&&Object.values(r.value.jobs)[0].off.length===1})()");
-        await pg.wait("!/2 days/.test(document.querySelector('[data-swo] table').textContent)");
+        await pg.wait("!/2 days/.test([...document.querySelectorAll('[data-swo] .swoc')].map(e=>e.textContent).join(' '))");
         await pg.eval("(()=>{const c=document.querySelector('[data-swd]');c.checked=true;c.onchange()})()");
         await pg.wait("(()=>{const r=(window.__db.office_settings||[]).find(r=>r.key==='sub_perdiem');const J=r&&Object.values(r.value.jobs)[0];return !!J&&J.on===true&&J.off.length===0})()");
         await pg.eval("(()=>{const c=document.querySelector('[data-swj]');c.checked=false;c.onchange()})()");
-        await pg.wait("!/2 days/.test(document.querySelector('[data-swo] table').textContent)&&/Local job/.test(document.querySelector('[data-swo]').textContent)");
+        await pg.wait("!/2 days/.test([...document.querySelectorAll('[data-swo] .swoc')].map(e=>e.textContent).join(' '))&&/Local job/.test(document.querySelector('[data-swo]').textContent)");
         await pg.eval("(()=>{const c=document.querySelector('[data-swj]');c.checked=true;c.onchange()})()");
-        await pg.wait("/2 days/.test(document.querySelector('[data-swo] table').textContent)");
+        await pg.wait("/2 days/.test([...document.querySelectorAll('[data-swo] .swoc')].map(e=>e.textContent).join(' '))");
         await pg.wait("Object.values(window.__db.office_settings.find(r=>r.key==='sub_perdiem').value.jobs)[0].on===true");
         await pg.eval("window.__db.office_settings=[]");
         await pg.eval("(()=>{const i=document.querySelector('[data-swp=\"0\"]');i.value='40';i.onchange()})()");

@@ -4954,6 +4954,28 @@ async function swoAskExtra(tot,info){const jobs=[...new Set((tot.lines||[]).map(
   if(!f)return null;const amt=Math.round(parseFloat(f.amt)*100)/100;if(!(amt>0)){toast('Type an amount.');return null}
   const job=f.job.replace(/\D/g,'')||f.job,nm=((info&&info.names)||{})[job]||tcTitleCase(((tot.lines||[]).find(l=>l.job===job)||{}).jobName)||job;
   return {kind:'extra',name:(nm+' ('+f.what+')').slice(0,60),job,code:(f.code||'124').trim(),qty:1,price:amt,flag:'',edited:true}}
+/* Work order preview layouts (Ken, Dec 9): App view = one card per line (phone friendly); Form view = the work order tab's grid (7 rows, Weekending).
+   Per device in localStorage acv.swoView, default App view. Both edit the same rows (data-swq qty, data-swp price, data-swx remove). */
+const SWO_VIEW_K='acv.swoView';
+function swoView(){return lsGet(SWO_VIEW_K)==='form'?'form':'app'}
+function swoToggleHtml(v){return '<div class="drvw" role="group" aria-label="Work order layout" style="margin-bottom:8px">'+[['app','App view'],['form','Form view']].map(([k,l])=>'<button type="button" data-swv="'+k+'" aria-pressed="'+(v===k)+'"'+(v===k?' class="on"':'')+'>'+l+'</button>').join('')+'</div>'}
+function swoQtyIn(r,i,w){return r.kind==='perd'?'<span style="display:inline-block;min-width:'+w+'px">'+esc(String(r.qty))+' days</span>':'<input data-swq="'+i+'" inputmode="decimal" style="width:'+w+'px" value="'+esc(String(r.qty))+'">'}
+function swoAppHtml(rows,extra,total){
+  return rows.map((r,i)=>'<div class="swoc" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px">'+
+    '<div style="display:flex;gap:8px;align-items:flex-start"><div class="grow"><b>'+esc(r.name)+'</b><div class="muted small">Job '+esc(r.job||'–')+' · Code '+esc(r.code)+'</div></div>'+
+    (r.kind==='extra'?'<button class="ico" data-swx="'+extra.indexOf(r)+'" aria-label="Remove line">✕</button>':'')+'</div>'+
+    (r.flag?'<div class="small" style="color:#b45309">'+esc(r.flag)+'</div>':'')+
+    '<div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap"><label class="small">'+(r.kind==='perd'?'':'Hrs ')+swoQtyIn(r,i,64)+'</label><label class="small">Price $<input data-swp="'+i+'" inputmode="decimal" style="width:64px" value="'+esc(String(r.price))+'"></label>'+
+    '<b style="margin-left:auto">'+tcMoney(num(r.qty)*num(r.price))+'</b></div></div>').join('')+
+    '<div style="display:flex;justify-content:space-between;padding:6px 2px;border-top:2px solid var(--line)"><b>Total</b><b>'+tcMoney(total)+'</b></div>'}
+function swoFormHtml(rows,extra,total,end){
+  const td='border:1px solid #888;padding:3px 5px',we=(+end.slice(5,7))+'/'+(+end.slice(8,10))+'/'+end.slice(0,4),blank=Math.max(0,7-rows.length);
+  return '<div style="overflow-x:auto"><table class="small swof" style="min-width:560px;width:100%;border-collapse:collapse;background:#fff;color:#111">'+
+    '<tr><td colspan="4" style="'+td+';border:0"></td><td style="'+td+'" align="right"><b>Weekending</b></td><td style="'+td+'" align="right">'+we+'</td></tr>'+
+    '<tr style="background:#eee"><th style="'+td+'" align="left">Job name</th><th style="'+td+'">Job #</th><th style="'+td+'">Code</th><th style="'+td+'">Hrs/days</th><th style="'+td+'">Price</th><th style="'+td+'" align="right">Total</th></tr>'+
+    rows.map((r,i)=>'<tr><td style="'+td+'">'+esc(r.name)+(r.kind==='extra'?' <button class="ico" data-swx="'+extra.indexOf(r)+'" aria-label="Remove line">✕</button>':'')+(r.flag?'<div style="color:#b45309">'+esc(r.flag)+'</div>':'')+'</td><td style="'+td+'" align="center">'+esc(r.job)+'</td><td style="'+td+'" align="center">'+esc(r.code)+'</td><td style="'+td+'" align="center">'+swoQtyIn(r,i,56)+'</td><td style="'+td+'" align="center">$<input data-swp="'+i+'" inputmode="decimal" style="width:52px" value="'+esc(String(r.price))+'"></td><td style="'+td+'" align="right">'+tcMoney(num(r.qty)*num(r.price))+'</td></tr>').join('')+
+    Array(blank).fill('<tr><td style="'+td+'">&nbsp;</td><td style="'+td+'"></td><td style="'+td+'"></td><td style="'+td+'"></td><td style="'+td+'"></td><td style="'+td+'" align="right">$ -</td></tr>').join('')+
+    '<tr><td colspan="3" style="'+td+'" align="right"><b>Total</b></td><td style="'+td+'" align="center"><b>'+r2(rows.reduce((a,r)=>a+num(r.qty),0))+'</b></td><td style="'+td+'"></td><td style="'+td+'" align="right"><b>'+tcMoney(total)+'</b></td></tr></table></div>'}
 async function swoOpen(sub){
   if(!S.isAdmin)return;const end=isoAddD(TC.start,13),tab=(+end.slice(5,7))+'.'+(+end.slice(8,10))+'.'+end.slice(2,4);
   const pb=progressBox('Reading '+sub+"'s work order workbook…");let info;
@@ -4964,18 +4986,19 @@ async function swoOpen(sub){
   if(info.newBook)notes.push('No '+end.slice(0,4)+' workbook yet: a new one ('+info.newBookName+') is started from the last tab of '+info.file+'. Move last year\'s file into its year folder when you\'re ready.');
   if(tot.drafts.length)notes.push('Not submitted yet, so left off: '+tot.drafts.join(', ')+'.');
   if(tot.skipped124)notes.push(tot.skipped124+' hrs of 124 travel on the cards were left off (per diem is by days below).');
-  if((info.badTabs||[]).length)notes.push('Older tab totals that are not hours × price: '+info.badTabs.join(', ')+'.');
+  const bad=(info.badTabs||[]).length?'<details class="small" style="margin-bottom:8px"><summary class="muted">Older tabs to check ('+info.badTabs.length+')</summary>Totals that are not hours × price: '+esc(info.badTabs.join(', '))+'.</details>':'';
   const m=modal('<h2>Work order · '+esc(sub)+' · '+esc(tab)+'</h2><p class="small muted" style="margin:-4px 0 8px">'+esc(info.folder+'/'+(info.newBook?info.newBookName:info.file))+'</p><div data-swo></div>');
   const draw=()=>{rows=swoLines(tot,info,on).map(r=>{const o=rows.find(x=>x.kind===r.kind&&x.job===r.job&&x.code===r.code);return o&&o.edited?Object.assign(r,{price:o.price,qty:r.kind==='perd'?r.qty:o.qty,edited:true}):r}).concat(extra);
     const total=rows.reduce((a,r)=>a+num(r.qty)*num(r.price),0),many=rows.length>7;
-    $('[data-swo]',m).innerHTML=(notes.length?'<div class="small" style="background:var(--soft,#f4f4f4);border-radius:8px;padding:8px 10px;margin-bottom:8px">'+notes.map(n=>'<div>• '+esc(n)+'</div>').join('')+'</div>':'')+
-      (rows.length?'<table class="small" style="width:100%;border-collapse:collapse"><tr class="muted"><th align="left">Job</th><th>#</th><th>Code</th><th>Hrs/days</th><th>Price</th><th align="right">Total</th></tr>'+rows.map((r,i)=>'<tr style="border-top:1px solid var(--line)"><td>'+esc(r.name)+(r.kind==='extra'?' <button class="ico" data-swx="'+extra.indexOf(r)+'" aria-label="Remove line">✕</button>':'')+(r.flag?'<div style="color:#b45309">'+esc(r.flag)+'</div>':'')+'</td><td align="center">'+esc(r.job)+'</td><td align="center">'+esc(r.code)+'</td><td align="center">'+(r.kind==='perd'?esc(String(r.qty))+' days':'<input data-swq="'+i+'" inputmode="decimal" style="width:64px" value="'+esc(String(r.qty))+'">')+'</td><td align="center">$<input data-swp="'+i+'" inputmode="decimal" style="width:56px" value="'+esc(String(r.price))+'"></td><td align="right">'+tcMoney(num(r.qty)*num(r.price))+'</td></tr>').join('')+'<tr style="border-top:2px solid var(--line)"><td colspan="5"><b>Total</b></td><td align="right"><b>'+tcMoney(total)+'</b></td></tr></table>':'<p class="muted">No submitted hours for '+esc(sub)+' this pay period.</p>')+
+    $('[data-swo]',m).innerHTML=swoToggleHtml(swoView())+(notes.length?'<div class="small" style="background:var(--soft,#f4f4f4);border-radius:8px;padding:8px 10px;margin-bottom:8px">'+notes.map(n=>'<div>• '+esc(n)+'</div>').join('')+'</div>':'')+bad+
+      (rows.length?(swoView()==='form'?swoFormHtml(rows,extra,total,end):swoAppHtml(rows,extra,total)):'<p class="muted">No submitted hours for '+esc(sub)+' this pay period.</p>')+
       (many?'<p style="color:#b91c1c" class="small">The form has 7 lines; this has '+rows.length+'. Ask to combine lines or make this one in Excel.</p>':'')+
       (tot.perdiem.length?'<div style="margin-top:10px"><b>Per diem (124)</b> <span class="muted small">per job · days worked on the job · remembered for next time</span>'+[...new Set(tot.perdiem.map(p=>p.job))].map(job=>{const ps=tot.perdiem.filter(p=>p.job===job),jon=swoPerdJobOn(job,info,pset);
         return '<div style="border-top:1px solid var(--line);padding:4px 0"><label class="small" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-swj="'+esc(job)+'"'+(jon?' checked':'')+'> Per diem job: '+esc(job+' '+tcTitleCase(ps[0].jobName))+'</label>'+
         (jon?ps.map(p=>'<label class="small" style="display:flex;gap:8px;align-items:center;padding:3px 0 3px 24px"><input type="checkbox" data-swd="'+esc(p.who+'|'+p.job)+'"'+(on[p.who+'|'+p.job]?' checked':'')+'> '+esc(p.who)+' · '+p.days+' days</label>').join(''):'<div class="small muted" style="padding-left:24px">Local job: no per diem.</div>')+'</div>'}).join('')+'</div>':'')+
       '<div style="margin-top:8px"><button class="btn small" data-swa title="A flat amount, like gas money or a bonus">+ Add line ($)</button></div><div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" data-go'+(!rows.length||many?' disabled':'')+'>'+(info.exists?'Replace tab '+esc(tab):'Add tab '+esc(tab))+'</button></div>';
     $('[data-x]',m).onclick=()=>m.close();
+    $$('[data-swv]',m).forEach(el=>el.onclick=()=>{lsSet(SWO_VIEW_K,el.dataset.swv);draw()});
     $$('[data-swd]',m).forEach(el=>el.onchange=()=>{const k=el.dataset.swd,ch=el.checked,i=k.lastIndexOf('|'),who=tcKey(k.slice(0,i)),job=k.slice(i+1);on[k]=ch;draw();
       swoPerdSave(c=>{const J=c.jobs[job]=c.jobs[job]||{on:swoPerdJobOn(job,info,pset)};const off=new Set(J.off||[]);ch?off.delete(who):off.add(who);J.off=[...off]}).then(r=>{if(r)pset=r;else toast('Could not save the per diem choice.')})});
     $$('[data-swj]',m).forEach(el=>el.onchange=()=>{const job=el.dataset.swj,ch=el.checked;pset={jobs:Object.assign({},pset.jobs,{[job]:Object.assign({},(pset.jobs||{})[job],{on:ch})})};
