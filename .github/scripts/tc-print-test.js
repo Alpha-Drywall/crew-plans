@@ -14,7 +14,7 @@ function grab(name) {
   if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++;
   return lines.slice(i, j).join('\n');
 }
-const names = ['num', 'isoAddD', 'tcMoney', 'tcpEndTag', 'tcpName', 'tcpKey', 'tcpPlan', 'tcpTxt', 'tcpLines'];
+const names = ['num', 'isoAddD', 'tcMoney', 'tcpEndTag', 'tcpName', 'tcpKey', 'tcpPlan', 'tcpTxt', 'tcpLines', 'tcpPack'];
 const code = names.map(grab).join('\n') + '\n;({' + names.join(',') + '})';
 const ctx = { vl: en => en, esc: s => String(s), tcRcptWhere: r => (r.job_name || '') + ' · ' + (r.cost_code || 'No code'), Math, Date, String, Number, Object, Array, JSON, isFinite, parseFloat, RegExp, Map };
 const T = vm.runInNewContext(code, ctx);
@@ -70,6 +70,13 @@ t('the print strip: who, date, store, amount, pay back or card, job and code; te
   assert.ok(ls[2].includes('321 Trona - 112'), ls[2]);
   assert.ok(T.tcpLines(R(2, 'Juan', '2026-12-07', { paid_with: 'card' }), '', true)[0].startsWith('NOT MATCHED TO A TIME CARD: JUAN'));
   assert.strictEqual(T.tcpTxt('Pepe’s 🧾 – ok'), "Pepe's  - ok");
+});
+t('2 receipts to a page when both print big enough: tall side by side, wide stacked, mixed alone', () => {
+  const tall = { w: 600, h: 1400 }, wide = { w: 1600, h: 1200 };
+  assert.deepStrictEqual(J(T.tcpPack([tall, tall, tall])), [{ i: [0, 1], side: true }, { i: [2], side: false }]);
+  assert.deepStrictEqual(J(T.tcpPack([wide, null, wide])), [{ i: [0, 1], side: false }, { i: [2], side: false }]);
+  assert.deepStrictEqual(J(T.tcpPack([tall, wide, wide])), [{ i: [0], side: false }, { i: [1, 2], side: false }]);
+  assert.deepStrictEqual(J(T.tcpPack([])), []);
 });
 t('office only: the button is behind tcSeeMoney and the crew-sync actions sit in the office-login branch', () => {
   assert.ok(/if\(tcSeeMoney\(\)\)h\+=' <button type="button" class="btn sm" id="tcPrintR"/.test(html));

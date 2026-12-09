@@ -4953,6 +4953,11 @@ function tcpLines(r,who,off){const md=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exe
   return [(off?'NOT MATCHED TO A TIME CARD: ':'RECEIPT: ')+String(who||r.payee_name||r.user_name||'Someone').toUpperCase(),
     [md(r.date),r.vendor||'Receipt',num(r.amount)>0?tcMoney(num(r.amount)):'',r.paid_with==='own'?'Own money - pay back':'Alpha card'].filter(Boolean).join('   '),
     tcRcptWhere(r)+(r.payee_name&&r.user_name&&tcpKey(r.payee_name)!==tcpKey(r.user_name)?'   (turned in by '+r.user_name+')':'')].map(tcpTxt)}
+/** How receipts share pages: photos [{w,h}|null] in order -> [{i:[a,b?], side}]. Two in a row that are both tall (receipt strips) go side by side, two that
+   are both not tall (wide, square or no photo) go one above the other; a tall one next to a wide one gets its own page so neither prints small. */
+function tcpPack(ph){const tall=p=>!!(p&&p.h>=p.w*1.15),out=[];let i=0;
+  while(i<ph.length){if(i+1<ph.length&&tall(ph[i])===tall(ph[i+1])){out.push({i:[i,i+1],side:tall(ph[i])});i+=2}else{out.push({i:[i],side:false});i++}}
+  return out}
 function loadPdfEdit(){if(!window.PDFLib)return loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js').then(()=>window.PDFLib);return Promise.resolve(window.PDFLib)}
 /* a receipt photo as JPEG bytes, long side up to 1800 px (null when it can't be read) */
 async function tcpPhoto(path){try{const [u]=await urlsFor([path]);if(!u)return null;const img=await new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=rej;i.src=u});
@@ -4966,15 +4971,22 @@ async function tcpBuild(files,start,pb){const P=await loadPdfEdit();const out=aw
   const srcs=[],names=[];for(const f of files){if(pb&&pb.set)pb.set(vl('Reading ','Leyendo ')+f.name);const doc=await P.PDFDocument.load(f.bytes,{ignoreEncryption:true});const n=await tcpPages(f.bytes);
     n.forEach((x,i)=>{names.push(x);srcs.push({doc,i})})}
   if(pb&&pb.set)pb.set(vl('Getting the receipts…','Buscando los recibos…'));const L=await tcRcptGet(start,true);const plan=tcpPlan(names,L);
-  let done=0;const total=L.length;
-  const rcPage=async(r,who,off)=>{if(pb&&pb.set)pb.set(vl('Receipt ','Recibo ')+(++done)+' / '+total);const pg=out.addPage(P.PageSizes.Letter);const ls=tcpLines(r,who,off);
-    pg.drawText(ls[0],{x:36,y:752,size:14,font:FB,color:off?P.rgb(.75,0,0):P.rgb(0,0,0)});pg.drawText(ls[1],{x:36,y:734,size:11,font:F});pg.drawText(ls[2],{x:36,y:718,size:10,font:F,color:P.rgb(.3,.3,.3)});
-    const ph=r.receipt_path?await tcpPhoto(r.receipt_path):null;
-    if(ph){try{const im=await out.embedJpg(ph.b);const k=Math.min(540/ph.w,660/ph.h);const w=ph.w*k,h=ph.h*k;pg.drawImage(im,{x:36+(540-w)/2,y:700-h,width:w,height:h});return}catch(e){}}
-    pg.drawText(r.receipt_path?'Photo could not be loaded. Open it in Expenses.':'No photo was turned in with this receipt.',{x:36,y:680,size:11,font:F})};
+  let done=0;const total=L.length;const ink=[P.rgb(0,0,0),P.rgb(.75,0,0),P.rgb(.3,.3,.3)];
+  /* one receipt in its box (x,y = top left, w,h): its own info lines on top, then its photo under them */
+  const box=(pg,it,x,y,w,h)=>{const ls=it.ls;let yy=y-14;const wrap=(t,f,sz)=>{const out=[];let cur='';String(t).split(' ').forEach(wd=>{const nx=cur?cur+' '+wd:wd;if(cur&&f.widthOfTextAtSize(nx,sz)>w){out.push(cur);cur=wd}else cur=nx});if(cur)out.push(cur);return out};
+    [[ls[0],FB,13,it.off?ink[1]:ink[0]],[ls[1],F,10.5,ink[0]],[ls[2],F,9.5,ink[2]]].forEach(([t,f,sz,c])=>wrap(t,f,sz).forEach(l=>{pg.drawText(l,{x,y:yy,size:sz,font:f,color:c});yy-=sz+3}));
+    const top=yy-4,ph=it.ph,ih=top-(y-h);
+    if(ph&&it.im){const k=Math.min(w/ph.w,ih/ph.h);const iw=ph.w*k,hh=ph.h*k;pg.drawImage(it.im,{x:x+(w-iw)/2,y:top-hh,width:iw,height:hh});return}
+    pg.drawText(it.r.receipt_path?'Photo could not be loaded. Open it in Expenses.':'No photo was turned in with this receipt.',{x,y:top-14,size:10,font:F})};
+  /* a person's receipts, 2 to a page when both fit big enough (tcpPack): tall ones side by side, others one above the other */
+  const rcPages=async(list,who,off)=>{const its=[];for(const r of list){if(pb&&pb.set)pb.set(vl('Receipt ','Recibo ')+(++done)+' / '+total);
+      const ph=r.receipt_path?await tcpPhoto(r.receipt_path):null;let im=null;if(ph){try{im=await out.embedJpg(ph.b)}catch(e){}}
+      its.push({r,ph:im?ph:null,im,off,ls:tcpLines(r,who,off)})}
+    for(const pgIts of tcpPack(its.map(i=>i.ph))){const pg=out.addPage(P.PageSizes.Letter);const a=its[pgIts.i[0]],b=pgIts.i.length>1?its[pgIts.i[1]]:null;
+      if(!b)box(pg,a,36,760,540,724);else if(pgIts.side){box(pg,a,36,760,258,724);box(pg,b,318,760,258,724)}else{box(pg,a,36,760,540,350);box(pg,b,36,388,540,352)}}};
   const cache=new Map();const copy=async s=>{let m=cache.get(s.doc);if(!m){m=await out.copyPages(s.doc,s.doc.getPageIndices());cache.set(s.doc,m)}out.addPage(m[s.i])};
-  for(const g of plan.groups){for(const i of g.pages)await copy(srcs[i]);for(const r of g.rc)await rcPage(r,g.name.replace(/\s*\([^)]*\)/g,''),false)}
-  for(const r of plan.left)await rcPage(r,'',true);
+  for(const g of plan.groups){for(const i of g.pages)await copy(srcs[i]);if(g.rc.length)await rcPages(g.rc,g.name.replace(/\s*\([^)]*\)/g,''),false)}
+  if(plan.left.length)await rcPages(plan.left,'',true);
   const bytes=await out.save();return {blob:new Blob([bytes],{type:'application/pdf'}),cards:plan.groups.filter(g=>g.key).length,placed:L.length-plan.left.length,left:plan.left,noName:names.filter(n=>!n).length}}
 async function tcpOpen(start){if(!tcSeeMoney())return;const cur=start||TC.start,prev=isoAddD(cur,-14);const st={start:cur===tcPeriodOf(tcToday())?expBoardPeriod(tcToday()):cur,files:null,err:'',local:[]};
   const lab=s=>{const md=d=>{const [,m,dd]=d.split('-');return +m+'/'+ +dd};return md(s)+' – '+md(isoAddD(s,13))+' ('+tcpEndTag(s)+')'};
