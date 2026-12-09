@@ -10143,8 +10143,11 @@ function ttCrewFromCard(card,iso,no,nm){if(!card||!card.period_start)return [];c
 function ttSigned(r){return (r.crew||[]).filter(c=>c&&c.sig).length}
 /** Filing status line, like the daily report's. */
 function ttStatus(r){if(!r.pdf_path)return vl('⚠ No PDF (saved without signal?)','⚠ Sin PDF (¿guardado sin señal?)');
-  const f=r.filed_at?vl('✓ In job folder','✓ En la carpeta del trabajo'):r.file_error?'⚠ '+vl('Not filed: ','No guardado: ')+r.file_error:vl('Filing to job folder…','Guardando en la carpeta…');
-  return f+(r.send_gc?(r.sent_at?vl(' · ✓ Sent to GC',' · ✓ Enviado al GC'):vl(' · Sending to GC…',' · Enviando al GC…')):'')}
+  const E=fileErrs(r);const f=r.filed_at?vl('✓ In job folder','✓ En la carpeta del trabajo'):E.file?'⚠ '+vl('Not filed: ','No guardado: ')+E.file:vl('Filing to job folder…','Guardando en la carpeta…');
+  return f+(r.send_gc?(r.sent_at?vl(' · ✓ Sent to GC',' · ✓ Enviado al GC'):E.mail?' · ⚠ '+vl('Not emailed: ','No enviado: ')+E.mail:vl(' · Sending to GC…',' · Enviando al GC…')):'')}
+/** crew-sync's file_error on a daily report / toolbox talk: "Not filed: …", "Not emailed: …" (joined by " · ") or one error that stopped both (older rows too) */
+function fileErrs(r){const e=String((r&&r.file_error)||'');const o={file:'',mail:''};if(!e)return o;
+  e.split(' · ').forEach(p=>{const m=p.match(/^Not (filed|emailed): ([\s\S]*)$/);if(m)o[m[1]==='filed'?'file':'mail']=m[2];else{o.file=o.file||p;o.mail=o.mail||p}});return o}
 const ttSetupMsg=()=>vl('Toolbox talks need a one-time setup by the office first (docs/toolbox-talks.sql).','Las pláticas de seguridad necesitan una configuración de una vez por la oficina primero.');
 const ttNoTable=e=>/safety_talks|42P01|does not exist|schema cache/i.test(String((e&&(e.message||e.code))||e));
 async function loadTalks(){const id=S.job&&S.job.id;if(!id)return;
@@ -10364,6 +10367,7 @@ function renderLogForm(keep){
       const ids=new Set(un.map(x=>x.id));tks=tks.map(x=>ids.has(x.id)?Object.assign({},x,{no_sig:v.r}):x);drawTk()}}
     const r=drRead(form);const send=!!(r.gc==='yes'&&gce.length);
     const o=drPayload(r,{job_id:S.job.id,user_id:S.me.id,extra_work:tmMerge(tks,((mine(d)||{}).extra_work)),signature:sig,send,now:new Date().toISOString()});
+    o.file_tries=0; /* a re-save starts filing / the GC email over (Dec 8: a report that used up its 6 tries was never retried) */
     if(tcX&&tcX.d===d&&tcX.card){o.hours=tcX.r.hours;o.hours_by_code=tcX.r.by}
     const btn=$('button[type=submit]',form);btn.disabled=true;$('[data-st]',form).textContent='Making the PDF…';
     try{const blob=await reportPdf(o,S.job);o.pdf_path=await putFile(S.job.id+'/reports/'+d+'_'+S.me.id.slice(0,8)+'_'+Date.now()+'.pdf',blob,'application/pdf')}
@@ -10420,9 +10424,10 @@ let nudgeT=0;function nudgeReports(){if(S.asUser||navigator.onLine===false||Date
 function reportStatus(l){
   if(isPractice()&&String(l.id).startsWith('local-'))return '<span class="muted small">Practice report. Saved in this browser only; not filed or emailed.</span>';
   if(!l.pdf_path)return '<span class="muted small">No PDF</span>';
-  const f=l.filed_at?'✓ In job folder':(l.file_error?'⚠ Not filed: '+esc(l.file_error):'Filing to job folder…');
-  const g=l.send_gc?(l.sent_at?' · ✓ Sent to GC':' · Sending to GC…'):'';
-  return '<span class="muted small">'+f+g+'</span>';
+  const E=fileErrs(l);const f=l.filed_at?'✓ In job folder':(E.file?'⚠ Not filed: '+esc(E.file):'Filing to job folder…');
+  const g=l.send_gc?(l.sent_at?' · ✓ Sent to GC':E.mail?' · ⚠ Not emailed: '+esc(E.mail):' · Sending to GC…'):'';
+  const stuck=num(l.file_tries)>=6&&(!l.filed_at||(l.send_gc&&!l.sent_at))?' · Save the report again to try again.':'';
+  return '<span class="muted small">'+f+g+stuck+'</span>';
 }
 /* report hours: recomputed from the author's time card when this user can read it (catches corrections RLS kept off the saved report) */
 function logHrsHtml(l){const x=(S.logTc||{})[l.id];const h=x?x.hours:num(l.hours),by=x?x.by:(l.hours_by_code||{});

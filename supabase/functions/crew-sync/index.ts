@@ -334,16 +334,25 @@ export async function fileReports(g: Graph, db: Db, from: string) {
     const job = jobs.get(log.job_id); const tries = num(log.file_tries) + 1;
     try {
       if (!job) throw new Error('Job not found');
-      const folder = await jobFolder(g, job, cache);
-      if (folder !== job.sp_folder) { await db.setJob(job.id, { sp_folder: folder }); job.sp_folder = folder; }
       const t = reportTitle(log, job); const bytes = await db.pdf(log.pdf_path); const patch: Record<string, unknown> = { file_error: null, file_tries: tries };
-      if (!log.filed_at) { await g.put(`${folder}/Daily Reports/${t.file}`, bytes); patch.filed_at = new Date().toISOString(); await db.setLog(log.id, { filed_at: patch.filed_at }); }
-      if (log.send_gc && !log.sent_at) {
-        const to = emailsOf(job.gc_email); if (!to.length) throw new Error('No GC email on the job');
-        await g.sendMail(from, to, t.subject, `Attached is the daily report for ${t.jobT}, ${t.dateUS}, submitted by ${t.who} (foreman), Alpha Drywall.\n\nAlpha Drywall, LLC\nOffice (801) 682-4447`, { name: t.file, bytes });
-        patch.sent_at = new Date().toISOString();
+      // filing and the GC email are separate: a job with no SharePoint folder (Dec 8: "Chase Bank - Lehi UT Project", no job number) still emails the GC
+      const errs = [];
+      if (!log.filed_at) {
+        try {
+          const folder = await jobFolder(g, job, cache);
+          if (folder !== job.sp_folder) { await db.setJob(job.id, { sp_folder: folder }); job.sp_folder = folder; }
+          await g.put(`${folder}/Daily Reports/${t.file}`, bytes); patch.filed_at = new Date().toISOString(); await db.setLog(log.id, { filed_at: patch.filed_at });
+        } catch (e) { errs.push('Not filed: ' + String((e as Error).message || e)); }
       }
-      await db.setLog(log.id, patch); results.push({ id: log.id, ok: true, ...patch });
+      if (log.send_gc && !log.sent_at) {
+        try {
+          const to = emailsOf(job.gc_email); if (!to.length) throw new Error('No GC email on the job');
+          await g.sendMail(from, to, t.subject, `Attached is the daily report for ${t.jobT}, ${t.dateUS}, submitted by ${t.who} (foreman), Alpha Drywall.\n\nAlpha Drywall, LLC\nOffice (801) 682-4447`, { name: t.file, bytes });
+          patch.sent_at = new Date().toISOString(); await db.setLog(log.id, { sent_at: patch.sent_at });
+        } catch (e) { errs.push('Not emailed: ' + String((e as Error).message || e)); }
+      }
+      if (errs.length) patch.file_error = errs.join(' · ').slice(0, 300);
+      await db.setLog(log.id, patch); results.push(errs.length ? { id: log.id, error: patch.file_error, ...patch } : { id: log.id, ok: true, ...patch });
     } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setLog(log.id, { file_error: msg, file_tries: tries }); results.push({ id: log.id, error: msg }); }
   }
   return results;
@@ -361,17 +370,26 @@ export async function fileTalks(g: Graph, db: Db, from: string) {
     const job = jobs.get(t.job_id); const tries = num(t.file_tries) + 1;
     try {
       if (!job) throw new Error('Job not found');
-      const folder = await jobFolder(g, job, cache);
-      if (folder !== job.sp_folder) { await db.setJob(job.id, { sp_folder: folder }); job.sp_folder = folder; }
       const n = Talks.talkNames(t, job); const bytes = await db.pdf(t.pdf_path); const patch: Record<string, unknown> = { file_error: null, file_tries: tries };
-      if (!t.filed_at) { await g.put(`${folder}/${n.folder}/${n.file}`, bytes); patch.filed_at = new Date().toISOString(); await db.setTalk(t.id, { filed_at: patch.filed_at }); }
-      if (t.send_gc && !t.sent_at) {
-        const to = emailsOf(job.gc_email); if (!to.length) throw new Error('No GC email on the job');
-        await g.sendMail(from, to, n.subject, n.body, { name: n.file, bytes });
-        patch.sent_at = new Date().toISOString();
+      // filing and the GC email are separate (same as daily reports): no job folder still emails the GC
+      const errs = [];
+      if (!t.filed_at) {
+        try {
+          const folder = await jobFolder(g, job, cache);
+          if (folder !== job.sp_folder) { await db.setJob(job.id, { sp_folder: folder }); job.sp_folder = folder; }
+          await g.put(`${folder}/${n.folder}/${n.file}`, bytes); patch.filed_at = new Date().toISOString(); await db.setTalk(t.id, { filed_at: patch.filed_at });
+        } catch (e) { errs.push('Not filed: ' + String((e as Error).message || e)); }
       }
+      if (t.send_gc && !t.sent_at) {
+        try {
+          const to = emailsOf(job.gc_email); if (!to.length) throw new Error('No GC email on the job');
+          await g.sendMail(from, to, n.subject, n.body, { name: n.file, bytes });
+          patch.sent_at = new Date().toISOString(); await db.setTalk(t.id, { sent_at: patch.sent_at });
+        } catch (e) { errs.push('Not emailed: ' + String((e as Error).message || e)); }
+      }
+      if (errs.length) patch.file_error = errs.join(' · ').slice(0, 300);
       patch.updated_at = new Date().toISOString();
-      await db.setTalk(t.id, patch); results.push({ id: t.id, ok: true, ...patch });
+      await db.setTalk(t.id, patch); results.push(errs.length ? { id: t.id, error: patch.file_error, ...patch } : { id: t.id, ok: true, ...patch });
     } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setTalk(t.id, { file_error: msg, file_tries: tries }); results.push({ id: t.id, error: msg }); }
   }
   return results;
