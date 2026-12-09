@@ -4619,9 +4619,13 @@ async function tcRosterSave(name,rate,w){
   TC.roster.sort((a,b)=>a.name.localeCompare(b.name));
 }
 function tcSchedule(){clearTimeout(TC.saveT);TC.saveT=setTimeout(tcFlush,900);tcStatus()}
+/** Someone else's submitted card that pays fewer hours than were worked: show the paid hours day by day (what went to Excel), so the days add up to the total.
+   The worked hours stay saved; an office edit to those days becomes both the days and the paid hours. */
+function tcPaidView(c){if(!c||!S.me||c.owner===S.me.id)return c;(c.workers||[]).forEach(w=>{if(w&&w.paid&&w.bankRes&&w.bankRes.on&&!w._worked){Object.defineProperty(w,'_worked',{value:{days:w.days,shown:JSON.stringify(w.paid)},writable:true,configurable:true});w.days=JSON.parse(JSON.stringify(w.paid))}});return c}
+function tcSaveWorkers(ws){return (ws||[]).map(w=>{if(!w||!w._worked)return w;if(JSON.stringify(w.days)===w._worked.shown)return Object.assign({},w,{days:w._worked.days});return Object.assign({},w,{paid:w.days,bankRes:Object.assign({},w.bankRes,{paid:tcWHrs(w)})})})}
 async function tcFlush(){
   clearTimeout(TC.saveT);TC.saveT=0;const c=TC.card;if(!c||!c.dirty)return;c.dirty=false;
-  const row={foreman:(c.foreman||'').slice(0,80),folder:(c.folder||'').slice(0,80),workers:c.workers};if(c.teams_to!=null)row.teams_to=String(c.teams_to).slice(0,120)||null;
+  const row={foreman:(c.foreman||'').slice(0,80),folder:(c.folder||'').slice(0,80),workers:tcSaveWorkers(c.workers)};if(c.teams_to!=null)row.teams_to=String(c.teams_to).slice(0,120)||null;
   if(!c.id){c.id=uuid();const r=await run(sb.from('timecards').insert(Object.assign({id:c.id,period_start:c.period_start},row)));if(r==null){c.id=null;c.dirty=true}}
   else{c.updated_at=new Date().toISOString();if(await run(sb.from('timecards').update(row).eq('id',c.id))==null)c.dirty=true}
   if(c.id&&!c.dirty)debounce('tcfeed',()=>tcFeedLogs(c),2500);
@@ -5034,7 +5038,7 @@ function tcMissPaint(){const el=$('#tcMiss');if(!el)return;el.outerHTML=tcMissHt
 function tcMissBind(){const el=$('#tcMiss');if(!el)return;const B=TCM.box;
   if(!B||B.per!==TC.start||Date.now()-B.at>6e4){const per=TC.start;if(TCM.loading!==per){TCM.loading=per;tcMissLoad(per).then(b=>{TCM.loading=null;if(TC.start!==per)return;TCM.box=b;tcMissPaint()},()=>{TCM.loading=null})}if(!B||B.per!==TC.start)return}
   const rows=tcMissRows(B.per,B.fms,B.cards,TCM.set),byKey=k=>rows.find(r=>r.key===k);
-  $$('[data-tc]',el).forEach(b=>b.onclick=async()=>{tcFlush();TC.retY=window.scrollY||0;const r=await run(sb.from('timecards').select('*').eq('id',b.dataset.tc).single());if(r&&r.id){TC.card=r;TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
+  $$('[data-tc]',el).forEach(b=>b.onclick=async()=>{tcFlush();TC.retY=window.scrollY||0;const r=await run(sb.from('timecards').select('*').eq('id',b.dataset.tc).single());if(r&&r.id){TC.card=tcPaidView(r);TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
   $$('[data-tcmcopy]',el).forEach(b=>b.onclick=()=>{const r=byKey(b.dataset.tcmcopy);if(!r)return;const t=tcMissMsg(r,B.per);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied. Paste it in a text to '+r.name+'.'),()=>modal('<h2>Message for '+esc(r.name)+'</h2><textarea style="width:100%;min-height:180px">'+esc(t)+'</textarea><div class="mbtns"><button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>'))});
   $$('[data-tcmskip],[data-tcmunskip]',el).forEach(b=>b.onclick=async()=>{const k=b.dataset.tcmskip||b.dataset.tcmunskip,on=!!b.dataset.tcmskip;
     if(await tcMissSave(s=>{const a=new Set(s.skip[B.per]||[]);on?a.add(k):a.delete(k);s.skip[B.per]=[...a]}))tcMissPaint()});
@@ -5400,7 +5404,7 @@ function bindTc(){
   const shift=n=>{tcFlush();TC.start=isoAddD(TC.start,14*n);TC.open=-1;loadTc()};
   $('#tcPrev').onclick=()=>shift(-1);$('#tcNext').onclick=()=>shift(1);
   if(!TC.card)return;const c=TC.card;tcMissBind();
-  $$('[data-tc]').forEach(el=>el.onclick=async()=>{tcFlush();if(c.owner===S.me.id)TC.retY=window.scrollY||0;const r=await run(sb.from('timecards').select('*').eq('id',el.dataset.tc).single());if(r&&r.id){TC.card=r;TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
+  $$('[data-tc]').forEach(el=>el.onclick=async()=>{tcFlush();if(c.owner===S.me.id)TC.retY=window.scrollY||0;const r=await run(sb.from('timecards').select('*').eq('id',el.dataset.tc).single());if(r&&r.id){TC.card=tcPaidView(r);TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
   $$('[data-subwo]').forEach(el=>el.onclick=e=>{e.stopPropagation();swoOpen(el.dataset.subwo)});
   if($('#tcMine'))$('#tcMine').onclick=tcMineBack;
   if($('#tcRowBack'))$('#tcRowBack').onclick=()=>TC.backJob?closeTimecards():tcMineBack();
