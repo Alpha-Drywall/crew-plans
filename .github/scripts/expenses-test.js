@@ -359,11 +359,11 @@ t('Turn in for: the migration is idempotent, adds the columns and keeps RLS on o
 
 /* ---------- Cost code (optional, on the same row as Job) ---------- */
 t('Cost code: the MATERIAL codes (labor code minus 1), blank first, Spanish labels; time cards keep the labor codes', () => {
-  assert.deepStrictEqual(J(T.expCcOpts().map(o => o[0])), ['001', '111', '121', '131', '141', '151', '161', '171']);
-  assert.deepStrictEqual(J(T.expCcOpts().map(o => o[1])), ['001 Office', '111 Framing', '121 Hanging / Board', '131 Finishing', '141 Misc / Clean / Sup', '151 Acoustical', '161 Insulation', '171 Extra work']);
+  assert.deepStrictEqual(J(T.expCcOpts().map(o => o[0])), ['001', '111', '121', '124', '131', '141', '151', '161', '171']);
+  assert.deepStrictEqual(J(T.expCcOpts().map(o => o[1])), ['001 Office', '111 Framing', '121 Hanging / Board', '124 Travel (gas/hotel)', '131 Finishing', '141 Misc / Clean / Sup', '151 Acoustical', '161 Insulation', '171 Extra work']);
   assert.deepStrictEqual(J(T.TC_CODES.map(o => o[0])), ['001', '112', '122', '124', '132', '142', '152', '162', '172'], 'time cards still use the labor codes');
   T.TC_CODES.forEach(o => { if (o[0] !== '001' && o[0] !== '124') assert.ok(T.expCcOpts().some(x => +x[0] === +o[0] - 1), o[0] + ' has its material code (minus 1) on receipts'); });
-  T.expCcOpts().forEach(o => assert.ok(o[0] === '001' || !T.TC_CODES.some(x => x[0] === o[0]), o[0] + ' is not a labor code'));
+  T.expCcOpts().forEach(o => assert.ok(o[0] === '001' || o[0] === '124' || !T.TC_CODES.some(x => x[0] === o[0]), o[0] + ' is not a labor code (124 Travel is shared, Ken Dec 9)'));
   assert.ok(!html.includes('expCcOpts=()=>TC_CODES'), 'receipts do not reuse the time card list');
   assert.strictEqual(T.expCcName('141'), '141 Misc / Clean / Sup');
   assert.strictEqual(T.expCcName('111'), '111 Framing');
@@ -468,7 +468,7 @@ t('Cost code: the migration is idempotent, nullable, checks the codes, leaves RL
   const sql = fs.readFileSync('docs/expenses-cost-code.sql', 'utf8');
   assert.ok(sql.includes('alter table public.expenses add column if not exists cost_code text;'));
   assert.ok(sql.includes('alter table public.expenses drop constraint if exists expenses_cost_code_ok;'), 'running it again swaps the old labor-code check');
-  assert.ok(sql.includes("check (cost_code is null or cost_code in ('001','111','121','131','141','151','161','171')) not valid;"), 'material codes; older rows left alone');
+  assert.ok(sql.includes("check (cost_code is null or cost_code in ('001','111','121','124','131','141','151','161','171')) not valid;"), 'material codes; older rows left alone');
   for (const o of T.EXP_CC) assert.ok(sql.includes("'" + o[0] + "'"), 'SQL allows ' + o[0]);
   assert.ok(!/'112'|'122'|'132'|'142'/.test(sql.replace(/^--.*$/mg, '')), 'no labor codes allowed on receipts');
   assert.ok(!/policy|row level security|grant /i.test(sql.replace(/^--.*$/mg, '')), 'RLS not touched');
