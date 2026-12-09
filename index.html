@@ -4856,7 +4856,8 @@ function tcCrewList(c){
   let h='<div class="tcall" style="margin-top:18px"><b>Crew time cards</b> <span class="muted small">'+done+' of '+rows.length+' submitted</span>';
   h+=rows.length?'<div class="tcrows">'+rows.map(r=>{const x=r.card;const [st,cl]=tcCardStatus(x);const hrs=x?(x.workers||[]).reduce((a,w)=>a+tcPayHrs(w),0):0;
     return '<div class="tcrow'+(x&&x.id===c.id?' on':'')+'"'+(x?' data-tc="'+esc(x.id)+'"':'')+'><div class="grow"><b>'+esc(r.name)+'</b><div class="muted small">'+(x?(x.workers||[]).length+' workers'+(()=>{const n=(x.workers||[]).filter(w=>tcSubOf(w)).length;return n?' ('+n+' sub)':''})()+' · '+Math.round(hrs*100)/100+' hrs':'Nothing entered yet')+'</div></div><span class="tcst'+cl+'">'+st+'</span>'+(x?'<span class="chev">›</span>':'')+'</div>'}).join('')+'</div>':'<div class="muted small" style="padding:8px 2px">No foremen yet. They show up here once they make their login.</div>';
-  return h+tcSubSummary(rows.map(r=>r.card).filter(Boolean))+'</div>';
+  /* every card this period, the office login's own card too (Ken's own card carries the Alvarez crew) */
+  return h+tcSubSummary([TC.card].concat(TC.list||[]).filter((x,i,a)=>x&&x.id&&a.findIndex(y=>y&&y.id===x.id)===i))+'</div>';
 }
 /** Office: who worked for each sub this pay period (all foremen's cards), so payroll and sub work orders can split them out. */
 function tcSubSummary(cards){const by=new Map();cards.forEach(x=>(x.workers||[]).forEach(w=>{const s=tcSubOf(w);if(!s)return;const k=s.toLowerCase();const e=by.get(k)||{s,names:[],hrs:0};e.names.push(w.name||'?');e.hrs+=tcWHrs(w);by.set(k,e)}));

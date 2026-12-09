@@ -288,6 +288,15 @@ function tabGrid(ls) {
       assert.strictEqual(await pg.eval("document.querySelectorAll('[data-swo]').length"), 0, 'no work order for field users');
       ok('field users see no work order');
     });
+    await withPage(1440, async pg => {
+      await pg.eval('openTimecards()');
+      await pg.wait("!!TC.card&&!TC.loading&&!!document.querySelector('[data-subwo]')");
+      // Ken's case: the sub's crew is only on the office login's own card
+      await pg.eval(`(()=>{const nm=TC.roster[0].name;TC.list.forEach(c=>{c.workers=(c.workers||[]).filter(w=>w.name!==nm)});TC.card.id=TC.card.id||'mine';
+        TC.card.workers=(TC.card.workers||[]).concat([{name:nm,sub:'Alvarez Construction',days:{}}]);TC.list=TC.list.filter(c=>c.id!==TC.card.id);render()})()`);
+      await pg.wait("!!document.querySelector('[data-subwo]')");
+      ok("1440: sub crew on the office user's own card still shows under Works for a sub");
+    });
   } finally { await B.close(); }
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
