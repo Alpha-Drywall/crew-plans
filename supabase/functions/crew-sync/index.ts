@@ -6,6 +6,7 @@ import './subwo.js';
 import './bidsheet.js';
 import './tkmatch.js';
 import './talks.js';
+import './tcmail.js';
 import { unzipSync, zipSync } from 'npm:fflate@0.8.2';
 const Rcpt = (globalThis as any).Rcpt;
 const TkFiles = (globalThis as any).TkFiles;
@@ -14,6 +15,7 @@ const JobRes = (globalThis as any).JobRes;
 const SubWo = (globalThis as any).SubWo;
 const TkMatch = (globalThis as any).TkMatch;
 const Talks = (globalThis as any).Talks;
+const TcMail = (globalThis as any).TcMail;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -237,9 +239,13 @@ export class Graph {
   }
   async renameSheet(itemId: string, from: string, to: string) { await this.drive(); return this.req('PATCH', this.ws(itemId, from), { name: to }); }
   async rowsHidden(itemId: string, sheet: string, rows: string, hidden: boolean) { await this.drive(); return this.req('PATCH', `${this.ws(itemId, sheet)}/range(address='${rows}')/format`, { rowHidden: hidden }); }
-  async sendMail(from: string, to: string[], subject: string, text: string, att?: { name: string; bytes: Uint8Array }) {
-    const message: any = { subject, body: { contentType: 'Text', content: text }, toRecipients: to.map((a) => ({ emailAddress: { address: a } })) };
-    if (att) message.attachments = [{ '@odata.type': '#microsoft.graph.fileAttachment', name: att.name, contentType: 'application/pdf', contentBytes: b64(att.bytes) }];
+  /** text: plain text, or { html } for an HTML body. att: one attachment or a list (PDF unless the name says .jpg / .xlsx). */
+  async sendMail(from: string, to: string[], subject: string, text: string | { html: string }, att?: { name: string; bytes: Uint8Array } | { name: string; bytes: Uint8Array }[]) {
+    const body = typeof text === 'string' ? { contentType: 'Text', content: text } : { contentType: 'HTML', content: text.html };
+    const message: any = { subject, body, toRecipients: to.map((a) => ({ emailAddress: { address: a } })) };
+    const ctype = (n: string) => /\.jpe?g$/i.test(n) ? 'image/jpeg' : /\.xlsx$/i.test(n) ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf';
+    const atts = att ? (Array.isArray(att) ? att : [att]) : [];
+    if (atts.length) message.attachments = atts.map((a) => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: a.name, contentType: ctype(a.name), contentBytes: b64(a.bytes) }));
     try { return await this.req('POST', `/users/${encodeURIComponent(from)}/sendMail`, { message, saveToSentItems: true }); }
     catch (e) {
       // signed-in connection without "send as" rights on the shared mailbox: send from the connected user, replies to the shared box
@@ -582,7 +588,8 @@ export type RcptDb = {
   receipts(): Promise<any[]>; filing(ids: string[]): Promise<any[]>; setFiling(id: string, p: Record<string, unknown>): Promise<void>; photo(path: string): Promise<Uint8Array>;
 };
 /** Receipts: copy each photo to OFFICE FOLDERS/Receipts/<year> and post a note (with the photo) to the office in Teams. Rules: receipts.js. */
-export async function fileReceipts(g: Graph, db: RcptDb, now = new Date().toISOString()) {
+/** mail: the Alpha Time Cards mailbox settings (TcMail.mailSet), or null = no receipt emails. */
+export async function fileReceipts(g: Graph, db: RcptDb, now = new Date().toISOString(), mail: { to: string; from: string; since: string } | null = null) {
   const set = (await db.settings()) || {};
   const to = String(set.teams_to === undefined ? 'office@alpha-drywall.com' : set.teams_to || '').trim(), since = set.since ? String(set.since) : '';
   const rows = await db.receipts(); if (!rows.length) return [];
@@ -591,7 +598,7 @@ export async function fileReceipts(g: Graph, db: RcptDb, now = new Date().toISOS
   for (const r of rows) {
     const f = F[r.id] || { expense_id: r.id }; const res: any = { id: r.id };
     let todo = Rcpt.rcptTodo(r, f, { to, since });
-    if (!todo.file && !todo.teams) continue;
+    if (!todo.file && !todo.teams && !(mail && TcMail.rcptTodo(r, f, mail))) continue;
     let bytes: Uint8Array | null = null;
     if (todo.file) {
       const tries = Rcpt.rcptTries(r, f, 'file') + 1;
@@ -633,7 +640,46 @@ export async function fileReceipts(g: Graph, db: RcptDb, now = new Date().toISOS
         await db.setFiling(r.id, f); res.error = msg;
       }
     }
+    // the Alpha Time Cards mailbox: one email per receipt (and one "Updated" after an edit), with the filed copy attached
+    const mk = mail ? TcMail.rcptTodo(r, f, mail) : null;
+    if (mail && mk) {
+      const tries = (f.mail_tried_ver && String(r.updated_at) > String(f.mail_tried_ver) ? 0 : Number(f.mail_tries) || 0) + 1;
+      try {
+        if (!bytes && r.receipt_path) bytes = await db.photo(r.receipt_path);
+        const pdf: Uint8Array | null = bytes ? Rcpt.rcptPdf(r, bytes) : null;
+        const att = bytes ? [{ name: Rcpt.rcptFileName(r, pdf ? 'pdf' : 'jpg'), bytes: pdf || bytes }] : undefined;
+        const html = Rcpt.rcptTeamsHtml(r, { kind: mk, fileUrl: f.file_url, fileName: f.file_name }) + '<p style="color:#777;font-size:12px">Sent by Alpha Operations.</p>';
+        await g.sendMail(mail.from, [mail.to], TcMail.rcptSubject(r, mk), { html }, att);
+        Object.assign(f, { mail_sent_at: f.mail_sent_at || now, mail_ver: r.updated_at, mail_error: null, mail_tries: 0, mail_tried_ver: r.updated_at });
+        await db.setFiling(r.id, f); res.mail = mk;
+      } catch (e) {
+        const msg = String((e as Error).message || e).slice(0, 300);
+        Object.assign(f, { mail_tries: tries, mail_error: msg, mail_tried_ver: r.updated_at }); await db.setFiling(r.id, f); res.error = res.error || msg;
+      }
+    }
     out.push(res);
+  }
+  return out;
+}
+
+/** Each submitted time card to the Alpha Time Cards mailbox: hours per worker, receipts, a link to the filed Excel (and the card's PDF when it has one). Rules: tcmail.js. */
+export async function mailTimecards(g: Graph, db: { mailPending(): Promise<any[]>; setTimecard(id: string, p: Record<string, unknown>): Promise<void>; pdf(path: string): Promise<Uint8Array>; receipts?(start: string, end: string): Promise<any[]>; rcptLinks?(ids: string[]): Promise<any[]>; fileUrl?(name: string): Promise<string> }, mail: { to: string; from: string; since: string } | null, now = new Date().toISOString()) {
+  const out: any[] = []; if (!mail) return out;
+  for (const c of await db.mailPending()) {
+    const kind = TcMail.cardTodo(c, mail); if (!kind) continue;
+    const tries = (c.mail_tried_at && String(c.submitted_at) > String(c.mail_tried_at) ? 0 : Number(c.mail_tries) || 0) + 1;
+    try {
+      const end = tcEnd(c.period_start);
+      const rc = db.receipts ? tcReceipts(c.workers || [], await db.receipts(c.period_start, end), c.period_start) : {};
+      const ids = Object.values(rc).flatMap((r) => r.items.map((i) => i.id || '')).filter(Boolean);
+      const links: Record<string, string> = {}; if (ids.length && db.rcptLinks) for (const f of (await db.rcptLinks(ids)) || []) if (f && f.file_url) links[f.expense_id] = f.file_url;
+      let fileUrl = ''; if (c.file_name && db.fileUrl) { try { fileUrl = await db.fileUrl(c.file_name); } catch { fileUrl = ''; } }
+      const when = new Date(c.submitted_at); const submittedText = isNaN(+when) ? '' : when.toLocaleString('en-US', { timeZone: 'America/Denver', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const html = TcMail.cardHtml(c, { kind, receipts: rc, links, fileName: c.file_name || (c.folder ? 'Timecards/' + c.folder : ''), fileUrl, submittedText });
+      const att = c.pdf_path ? [{ name: TcMail.cardSubject(c, 'new').replace(/^Time card – /, '').replace(/[\/:*?"<>|#%]/g, '-') + '.pdf', bytes: await db.pdf(c.pdf_path) }] : undefined;
+      await g.sendMail(mail.from, [mail.to], TcMail.cardSubject(c, kind), { html }, att);
+      await db.setTimecard(c.id, { mail_sent_at: now, mail_error: null, mail_tries: 0, mail_tried_at: now }); out.push({ id: c.id, ok: true, mail: kind });
+    } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setTimecard(c.id, { mail_error: msg, mail_tries: tries, mail_tried_at: now }); out.push({ id: c.id, error: msg }); }
   }
   return out;
 }
@@ -1030,6 +1076,35 @@ Deno.serve(async (req) => {
       }
     }
     const out: Record<string, unknown> = {};
+    // the Alpha Time Cards mailbox (office_settings 'tc_mail', added by docs/timecards-mail.sql); null = nothing is emailed yet
+    const tcMail = async () => { try { return TcMail.mailSet(((await must(sb.from('office_settings').select('value').eq('key', 'tc_mail').maybeSingle())) || {}).value); } catch { return null; } };
+    // ---- print packet (office, from the app): file both PDFs in Timecards/Ready to Print Time Cards and email them to the mailbox ----
+    if (action === 'tc_packet') {
+      const start = String(body.period_start || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !Array.isArray(body.files) || !body.files.length) return json({ error: 'period_start and files required' }, 400);
+      const names = TcMail.packetNames(start), set = await tcMail(), now = new Date().toISOString();
+      const files: any[] = [], atts: { name: string; bytes: Uint8Array }[] = []; let size = 0;
+      for (const f of (body.files as any[]).slice(0, 2)) {
+        const kind = f && f.kind === 'sub' ? 'sub' : 'alpha', path = String((f && f.path) || '');
+        if (!/^[0-9a-f-]{36}\/packets\/[\w.-]+\.pdf$/i.test(path)) return json({ error: 'Bad packet file path' }, 400);
+        const bytes = await db.pdf(path); const name = names[kind];
+        const item: any = await g.put(`${names.folder}/${name}`, bytes);
+        files.push({ kind, name, url: item && item.webUrl || '', pages: Number(f.pages) || 0, people: Number(f.people) || 0, path });
+        atts.push({ name, bytes }); size += bytes.length;
+      }
+      let mailed: string | null = null, mailError: string | null = null;
+      if (set && body.mail !== false) {
+        // Graph takes about 3 MB of attachments in one sendMail; bigger packets go as links to the filed copies
+        const attach = size < 2_800_000, m = TcMail.packetMail(start, files, attach);
+        try { await g.sendMail(set.from, [set.to], m.subject, { html: m.html }, attach ? atts : undefined); mailed = now; } catch (e) { mailError = String((e as Error).message || e).slice(0, 300); }
+      }
+      const rec = { at: now, by: who, sig: String(body.sig || '').slice(0, 4000), files, mailed_at: mailed, mail_to: set ? set.to : null, mail_error: mailError };
+      try {
+        const cur = ((await must(sb.from('office_settings').select('value').eq('key', 'tc_packet').maybeSingle())) || {}).value || {};
+        await must(sb.from('office_settings').upsert({ key: 'tc_packet', value: TcMail.packetKeep(cur, start, rec), updated_at: now }, { onConflict: 'key' }));
+      } catch (e) { return json({ ...rec, warn: 'Filed, but the packet status was not saved: ' + String((e as Error).message || e).slice(0, 200) }); }
+      return json(rec);
+    }
     // office test: file one card into a test folder without marking it filed
     if (action === 'tc_test') {
       if (!body.card_id || !body.folder) return json({ error: 'card_id and folder required' }, 400);
@@ -1044,6 +1119,22 @@ Deno.serve(async (req) => {
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
       receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with,job_name,cost_code').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
     });
+    if (action === 'timecards' || action === 'all') {
+      const set = await tcMail();
+      if (set) {
+        try {
+          out.mail = await mailTimecards(g, {
+            // only what can still need an email: submitted cards changed in the last 30 days (tcmail.js decides)
+            mailPending: async () => must(sb.from('timecards').select('id,foreman,folder,period_start,workers,status,pdf_path,submitted_at,filed_at,file_tries,file_name,mail_sent_at,mail_tries,mail_tried_at').eq('status', 'submitted').gte('submitted_at', set.since || new Date(Date.now() - 30 * 864e5).toISOString()).order('submitted_at').limit(20)),
+            setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
+            pdf: db.pdf,
+            receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with,job_name,cost_code').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
+            rcptLinks: async (ids: string[]) => ids.length ? must(sb.from('expense_filing').select('expense_id,file_url').in('expense_id', ids)) : [],
+            fileUrl: async (name: string) => { const dr = await g.drive(); const it: any = await g.req('GET', `/drives/${dr}/root:/${encPath(name)}?$select=webUrl`); return (it && it.webUrl) || ''; },
+          }, set);
+        } catch (e) { out.mail = { error: String((e as Error).message || e).slice(0, 300) }; }
+      }
+    }
     if (action === 'timecards' || action === 'all') out.teams = await sendTimecardPdfs(g, {
       teamsPending: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,teams_to,pdf_path,submitted_at,teams_sent_at,teams_error,teams_tries').eq('status', 'submitted').not('teams_to', 'is', null).not('pdf_path', 'is', null).lt('teams_tries', 4).limit(10))) as any[]).filter((c) => !c.teams_sent_at || c.teams_sent_at < c.submitted_at),
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
@@ -1058,7 +1149,7 @@ Deno.serve(async (req) => {
       filing: async (ids) => ids.length ? must(sb.from('expense_filing').select('*').in('expense_id', ids)) : [],
       setFiling: async (id, p) => { await must(sb.from('expense_filing').upsert({ ...p, expense_id: id, updated_at: new Date().toISOString() }, { onConflict: 'expense_id' })); },
       photo: async (path) => { const { data, error } = await sb.storage.from('files').download(path); if (error) throw new Error('Photo download: ' + error.message); return new Uint8Array(await data.arrayBuffer()); },
-    });
+    }, undefined, await tcMail());
     if (action === 'reports' || action === 'all') out.reports = await fileReports(g, db, Deno.env.get('DAILY_FROM') || 'dailyreports@alpha-drywall.com');
     if (action === 'reports' || action === 'all') { try { out.talks = await fileTalks(g, db, Deno.env.get('DAILY_FROM') || 'dailyreports@alpha-drywall.com'); } catch (e) { out.talks = { error: String((e as Error).message || e).slice(0, 300) }; } }
     if (action === 'labor' || action === 'all') {
