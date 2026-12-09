@@ -224,11 +224,18 @@ function tabGrid(ls) {
         await pg.eval("(()=>{const c=document.querySelector('[data-swd]');c.checked=true;c.onchange()})()");
         await pg.eval("(()=>{const i=document.querySelector('[data-swp=\"0\"]');i.value='40';i.onchange()})()");
         await pg.wait("/\\$720\\.00/.test(document.querySelector('[data-swo]').textContent)");
+        // a flat amount (Ken: $100 gas for the driver)
+        await pg.eval("document.querySelector('[data-swa]').click()");
+        await pg.wait("!!document.querySelector('.mwrap form [name=what]')");
+        await pg.eval("(()=>{const f=document.querySelector('.mwrap form');f.querySelector('[name=what]').value='Gas - Juan Romero';f.querySelector('[name=amt]').value='100';f.requestSubmit()})()");
+        await pg.wait("/Gas - Juan Romero/.test(document.querySelector('[data-swo]').textContent)");
+        assert.ok(/\$870\.00/.test(await pg.eval("document.querySelector('[data-swo]').textContent")), w + ': total with the $100 line');
         await pg.eval("document.querySelector('[data-swo] [data-go]').click()");
         await pg.wait('!!window.__sent');
         const sent = await pg.eval('window.__sent');
         assert.strictEqual(sent.action, 'sub_wo_write'); assert.strictEqual(sent.sub, 'Alvarez Construction');
-        assert.deepStrictEqual(sent.lines.map(l => [l.code, l.qty, l.price]), [['112', 18, 40], ['124', 2, 25]], 'edited price kept, per diem line sent');
+        assert.deepStrictEqual(sent.lines.map(l => [l.code, l.qty, l.price]), [['112', 18, 40], ['124', 2, 25], ['124', 1, 100]], 'edited price kept, per diem line + flat $100 line sent');
+        assert.ok(/\(Gas - Juan Romero\)$/.test(sent.lines[2].name), sent.lines[2].name);
         await pg.wait("/Work order saved/.test(document.body.textContent)");
         ok(w + ': office previews the work order, edits a price and per diem, and saves the tab');
       });
