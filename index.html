@@ -1881,6 +1881,12 @@ const idbPut=(s,v,k)=>idbDo(s,'readwrite',st=>k===undefined?st.put(v):st.put(v,k
 const idbDel=(s,k)=>idbDo(s,'readwrite',st=>st.delete(k)).then(()=>true,()=>false);
 const myOps=()=>{const me=S.me&&S.me.id;return OFF.ops.filter(o=>!me||o.sub===me)};
 /* what a queued op saves: the storage path of a file, else the row id (insert / upsert / update by id); lets a screen wait for its own save (receipts) */
+/* outbox files as plain bytes (safe in every browser's storage), and back */
+function opFile(v){if(v instanceof Blob)return v;if(v&&v.bytes instanceof ArrayBuffer)return new Blob([v.bytes],{type:v.type||'image/jpeg'});return null}
+/* an in-memory copy to send: Safari sends a stored (disk-backed) File with an empty body (WebKit bug 319985), a fresh Blob of its bytes works */
+async function opMem(v){const f=opFile(v);if(!f)return null;try{return new Blob([await f.arrayBuffer()],{type:f.type||'image/jpeg'})}catch(e){return f}}
+/* a queued file op still has a non-empty file to send (old ops hold a Blob; new ones hold bytes) */
+function opHasFile(op){const b=op&&op.body;const vs=b&&b.form?b.form.map(x=>x[1]):[b];return vs.some(v=>{const f=opFile(v);return !!(f&&f.size>0)})}
 const opKey=op=>String((op&&(op.path||(op.rows&&op.rows[0]&&op.rows[0].id)||((op.filters||[]).find(f=>f[0]==='id')||[])[1]))||'');
 const idbAll=s=>idbDo(s,'readonly',st=>st.getAll()).catch(()=>[]);
 OFF.ready=idbAll('outbox').then(a=>{OFF.ops=(a||[]).sort((x,y)=>x.n-y.n);netPill()}).catch(()=>{});
@@ -1943,8 +1949,11 @@ async function offlineFetch(input,init){
   hdr.forEach((v,k)=>{if(k!=='authorization')op.headers[k]=v});
   let body=init.body;
   if(stor){op.kind='file';op.path=objPath;
-    if(body instanceof FormData){const form=[];body.forEach((v,k)=>form.push([k,v]));op.body={form};const blob=form.map(x=>x[1]).find(v=>v instanceof Blob);if(blob)await idbPut('img',blob,objPath)}
-    else if(body instanceof Blob){op.body=body;await idbPut('img',body,objPath)}else op.body=body}
+    /* the picture is kept as bytes, not as a Blob: iPhone Safari sends a File read back from storage with an empty body (WebKit bug 319985) and the server answers "No content provided"
+       (Dec 9: Josh's receipt photos, HTTP 400 "No content provided"). {bytes,type,name}; opFile turns the bytes back into a file when it is sent. */
+    if(body instanceof FormData){const form=[];body.forEach((v,k)=>form.push([k,v]));const blob=form.map(x=>x[1]).find(v=>v instanceof Blob);
+      for(const x of form)if(x[1] instanceof Blob)x[1]={bytes:await x[1].arrayBuffer(),type:x[1].type||'image/jpeg',name:'blob'};op.body={form};if(blob)await idbPut('img',blob,objPath)}
+    else if(body instanceof Blob){op.body={bytes:await body.arrayBuffer(),type:body.type||'image/jpeg',name:'blob'};await idbPut('img',body,objPath)}else op.body=body}
   else if(rpc){op.kind='rpc';op.rpc=rpc;try{op.args=JSON.parse(body)}catch(e){op.args={}}op.body=body}
   else if(method==='POST'){let rows;try{rows=JSON.parse(body)}catch(e){rows=[]}const arr=Array.isArray(rows)?rows:[rows];
     if(/merge-duplicates/.test(prefer)){op.kind='upsert';op.conflict=(u.searchParams.get('on_conflict')||'').split(',').filter(Boolean)}
@@ -2313,7 +2322,8 @@ async function flushOutbox(){
     while(true){
       const op=myOps()[0];if(!op)break;
       const h=new Headers(op.headers);if(tok)h.set('authorization','Bearer '+tok);
-      let body=op.body;if(body&&body.form){const fd=new FormData();body.form.forEach(([k,v])=>fd.append(k,v));body=fd;h.delete('content-type')}
+      let body=op.body;if(body&&body.form){const fd=new FormData();for(const [k,v] of body.form){const f=await opMem(v);if(f)fd.append(k,f,'blob');else fd.append(k,v)}body=fd;h.delete('content-type')}else if(opFile(body))body=await opMem(body);
+      if(op.kind==='file'&&!opHasFile(op)){fails.push({label:failLabel(op),status:0,reason:'the photo was lost on this phone before it uploaded; pick the photo again',at:Date.now(),key:opKey(op)});await idbDel('outbox',op.n);OFF.ops=OFF.ops.filter(o=>o.n!==op.n);netPill();continue}
       let res;try{res=await netFetch(op.url,{method:op.method,headers:h,body},30000)}catch(e){noteOnline(false);break}
       noteOnline(true);
       if(res.status>=500||res.status===401||res.status===408||res.status===429){
