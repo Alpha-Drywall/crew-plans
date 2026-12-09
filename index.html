@@ -4876,7 +4876,14 @@ function swoTotals(cards,sub,jobs){const k=swoKey(sub),L=new Map(),P=new Map(),X
   return {lines,perdiem:[...P.values()].sort((a,b)=>a.job.localeCompare(b.job)||a.who.localeCompare(b.who)),extras:X,drafts,skipped124}}
 /** Work order lines (max 7 on the form) from the totals, the workbook's recent prices/names and the per diem picks (on[who|job]). flag = what the office should check. */
 function swoLines(tot,info,on){const I=info||{},P=I.prices||{},C=I.codePrices||{},N=I.names||{},PD=I.perd||{};const out=[];const jobsSeen=[];
-  const price=(job,code)=>{const a=P[job+'|'+code];if(a)return {p:a.price,flag:''};const b=C[code];if(b)return {p:b.price,flag:'Price from another job ('+b.tab+'). Check it.'};return {p:'',flag:'New job or code: type the price.'}};
+  /* one labor rate per sub (Ken, Dec 8): any labor code uses the job's newest labor rate, else the sub's newest labor rate on any job; per diem the same way.
+     The rate comes from the newest tab, so a rate changed in this preview becomes the default once the tab is saved. */
+  const tabD=t=>{const m=String(t||'').match(/^(\d+)\.(\d+)\.(\d+)/);return m?(+m[3]%100)*1e4+ +m[1]*100+ +m[2]:0};
+  const newest=f=>Object.keys(P).filter(f).map(k=>P[k]).sort((a,b)=>tabD(b.tab)-tabD(a.tab))[0];
+  const price=(job,code)=>{const pd=code==='PERD';const a=P[job+'|'+code];if(a)return {p:a.price,flag:''};
+    const j=newest(k=>k.startsWith(job+'|')&&/\|PERD$/.test(k)===pd);if(j)return {p:j.price,flag:''};
+    const s=newest(k=>/\|PERD$/.test(k)===pd)||(pd?C.PERD:null);if(s)return {p:s.price,flag:''};
+    return {p:'',flag:'No rate on recent tabs: type the price.'}};
   (tot.lines||[]).forEach(l=>{if(!jobsSeen.includes(l.job))jobsSeen.push(l.job);const pr=price(l.job,l.code);out.push({kind:'hrs',name:N[l.job]||tcTitleCase(l.jobName)||l.job,job:l.job,code:l.code,qty:l.hrs,price:pr.p,flag:l.job?pr.flag:'No job number on these hours.'})});
   jobsSeen.forEach(job=>{const days=(tot.perdiem||[]).filter(p=>p.job===job&&on[p.who+'|'+job]).reduce((a,p)=>a+p.days,0);if(!days)return;const pr=price(job,'PERD');
     const at=out.map(x=>x.job).lastIndexOf(job);out.splice(at+1,0,{kind:'perd',name:PD[job]||((N[job]||tcTitleCase(((tot.lines||[]).find(l=>l.job===job)||{}).jobName)||job)+'(PERD)'),job,code:'124',qty:days,price:pr.p,flag:pr.flag})});
