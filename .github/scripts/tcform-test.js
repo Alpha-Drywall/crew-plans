@@ -326,10 +326,10 @@ t('no rate or dollar cells for anyone who cannot see them', () => {
   assert.ok(parseHtml(T.tcWorkerCard(c, 1, true, false, true)).querySelector('[data-rate]'));
   assert.ok(!parseHtml(T.tcSideHtml(c, true, false)).textContent.includes('$'));
   assert.ok(parseHtml(T.tcSideHtml(c, true, true)).querySelector('[id="tcDol"]'));
-  // who that is: same people who get the time card screen (office, foremen); view-only crew and phone-link users get no time cards
+  // who that is: office only (Ken OK'd Dec 9: foremen see hours, never pay rates or $); view-only crew and phone-link users get no time cards
   const who = s => { Object.assign(ctx.S, { isAdmin: false, viewAs: undefined }, s); return T.tcSeeMoney(); };
   assert.strictEqual(who({ isAdmin: true, me: { id: 'o', is_anonymous: false } }), true);
-  assert.strictEqual(who({ me: { id: 'f', is_anonymous: false } }), true);
+  assert.strictEqual(who({ me: { id: 'f', is_anonymous: false } }), false);
   assert.strictEqual(who({ me: { id: 'f', is_anonymous: false }, viewAs: 'viewer' }), false);
   assert.strictEqual(who({ me: { id: 'a', is_anonymous: true } }), false);
   assert.strictEqual(who({ me: null }), false);

@@ -614,6 +614,10 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 /* Category | Job (wide) | Cost code (narrow) on one row; the cost code drops under them only on very narrow phones */
 .expjr{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr) 112px;gap:8px}.expjr .field select{padding-left:8px;padding-right:4px;text-overflow:ellipsis}
 @media(max-width:359px){.expjr{grid-template-columns:1fr 1fr}.expjr .expcc{grid-column:1/-1}}
+/* phones: Category, Job and Cost code each get a full row (three side by side were cut to "G…", "Pick the…") */
+@media(max-width:480px){.expjr{grid-template-columns:1fr}.expjr .expcc{grid-column:auto}}
+/* phones: sheet names wrap to two lines instead of "A1.01 - FIRST F…" */
+@media(max-width:600px){.grid:not(.lst) .sheet .sname{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;padding-bottom:0;margin-bottom:8px}}
 .expseg label{display:block;position:relative}.expseg input{position:absolute;opacity:0;pointer-events:none}
 .expseg span{display:flex!important;align-items:center;justify-content:center;text-align:center;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:6px 8px;font-weight:600;font-size:14px;background:#fff;cursor:pointer;color:var(--ink)!important;margin:0!important}
 .expseg input:checked+span{border-color:var(--accent);background:#eef4ff;box-shadow:inset 0 0 0 1px var(--accent)}
@@ -3359,7 +3363,7 @@ function render(){
     if($('#jmenu'))$('#jmenu').onclick=jobMenu;
     if(S.tab==='log'){$('#tabBody').innerHTML='<div id="tmLog"></div><div id="logForm"></div><div id="logList"></div>';renderLogForm()}
   }
-  {const sub=(j.stage==='bid'?'BID'+(j.bid_date?' '+esc(j.bid_date):'')+' · ':'')+(j.addr?esc(j.addr)+' · ':'')+(pmName(j.pm)?'PM '+esc(pmName(j.pm))+' · ':'')+(S.role==='viewer'?'View only':S.role==='editor'?'Editor':'Office'),cl=CLAUDE_UI&&j.stage==='bid'&&S.isAdmin&&claudeOf(j)?'<div class="sub bclsub">'+claudeChip(claudeOf(j))+'</div>':'';
+  {let sub=(j.stage==='bid'?'BID'+(j.bid_date?' '+esc(j.bid_date):'')+' · ':'')+(j.addr?esc(j.addr)+' · ':'')+(pmName(j.pm)?'PM '+esc(pmName(j.pm))+' · ':'')+(S.role==='viewer'?'View only':S.role==='editor'?'':'Office');sub=sub.replace(/ · $/,'');const cl=CLAUDE_UI&&j.stage==='bid'&&S.isAdmin&&claudeOf(j)?'<div class="sub bclsub">'+claudeChip(claudeOf(j))+'</div>':'';
    if($('#jt')){$('#jt').innerHTML=esc(j.name||'Job')+'<div class="sub">'+sub+'</div>'+cl;$('#jt2').innerHTML=$('#jt').innerHTML}
    const rb=$('.pgrow[data-pgrow=job] #back');if(rb){const bk=jobBackOf(),t=$('.pgrow[data-pgrow=job] .prt');rb.textContent='‹ '+bk;rb.setAttribute('aria-label',vl('Back to ','Volver a ')+bk);rb.title=rb.getAttribute('aria-label');
      t.textContent=j.name||vl('Job','Trabajo');t.title=j.name||'';let ps=$('.pgrow[data-pgrow=job] .prsub');if(!ps){t.insertAdjacentHTML('afterend','<span class="prsub"></span>');ps=$('.pgrow[data-pgrow=job] .prsub')}ps.innerHTML=sub;
@@ -4623,7 +4627,8 @@ function tcView(){return lsGet(TC_VIEW_K)==='form'?'form':'app'}
 function tcSetView(v){v=v==='form'?'form':'app';lsSet(TC_VIEW_K,v);return v}
 function tcToggleHtml(v){return '<div class="drvw tcvw" role="group" aria-label="'+esc(vl('Time card layout','Diseño de la tarjeta'))+'">'+[['form',vl('Form view','Vista de formulario')],['app',vl('App view','Vista de la app')]].map(([k,l])=>'<button type="button" data-tcv="'+k+'" aria-pressed="'+(v===k)+'"'+(v===k?' class="on"':'')+'>'+esc(l)+'</button>').join('')+'</div>'}
 /** Who sees pay rates and dollars on a time card: the same people who get the time card screen at all (office, and foremen, who set their workers' rates). View-only crew never get time cards. */
-const tcSeeMoney=()=>tcAllowed();
+/* pay rates and $ on time cards: office only (Ken, Dec 9: field users never see wages). Foremen see hours. */
+const tcSeeMoney=()=>!!S.isAdmin;
 /** Computer screens (900px and up) get the wide layout: one bar for the pay period / status / submit, the card on the left, totals on the right. Phones keep the one-column screen. */
 const tcWide=()=>document.documentElement.classList.contains('t-tc');
 /* ===== My crew: the workers on the card other than the card's own foreman, in a section that folds up. Open / closed is per device (acv.tcCrewOpen); until chosen it is open when there is crew, closed when there is none. ===== */
@@ -4715,7 +4720,7 @@ function tcFormSection(c,mine,wide,money){
 /** Computer screens: the controls that sit on the name row, right of the name. Form view: whose card (picker) and Copy these days; both views: Crew list & rates, + Add worker, My crew. */
 function tcTopCtl(c,view){const crew=tcCrewIdx(c),open=tcCrewOpen(crew.length),form=view==='form'&&c.workers.length>0,i=form?tcFormWorkerIdx(c):-1;let h='<div class="tctopc">';
   if(form&&c.workers.length>1)h+='<label class="field tcfsel"><span>'+esc(vl('Worker','Trabajador'))+'</span><select id="tcFW">'+c.workers.map((x,k)=>'<option value="'+k+'"'+(k===i?' selected':'')+'>'+esc((x.name||'New worker')+' · '+tcWHrs(x)+' hrs')+'</option>').join('')+'</select></label>';
-  h+='<button class="btn sm" id="tcRosterBtn">Crew list & rates</button><button class="btn sm tcaddw" id="tcAddW">+ Add worker</button>';
+  h+='<button class="btn sm" id="tcRosterBtn">'+(tcSeeMoney()?'Crew list & rates':'Crew list')+'</button><button class="btn sm tcaddw" id="tcAddW">+ Add worker</button>';
   h+='<button type="button" class="btn sm tccrewt" id="tcCrewTog" aria-expanded="'+open+'"><b>'+esc(vl('My crew','Mi cuadrilla'))+'</b><span class="tccrewn">'+crew.length+'</span><span class="chev">'+(open?'▾':'›')+'</span></button>';
   if(form)h+='<button class="btn sm" data-copyall="'+i+'">Copy these days to whole crew</button>';
   return h+'</div>'}
@@ -4746,7 +4751,7 @@ function tcSideCodes(c){const m=tcCodeTotals(c),ks=Object.keys(m).sort();
 /** The side panel on computer screens: period totals, hours by code, banked hours (BANK_USERS only). */
 function tcSideHtml(c,mine,money){const tot=Math.round(c.workers.reduce((a,w)=>a+tcWHrs(w),0)*100)/100,dol=c.workers.reduce((a,w)=>a+tcWHrs(w)*tcRate(w),0);
   return '<div class="tcsidec"><div class="tcsk">'+esc(vl('This pay period','Este periodo de pago'))+'</div><div class="tcsbig"><b id="tcTot">'+tot+'</b> hrs</div>'+(money?'<div class="tcsdol" id="tcDol">'+tcMoney(dol)+'</div>':'')+
-    '<div class="muted small">'+c.workers.length+' workers</div><div class="tcsk">'+esc(vl('Hours by code','Horas por código'))+'</div><div id="tcByCode">'+tcSideCodes(c)+'</div>'+
+    '<div class="muted small">'+c.workers.length+(c.workers.length===1?' worker':' workers')+'</div><div class="tcsk">'+esc(vl('Hours by code','Horas por código'))+'</div><div id="tcByCode">'+tcSideCodes(c)+'</div>'+
     (mine&&S.isAdmin&&tcBankUser()&&c.workers[0]?'<div class="tcsbank">'+tcBankBox(c,c.workers[0])+'</div>':'')+'<div class="tcsdens">'+densChip('tc')+'</div></div>'}
 /** After a change that doesn't redraw the page: redraw the printed card and the side panel's hours by code. */
 function tcLiveRefresh(){const c=TC.card;if(!c)return;const p=$('#tcPaper');
@@ -4774,10 +4779,10 @@ function tcBody(){
   if(!mine)L+='<div class="tcnote tcview"><span class="grow">Viewing <b>'+esc(c.foreman||'a foreman')+'</b>\'s card</span><button class="btn sm" id="tcMine">Back to my card</button></div>';
   L+='<div class="tchead"><label class="field"><span>Name on the time cards</span><input id="tcForeman" value="'+esc(c.foreman||'')+'" placeholder="Foreman name"></label></div>';
   if(S.isAdmin)L+='<div class="muted small" style="margin:-4px 0 10px">Saves to <b>Timecards/'+esc(c.folder||'?')+'</b> · <a href="#" id="tcFolderBtn">Change folder</a></div>';
-  L+='<button class="btn sm" id="tcRosterBtn" style="margin:0 0 10px">Crew list & rates</button>';
+  L+='<button class="btn sm" id="tcRosterBtn" style="margin:0 0 10px">'+(tcSeeMoney()?'Crew list & rates':'Crew list')+'</button>';
   }
   if(!wide){const tot=c.workers.reduce((a,w)=>a+tcWHrs(w),0),dol=c.workers.reduce((a,w)=>a+tcWHrs(w)*tcRate(w),0);
-    L+='<div class="tcsum"><span><b id="tcTot">'+Math.round(tot*100)/100+'</b> hrs</span>'+(money?'<span id="tcDol">'+tcMoney(dol)+'</span>':'')+'<span>'+c.workers.length+' workers</span><span class="grow"></span>'+densChip('tc')+'</div>'+stat}
+    L+='<div class="tcsum"><span><b id="tcTot">'+Math.round(tot*100)/100+'</b> hrs</span>'+(money?'<span id="tcDol">'+tcMoney(dol)+'</span>':'')+'<span>'+c.workers.length+(c.workers.length===1?' worker':' workers')+'</span><span class="grow"></span>'+densChip('tc')+'</div>'+stat}
   L+=view==='form'?tcFormSection(c,mine,wide,money):tcAppWorkers(c,mine,wide,money);
   if(!wide)L+='<button class="btn block tcaddw" id="tcAddW" style="margin:6px 0 14px">+ Add worker</button>';
   L+=(wide?'':sub)+'<p class="muted small" style="text-align:center">'+(S.isAdmin?'Submitting fills in a copy of the Excel time card in Timecards/'+esc(c.folder||'…')+'.':'Submitting sends your time cards to the office.')+' You can change it and submit again until payroll.</p>';
@@ -4870,8 +4875,9 @@ function tcAddWorkers(c){
 }
 async function tcRosterPanel(){
   try{TC.roster=crewOnly(await q(sb.from('crew_roster').select('*').eq('active',true).order('name')))}catch(e){toast(errMsg(e));return}
-  const m=modal('<h2>Crew list & rates</h2><p class="muted small" style="margin:-4px 0 8px">Everyone picks workers from this list. Rates set here fill in on the time cards. Office people are left off.'+(tcShowSub()?' Works for: Alpha, or the sub they work for. It fills in on their time cards.':'')+'</p><div data-rl></div><div class="mbtns"><button class="btn" data-x>Done</button><button class="btn primary" data-addr>+ Add person</button></div>');
-  const draw=()=>{$('[data-rl]',m).innerHTML=TC.roster.length?TC.roster.map((r,i)=>'<div class="prow2"><div class="grow"><b>'+esc(r.name)+'</b></div>'+(tcShowSub()?'<select data-rs="'+i+'" aria-label="Works for" title="Works for" style="max-width:150px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:4px 6px">'+tcSubOpts(r.works_for)+'</select>':'')+'<input data-rr="'+i+'" inputmode="decimal" placeholder="$/hr" value="'+esc(r.rate==null?'':String(r.rate))+'" style="width:80px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;text-align:right"><button class="ico" data-rx="'+i+'" aria-label="Remove">✕</button></div>').join(''):'<p class="muted">Nobody on the list yet.</p>';
+  const money=tcSeeMoney();
+  const m=modal('<h2>'+(tcSeeMoney()?'Crew list & rates':'Crew list')+'</h2><p class="muted small" style="margin:-4px 0 8px">Everyone picks workers from this list.'+(money?' Rates set here fill in on the time cards.':'')+' Office people are left off.'+(tcShowSub()?' Works for: Alpha, or the sub they work for. It fills in on their time cards.':'')+'</p><div data-rl></div><div class="mbtns"><button class="btn" data-x>Done</button><button class="btn primary" data-addr>+ Add person</button></div>');
+  const draw=()=>{$('[data-rl]',m).innerHTML=TC.roster.length?TC.roster.map((r,i)=>'<div class="prow2"><div class="grow"><b>'+esc(r.name)+'</b></div>'+(tcShowSub()?'<select data-rs="'+i+'" aria-label="Works for" title="Works for" style="max-width:150px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:4px 6px">'+tcSubOpts(r.works_for)+'</select>':'')+(money?'<input data-rr="'+i+'" inputmode="decimal" placeholder="$/hr" value="'+esc(r.rate==null?'':String(r.rate))+'" style="width:80px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;text-align:right">':'')+'<button class="ico" data-rx="'+i+'" aria-label="Remove">✕</button></div>').join(''):'<p class="muted">Nobody on the list yet.</p>';
     $$('[data-rr]',m).forEach(el=>el.onchange=async()=>{const r=TC.roster[+el.dataset.rr];const v=el.value.trim();if(v&&!isFinite(+v)){toast('Rate must be a number.');return}r.rate=v?+v:null;await run(sb.from('crew_roster').update({rate:r.rate}).eq('id',r.id));if(TC.card){tcRefreshRates();TC.force=true;render()}});
     $$('[data-rs]',m).forEach(el=>el.onchange=async()=>{const r=TC.roster[+el.dataset.rs];let v=el.value;if(v==='__new'){v=await tcAskSub();if(v==null){draw();return}}
       if(TC.roster.length&&!TC.roster.some(x=>'works_for' in x)){toast('Works for needs a one-time database step first (docs/crew-roster-works-for.sql).');draw();return}
@@ -4879,7 +4885,7 @@ async function tcRosterPanel(){
     $$('[data-rx]',m).forEach(el=>el.onclick=async()=>{const ix=+el.dataset.rx,r=TC.roster[ix];if(!await run(sb.from('crew_roster').update({active:false}).eq('id',r.id)))return;TC.roster.splice(ix,1);draw();
       toast('Took '+r.name+' off the crew list. Past time cards stay the same.',{fn:async()=>{if(await run(sb.from('crew_roster').update({active:true}).eq('id',r.id))){TC.roster.splice(Math.min(ix,TC.roster.length),0,r);if($('[data-rl]'))draw()}}})})};
   draw();$('[data-x]',m).onclick=()=>m.close();
-  $('[data-addr]',m).onclick=async()=>{const f=await formBox('Add person',[{k:'name',label:'Full name',req:true,ph:'e.g. Javier Mena'},{k:'rate',label:'Rate $/hr',type:'number'}],'Add');if(!f)return;
+  $('[data-addr]',m).onclick=async()=>{const f=await formBox('Add person',[{k:'name',label:'Full name',req:true,ph:'e.g. Javier Mena'}].concat(money?[{k:'rate',label:'Rate $/hr',type:'number'}]:[]),'Add');if(!f)return;
     const ex=tcRoster(f.name);if(ex){toast(ex.name+' is already on the list.');return}
     if(isOfficeName(f.name)){toast(f.name+' has an office login, so they stay off the crew list.');return}
     const d=await run(sb.from('crew_roster').insert({name:f.name.slice(0,60),rate:f.rate?+f.rate:null}).select().single());if(d&&d.id){TC.roster.push(d);TC.roster.sort((a,b)=>a.name.localeCompare(b.name));draw()}};
@@ -9478,7 +9484,7 @@ function drSubmitHtml(){return '<button class="btn primary block" type="submit">
 /** App view: the phone form (unchanged). */
 function drAppHtml(j,gce,ad){
   const ta=(n,l,ph)=>'<label class="field"><span>'+l+'</span><textarea name="'+n+'" placeholder="'+esc(ph||'')+'"></textarea></label>';
-  return '<div class="two"><label class="field"><span>Date</span><input type="date" name="date" value="'+today()+'"></label><label class="field"><span>Weather</span><input name="weather" maxlength="80" placeholder="e.g. Sunny, 45°"></label></div>'+
+  return '<div class="two"><label class="field"><span>Date</span><input type="date" name="date" value="'+today()+'"></label><label class="field"><span>Weather</span><input name="weather" maxlength="80" placeholder="Sunny, 45°"></label></div>'+
     ta('work','Work performed today','e.g. Framed corridor 2nd floor, hung lids in 201–204')+
     '<fieldset class="codes"><legend>Workforce</legend><div class="wf">'+WORKFORCE.map(w=>'<label class="field"><span>'+esc(w)+'</span><input type="number" inputmode="numeric" min="0" step="1" data-wf="'+esc(w)+'" placeholder="0"></label>').join('')+'</div><div class="muted small" style="margin-top:2px">Total: <b data-wft>0</b></div></fieldset>'+
     '<fieldset class="codes"><legend>Hours</legend><div data-tch class="small"></div></fieldset>'+
