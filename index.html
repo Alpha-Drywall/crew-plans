@@ -5126,7 +5126,10 @@ async function swoOpen(sub){
   const tot=swoTotals(TC.list||[],sub,S.jobs);const on=swoPerdDefault(tot,info,pset);let rows=swoLines(tot,info,on);const extra=swoExtraRows(tot,info);
   const notes=[];
   try{const w=insSubWarn(await insLoad(),sub);if(w&&!INS.err)notes.push('⚠ '+w)}catch(e){}
-  if(info.exists)notes.push('Tab '+info.tab+' is already in the workbook. Its lines will be replaced with these.');
+  /* Save as new tab (Ken, Dec 9): the period's tab is already there (e.g. made by hand with other jobs' cards), so keep it and save these lines on a tab of their own.
+     Only when the server lists the workbook's tabs (info.tabs, newer crew-sync), since an older one would ignore the name and write over the period's tab. */
+  const newTabOk=!!(info.exists&&Array.isArray(info.tabs)&&info.tabs.length);
+  if(info.exists)notes.push('Tab '+info.tab+' is already in the workbook. Replace puts these lines in place of its lines'+(newTabOk?'; Save as new tab keeps it and adds a tab of their own.':'.'));
   if(info.newBook)notes.push('No '+end.slice(0,4)+' workbook yet: a new one ('+info.newBookName+') is started from the last tab of '+info.file+'. Move last year\'s file into its year folder when you\'re ready.');
   if(tot.drafts.length)notes.push('Not submitted yet, so left off: '+tot.drafts.join(', ')+'.');
   if(tot.skipped124)notes.push(tot.skipped124+' hrs of 124 travel on the cards were left off (per diem is by days below).');
@@ -5140,7 +5143,7 @@ async function swoOpen(sub){
       (tot.perdiem.length?'<div style="margin-top:10px"><b>Per diem (124)</b> <span class="muted small">per job · days worked on the job · remembered for next time</span>'+[...new Set(tot.perdiem.map(p=>p.job))].map(job=>{const ps=tot.perdiem.filter(p=>p.job===job),jon=swoPerdJobOn(job,info,pset);
         return '<div style="border-top:1px solid var(--line);padding:4px 0"><label class="small" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-swj="'+esc(job)+'"'+(jon?' checked':'')+'> Per diem job: '+esc(job+' '+tcTitleCase(ps[0].jobName))+'</label>'+
         (jon?ps.map(p=>'<label class="small" style="display:flex;gap:8px;align-items:center;padding:3px 0 3px 24px"><input type="checkbox" data-swd="'+esc(p.who+'|'+p.job)+'"'+(on[p.who+'|'+p.job]?' checked':'')+'> '+esc(p.who)+' · '+p.days+' days</label>').join(''):'<div class="small muted" style="padding-left:24px">Local job: no per diem.</div>')+'</div>'}).join('')+'</div>':'')+
-      '<div style="margin-top:8px"><button class="btn small" data-swa title="A flat amount, like gas money or a bonus">+ Add line ($)</button></div><div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" data-go'+(!rows.length||many?' disabled':'')+'>'+(info.exists?'Replace tab '+esc(tab):'Add tab '+esc(tab))+'</button></div>';
+      '<div style="margin-top:8px"><button class="btn small" data-swa title="A flat amount, like gas money or a bonus">+ Add line ($)</button></div><div class="mbtns"><button class="btn" data-x>Cancel</button>'+(newTabOk?'<button class="btn" data-gonew'+(!rows.length||many?' disabled':'')+' title="Keep the tab that is there and save these lines on a tab of their own">Save as new tab</button>':'')+'<button class="btn primary" data-go'+(!rows.length||many?' disabled':'')+'>'+(info.exists?'Replace tab '+esc(tab):'Add tab '+esc(tab))+'</button></div>';
     $('[data-x]',m).onclick=()=>m.close();
     $$('[data-swv]',m).forEach(el=>el.onclick=()=>{lsSet(SWO_VIEW_K,el.dataset.swv);draw()});
     $$('[data-swd]',m).forEach(el=>el.onchange=()=>{const k=el.dataset.swd,ch=el.checked,i=k.lastIndexOf('|'),who=tcKey(k.slice(0,i)),job=k.slice(i+1);on[k]=ch;draw();
@@ -5152,12 +5155,22 @@ async function swoOpen(sub){
     $('[data-swa]',m).onclick=async()=>{const r=await swoAskExtra(tot,info);if(r){extra.push(r);draw()}};
     $$('[data-swp]',m).forEach(el=>el.onchange=()=>{const r=rows[+el.dataset.swp];r.price=el.value.trim();r.edited=true;draw()});
     $$('[data-swq]',m).forEach(el=>el.onchange=()=>{const r=rows[+el.dataset.swq];r.qty=el.value.trim();r.edited=true;draw()});
-    $('[data-go]',m).onclick=async()=>{const bad=rows.filter(r=>!(num(r.price)>0));if(bad.length){toast('Type a price for: '+bad.map(r=>r.name+' '+r.code).join(', '));return}
-      const b=$('[data-go]',m);b.disabled=true;b.textContent='Saving…';
-      try{const r=await pfCall({action:'sub_wo_write',sub,end,lines:rows.map(r=>({name:r.name,job:r.job,code:r.code,qty:num(r.qty),price:num(r.price)}))});m.close();
+    const save=async(b,label,extraBody)=>{const bad=rows.filter(r=>!(num(r.price)>0));if(bad.length){toast('Type a price for: '+bad.map(r=>r.name+' '+r.code).join(', '));return}
+      b.disabled=true;b.textContent='Saving…';
+      try{const r=await pfCall(Object.assign({action:'sub_wo_write',sub,end,lines:rows.map(r=>({name:r.name,job:r.job,code:r.code,qty:num(r.qty),price:num(r.price)}))},extraBody||{}));m.close();
         const d=modal('<h2>Work order saved</h2><p>'+esc(r.tab)+' · '+tcMoney(r.total)+' · '+r.lines+' lines'+(r.newBook?' · new workbook '+esc(r.newBook):'')+'</p><p class="small muted">'+esc(r.file)+'</p><div class="mbtns"><button class="btn" data-x>Close</button>'+(r.webUrl?'<a class="btn primary" target="_blank" rel="noopener" href="'+esc(r.webUrl)+'">Open in Excel</a>':'')+'</div>');$('[data-x]',d).onclick=()=>d.close()}
-      catch(e){b.disabled=false;b.textContent=info.exists?'Replace tab '+tab:'Add tab '+tab;toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e))}};
+      catch(e){b.disabled=false;b.textContent=label;toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e))}};
+    $('[data-go]',m).onclick=()=>save($('[data-go]',m),info.exists?'Replace tab '+tab:'Add tab '+tab);
+    const gn=$('[data-gonew]',m);if(gn)gn.onclick=async()=>{const name=await swoAskTabName(tab,tot,info);if(name)save(gn,'Save as new tab',{tab:name,new_tab:true})};
   };draw()}
+/** Save as new tab: the name, default "<period> <first word of the job with the most hours>" (e.g. "12.8.26 Dalling"); Excel's rules; never a tab that's there. null = cancelled. */
+function swoNewTabName(tab,tot,info){const N=(info&&info.names)||{},L=(tot&&tot.lines)||[];const by={};L.forEach(l=>{by[l.job]=(by[l.job]||0)+num(l.hrs)});
+  const job=Object.keys(by).sort((a,b)=>by[b]-by[a])[0];const nm=String((job&&(N[job]||tcTitleCase((L.find(l=>l.job===job)||{}).jobName)))||'').replace(/\(.*$/,'').trim().split(/\s+/)[0]||'';
+  const taken=new Set(((info&&info.tabs)||[]).map(t=>String(t).toLowerCase()));let base=swoCleanTab(tab+(nm?' '+nm:' (2)')),n=base,i=2;while(taken.has(n.toLowerCase()))n=swoCleanTab(base.slice(0,27)+' '+(i++));return n}
+function swoCleanTab(n){return String(n==null?'':n).replace(/[\[\]:*?\/\\]/g,' ').replace(/\s+/g,' ').trim().replace(/^'+|'+$/g,'').slice(0,31).trim()}
+async function swoAskTabName(tab,tot,info){const f=await formBox('Save as new tab',[{k:'name',label:'Tab name',value:swoNewTabName(tab,tot,info),req:true}],'Save','Tab '+tab+' stays as it is. These lines go on a new tab with this name (up to 31 letters).');
+  if(!f)return null;const name=swoCleanTab(f.name);if(!name){toast('Type a name for the new tab.');return null}
+  if(((info&&info.tabs)||[]).some(t=>String(t).toLowerCase()===name.toLowerCase())){toast('Tab '+name+' is already in the workbook. Pick another name.');return null}return name}
 /* ===== Missing time cards (office only, for payroll): who hasn't turned in a card for the pay period, with a Teams / email nudge.
    People = foreman logins + anyone with a card in the 3 periods before + names the office adds (no login yet).
    Saved in office_settings 'tc_missing' = {expect:[{name,email}], skip:{<period start>:[name keys]}} (office only, no new table).

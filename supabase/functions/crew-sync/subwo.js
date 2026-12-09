@@ -4,6 +4,8 @@
    it drops the WMF/EMF pictures). The cells are then filled through Excel (Graph), so Excel does the math:
      B9 sign date, E10 Weekending, rows 13-19: B job name, D job #, E code, F hours/days, G price, H =F*G. F20/H20/H22 sums and K22/C35 stay as they are.
    Running it again for the same period fills the same tab again (never a second tab).
+   Save as new tab (Ken, Dec 9): body.tab + body.new_tab = a tab with its own name (e.g. "12.8.26 Dalling") when the office already made the period's tab by hand;
+   it is never written over (an existing name is refused).
    Loading
      Deno (crew-sync/index.ts: import './subwo.js')  -> globalThis.SubWo
      Node / tests (require)                           -> module.exports */
@@ -16,6 +18,8 @@
   const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
 
   /** pay period end (YYYY-MM-DD) -> tab name M.D.YY */
+  /** a tab name the office typed: Excel's rules (no [ ] : * ? / \\, max 31, not blank) -> cleaned name or '' */
+  function cleanTab(n) { return String(n == null ? '' : n).replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+|'+$/g, '').slice(0, 31).trim(); }
   function tabName(iso) { const [y, m, d] = String(iso).split('-'); return `${+m}.${+d}.${y.slice(2)}`; }
   /** YYYY-MM-DD -> Excel date serial */
   function serial(iso) { return Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 864e5); }
@@ -225,16 +229,20 @@
     for (const n of recent) tabs.push({ name: n, lines: readTab(await g.formulas(book.id, n, 'A1:K22')) });
     const p = priceBook(tabs);
     return { folder: L.path, file: book.name, newBook: !L.cur, newBookName: L.cur ? null : bookName(L.prev.name, sub, L.year), tab, exists: !!L.cur && sheets.includes(tab), lastTab: recent[0] || null,
-      prices: p.byJob, codePrices: p.byCode, names: p.names, perd: p.perd, badTabs: p.bad, last: tabs.find((t) => t.name !== tab) || null };
+      prices: p.byJob, codePrices: p.byCode, names: p.names, perd: p.perd, badTabs: p.bad, last: tabs.find((t) => t.name !== tab) || null,
+      tabs: L.cur ? sheets : [] };
   }
   /** write the tab: copy the last tab when it isn't there yet, then fill it through Excel */
   async function write(g, zip, body, encPath) {
     const sub = String(body.sub || '').trim(), end = String(body.end || '');
     if (!sub || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error('sub and end (YYYY-MM-DD) required');
-    const lines = cleanLines(body.lines), tab = tabName(end), dr = await g.drive();
+    const own = body.tab != null && body.tab !== '', tab = own ? cleanTab(body.tab) : tabName(end);
+    if (own && !tab) throw new Error('Type a name for the new tab.');
+    const lines = cleanLines(body.lines), dr = await g.drive();
     const L = await locate(g, sub, end, body.test_folder);
     let book = L.cur, made = '';
     const sheets = book ? await g.retry(() => g.sheets(book.id)) : [];
+    if (own && body.new_tab && sheets.some((n) => n.toLowerCase() === tab.toLowerCase())) throw new Error(`Tab ${tab} is already in ${book.name}. Pick another name.`);
     if (!book || !sheets.includes(tab)) {
       const srcBook = book || L.prev;
       const meta = await g.req('GET', `/drives/${dr}/items/${srcBook.id}?$select=id,name,eTag`);
@@ -267,6 +275,6 @@
     return { ok: true, file: L.path + '/' + meta.name, webUrl: meta.webUrl, tab, total: Math.round(total * 100) / 100, newBook: made || null, lines: lines.length };
   }
 
-  const api = { tabName, serial, subKey, pickFolder, pickBook, bookName, readTab, badFormula, priceBook, grid, cleanLines, addTab, keepOnly, tabNames, sheetPath, info, write, ROWS };
+  const api = { tabName, cleanTab, serial, subKey, pickFolder, pickBook, bookName, readTab, badFormula, priceBook, grid, cleanLines, addTab, keepOnly, tabNames, sheetPath, info, write, ROWS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else globalThis.SubWo = api;
 })();
