@@ -14028,12 +14028,15 @@ const tpSdOn=()=>lsGet('acv.tpSd')==='1';
 const tpSdBtn=()=>vl('Sides','Lados')+': '+(tpSdOn()?vl('One','Uno'):vl('Both','Ambos'));
 function tpSdToggle(){lsSet('acv.tpSd',tpSdOn()?'':'1');const b=$('#tpSd');if(b)b.textContent=tpSdBtn();hint();
   if(tpSdOn())toast(vl('One side: tap on the side of the wall that is done (board, tape, finish). Stays set.','Un lado: toca el lado del muro que está hecho. Se queda puesto.'))}
-/* board faces of a wall item from its code: 1 when it says 1S / ONE SIDE, or GYP<n> / G<n> (board SF per LF) is about one face of its height (half to 1.3x); else 2 */
+/* board faces of a wall item from its code: 1 when it says 1S / ONE SIDE, or GYP<n> / G<n> (board SF per LF) is about one face of its height; else 2 */
 function tpFaces(it){if(!it)return 2;const t=' '+String(it.code||'').toUpperCase().replace(/[–—]/g,'-')+' ',rest=t.replace(/^\s*\S+/,''),all=t+' '+String(it.desc||'').toUpperCase()+' ';
   if(/\s2\s?S(?:IDES?)?(?=[\s,)\/])|\s(?:BOTH|EA|EACH) SIDES?(?=[\s,)\/])/.test(all))return 2;
   if(/\s(?:1\s?S|1 SIDE|ONE SIDE)(?=[\s,)\/])/.test(all))return 1;
-  const m=/\s(?:GYP|G)(\d{1,3})(?=\s)/.exec(rest),hm=/\sHT(\d{1,3}(?:\.\d+)?)(?=\s)/.exec(rest),h=+it.h>0?+it.h:hm?+hm[1]:0;
-  return m&&h>0&&+m[1]>=h*.5&&+m[1]<=h*1.3?1:2}/* GYP24 on a 32 ft Elko wall (DG the other face) = 1; G2 on a 10 ft Dalling wall isn't a face count, so 2 */
+  const hm=/\sHT(\d{1,3}(?:\.\d+)?)(?=\s)/.exec(rest),h=+it.h>0?+it.h:hm?+hm[1]:0;if(!(h>0))return 2;
+  /* GYP<n> anywhere (Elko's codes are just "GYP10"): up to 1.3x the height = one face (GYP4 on a 32 ft wall = a 4 ft strip on one face);
+     a bare G<n> after the tag only from half to 1.3x (G2 on a 10 ft Dalling wall isn't a face count) */
+  const g=/\sGYP(\d{1,3})(?=\s)/.exec(t);if(g)return +g[1]>0&&+g[1]<=h*1.3?1:2;
+  const m=/\sG(\d{1,3})(?=\s)/.exec(rest);return m&&+m[1]>=h*.5&&+m[1]<=h*1.3?1:2}
 /* which face of wall sh the point p is on: 1 | 2, 0 = right on the line (can't tell) */
 function tpSideAt(sh,p){const pr=tpProj(sh,p,V.W,V.H);if(!pr)return 0;const sg=tpSegs(sh,V.W,V.H)[pr.seg];if(!sg)return 0;
   const q=tpAt(sg,pr.f),a=tpAt(sg,Math.max(0,pr.f-.01)),b=tpAt(sg,Math.min(1,pr.f+.01)),L=Math.hypot(b.x-a.x,b.y-a.y)||1,d=((b.x-a.x)*(p.y-q.y)-(b.y-a.y)*(p.x-q.x))/L;

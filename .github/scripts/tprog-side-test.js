@@ -31,6 +31,9 @@ assert.strictEqual(X.tpFaces({ code: 'G1', h: 10 }), 2, 'a wall type tag alone i
 assert.strictEqual(X.tpFaces({ code: '362S162-43 SW10 SB G2', h: 10 }), 2, 'Dalling: G2 on a 10 ft wall is not one face');
 assert.strictEqual(X.tpFaces({ code: '600S162-54 FH32 DG38 GYP24', h: 32 }), 1, 'Elko: gyp inside, DG outside');
 assert.strictEqual(X.tpFaces({ code: '600S162-54 FH20 GYP40', h: 20 }), 2, 'Elko: gyp both faces');
+assert.strictEqual(X.tpFaces({ code: 'GYP10', h: 10 }), 1, 'Elko: GYP10 alone on a 10 ft wall');
+assert.strictEqual(X.tpFaces({ code: 'GYP20', h: 10 }), 2, 'Elko: GYP20 on 10 ft');
+assert.strictEqual(X.tpFaces({ code: '600S162-54 FH32 DG38 GYP4', h: 32 }), 1, 'Elko: a 4 ft strip on one face');
 ok('one-face walls read from the code (1S, GYP<n> about one face of the height); else two faces');
 (async () => {
   const { launch, openApp, BASE_INIT } = require('./browser.js');
