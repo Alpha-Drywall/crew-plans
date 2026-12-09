@@ -643,8 +643,10 @@ export async function fileTimecards(g: Graph, db: TcDb, opt: { folder?: string; 
       }
       }
       const patch = { filed_at: new Date().toISOString(), file_name: `${folder}/${item.name || name}`, file_error: null, file_tries: tries };
-      if (opt.dryRun) { results.push({ id: card.id, ok: true, test: true, file: `${folder}/${item.name || name}`, sheet, patches: patches.map((p) => p.address) }); continue; }
-      await db.setTimecard(card.id, patch); results.push({ id: card.id, ok: true, ...patch });
+      // receipts found for this card and the notes written (office can see why a note is or isn't there)
+      const rcpt = { found: Object.values(rc).map((r) => `${r.name}: ${r.n}`), notes: blocks.map((p) => String((p.formulas[49] || [])[0] ?? '')).filter((v) => /^Receipts this period/.test(v)).length };
+      if (opt.dryRun) { results.push({ id: card.id, ok: true, test: true, file: `${folder}/${item.name || name}`, sheet, patches: patches.map((p) => p.address), rcpt }); continue; }
+      await db.setTimecard(card.id, patch); results.push({ id: card.id, ok: true, ...patch, rcpt });
     } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); if (!opt.dryRun) await db.setTimecard(card.id, { file_error: msg, file_tries: tries }); results.push({ id: card.id, error: msg }); }
   }
   return results;
