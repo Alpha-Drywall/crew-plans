@@ -4732,7 +4732,7 @@ async function tcRcptGet(start,force){const R=TC.rc;if(!force&&R&&R.k===start&&D
 function tcRcptOf(w,L){const k=tcRcptKey(w&&w.name);const it=k?(L||[]).filter(r=>tcRcptKey(r.payee_name||r.user_name)===k).sort((a,b)=>String(a.date).localeCompare(String(b.date))):[];
   return {it,own:it.reduce((a,r)=>a+(r.paid_with==='own'?num(r.amount):0),0),tot:it.reduce((a,r)=>a+num(r.amount),0)}}
 /** where the office books it: job and cost code ("328 Dalling Hangar · 124 Travel") */
-const tcRcptWhere=r=>{const c=String((r&&r.cost_code)||'').trim(),n=c?expCcName(c):'';return [expJobLabel(r).slice(0,30),c?(n&&n!==c?c+' '+n:c):'No code'].join(' · ')};
+const tcRcptWhere=r=>{const c=String((r&&r.cost_code)||'').trim(),n=c?expCcName(c):'';return [expJobLabel(r).slice(0,30),c?(n&&n!==c?(n.startsWith(c)?n:c+' '+n):c):'No code'].join(' · ')};
 const tcRcptHead=o=>(o.own>0?vl('pay back','devolver')+' '+tcMoney(o.own):vl('Alpha card, nothing owed','tarjeta Alpha, no se debe nada'));
 function tcRcptBox(i,o){const md=d=>{const [,m,dd]=String(d).split('-');return +m+'/'+ +dd};
   return '<div class="tcrcpt small" data-rcw="'+i+'"><b>🧾 '+esc(vl('Receipts','Recibos'))+': '+esc(tcRcptHead(o))+'</b>'+o.it.map(r=>'<div class="tcrcl"><span class="grow">'+esc(md(r.date)+' '+(r.vendor||vl('Receipt','Recibo'))+' '+tcMoney(num(r.amount))+' · '+tcRcptWhere(r)+' · '+expPaidLabel(r.paid_with))+'</span>'+(r.receipt_path?'<button class="btn sm" data-rcph="'+esc(r.id)+'">'+esc(vl('Photo','Foto'))+'</button>':'')+'</div>').join('')+'<div class="muted">'+esc(vl('Change them in Expenses.','Se cambian en Gastos.'))+'</div></div>'}
