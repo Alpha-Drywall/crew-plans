@@ -997,7 +997,7 @@ body.noscroll .netpill{bottom:auto;top:calc(56px + env(safe-area-inset-top))}
 .tmst.unsigned{background:#fdecea;color:#b42318}.tmst.signed{background:#e6f4ea;color:#1e7b34}.tmst.sent{background:#e3f0fb;color:#1565c0}.tmst.approved{background:#1e7b34;color:#fff}.tmst.rejected{background:#475569;color:#fff}
 .tmsig img{display:block;max-width:100%;height:90px;border:1px solid var(--line);border-radius:8px;background:#fff}
   /* toolbox talks (Daily Report tab) */
-  .ttcard .ttline{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;color:inherit;font:inherit;cursor:pointer}
+  .ttcard .ttline,.rentcard .ttline{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;color:inherit;font:inherit;cursor:pointer}
   .ttcard .ttdue{margin:8px 0 2px;color:#b45309}.ttpast summary{cursor:pointer;margin-top:6px}
   .tttext{background:#fffbeb;border:1px solid #f3d27a;border-radius:10px;padding:8px 12px;margin:0 0 10px;color:#1f2937}.tttext ol{margin:4px 0;padding-left:20px}.tttext li{margin:4px 0}
   .ttsrow{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.ttsrow img{height:38px;max-width:120px;background:#fff;border:1px solid var(--line);border-radius:6px}
@@ -3397,7 +3397,7 @@ function render(){
   else if(S.tab==='progress'){$('#tabBody').innerHTML=renderProgress();bindProgress();fillImgs($('#tabBody'))}
   else if(S.tab==='billing'){$('#tabBody').className=billView()==='form'?'mw-grid tb-billing':'';$('#tabBody').innerHTML=renderBilling();bindBillingTab()}
   else if(S.tab==='labor'){$('#tabBody').innerHTML=renderLabor();bindLabor();if(!S.loaded.labor&&!S.laborLoading)loadLabor()}
-  else if(S.tab==='mat'){$('#tabBody').innerHTML=renderMat();bindMat();if(!matHere())loadMat()}
+  else if(S.tab==='mat'){$('#tabBody').innerHTML=renderMat();bindMat();rentMount();if(!matHere())loadMat()}
   else if(S.tab==='takeoff'){$('#tabBody').innerHTML=renderTakeoff();bindTakeoff()}
   else renderLogList();
   jobRowFa();
@@ -8927,6 +8927,115 @@ async function areaMenu(id){
   $('[data-a=d]',m).onclick=async()=>{m.close();const row={...a};if(await run(sb.from('areas').delete().eq('id',id))){loadAreas();toast('Area "'+a.name+'" deleted.',{fn:async()=>{if(await run(sb.from('areas').insert(row)))loadAreas()}})}};
 }
 
+/* ===== Equipment rentals (Materials tab): lifts and other rented equipment on a job.
+   Foremen and office add what came on rent and tap Call off: it logs the off-rent date and opens an email to the rental rep.
+   Rates (day / week / 4-week) are in their own office-only table, so foremen never see $. Office gets "On rent, all jobs"
+   with days on rent, about what it has cost so far, and a flag when the job has had no daily report for 3+ days.
+   Needs docs/equipment-rentals.sql run once; until then the card says so. */
+const RENT_VENDORS=['United Rentals','Sunbelt Rentals','Herc Rentals','H&E Equipment','Western States Cat'];
+const RENT_ITEMS=["19' scissor lift","26' scissor lift","32' scissor lift","40' scissor lift","40' boom lift","60' boom lift","Telehandler","Forklift","Baker scaffold","Dumpster"];
+const RENT_IDLE=3;
+const rentSetupMsg=()=>vl('Rentals need a one-time setup by the office (docs/equipment-rentals.sql).','Las rentas necesitan una configuración de una vez por la oficina.');
+const rentNoTable=e=>/equipment_rental|relation .* does not exist|42P01|PGRST205|schema cache|rental_call_off/i.test(String((e&&e.message)||e||'')+(e&&e.code||''));
+/** calendar days on rent: on date to the off date (or today), at least 1 */
+function rentDays(r,now){const a=Date.parse((r.on_date||'')+'T00:00:00Z'),b=Date.parse(((r.off_date||now||today()))+'T00:00:00Z');if(isNaN(a)||isNaN(b))return 0;return Math.max(1,Math.round((b-a)/864e5))}
+/** about what n days cost with the vendor's day / week / 4-week rates: whole 4-week cycles, then the cheaper of days or weeks for the rest */
+function rentCost(n,R){if(!R||!n)return null;const d=num(R.day),w=num(R.week),m=num(R.month);if(!d&&!w&&!m)return null;
+  const part=k=>{if(k<=0)return 0;const opts=[];const wk=Math.floor(k/7),rd=k%7;
+    if(w)opts.push(wk*w+(rd?(d?Math.min(rd*d,w):w):0));if(d)opts.push(k*d);if(m)opts.push(m);return Math.min(...opts)};
+  if(m){const c=Math.floor(n/28);return c*m+part(n-c*28)}return part(n)}
+const rentOpen=r=>!r.off_date;
+async function rentLoad(){const id=jobId();if(!id)return;
+  try{const rows=await qAll(()=>sb.from('equipment_rentals').select('*').eq('job_id',id).order('on_date',{ascending:false}).order('id'));
+    let rates={};if(isAdminRole()&&rows.length){const rr=await q(sb.from('equipment_rental_rates').select('*').in('rental_id',rows.map(r=>r.id)));(rr||[]).forEach(x=>{rates[x.rental_id]=x})}
+    if(jobId()!==id)return;S.rent={job:id,rows,rates,err:null}}
+  catch(e){if(jobId()!==id)return;S.rent={job:id,rows:[],rates:{},err:rentNoTable(e)?'setup':errMsg(e)}}
+  rentPaint()}
+function rentMount(){if(S.rent&&S.rent.job===jobId())rentPaint();else{S.rent=null;rentPaint();rentLoad()}}
+function rentLine(r,R){const ad=isAdminRole(),n=rentDays(r),c=ad?rentCost(n,R):null;
+  return '<button class="ttline" data-rent="'+esc(r.id)+'"><span class="grow"><b>'+esc(r.item)+'</b>'+(r.vendor?' · '+esc(r.vendor):'')+(r.contract_no?' <span class="muted small">#'+esc(r.contract_no)+'</span>':'')+'<br><span class="muted small">'+
+    (rentOpen(r)?vl('On rent ','En renta ')+n+vl(' days since ',' días desde ')+esc(fmtDay(r.on_date)):vl('Called off ','Se devolvió ')+esc(fmtDay(r.off_date))+' · '+n+vl(' days',' días'))+
+    (c!=null?' · '+vl('about ','aprox. ')+money(c):'')+'</span></span><span aria-hidden="true">›</span></button>'}
+function rentPaint(){const box=$('#rentBox');if(!box)return;if(!canLog()){box.innerHTML='';return}
+  const T=S.rent&&S.rent.job===jobId()?S.rent:null;
+  if(!T){box.innerHTML='<div class="card"><b style="font-size:17px">🏗 '+vl('Rentals','Rentas')+'</b><p class="muted small">'+vl('Loading…','Cargando…')+'</p></div>';return}
+  const open=T.rows.filter(rentOpen),off=T.rows.filter(r=>!rentOpen(r));
+  box.innerHTML='<div class="card rentcard"><div class="row" style="gap:6px;flex-wrap:wrap"><b class="grow" style="font-size:17px">🏗 '+vl('Rentals (lifts, equipment)','Rentas (elevadores, equipo)')+'</b>'+
+    (T.err?'':(isAdminRole()?'<button class="btn sm" data-rentall>'+vl('On rent, all jobs','En renta, todos')+'</button>':'')+'<button class="btn sm primary" data-rentnew>'+vl('+ Add','+ Agregar')+'</button>')+'</div>'+
+    (T.err==='setup'?'<p class="muted small">'+esc(rentSetupMsg())+'</p>':T.err?'<p class="muted small">'+esc(T.err)+'</p>':
+    (open.length?open.map(r=>rentLine(r,T.rates[r.id])).join(''):'<p class="muted small">'+vl('Nothing on rent. Tap + Add when a lift or other rental shows up, so the office knows to call it off.','Nada en renta. Toca + Agregar cuando llegue un elevador u otra renta, para que la oficina sepa devolverlo.')+'</p>')+
+    (off.length?'<details class="ttpast"><summary class="muted small">'+vl('Called off','Devueltos')+' ('+off.length+')</summary>'+off.slice(0,20).map(r=>rentLine(r,T.rates[r.id])).join('')+'</details>':''))+'</div>';
+  const nb=$('[data-rentnew]',box);if(nb)nb.onclick=()=>rentEdit(null);
+  const ab=$('[data-rentall]',box);if(ab)ab.onclick=rentAll;
+  $$('[data-rent]',box).forEach(b=>b.onclick=()=>{const r=T.rows.find(x=>x.id===b.dataset.rent);if(r)rentView(r)})}
+function rentView(r){const ad=isAdminRole(),R=S.rent&&S.rent.rates[r.id],n=rentDays(r),c=ad?rentCost(n,R):null;
+  const kv=(k,v)=>v?'<div class="kv"><span class="muted">'+esc(k)+'</span> '+v+'</div>':'';
+  const m=modal('<h2>🏗 '+esc(r.item)+'</h2>'+kv(vl('Vendor','Compañía'),esc(r.vendor||''))+kv(vl('Rep email','Correo'),esc(r.rep_email||''))+kv(vl('Contract #','Contrato #'),esc(r.contract_no||''))+
+    kv(vl('On rent','En renta'),esc(fmtDay(r.on_date)))+kv(vl('Called off','Devuelto'),r.off_date?esc(fmtDay(r.off_date))+(r.off_name?' ('+esc(r.off_name)+')':''):'')+
+    kv(vl('Days','Días'),String(n))+(ad?kv('Rate',R?[R.day?money(R.day)+'/day':'',R.week?money(R.week)+'/week':'',R.month?money(R.month)+'/4 weeks':''].filter(Boolean).join(' · '):'<span class="muted">none entered</span>')+kv('Cost so far',c!=null?vl('about ','aprox. ')+money(c):''):'')+
+    kv(vl('Note','Nota'),esc(r.note||''))+
+    '<div class="mbtns">'+(ad?'<button class="btn" data-ed>✎ Edit</button>':'')+'<button class="btn" data-x>'+vl('Close','Cerrar')+'</button>'+(rentOpen(r)?'<button class="btn primary" data-off>📞 '+vl('Call off','Devolver')+'</button>':'')+'</div>');
+  $('[data-x]',m).onclick=()=>m.close();
+  const e=$('[data-ed]',m);if(e)e.onclick=()=>{m.close();rentEdit(r)};
+  const o=$('[data-off]',m);if(o)o.onclick=()=>{m.close();rentCallOff(r)}}
+function rentEdit(r){const isNew=!r;r=r||{};const ad=isAdminRole(),R=(!isNew&&S.rent&&S.rent.rates[r.id])||{};
+  const used=[...new Set(RENT_VENDORS.concat(((S.rent&&S.rent.rows)||[]).map(x=>x.vendor).filter(Boolean)))];
+  const last=((S.rent&&S.rent.rows)||[])[0]||{};
+  const m=modal('<h2>'+(isNew?vl('Add rental','Agregar renta'):vl('Rental','Renta'))+'</h2><form>'+
+    '<label class="field"><span>'+vl('What','Qué')+'</span><input name="item" list="rentItDL" required maxlength="80" placeholder="'+esc("19' scissor lift")+'" value="'+esc(r.item||'')+'"></label><datalist id="rentItDL">'+RENT_ITEMS.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+
+    '<div class="two"><label class="field"><span>'+vl('Vendor','Compañía')+'</span><input name="vendor" list="rentVnDL" maxlength="60" value="'+esc(isNew?last.vendor||'United Rentals':r.vendor||'')+'"></label><datalist id="rentVnDL">'+used.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+
+    '<label class="field"><span>'+vl('Contract #','Contrato #')+'</span><input name="contract_no" maxlength="40" value="'+esc(r.contract_no||'')+'"></label></div>'+
+    '<label class="field"><span>'+vl('Rep email (for Call off)','Correo del representante (para devolver)')+'</span><input name="rep_email" type="email" maxlength="120" value="'+esc(isNew?last.rep_email||'':r.rep_email||'')+'"></label>'+
+    '<div class="two"><label class="field"><span>'+vl('On rent','En renta desde')+'</span><input name="on_date" type="date" required value="'+esc(r.on_date||today())+'"></label>'+
+    (ad&&!isNew?'<label class="field"><span>Called off</span><input name="off_date" type="date" value="'+esc(r.off_date||'')+'"></label>':'<span></span>')+'</div>'+
+    (ad?'<div class="muted small" style="margin:2px 0 4px">Rates (office only)</div><div class="three" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><label class="field"><span>$/day</span><input name="day" type="number" step="any" min="0" inputmode="decimal" value="'+esc(R.day!=null?R.day:'')+'"></label><label class="field"><span>$/week</span><input name="week" type="number" step="any" min="0" inputmode="decimal" value="'+esc(R.week!=null?R.week:'')+'"></label><label class="field"><span>$/4 weeks</span><input name="month" type="number" step="any" min="0" inputmode="decimal" value="'+esc(R.month!=null?R.month:'')+'"></label></div>':'')+
+    '<label class="field"><span>'+vl('Note','Nota')+'</span><input name="note" maxlength="300" value="'+esc(r.note||'')+'"></label>'+
+    '<div class="mbtns">'+(ad&&!isNew?'<button type="button" class="btn danger" data-del>Delete</button>':'')+'<button type="button" class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" type="submit">'+vl('Save','Guardar')+'</button></div></form>');
+  const f=$('form',m);$('[data-x]',m).onclick=()=>m.close();
+  const d=$('[data-del]',m);if(d)d.onclick=async()=>{if(!await confirmBox('Delete this rental ('+r.item+')?'))return;m.close();
+    if(await rentRun(sb.from('equipment_rentals').delete().eq('id',r.id),'Rental deleted.'))rentLoad()};
+  f.onsubmit=async e=>{e.preventDefault();const v={item:f.item.value.trim(),vendor:f.vendor.value.trim()||null,contract_no:f.contract_no.value.trim()||null,rep_email:f.rep_email.value.trim()||null,on_date:f.on_date.value,note:f.note.value.trim()||null};
+    if(!v.item||!v.on_date)return;if(f.off_date)v.off_date=f.off_date.value||null;
+    const rv=ad?{day:f.day.value===''?null:num(f.day.value),week:f.week.value===''?null:num(f.week.value),month:f.month.value===''?null:num(f.month.value)}:null;
+    m.close();let id=r.id;
+    if(isNew){id=uuid();if(!await rentRun(sb.from('equipment_rentals').insert(Object.assign({id,job_id:jobId()},v)),null))return}
+    else if(!await rentRun(sb.from('equipment_rentals').update(Object.assign({updated_at:new Date().toISOString()},v)).eq('id',id),null))return;
+    if(rv){const has=rv.day!=null||rv.week!=null||rv.month!=null;
+      if(has)await rentRun(sb.from('equipment_rental_rates').upsert(Object.assign({rental_id:id},rv)),null);
+      else if(!isNew)await rentRun(sb.from('equipment_rental_rates').delete().eq('rental_id',id),null)}
+    toast(isNew?vl('Rental added.','Renta agregada.'):vl('Rental saved.','Renta guardada.'));rentLoad()}}
+/** run a write; a missing table shows the setup line instead of a database error */
+async function rentRun(p,okMsg){try{await q(p);if(okMsg)toast(okMsg);return true}catch(e){toast(rentNoTable(e)?rentSetupMsg():errMsg(e));return false}}
+/** the call-off email, same wording the office uses with United Rentals: "Call off <item> @ <job>" */
+function rentMail(r,day){const jn=(S.job&&S.job.name)||'';const me=myName();
+  const body='Hi,\n\nPlease call off the '+r.item+(r.contract_no?' (contract #'+r.contract_no+')':'')+' at '+jn+'. It is off rent '+day+' and ready for pickup.\n\nThank you,\n'+(me?me+'\n':'')+'Alpha Drywall';
+  return 'mailto:'+encodeURIComponent(r.rep_email||'').replace(/%40/g,'@')+'?subject='+encodeURIComponent('Call Off '+r.item+' @ '+jn)+'&body='+encodeURIComponent(body)}
+async function rentCallOff(r){
+  const m=modal('<h2>📞 '+vl('Call off ','Devolver ')+esc(r.item)+'</h2><form><label class="field"><span>'+vl('Off rent date','Fecha de devolución')+'</span><input name="day" type="date" required value="'+esc(today())+'" min="'+esc(r.on_date||'')+'"></label>'+
+    '<p class="muted small">'+(r.rep_email?vl('Saves the date, then opens an email to ','Guarda la fecha y abre un correo a ')+esc(r.rep_email)+vl('. Check it and press Send.','. Revísalo y dale Enviar.'):vl('Saves the date, then opens an email. No rep email is saved, so add who to send it to.','Guarda la fecha y abre un correo. No hay correo del representante; escribe a quién enviarlo.'))+'</p>'+
+    '<div class="mbtns"><button type="button" class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" type="submit">'+vl('Call off','Devolver')+'</button></div></form>');
+  const f=$('form',m);$('[data-x]',m).onclick=()=>m.close();
+  f.onsubmit=async e=>{e.preventDefault();const day=f.day.value;if(!day)return;m.close();
+    if(!await rentRun(sb.rpc('rental_call_off',{p_id:r.id,p_date:day,p_name:myName()||null}),vl('Called off. Send the email that opened.','Devuelto. Envía el correo que se abrió.')))return;
+    rentLoad();rentGo(rentMail(r,fmtDay(day)))}}
+function rentGo(u){location.href=u}
+/** office: everything on rent on every job, longest first, with cost so far and a no-daily-report flag */
+async function rentAll(){if(!isAdminRole())return;const pb=progressBox('Reading rentals on every job…');
+  let rows,rates={},last={};
+  try{rows=await qAll(()=>sb.from('equipment_rentals').select('*').is('off_date',null).order('on_date').order('id'));
+    if(rows.length){const ids=rows.map(r=>r.id),jids=[...new Set(rows.map(r=>r.job_id))];
+      (await q(sb.from('equipment_rental_rates').select('*').in('rental_id',ids))||[]).forEach(x=>{rates[x.rental_id]=x});
+      const since=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
+      (await qAll(()=>sb.from('logs').select('job_id,date').in('job_id',jids).gte('date',since).order('date').order('id'))||[]).forEach(x=>{if(!last[x.job_id]||x.date>last[x.job_id])last[x.job_id]=x.date})}}
+  catch(e){pb.close();toast(rentNoTable(e)?rentSetupMsg():errMsg(e));return}
+  pb.close();const jn=id=>{const j=(S.jobs||[]).find(x=>x.id===id)||(S.job&&S.job.id===id?S.job:null);return j?j.name:'(job)'};
+  let tot=0;const now=today();
+  const line=r=>{const n=rentDays(r),c=rentCost(n,rates[r.id]);if(c!=null)tot+=c;const l=last[r.job_id];const idle=l?rentDays({on_date:l},now):null;
+    const flag=(idle==null||idle>RENT_IDLE)&&n>RENT_IDLE?'<div class="small" style="color:#b42318">⚠ '+(l?'No daily report in '+idle+' days (last '+esc(fmtDay(l))+')':'No daily report in 30 days')+'. Still need it?</div>':'';
+    return '<div class="kv" style="padding:6px 0;border-bottom:1px solid #eee"><b>'+esc(r.item)+'</b> · '+esc(jn(r.job_id))+'<div class="muted small">'+esc(r.vendor||'')+(r.contract_no?' #'+esc(r.contract_no):'')+' · '+n+' days since '+esc(fmtDay(r.on_date))+' · '+(c!=null?'about '+money(c):'no rate')+'</div>'+flag+'</div>'};
+  const body=rows.length?rows.map(line).join(''):'<p class="muted">Nothing on rent on any job.</p>';
+  const m=modal('<h2>🏗 On rent, all jobs</h2>'+(rows.length?'<p class="muted small">'+rows.length+' open · about '+money(tot)+' so far (rates entered only)</p>':'')+'<div style="max-height:60vh;overflow:auto">'+body+'</div><div class="mbtns"><button class="btn" data-x>Close</button></div>');
+  $('[data-x]',m).onclick=()=>m.close()}
 /* ===== Materials vs. the order =====
    The office keeps each job's PO lines in job_budget.labor.materials ({lines:[{id,po,sup,item,unit,qty,exp,short_ok,pre:{date}}]} (pre = delivered before the app: counts as all received, never late)); the labor sync and every labor write keep other keys.
    Foremen log deliveries on the daily report (logs.materials rows {text,qty,unit,po,line,short,note}); delivered is summed from every report on the job. No $ is stored here. */
@@ -9115,7 +9224,7 @@ function renderMat(){if(!matHere())return '<div class="empty">Loading materials�
     if(ad)h+='<p class="muted small" style="margin:-4px 2px 12px">'+esc(vl('To change a line (qty, item, expected date, clear a short), open the PO and tap the line, then ✎ Edit line.','Para cambiar una línea (cantidad, material, fecha esperada, quitar un faltante), abre la orden, toca la línea y luego ✎ Editar línea.'))+'</p>'}
   if(C.extra.length)h+='<details class="card"><summary><b>Delivered, not matched to the order</b> <span class="muted small">('+C.extra.length+')</span></summary><div class="muted small" style="margin:6px 0">These daily report lines didn’t match an order item. Picking items from the list on the daily report keeps them matched.</div>'+
     C.extra.slice().reverse().map(r=>'<div class="kv">'+matDay(r.date)+' · '+esc(matRowText({text:r.item,qty:r.qty,unit:r.unit,po:r.po,short:r.short,note:r.note}))+(r.by?' <span class="muted small">('+esc(r.by)+')</span>':'')+'</div>').join('')+'</details>';
-  return h}
+  return h+'<div id="rentBox"></div>'}
 function bindMat(){$$('details.mpo').forEach(d=>d.ontoggle=()=>{S.matOpen=S.matOpen||{};S.matOpen[matPoOpenKey(d.dataset.pok)]=d.open});
   $$('[data-mposort]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('acv.matPoOrder',matPoNewest()?'old':'new')}catch(e){}render()});
   $$('[data-mpoall]').forEach(b=>b.onclick=()=>{const o=b.dataset.mpoall==='1';$$('details.mpo').forEach(d=>{d.open=o})});
