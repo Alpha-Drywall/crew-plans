@@ -26,7 +26,7 @@ const vis = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)})
     try {
       const d = await pg.eval(`(()=>{const g=[...document.querySelectorAll('#tkRb .rbG')],f=g.find(x=>x.querySelector('.rbGn').textContent==='File'),sh=g.find(x=>x.querySelector('.rbGn').textContent==='Sheets');
         return {first:g[0]===f,file:[...f.querySelectorAll('[data-rb]')].map(b=>b.dataset.rb),mng:!!sh.querySelector('[data-rb=mng]'),est:!!document.querySelector('#tkRb [data-rb=est]')}})()`);
-      assert.deepStrictEqual(d, { first: true, file: ['open', 'save', 'ver', 'send', 'pdf'], mng: true, est: false }, 'ribbon: File group first (like PlanSwift Job) with Open job, Save job, Versions, Send, PDF; Manage sheets in Sheets; no second Quantities');
+      assert.deepStrictEqual(d, { first: true, file: ['open', 'save', 'bsh', 'ver', 'send', 'pdf'], mng: true, est: false }, 'ribbon: File group first (like PlanSwift Job) with Open job, Save job, Bid sheet, Versions, Send, PDF; Manage sheets in Sheets; no second Quantities');
       assert.ok(!(await pg.eval(vis('#tkBack'))), 'no ☰ Takeoff menu button on a computer');
       if (SHOTS) await pg.shotV(path.join(SHOTS, 'file-computer.png'));
       await pg.eval("document.querySelector('#tkRb [data-rb=ver]').click()"); await pg.wait("!!document.querySelector('.mwrap')", 5000);
@@ -45,7 +45,7 @@ const vis = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)})
       assert.ok(await pg.eval(vis('#tkBack')), 'phone keeps the ☰ / ⋯ button');
       await pg.eval("document.querySelector('#tkBack').click()"); await pg.wait("!!document.querySelector('#tkMenu .tkml')");
       const m = await pg.eval("({ids:[...document.querySelectorAll('#tkMenu .tkml')].map(b=>b.id),lists:!!document.querySelector('#tkMenu [data-tki],#tkMenu [data-tks]'),foot:['tkRen','tkExit','tkHome'].every(i=>!!document.querySelector('#tkMenu #'+i))})");
-      assert.deepStrictEqual(m, { ids: ['tkSend', 'tkPdf', 'tkVer', 'tkXls', 'tkPlans'], lists: false, foot: true }, 'phone menu: a short File list, no item / sheet lists');
+      assert.deepStrictEqual(m, { ids: ['tkSend', 'tkBsh', 'tkPdf', 'tkVer', 'tkXls', 'tkPlans'], lists: false, foot: true }, 'phone menu: a short File list, no item / sheet lists');
       if (SHOTS) { await pg.sleep(700); await pg.shotV(path.join(SHOTS, 'file-phone.png')); }
       await pg.eval("document.querySelector('#tkMenu #tkVer').click()"); await pg.wait("!document.querySelector('#tkMenu')&&!!document.querySelector('.mwrap')", 5000);
       ok('phone: ☰ opens a short File list (Send, Markup PDF, Versions, Bid rows, Manage sheets + Rename / Back / Home); a pick closes it and runs');
