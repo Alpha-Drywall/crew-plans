@@ -698,7 +698,7 @@ button.expfs{border:1px solid var(--line);border-radius:999px;padding:6px 12px;f
 @keyframes lnkfl{0%{opacity:1;transform:scale(1.6)}40%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
 .pin{position:absolute;left:0;top:0;width:34px;height:34px;margin:-40px 0 0 -17px;border-radius:50%;border:2px solid #fff;color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;pointer-events:auto;box-shadow:0 2px 6px #0006;padding:0}
 .pin::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-6px;border:6px solid transparent;border-top:8px solid #fff}
-.pin.issue{background:#d32f2f}.pin.question{background:#f59e0b;color:#1d232b}.pin.extra{background:#0f766e}.pin.note{background:#475569}.pin.punch{background:#7c3aed}
+.pin.issue{background:#d32f2f}.pin.question{background:#f59e0b;color:#1d232b}.pin.extra{background:#0f766e}.pin.note{background:#475569}.pin.punch{background:#7c3aed}.punrow{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;color:inherit;font:inherit;cursor:pointer}.punrow .pin{width:26px;height:26px;transform:none;margin:0}
 .pin.done{background:var(--ok)!important;color:#fff!important;opacity:.85}
 .vtools{background:#fff;border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 .trow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
@@ -996,7 +996,6 @@ body.noscroll .netpill{bottom:auto;top:calc(56px + env(safe-area-inset-top))}
 .tmst{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e7ebef;color:#475569;white-space:nowrap}
 .tmst.unsigned{background:#fdecea;color:#b42318}.tmst.signed{background:#e6f4ea;color:#1e7b34}.tmst.sent{background:#e3f0fb;color:#1565c0}.tmst.approved{background:#1e7b34;color:#fff}.tmst.rejected{background:#475569;color:#fff}
 .tmsig img{display:block;max-width:100%;height:90px;border:1px solid var(--line);border-radius:8px;background:#fff}
-  .punrow{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;color:inherit;font:inherit;cursor:pointer}.punrow .pin{width:26px;height:26px;transform:none;margin:0}
 .tmed [data-row].lrow{padding:0;border:0;margin-bottom:6px}.tmed [data-row].lrow input{height:auto;min-height:40px;width:0;flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px 10px}.tmed fieldset{min-width:0}
 body:has(#fvPill) .mcard{padding-bottom:72px}#tmLog{scroll-margin-top:140px}
 .tmtab{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0}.tmtab td,.tmtab th{border-bottom:1px solid var(--line);padding:4px 2px;text-align:left}.tmtab td+td,.tmtab th+th{text-align:right}
@@ -7664,6 +7663,99 @@ const rfiMe=()=>isAdminRole()?meOffice():(myName()||(S.me&&S.me.user_metadata&&S
 function rfiOpenMail(href){location.href=href}
 
 /* the RFIs card on the job's Plans tab (office and foremen): open count, the list, + Draft RFI */
+/* ===== Punch list (Plans tab card + Punch pins on the sheets) =====
+   A punch item is a plans pin with punch = true (kind stays 'issue' so older code reads it as an issue), its GC item # (punch_no),
+   whose work it is (punch_for), before photos (photos) and done photos (done_photos). Columns: docs/punch-list.sql.
+   The card lists the job's punch items on every sheet; Report makes a PDF (plan crop + before / done photos) to send to the GC. */
+const PUNCH={jobs:{},m:null};
+const punchSetupMsg=()=>vl('Punch items need a one-time setup by the office first (docs/punch-list.sql).','Los pendientes necesitan una configuración de una vez por la oficina primero.');
+const punchNoCols=e=>/punch|done_photos|42703|schema cache|column/i.test(String((e&&(e.message||e.code))||e));
+async function punchRun(p){try{const d=await q(p);return d==null?true:d}catch(e){toast(punchNoCols(e)?punchSetupMsg():errMsg(e));return null}}
+const punchCan=()=>!!(S.job&&S.job.stage!=='bid'&&canWrite()&&!vwPreview());
+const punchOpen=p=>p.status!=='done';const pDate=v=>{const d=new Date(v);return isNaN(d)?'':d.toLocaleDateString()};
+/** GC item # first (as numbers when they are), then oldest first. */
+function punchSort(L){const n=x=>{const v=parseFloat(String(x.punch_no||'').replace(/[^\d.]/g,''));return isFinite(v)?v:1e9};return L.slice().sort((a,b)=>n(a)-n(b)||String(a.punch_no||'').localeCompare(String(b.punch_no||''))||String(a.created_at||'').localeCompare(String(b.created_at||'')))}
+async function punchLoad(jid){try{const d=await qAll(()=>sb.from('pins').select('*').eq('job_id',jid).eq('punch',true).eq('layer','plans').order('created_at').order('id'));PUNCH.jobs[jid]={list:punchSort(d||[]),err:null}}
+  catch(e){PUNCH.jobs[jid]={list:[],err:punchNoCols(e)?'setup':errMsg(e)}}return PUNCH.jobs[jid]}
+function punchCardHtml(){const c=S.job&&PUNCH.jobs[S.job.id],L=c?c.list:null;
+  return '<div class="card rfic" id="punchCard"><div class="grow"><b>'+vl('Punch list','Lista de pendientes')+'</b> <span class="muted small" data-pun>'+(c&&c.err==='setup'?esc(vl('needs setup','falta configurar')):L?esc(L.filter(punchOpen).length+' '+vl('open','abiertos')+' · '+L.length+' '+vl('total','en total')):esc(vl('Loading…','Cargando…')))+'</span></div>'+
+    '<button type="button" class="btn sm" id="punchList">'+esc(vl('Open list','Ver lista'))+'</button></div>'}
+function punchMount(){const tb=$('#tabBody');if(!tb||!S.job||S.tab!=='plans'||!punchCan()||$('#punchCard',tb))return;const rc=$('#rfiCard',tb);
+  if(rc)rc.insertAdjacentHTML('afterend',punchCardHtml());else tb.insertAdjacentHTML('afterbegin',punchCardHtml());
+  $('#punchList').onclick=()=>punchListBox();const jid=S.job.id;if(!PUNCH.jobs[jid])punchLoad(jid).then(punchPaint)}
+function punchPaint(){if(!S.job)return;const c=PUNCH.jobs[S.job.id];const n=$('#punchCard [data-pun]');if(n&&c)n.textContent=c.err==='setup'?vl('needs setup','falta configurar'):c.list.filter(punchOpen).length+' '+vl('open','abiertos')+' · '+c.list.length+' '+vl('total','en total');if(PUNCH.m&&PUNCH.m.draw)PUNCH.m.draw()}
+function punchRefresh(){if(!S.job)return;punchLoad(S.job.id).then(punchPaint)}
+const punchSheet=p=>(S.sheets||[]).find(s=>s.id===p.sheet_id)||null;
+/** Every punch item on the job: Open / Done / All, tap one to see it on its sheet; Report makes the PDF. */
+function punchListBox(){const j=S.job;if(PUNCH.m)PUNCH.m.close();let f='open';
+  const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">'+vl('Punch list','Lista de pendientes')+' · '+esc(j.name||'')+'</span><button class="ico" data-close aria-label="Close">✕</button></h2>'+
+    '<div class="chips" data-pf>'+[['open',vl('Open','Abiertos')],['done',vl('Done','Terminados')],['all',vl('All','Todos')]].map(c=>'<button class="chip" data-f="'+c[0]+'">'+esc(c[1])+'</button>').join('')+'</div>'+
+    '<p class="muted small" style="margin:6px 0">'+vl('Add a punch item: open a sheet, add a pin and pick Punch.','Para agregar: abre una hoja, pon un pin y escoge Punch.')+'</p><div data-pl></div>'+
+    '<div class="mbtns"><button class="btn" data-x>'+vl('Close','Cerrar')+'</button><button class="btn primary" data-rep>📄 '+vl('Report PDF','Reporte PDF')+'</button></div>',()=>{if(PUNCH.m===m)PUNCH.m=null});
+  PUNCH.m=m;const box=$('[data-pl]',m);
+  m.draw=()=>{const c=PUNCH.jobs[j.id];$$('[data-f]',m).forEach(b=>b.classList.toggle('on',b.dataset.f===f));
+    if(!c){box.innerHTML='<p class="muted small">'+vl('Loading…','Cargando…')+'</p>';return}
+    if(c.err){box.innerHTML='<p class="muted small">'+esc(c.err==='setup'?punchSetupMsg():c.err)+'</p>';return}
+    const L=c.list.filter(p=>f==='all'||(f==='done'?!punchOpen(p):punchOpen(p)));
+    box.innerHTML=L.length?L.map(p=>{const sh=punchSheet(p);return '<button class="ttline punrow" data-pid="'+esc(p.id)+'"><span class="pin punch'+(punchOpen(p)?'':' done')+'" style="position:static;flex:none">'+(punchOpen(p)?'P':'✓')+'</span><span class="grow"><b>'+(p.punch_no?'#'+esc(p.punch_no)+' · ':'')+esc(p.text||vl('(no note)','(sin nota)'))+'</b><br><span class="muted small">'+esc(sh?sh.name:vl('sheet removed','hoja quitada'))+(p.punch_for?' · '+esc(p.punch_for):'')+(punchOpen(p)?'':' · ✓ '+esc(fmtWhen(p.done_at)))+'</span></span><span aria-hidden="true">›</span></button>'}).join('')
+      :'<p class="muted small">'+(f==='open'?vl('No open punch items.','No hay pendientes abiertos.'):vl('None here.','Ninguno aquí.'))+'</p>';
+    $$('[data-pid]',box).forEach(b=>b.onclick=()=>{const p=c.list.find(x=>x.id===b.dataset.pid);if(p){m.close();punchGo(p)}})};
+  $$('[data-f]',m).forEach(b=>b.onclick=()=>{f=b.dataset.f;m.draw()});
+  $('[data-close]',m).onclick=$('[data-x]',m).onclick=()=>m.close();
+  $('[data-rep]',m).onclick=()=>punchReportBox();
+  m.draw();punchLoad(j.id).then(()=>m.draw())}
+/** Open the item's sheet, center on the pin and open it. */
+function punchGo(p){if(!punchSheet(p)){toast(vl('That sheet is no longer in the set.','Esa hoja ya no está en el juego.'));return}
+  if(!V||V.id!==p.sheet_id||V.layer!=='plans'){if(V)closeSheet(true);openSheet(p.sheet_id,'plans')}
+  let n=0;const go=()=>{if(!V||V.id!==p.sheet_id)return;const pin=(V.pins||[]).find(x=>x.id===p.id);if(!pin||!V.W){if(++n<60)setTimeout(go,100);return}
+    const el=$('#viewer'),w=(el&&el.clientWidth)||innerWidth,h=(el&&el.clientHeight)||innerHeight,s=Math.max(V.t.s,Math.min(1,Math.max(V.minS||.05,.6)));
+    V.t={x:w/2-num(pin.x)*V.W*s,y:h/2-num(pin.y)*V.H*s,s};applyT();pinDialog(pin)};go()}
+/** Marking a punch item done: add photos of the fixed work (optional). null = cancelled. */
+function punchDonePhotos(pin){return new Promise(res=>{let ph=(pin.done_photos||[]).filter(p=>typeof p==='string'),out=null;
+  const m=modal('<h2>'+vl('Mark done','Marcar terminado')+'</h2><p class="small">'+vl('Add a photo of the fixed work for the GC (optional).','Agrega una foto del trabajo arreglado para el GC (opcional).')+'</p><div class="photos" data-ph></div>'+
+    '<div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" data-ok>'+vl('Mark done','Marcar terminado')+'</button></div>',()=>res(out));
+  const draw=()=>{const b=$('[data-ph]',m);b.innerHTML=ph.map(p=>'<img class="ph" alt="" data-path="'+esc(p)+'">').join('')+'<label class="addph"><b>+</b>'+vl('Photo','Foto')+'<input type="file" accept="image/*,.heic,.heif" multiple hidden></label>';fillImgs(b);
+    const inp=$('input[type=file]',b);inp.onchange=async()=>{const fs=[...inp.files].filter(isImgFile);inp.value='';const lab=$('.addph',m);if(lab)lab.innerHTML='<b>…</b>'+vl('Uploading','Subiendo');
+      for(const f of fs){try{ph.push(await putFile(S.job.id+'/photos/'+uuid()+'.jpg',await photoFromFile(f)))}catch(e){toast(errMsg(e))}}draw()}};
+  draw();$('[data-x]',m).onclick=()=>m.close();$('[data-ok]',m).onclick=()=>{out=ph.slice();m.close()}})}
+function punchReportBox(){const c=S.job&&PUNCH.jobs[S.job.id];if(!c||c.err||!c.list.length){toast(vl('No punch items yet.','Todavía no hay pendientes.'));return}
+  const m=modal('<h2>'+vl('Punch report','Reporte de pendientes')+'</h2><div class="chips" data-w>'+[['open',vl('Open only','Solo abiertos')],['all',vl('All items','Todos')],['done',vl('Done only','Solo terminados')]].map((x,i)=>'<button class="chip'+(i?'':' on')+'" data-v="'+x[0]+'">'+esc(x[1])+'</button>').join('')+'</div>'+
+    '<label class="small" style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" data-crop checked>'+vl('Show where on the plan (picture of the sheet around each pin)','Mostrar dónde en el plano (foto de la hoja alrededor de cada pin)')+'</label>'+
+    '<div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" data-go>'+vl('Make PDF','Hacer PDF')+'</button></div>');
+  let w='open';$$('[data-v]',m).forEach(b=>b.onclick=()=>{w=b.dataset.v;$$('[data-v]',m).forEach(x=>x.classList.toggle('on',x===b))});
+  $('[data-x]',m).onclick=()=>m.close();
+  $('[data-go]',m).onclick=async()=>{const crop=$('[data-crop]',m).checked;m.close();const L=c.list.filter(p=>w==='all'||(w==='done'?!punchOpen(p):punchOpen(p)));
+    if(!L.length){toast(vl('Nothing to put in that report.','No hay nada para ese reporte.'));return}
+    const pb=progressBox?progressBox(vl('Making the punch report…','Haciendo el reporte…')):null;
+    try{const blob=await punchPdf(L,S.job,{crop,which:w,set:t=>pb&&pb.set&&pb.set(t)});if(pb)pb.close();
+      shareResult(new File([blob],fileSafe((jobNo()||'')+' Punch list '+today())+'.pdf',{type:'application/pdf'}),L.length,[],0)}
+    catch(e){if(pb)pb.close();toast(vl("Couldn't make the PDF: ",'No se pudo hacer el PDF: ')+errMsg(e))}}}
+/** A picture as a JPEG data URL, long side <= max px (photos and plan crops in the PDF). */
+async function punchImg(path,max){const [u]=await urlsFor([path]);if(!u)return null;const i=new Image();i.crossOrigin='anonymous';await new Promise((r,j)=>{i.onload=r;i.onerror=j;i.src=u});
+  const k=Math.min(1,max/Math.max(i.naturalWidth||1,i.naturalHeight||1)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);return {d:c.toDataURL('image/jpeg',.8),w:c.width,h:c.height}}
+/** The sheet around a pin (about a fifth of the sheet), the pin marked with a purple ring. */
+async function punchCrop(p,cache){const sh=punchSheet(p);if(!sh)return null;let img=cache[sh.id];if(img===undefined){try{img=cache[sh.id]=await sheetImage(sh)}catch(e){img=cache[sh.id]=null}}if(!img)return null;
+  const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,cw=Math.round(W*.22),ch=Math.round(cw*.62),cx=num(p.x)*W,cy=num(p.y)*H,x0=Math.max(0,Math.min(W-cw,cx-cw/2)),y0=Math.max(0,Math.min(H-ch,cy-ch/2));
+  const c=document.createElement('canvas'),k=Math.min(1,900/cw);c.width=Math.round(cw*k);c.height=Math.round(ch*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+  g.drawImage(img,x0,y0,cw,ch,0,0,c.width,c.height);const px=(cx-x0)*k,py=(cy-y0)*k;g.lineWidth=Math.max(4,c.width/120);g.strokeStyle='#7c3aed';g.beginPath();g.arc(px,py,c.width/22,0,Math.PI*2);g.stroke();
+  return {d:c.toDataURL('image/jpeg',.8),w:c.width,h:c.height}}
+async function punchPdf(L,job,o){await loadPdfLib();const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});const Lm=40,R=572,B=752,cache={};let y=40;
+  const head=()=>{doc.addImage(LOGO_PNG,'PNG',Lm,y,100,100*218/520);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('Punch List',R,y+16,{align:'right'});doc.setFont('helvetica','normal');doc.setFontSize(9);
+    doc.text(String(job.name||''),R,y+30,{align:'right'});doc.text(fmtDay(today())+' · '+L.filter(punchOpen).length+' open · '+L.filter(p=>!punchOpen(p)).length+' done',R,y+42,{align:'right'});y+=62;doc.setDrawColor(150);doc.line(Lm,y,R,y);y+=14};
+  head();
+  const fit=(im,maxW,maxH)=>{const k=Math.min(maxW/im.w,maxH/im.h);return [im.w*k,im.h*k]};
+  for(let i=0;i<L.length;i++){const p=L[i],sh=punchSheet(p);if(o&&o.set)o.set((i+1)+' / '+L.length);
+    const crop=o&&o.crop?await punchCrop(p,cache).catch(()=>null):null;const bef=(p.photos||[]).find(x=>typeof x==='string'),aft=(p.done_photos||[]).find(x=>typeof x==='string');
+    const bi=bef?await punchImg(bef,700).catch(()=>null):null,ai=aft?await punchImg(aft,700).catch(()=>null):null;
+    const imgs=[crop&&['Where',crop],bi&&['Before',bi],ai&&['Done',ai]].filter(Boolean);const txt=doc.splitTextToSize(String(p.text||'(no note)'),R-Lm-10);
+    const need=30+txt.length*12+(imgs.length?150:0);if(y+need>B){doc.addPage();y=40}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text((p.punch_no?'#'+p.punch_no+'  ':'Item '+(i+1)+'  ')+(punchOpen(p)?'OPEN':'DONE'),Lm,y);
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text([sh?sh.name:'',p.punch_for?'Work: '+p.punch_for:'','Added '+pDate(p.created_at)+(punchOpen(p)?'':' · Done '+pDate(p.done_at))].filter(Boolean).join('  ·  '),Lm+110,y);y+=14;
+    doc.setFontSize(10);txt.forEach(t=>{doc.text(t,Lm,y);y+=12});y+=4;
+    if(imgs.length){let x=Lm;const bw=(R-Lm-(imgs.length-1)*10)/imgs.length;imgs.forEach(([lb,im])=>{const [w,h]=fit(im,bw,130);doc.setFontSize(8);doc.setTextColor(110);doc.text(lb,x,y+8);doc.setTextColor(0);doc.addImage(im.d,'JPEG',x,y+12,w,h);x+=bw+10});y+=150}
+    doc.setDrawColor(210);doc.line(Lm,y,R,y);y+=14}
+  return doc.output('blob')}
 function rfiCardHtml(){const c=S.job&&RFI.jobs[S.job.id],L=c?c.list:null,open=L?L.filter(rfiIsOpen).length:0;
   return '<div class="card rfic" id="rfiCard"><div class="grow"><b>RFIs</b> <span class="muted small" data-rfin>'+(L?esc(open+' '+vl('open','abiertos')+' · '+L.length+' '+vl('total','en total')):esc(vl('Loading…','Cargando…')))+'</span></div>'+
     '<button type="button" class="btn sm" id="rfiList">'+esc(vl('Open list','Ver lista'))+'</button><button type="button" class="btn sm primary" id="rfiNew">+ '+esc(vl('Draft RFI','Nuevo RFI'))+'</button></div>'}
@@ -9706,99 +9798,6 @@ async function tmPdfMenu(t,l){const name=fileSafe(jobNo()+' '+tmNo(t.no)+' '+((l
   $('[data-d]',m).onclick=()=>{const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove()};
   if(canShare)$('[data-s]',m).onclick=()=>navigator.share({files:[file],title:tmNo(t.no)}).catch(()=>{});
   $('[data-x]',m).onclick=()=>m.close()}
-/* ===== Punch list (Plans tab card + Punch pins on the sheets) =====
-   A punch item is a plans pin with punch = true (kind stays 'issue' so older code reads it as an issue), its GC item # (punch_no),
-   whose work it is (punch_for), before photos (photos) and done photos (done_photos). Columns: docs/punch-list.sql.
-   The card lists the job's punch items on every sheet; Report makes a PDF (plan crop + before / done photos) to send to the GC. */
-const PUNCH={jobs:{},m:null};
-const punchSetupMsg=()=>vl('Punch items need a one-time setup by the office first (docs/punch-list.sql).','Los pendientes necesitan una configuración de una vez por la oficina primero.');
-const punchNoCols=e=>/punch|done_photos|42703|schema cache|column/i.test(String((e&&(e.message||e.code))||e));
-async function punchRun(p){try{const d=await q(p);return d==null?true:d}catch(e){toast(punchNoCols(e)?punchSetupMsg():errMsg(e));return null}}
-const punchCan=()=>!!(S.job&&S.job.stage!=='bid'&&canWrite()&&!vwPreview());
-const punchOpen=p=>p.status!=='done';const pDate=v=>{const d=new Date(v);return isNaN(d)?'':d.toLocaleDateString()};
-/** GC item # first (as numbers when they are), then oldest first. */
-function punchSort(L){const n=x=>{const v=parseFloat(String(x.punch_no||'').replace(/[^\d.]/g,''));return isFinite(v)?v:1e9};return L.slice().sort((a,b)=>n(a)-n(b)||String(a.punch_no||'').localeCompare(String(b.punch_no||''))||String(a.created_at||'').localeCompare(String(b.created_at||'')))}
-async function punchLoad(jid){try{const d=await qAll(()=>sb.from('pins').select('*').eq('job_id',jid).eq('punch',true).eq('layer','plans').order('created_at').order('id'));PUNCH.jobs[jid]={list:punchSort(d||[]),err:null}}
-  catch(e){PUNCH.jobs[jid]={list:[],err:punchNoCols(e)?'setup':errMsg(e)}}return PUNCH.jobs[jid]}
-function punchCardHtml(){const c=S.job&&PUNCH.jobs[S.job.id],L=c?c.list:null;
-  return '<div class="card rfic" id="punchCard"><div class="grow"><b>'+vl('Punch list','Lista de pendientes')+'</b> <span class="muted small" data-pun>'+(c&&c.err==='setup'?esc(vl('needs setup','falta configurar')):L?esc(L.filter(punchOpen).length+' '+vl('open','abiertos')+' · '+L.length+' '+vl('total','en total')):esc(vl('Loading…','Cargando…')))+'</span></div>'+
-    '<button type="button" class="btn sm" id="punchList">'+esc(vl('Open list','Ver lista'))+'</button></div>'}
-function punchMount(){const tb=$('#tabBody');if(!tb||!S.job||S.tab!=='plans'||!punchCan()||$('#punchCard',tb))return;const rc=$('#rfiCard',tb);
-  if(rc)rc.insertAdjacentHTML('afterend',punchCardHtml());else tb.insertAdjacentHTML('afterbegin',punchCardHtml());
-  $('#punchList').onclick=()=>punchListBox();const jid=S.job.id;if(!PUNCH.jobs[jid])punchLoad(jid).then(punchPaint)}
-function punchPaint(){if(!S.job)return;const c=PUNCH.jobs[S.job.id];const n=$('#punchCard [data-pun]');if(n&&c)n.textContent=c.err==='setup'?vl('needs setup','falta configurar'):c.list.filter(punchOpen).length+' '+vl('open','abiertos')+' · '+c.list.length+' '+vl('total','en total');if(PUNCH.m&&PUNCH.m.draw)PUNCH.m.draw()}
-function punchRefresh(){if(!S.job)return;punchLoad(S.job.id).then(punchPaint)}
-const punchSheet=p=>(S.sheets||[]).find(s=>s.id===p.sheet_id)||null;
-/** Every punch item on the job: Open / Done / All, tap one to see it on its sheet; Report makes the PDF. */
-function punchListBox(){const j=S.job;if(PUNCH.m)PUNCH.m.close();let f='open';
-  const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">'+vl('Punch list','Lista de pendientes')+' · '+esc(j.name||'')+'</span><button class="ico" data-close aria-label="Close">✕</button></h2>'+
-    '<div class="chips" data-pf>'+[['open',vl('Open','Abiertos')],['done',vl('Done','Terminados')],['all',vl('All','Todos')]].map(c=>'<button class="chip" data-f="'+c[0]+'">'+esc(c[1])+'</button>').join('')+'</div>'+
-    '<p class="muted small" style="margin:6px 0">'+vl('Add a punch item: open a sheet, add a pin and pick Punch.','Para agregar: abre una hoja, pon un pin y escoge Punch.')+'</p><div data-pl></div>'+
-    '<div class="mbtns"><button class="btn" data-x>'+vl('Close','Cerrar')+'</button><button class="btn primary" data-rep>📄 '+vl('Report PDF','Reporte PDF')+'</button></div>',()=>{if(PUNCH.m===m)PUNCH.m=null});
-  PUNCH.m=m;const box=$('[data-pl]',m);
-  m.draw=()=>{const c=PUNCH.jobs[j.id];$$('[data-f]',m).forEach(b=>b.classList.toggle('on',b.dataset.f===f));
-    if(!c){box.innerHTML='<p class="muted small">'+vl('Loading…','Cargando…')+'</p>';return}
-    if(c.err){box.innerHTML='<p class="muted small">'+esc(c.err==='setup'?punchSetupMsg():c.err)+'</p>';return}
-    const L=c.list.filter(p=>f==='all'||(f==='done'?!punchOpen(p):punchOpen(p)));
-    box.innerHTML=L.length?L.map(p=>{const sh=punchSheet(p);return '<button class="ttline punrow" data-pid="'+esc(p.id)+'"><span class="pin punch'+(punchOpen(p)?'':' done')+'" style="position:static;flex:none">'+(punchOpen(p)?'P':'✓')+'</span><span class="grow"><b>'+(p.punch_no?'#'+esc(p.punch_no)+' · ':'')+esc(p.text||vl('(no note)','(sin nota)'))+'</b><br><span class="muted small">'+esc(sh?sh.name:vl('sheet removed','hoja quitada'))+(p.punch_for?' · '+esc(p.punch_for):'')+(punchOpen(p)?'':' · ✓ '+esc(fmtWhen(p.done_at)))+'</span></span><span aria-hidden="true">›</span></button>'}).join('')
-      :'<p class="muted small">'+(f==='open'?vl('No open punch items.','No hay pendientes abiertos.'):vl('None here.','Ninguno aquí.'))+'</p>';
-    $$('[data-pid]',box).forEach(b=>b.onclick=()=>{const p=c.list.find(x=>x.id===b.dataset.pid);if(p){m.close();punchGo(p)}})};
-  $$('[data-f]',m).forEach(b=>b.onclick=()=>{f=b.dataset.f;m.draw()});
-  $('[data-close]',m).onclick=$('[data-x]',m).onclick=()=>m.close();
-  $('[data-rep]',m).onclick=()=>punchReportBox();
-  m.draw();punchLoad(j.id).then(()=>m.draw())}
-/** Open the item's sheet, center on the pin and open it. */
-function punchGo(p){if(!punchSheet(p)){toast(vl('That sheet is no longer in the set.','Esa hoja ya no está en el juego.'));return}
-  if(!V||V.id!==p.sheet_id||V.layer!=='plans'){if(V)closeSheet(true);openSheet(p.sheet_id,'plans')}
-  let n=0;const go=()=>{if(!V||V.id!==p.sheet_id)return;const pin=(V.pins||[]).find(x=>x.id===p.id);if(!pin||!V.W){if(++n<60)setTimeout(go,100);return}
-    const el=$('#viewer'),w=(el&&el.clientWidth)||innerWidth,h=(el&&el.clientHeight)||innerHeight,s=Math.max(V.t.s,Math.min(1,Math.max(V.minS||.05,.6)));
-    V.t={x:w/2-num(pin.x)*V.W*s,y:h/2-num(pin.y)*V.H*s,s};applyT();pinDialog(pin)};go()}
-/** Marking a punch item done: add photos of the fixed work (optional). null = cancelled. */
-function punchDonePhotos(pin){return new Promise(res=>{let ph=(pin.done_photos||[]).filter(p=>typeof p==='string'),out=null;
-  const m=modal('<h2>'+vl('Mark done','Marcar terminado')+'</h2><p class="small">'+vl('Add a photo of the fixed work for the GC (optional).','Agrega una foto del trabajo arreglado para el GC (opcional).')+'</p><div class="photos" data-ph></div>'+
-    '<div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" data-ok>'+vl('Mark done','Marcar terminado')+'</button></div>',()=>res(out));
-  const draw=()=>{const b=$('[data-ph]',m);b.innerHTML=ph.map(p=>'<img class="ph" alt="" data-path="'+esc(p)+'">').join('')+'<label class="addph"><b>+</b>'+vl('Photo','Foto')+'<input type="file" accept="image/*,.heic,.heif" multiple hidden></label>';fillImgs(b);
-    const inp=$('input[type=file]',b);inp.onchange=async()=>{const fs=[...inp.files].filter(isImgFile);inp.value='';const lab=$('.addph',m);if(lab)lab.innerHTML='<b>…</b>'+vl('Uploading','Subiendo');
-      for(const f of fs){try{ph.push(await putFile(S.job.id+'/photos/'+uuid()+'.jpg',await photoFromFile(f)))}catch(e){toast(errMsg(e))}}draw()}};
-  draw();$('[data-x]',m).onclick=()=>m.close();$('[data-ok]',m).onclick=()=>{out=ph.slice();m.close()}})}
-function punchReportBox(){const c=S.job&&PUNCH.jobs[S.job.id];if(!c||c.err||!c.list.length){toast(vl('No punch items yet.','Todavía no hay pendientes.'));return}
-  const m=modal('<h2>'+vl('Punch report','Reporte de pendientes')+'</h2><div class="chips" data-w>'+[['open',vl('Open only','Solo abiertos')],['all',vl('All items','Todos')],['done',vl('Done only','Solo terminados')]].map((x,i)=>'<button class="chip'+(i?'':' on')+'" data-v="'+x[0]+'">'+esc(x[1])+'</button>').join('')+'</div>'+
-    '<label class="small" style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" data-crop checked>'+vl('Show where on the plan (picture of the sheet around each pin)','Mostrar dónde en el plano (foto de la hoja alrededor de cada pin)')+'</label>'+
-    '<div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button><button class="btn primary" data-go>'+vl('Make PDF','Hacer PDF')+'</button></div>');
-  let w='open';$$('[data-v]',m).forEach(b=>b.onclick=()=>{w=b.dataset.v;$$('[data-v]',m).forEach(x=>x.classList.toggle('on',x===b))});
-  $('[data-x]',m).onclick=()=>m.close();
-  $('[data-go]',m).onclick=async()=>{const crop=$('[data-crop]',m).checked;m.close();const L=c.list.filter(p=>w==='all'||(w==='done'?!punchOpen(p):punchOpen(p)));
-    if(!L.length){toast(vl('Nothing to put in that report.','No hay nada para ese reporte.'));return}
-    const pb=progressBox?progressBox(vl('Making the punch report…','Haciendo el reporte…')):null;
-    try{const blob=await punchPdf(L,S.job,{crop,which:w,set:t=>pb&&pb.set&&pb.set(t)});if(pb)pb.close();
-      shareResult(new File([blob],fileSafe((jobNo()||'')+' Punch list '+today())+'.pdf',{type:'application/pdf'}),L.length,[],0)}
-    catch(e){if(pb)pb.close();toast(vl("Couldn't make the PDF: ",'No se pudo hacer el PDF: ')+errMsg(e))}}}
-/** A picture as a JPEG data URL, long side <= max px (photos and plan crops in the PDF). */
-async function punchImg(path,max){const [u]=await urlsFor([path]);if(!u)return null;const i=new Image();i.crossOrigin='anonymous';await new Promise((r,j)=>{i.onload=r;i.onerror=j;i.src=u});
-  const k=Math.min(1,max/Math.max(i.naturalWidth||1,i.naturalHeight||1)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
-  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);return {d:c.toDataURL('image/jpeg',.8),w:c.width,h:c.height}}
-/** The sheet around a pin (about a fifth of the sheet), the pin marked with a purple ring. */
-async function punchCrop(p,cache){const sh=punchSheet(p);if(!sh)return null;let img=cache[sh.id];if(img===undefined){try{img=cache[sh.id]=await sheetImage(sh)}catch(e){img=cache[sh.id]=null}}if(!img)return null;
-  const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,cw=Math.round(W*.22),ch=Math.round(cw*.62),cx=num(p.x)*W,cy=num(p.y)*H,x0=Math.max(0,Math.min(W-cw,cx-cw/2)),y0=Math.max(0,Math.min(H-ch,cy-ch/2));
-  const c=document.createElement('canvas'),k=Math.min(1,900/cw);c.width=Math.round(cw*k);c.height=Math.round(ch*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
-  g.drawImage(img,x0,y0,cw,ch,0,0,c.width,c.height);const px=(cx-x0)*k,py=(cy-y0)*k;g.lineWidth=Math.max(4,c.width/120);g.strokeStyle='#7c3aed';g.beginPath();g.arc(px,py,c.width/22,0,Math.PI*2);g.stroke();
-  return {d:c.toDataURL('image/jpeg',.8),w:c.width,h:c.height}}
-async function punchPdf(L,job,o){await loadPdfLib();const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});const Lm=40,R=572,B=752,cache={};let y=40;
-  const head=()=>{doc.addImage(LOGO_PNG,'PNG',Lm,y,100,100*218/520);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('Punch List',R,y+16,{align:'right'});doc.setFont('helvetica','normal');doc.setFontSize(9);
-    doc.text(String(job.name||''),R,y+30,{align:'right'});doc.text(fmtDay(today())+' · '+L.filter(punchOpen).length+' open · '+L.filter(p=>!punchOpen(p)).length+' done',R,y+42,{align:'right'});y+=62;doc.setDrawColor(150);doc.line(Lm,y,R,y);y+=14};
-  head();
-  const fit=(im,maxW,maxH)=>{const k=Math.min(maxW/im.w,maxH/im.h);return [im.w*k,im.h*k]};
-  for(let i=0;i<L.length;i++){const p=L[i],sh=punchSheet(p);if(o&&o.set)o.set((i+1)+' / '+L.length);
-    const crop=o&&o.crop?await punchCrop(p,cache).catch(()=>null):null;const bef=(p.photos||[]).find(x=>typeof x==='string'),aft=(p.done_photos||[]).find(x=>typeof x==='string');
-    const bi=bef?await punchImg(bef,700).catch(()=>null):null,ai=aft?await punchImg(aft,700).catch(()=>null):null;
-    const imgs=[crop&&['Where',crop],bi&&['Before',bi],ai&&['Done',ai]].filter(Boolean);const txt=doc.splitTextToSize(String(p.text||'(no note)'),R-Lm-10);
-    const need=30+txt.length*12+(imgs.length?150:0);if(y+need>B){doc.addPage();y=40}
-    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text((p.punch_no?'#'+p.punch_no+'  ':'Item '+(i+1)+'  ')+(punchOpen(p)?'OPEN':'DONE'),Lm,y);
-    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text([sh?sh.name:'',p.punch_for?'Work: '+p.punch_for:'','Added '+pDate(p.created_at)+(punchOpen(p)?'':' · Done '+pDate(p.done_at))].filter(Boolean).join('  ·  '),Lm+110,y);y+=14;
-    doc.setFontSize(10);txt.forEach(t=>{doc.text(t,Lm,y);y+=12});y+=4;
-    if(imgs.length){let x=Lm;const bw=(R-Lm-(imgs.length-1)*10)/imgs.length;imgs.forEach(([lb,im])=>{const [w,h]=fit(im,bw,130);doc.setFontSize(8);doc.setTextColor(110);doc.text(lb,x,y+8);doc.setTextColor(0);doc.addImage(im.d,'JPEG',x,y+12,w,h);x+=bw+10});y+=150}
-    doc.setDrawColor(210);doc.line(Lm,y,R,y);y+=14}
-  return doc.output('blob')}
 /* ===== Daily report screen: App view (the phone form) or Form view (laid out like Alpha's paper / Excel daily report).
    Both views have the same fields with the same names and data-* hooks inside one <form>, so filling, saving, offline, signing, send to GC and the PDF are shared.
    The choice is per device (localStorage acv.drView), default App view. ===== */
