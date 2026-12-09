@@ -4701,7 +4701,21 @@ function tcWorkerCard(c,i,mine,wide,money){
 function tcSubDecorate(c){if(!tcShowSub()||!c)return;
   $$('[data-w]').forEach(el=>{const w=c.workers[+el.dataset.w],s=tcSubOf(w),m=$('.tcwh .muted',el);if(w&&s&&m&&!$('.tcsub',m))m.insertAdjacentHTML('beforeend',' · <span class="tcsub">Sub: '+esc(s)+'</span>')});
   $$('.tcwf').forEach(f=>{const n=$('input[data-name]',f);if(!n||$('[data-wsub]',f))return;const i=+n.dataset.name;if(c.workers[i])f.insertAdjacentHTML('beforeend',tcSubSel(i,c.workers[i]))});
-  tcSubPaper(c)}
+  tcXtraDecorate(c);tcSubPaper(c)}
+/* ===== Extra pay (office only) on a sub worker's card: flat amounts promised for the pay period (gas money, a bonus). Saved on the card's worker as w.extra=[{what,amt,code,job}];
+   the sub's work order picks them up by itself (swoTotals). Not on the Excel time card and never shown to field users. ===== */
+function tcXtraHtml(i,w){const L=(w&&Array.isArray(w.extra)?w.extra:[]);
+  return '<div class="tcxtra small" data-xw="'+i+'" style="flex:1 1 100%"><b>Extra pay</b> <span class="muted">(goes on '+esc(tcSubOf(w))+'\'s work order)</span>'+L.map((x,k)=>'<div style="display:flex;gap:8px;align-items:center;padding:2px 0"><span class="grow">'+esc(x.what||'Extra')+' · '+tcMoney(+x.amt||0)+' · code '+esc(x.code||'124')+(x.job?' · job '+esc(x.job):'')+'</span><button class="ico" data-xdel="'+i+'-'+k+'" aria-label="Remove">✕</button></div>').join('')+
+    ' <button class="btn small" data-xadd="'+i+'">+ Extra pay</button></div>'}
+/** the job a worker spent the most hours on this card (default job for extra pay) */
+function tcTopJob(w){const m={};for(let d=0;d<12;d++)((w&&w.days&&w.days[d])||[]).forEach(l=>{const h=tcHrs(l),j=tcLineNo(l);if(h&&j&&l.kind!=='vac')m[j]=(m[j]||0)+h});return Object.keys(m).sort((a,b)=>m[b]-m[a])[0]||''}
+function tcXtraDecorate(c){if(!tcShowSub()||!c)return;
+  $$('.tcwf').forEach(f=>{const n=$('input[data-name]',f);if(!n)return;const i=+n.dataset.name,w=c.workers[i];if(!w||!tcSubOf(w)||$('[data-xw]',f))return;f.insertAdjacentHTML('beforeend',tcXtraHtml(i,w))});
+  $$('[data-xadd]').forEach(el=>el.onclick=async e=>{e.preventDefault();const w=c.workers[+el.dataset.xadd];if(!w)return;
+    const f=await formBox('Extra pay · '+(w.name||'Worker'),[{k:'what',label:'What for',ph:'e.g. Gas',req:true},{k:'amt',label:'Amount $',type:'number',req:true},{k:'code',label:'Code',value:'124'},{k:'job',label:'Job #',value:tcTopJob(w)}],'Add','A flat amount for this pay period. It goes on the sub\'s work order by itself (not on the Excel time card).');
+    if(!f)return;const amt=Math.round(parseFloat(f.amt)*100)/100;if(!(amt>0)){toast('Type an amount.');return}
+    w.extra=(Array.isArray(w.extra)?w.extra:[]).concat([{what:f.what.slice(0,40),amt,code:(f.code||'124').trim().slice(0,8),job:(f.job||'').replace(/\D/g,'').slice(0,8)}]);tcChanged(true);toast('Extra pay added for '+(w.name||'worker')+'.')});
+  $$('[data-xdel]').forEach(el=>el.onclick=e=>{e.preventDefault();const [i,k]=el.dataset.xdel.split('-').map(Number);const w=c.workers[i];if(!w||!Array.isArray(w.extra))return;w.extra.splice(k,1);if(!w.extra.length)delete w.extra;tcChanged(true)})}
 function tcSubPaper(c){const p=$('#tcPaper');if(!p||!c||!tcShowSub())return;const s=tcSubOf(c.workers[+p.dataset.i]),nm=$('.tcp-nm',p),e=$('.tcp-emp',p);if(!s||!nm||!e||$('.tcp-co',p))return;nm.textContent+=' ('+tcSubTag(s)+')';e.insertAdjacentHTML('afterend','<div class="tcp-co">'+esc(s)+'</div>')}
 function tcSubSel(i,w){return tcShowSub()?'<label class="field tcwsub"><span>Works for</span><select data-wsub="'+i+'">'+tcSubOpts(tcSubOf(w))+'</select></label>':''}
 function tcAppWorkers(c,mine,wide,money){const o=tcOwnIdx(c),crew=tcCrewIdx(c),open=tcCrewOpen(crew.length);let h='';
@@ -4851,14 +4865,15 @@ function tcSubSummary(cards){const by=new Map();cards.forEach(x=>(x.workers||[])
    Hours by job and code for that sub's workers; per diem (code 124, $/day) = days worked on a job, prefilled for jobs that had a per diem line on recent tabs, office checks it per worker. ===== */
 const swoKey=s=>String(s||'').toLowerCase().replace(/\b(llc|inc|co|corp|company|the)\b\.?/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
 /** Totals for one sub from a pay period's cards: lines [{job, jobName, code, hrs}], per diem candidates [{who, job, jobName, days}], drafts = foremen whose card with this sub's workers isn't submitted, skipped124 = travel hours left off. */
-function swoTotals(cards,sub,jobs){const k=swoKey(sub),L=new Map(),P=new Map(),drafts=[];let skipped124=0;
+function swoTotals(cards,sub,jobs){const k=swoKey(sub),L=new Map(),P=new Map(),X=[],drafts=[];let skipped124=0;
   (cards||[]).forEach(c=>{const ws=(c&&c.workers||[]).filter(w=>swoKey(tcSubOf(w))===k);if(!ws.length)return;if(c.status!=='submitted'){drafts.push(c.foreman||'Foreman');return}
     ws.forEach(w=>{for(let d=0;d<12;d++){const seen=new Set();((w.days&&w.days[d])||[]).forEach(l=>{const h=tcHrs(l);if(!h||l.kind==='vac')return;const job=tcLineNo(l),code=(String(l.code||'').match(/^\s*(\d{3})/)||[])[1]||String(l.code||'').trim();
       if(code==='124'){skipped124=r2(skipped124+h);return}const nm=tcFormJobName(l,jobs);const key=job+'|'+code;const e=L.get(key)||{job,jobName:nm,code,hrs:0};e.hrs=r2(e.hrs+h);L.set(key,e);
-      if(job&&!seen.has(job)){seen.add(job);const pk=w.name+'|'+job;const p=P.get(pk)||{who:w.name||'?',job,jobName:nm,days:0};p.days++;P.set(pk,p)}})}})});
+      if(job&&!seen.has(job)){seen.add(job);const pk=w.name+'|'+job;const p=P.get(pk)||{who:w.name||'?',job,jobName:nm,days:0};p.days++;P.set(pk,p)}})}
+      (Array.isArray(w.extra)?w.extra:[]).forEach(x=>{const a=Math.round(parseFloat(x&&x.amt)*100)/100;if(a>0)X.push({who:w.name||'?',what:String(x.what||'Extra'),amt:a,code:String(x.code||'124'),job:String(x.job||tcTopJob(w)||''),foreman:c.foreman||''})})})});
   const order=c=>c==='142'?0:1;
   const lines=[...L.values()].sort((a,b)=>(a.job===b.job?0:a.job<b.job?-1:1)||order(a.code)-order(b.code)||String(a.code).localeCompare(String(b.code)));
-  return {lines,perdiem:[...P.values()].sort((a,b)=>a.job.localeCompare(b.job)||a.who.localeCompare(b.who)),drafts,skipped124}}
+  return {lines,perdiem:[...P.values()].sort((a,b)=>a.job.localeCompare(b.job)||a.who.localeCompare(b.who)),extras:X,drafts,skipped124}}
 /** Work order lines (max 7 on the form) from the totals, the workbook's recent prices/names and the per diem picks (on[who|job]). flag = what the office should check. */
 function swoLines(tot,info,on){const I=info||{},P=I.prices||{},C=I.codePrices||{},N=I.names||{},PD=I.perd||{};const out=[];const jobsSeen=[];
   const price=(job,code)=>{const a=P[job+'|'+code];if(a)return {p:a.price,flag:''};const b=C[code];if(b)return {p:b.price,flag:'Price from another job ('+b.tab+'). Check it.'};return {p:'',flag:'New job or code: type the price.'}};
@@ -4869,6 +4884,9 @@ function swoLines(tot,info,on){const I=info||{},P=I.prices||{},C=I.codePrices||{
 const tcTitleCase=s=>String(s||'').toLowerCase().replace(/\b[a-z]/g,m=>m.toUpperCase());
 /** per diem default: on for jobs that had a per diem line on the sub's recent tabs */
 function swoPerdDefault(tot,info){const o={};(tot.perdiem||[]).forEach(p=>{o[p.who+'|'+p.job]=!!((info&&info.perd)||{})[p.job]});return o}
+/** extra pay saved on the sub's cards -> work order lines (1 x amount), marked as coming from the card */
+function swoExtraRows(tot,info){const N=(info&&info.names)||{};return ((tot&&tot.extras)||[]).map(x=>{const nm=N[x.job]||tcTitleCase(((tot.lines||[]).find(l=>l.job===x.job)||{}).jobName)||x.job;
+  return {kind:'extra',name:(nm+' ('+x.what+' - '+x.who+')').slice(0,60),job:x.job,code:x.code,qty:1,price:x.amt,flag:'Extra pay on '+(x.foreman?x.foreman+'\'s':'the')+' time card.',edited:true}})}
 /** a flat-amount line (gas money, a bonus): one line, qty 1 x the amount, on a job; default code 124 travel. null = cancelled. */
 async function swoAskExtra(tot,info){const jobs=[...new Set((tot.lines||[]).map(l=>l.job).filter(Boolean))];
   const f=await formBox('Add a line',[{k:'job',label:'Job #',value:jobs[0]||'',req:true},{k:'what',label:'What for',ph:'e.g. Gas - Juan Romero',req:true},{k:'code',label:'Code',value:'124'},{k:'amt',label:'Amount $',type:'number',req:true}],'Add','Goes on the work order as one line (1 x the amount).');
@@ -4879,7 +4897,7 @@ async function swoOpen(sub){
   if(!S.isAdmin)return;const end=isoAddD(TC.start,13),tab=(+end.slice(5,7))+'.'+(+end.slice(8,10))+'.'+end.slice(2,4);
   const pb=progressBox('Reading '+sub+"'s work order workbook…");let info;
   try{info=await pfCall({action:'sub_wo_info',sub,end})}catch(e){pb.close();toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e));return}pb.close();
-  const tot=swoTotals(TC.list||[],sub,S.jobs);const on=swoPerdDefault(tot,info);let rows=swoLines(tot,info,on);const extra=[];
+  const tot=swoTotals(TC.list||[],sub,S.jobs);const on=swoPerdDefault(tot,info);let rows=swoLines(tot,info,on);const extra=swoExtraRows(tot,info);
   const notes=[];
   if(info.exists)notes.push('Tab '+info.tab+' is already in the workbook. Its lines will be replaced with these.');
   if(info.newBook)notes.push('No '+end.slice(0,4)+' workbook yet: a new one ('+info.newBookName+') is started from the last tab of '+info.file+'. Move last year\'s file into its year folder when you\'re ready.');
