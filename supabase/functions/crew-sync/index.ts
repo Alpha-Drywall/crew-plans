@@ -388,6 +388,8 @@ export const excelSerial = (iso: string) => Math.round((Date.parse(iso + 'T00:00
 export function tcEnd(start: string) { return isoAdd(start, 13); }
 /** Tab names a period's sheet may have: end date as M.D.YY (also MM.DD.YY and M.D.YYYY). */
 export const TC_MASTER_FOLDER = 'Timecards/Humberto';
+/** Josh's print-ready time card PDFs (one page per person), read by the office "Print with receipts" button. */
+export const TC_PRINT_FOLDER = 'Timecards/Ready to Print Time Cards';
 export function tcHours(w: TcWorker) { let t = 0; for (const k of Object.keys(w.days || {})) for (const l of (w.days as any)[k] || []) if (l && l.kind !== 'off') t += num(l.hrs); return t; }
 /** The foreman's own time card goes first; added with no hours if he isn't on the crew list. */
 export function tcForemanFirst(workers: TcWorker[], foreman: string) {
@@ -1067,6 +1069,23 @@ Deno.serve(async (req) => {
         if (!job) return json({ error: 'Job not found', code: 'no_job' }, 404);
         const folder = await resolvePlanFolder(g, job);
         if (action === 'plan_files') { const r = await listPlanFiles(g, folder); return json({ folder: folder.path, web_url: folder.webUrl, files: r.files, truncated: r.truncated }); }
+        return json({ folder: folder.path, ...(await planFileUrl(g, folder, String(body.item_id))) });
+      } catch (e) {
+        if (e instanceof PlanFolderError) return json({ error: e.message, code: e.code }, e.status);
+        const m = String((e as Error).message || e);
+        if (/Microsoft (is not connected|sign-in expired)/.test(m)) return json({ error: m, code: 'not_connected' }, 409);
+        throw e;
+      }
+    }
+    // ---- Time cards with receipts (office only, read only): the Ready to Print PDFs, downloaded in the browser from SharePoint's short-lived link ----
+    if (action === 'tc_print_files' || action === 'tc_print_url') {
+      if (action === 'tc_print_url' && !body.item_id) return json({ error: 'item_id required' }, 400);
+      try {
+        if (delegated && (!c0 || !c0.refresh_token)) throw new PlanFolderError('not_connected', 'Microsoft is not connected. Office: ☰ → Microsoft connection → Connect.', 409);
+        const it: any = await pfItem(g, TC_PRINT_FOLDER);
+        if (!it || !it.folder) throw new PlanFolderError('folder_not_found', 'Not found in SharePoint: ' + TC_PRINT_FOLDER, 404);
+        const folder = { id: it.id as string, path: TC_PRINT_FOLDER };
+        if (action === 'tc_print_files') { const r = await listPlanFiles(g, folder); return json({ folder: folder.path, web_url: it.webUrl, files: r.files, truncated: r.truncated }); }
         return json({ folder: folder.path, ...(await planFileUrl(g, folder, String(body.item_id))) });
       } catch (e) {
         if (e instanceof PlanFolderError) return json({ error: e.message, code: e.code }, e.status);
