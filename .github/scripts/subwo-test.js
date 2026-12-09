@@ -155,13 +155,13 @@ function tabGrid(ls) {
   ok('1 crew-sync: sub_wo_info / sub_wo_write, office only');
 
   /* ---- 2 app helpers ---- */
-  const names = ['r2', 'tcKey', 'tcHrs', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcFormJobName', 'tcSubOf', 'swoKey', 'swoTotals', 'tcTitleCase', 'swoLines', 'swoPerdDefault'];
+  const names = ['r2', 'tcKey', 'tcHrs', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcFormJobName', 'tcSubOf', 'tcTopJob', 'swoKey', 'swoTotals', 'tcTitleCase', 'swoLines', 'swoPerdDefault', 'swoExtraRows'];
   const H = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { S: {}, TC: { roster: [] }, tcRoster: () => null, String, Map, Set, Math, isFinite, parseFloat, Number });
   const day = (job, code, hrs) => ({ job, code, hrs });
   const cards = [
     { foreman: 'Juan Alvarez', status: 'submitted', workers: [
       { name: 'Juan Adame', sub: 'Alvarez Construction', days: { 0: [day('321', '112', 10)], 1: [day('321', '112', 6), day('321', '142 (clean up)', 4)], 2: [{ kind: 'off' }], 5: [day('321', '124', 2), day('321', '112', 8)] } },
-      { name: 'Yobani Sanchez', sub: 'Alvarez Construction LLC', days: { 0: [day('321', '112', 10)], 3: [day('328', '112', 10)] } },
+      { name: 'Yobani Sanchez', sub: 'Alvarez Construction LLC', days: { 0: [day('321', '112', 10)], 3: [day('328', '112', 10)] }, extra: [{ what: 'Gas', amt: 100, code: '124', job: '' }, { what: 'zero', amt: 0 }] },
       { name: 'Alpha Guy', sub: '', days: { 0: [day('321', '112', 10)] } }] },
     { foreman: 'Pepe', status: 'draft', workers: [{ name: 'Late Card', sub: 'Alvarez Construction', days: { 0: [day('321', '112', 10)] } }] }];
   const jobs = [{ name: '321 - TRONA VALLEY CREDIT UNION' }, { name: '328 - DALLING HANGAR ELKO' }];
@@ -170,7 +170,11 @@ function tabGrid(ls) {
   assert.deepStrictEqual([...tot.drafts], ['Pepe'], 'cards not submitted are left off and named');
   assert.strictEqual(tot.skipped124, 2, '124 travel hours left off');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(tot.perdiem)).map(p => p.who + ' ' + p.job + ' ' + p.days), ['Juan Adame 321 3', 'Yobani Sanchez 321 1', 'Yobani Sanchez 328 1'], 'per diem days = days worked on the job');
-  ok('2 totals: that sub\'s workers on submitted cards, by job + code (142 first), days per worker per job');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(tot.extras)), [{ who: 'Yobani Sanchez', what: 'Gas', amt: 100, code: '124', job: '321', foreman: 'Juan Alvarez' }], 'extra pay from the card (no job = his main job, $0 ignored)');
+  const XR = JSON.parse(JSON.stringify(H.swoExtraRows(tot, { names: { '321': 'Trona Valley Credit Union' } })));
+  assert.deepStrictEqual(XR.map(r => [r.kind, r.name, r.job, r.code, r.qty, r.price]), [['extra', 'Trona Valley Credit Union (Gas - Yobani Sanchez)', '321', '124', 1, 100]]);
+  assert.ok(/Juan Alvarez's time card/.test(XR[0].flag));
+  ok('2 totals: that sub\'s workers on submitted cards, by job + code (142 first), days per worker per job, extra pay');
 
   const info = { prices: P.byJob, codePrices: P.byCode, names: P.names, perd: { '321': 'Trona Valley Credit(PERD)' } };
   const on = H.swoPerdDefault(tot, info);
@@ -212,32 +216,46 @@ function tabGrid(ls) {
         await pg.wait("!!TC.card&&!TC.loading&&!!document.querySelector('[data-subwo]')");
         // make the sub worker's card submitted with hours on a real job
         await pg.eval(`(()=>{const nm=TC.roster[0].name;const x=TC.list.find(c=>(c.workers||[]).some(w=>w.name===nm));x.status='submitted';const j=S.jobs.find(j=>/^\\s*\\d{3}/.test(j.name))||S.jobs[0];window.__no=tcJobNo(j.name)||'321';
-          x.workers.forEach(w=>{if(w.name===nm)w.days={0:[{job:__no,code:'112',hrs:10}],1:[{job:__no,code:'112',hrs:8}]}});
+          x.workers.forEach(w=>{if(w.name===nm){w.days={0:[{job:__no,code:'112',hrs:10}],1:[{job:__no,code:'112',hrs:8}]};w.extra=[{what:'Bonus',amt:20,code:'172',job:__no}]}});
           window.__sent=null;pfCall=async b=>{if(b.action==='sub_wo_info')return {folder:'SUBCONTRACTORS/Alvarez Construction',file:'Alvarez Construction  WO- 2026.xlsx',tab:'12.8.26',exists:false,newBook:false,prices:{[__no+'|112']:{price:35,tab:'11.24.26'},[__no+'|PERD']:{price:25,tab:'11.24.26'}},codePrices:{},names:{},perd:{[__no]:'Job(PERD)'},badTabs:[]};
             window.__sent=b;return {ok:true,file:'SUBCONTRACTORS/Alvarez Construction/Alvarez Construction  WO- 2026.xlsx',webUrl:'https://sp/wo',tab:'12.8.26',total:880,lines:2,newBook:null}}})()`);
         await pg.eval("document.querySelector('[data-subwo]').click()");
         await pg.wait("!!document.querySelector('[data-swo] [data-go]')");
         const txt = await pg.eval("document.querySelector('[data-swo]').textContent");
-        assert.ok(/\$630\.00/.test(txt) && /2 days/.test(txt) && /\$50\.00/.test(txt) && /\$680\.00/.test(txt), w + ': 18 hrs x $35 + 2 per diem days x $25: ' + txt);
+        assert.ok(/\$630\.00/.test(txt) && /2 days/.test(txt) && /\$50\.00/.test(txt) && /\$700\.00/.test(txt) && /Bonus - /.test(txt), w + ': 18 hrs x $35 + 2 per diem days x $25 + $20 extra pay from the card: ' + txt);
         await pg.eval("(()=>{const c=document.querySelector('[data-swd]');c.checked=false;c.onchange()})()");
         await pg.wait("!/2 days/.test(document.querySelector('[data-swo] table').textContent)");
         await pg.eval("(()=>{const c=document.querySelector('[data-swd]');c.checked=true;c.onchange()})()");
         await pg.eval("(()=>{const i=document.querySelector('[data-swp=\"0\"]');i.value='40';i.onchange()})()");
-        await pg.wait("/\\$720\\.00/.test(document.querySelector('[data-swo]').textContent)");
+        await pg.wait("/\\$790\\.00/.test(document.querySelector('[data-swo]').textContent)");
         // a flat amount (Ken: $100 gas for the driver)
         await pg.eval("document.querySelector('[data-swa]').click()");
         await pg.wait("!!document.querySelector('.mwrap form [name=what]')");
         await pg.eval("(()=>{const f=document.querySelector('.mwrap form');f.querySelector('[name=what]').value='Gas - Juan Romero';f.querySelector('[name=amt]').value='100';f.requestSubmit()})()");
         await pg.wait("/Gas - Juan Romero/.test(document.querySelector('[data-swo]').textContent)");
-        assert.ok(/\$870\.00/.test(await pg.eval("document.querySelector('[data-swo]').textContent")), w + ': total with the $100 line');
+        assert.ok(/\$890\.00/.test(await pg.eval("document.querySelector('[data-swo]').textContent")), w + ': total with the $100 line');
         await pg.eval("document.querySelector('[data-swo] [data-go]').click()");
         await pg.wait('!!window.__sent');
         const sent = await pg.eval('window.__sent');
         assert.strictEqual(sent.action, 'sub_wo_write'); assert.strictEqual(sent.sub, 'Alvarez Construction');
-        assert.deepStrictEqual(sent.lines.map(l => [l.code, l.qty, l.price]), [['112', 18, 40], ['124', 2, 25], ['124', 1, 100]], 'edited price kept, per diem line + flat $100 line sent');
-        assert.ok(/\(Gas - Juan Romero\)$/.test(sent.lines[2].name), sent.lines[2].name);
+        assert.deepStrictEqual(sent.lines.map(l => [l.code, l.qty, l.price]), [['112', 18, 40], ['124', 2, 25], ['172', 1, 20], ['124', 1, 100]], 'edited price kept, per diem, card extra pay and the flat $100 line sent');
+        assert.ok(/\(Gas - Juan Romero\)$/.test(sent.lines[3].name), sent.lines[3].name);
         await pg.wait("/Work order saved/.test(document.body.textContent)");
         ok(w + ': office previews the work order, edits a price and per diem, and saves the tab');
+        await pg.eval("document.querySelectorAll('.mwrap').forEach(e=>e.remove())");
+        await pg.eval("(()=>{const nm=TC.roster[0].name;const x=TC.list.find(c=>(c.workers||[]).some(w=>w.name===nm));document.querySelector('[data-tc=\"'+x.id+'\"]').click()})()");
+        await pg.wait("!!document.querySelector('#tcMine')&&!TC.loading");
+        const i = await pg.eval("TC.card.workers.findIndex(w=>w.name===TC.roster[0].name)");
+        await pg.eval("lsSet(TC_VIEW_K,'app');TC.open=" + i + ";TC.force=true;render()");
+        await pg.wait("!!document.querySelector('[data-xadd=\"" + i + "\"]')");
+        await pg.eval("document.querySelector('[data-xadd=\"" + i + "\"]').click()");
+        await pg.wait("!!document.querySelector('.mwrap form [name=amt]')");
+        await pg.eval("(()=>{const f=document.querySelector('.mwrap form');f.querySelector('[name=what]').value='Gas';f.querySelector('[name=amt]').value='100';f.requestSubmit()})()");
+        await pg.wait("(TC.card.workers[" + i + "].extra||[]).length>0");
+        const ex = await pg.eval("TC.card.workers[" + i + "].extra.slice(-1)[0]");
+        assert.strictEqual(ex.what, 'Gas'); assert.strictEqual(ex.amt, 100); assert.strictEqual(ex.code, '124');
+        await pg.wait("/Gas · \\$100\\.00/.test(document.querySelector('[data-xw=\"" + i + "\"]').textContent)");
+        ok(w + ': office adds extra pay on a sub worker\'s card');
       });
     }
     await withPage(390, async pg => {
@@ -245,6 +263,10 @@ function tabGrid(ls) {
       await pg.wait("!!TC.card&&!TC.loading");
       await pg.sleep(150);
       assert.strictEqual(await pg.eval("document.querySelectorAll('[data-subwo],[data-swo]').length"), 0);
+      await pg.eval("TC.card.workers=[{name:TC.roster[0].name,sub:'Alvarez Construction',rate:'',days:{},extra:[{what:'Gas',amt:100}]}];TC.open=0;TC.force=true;render()");
+      await pg.sleep(150);
+      assert.strictEqual(await pg.eval("document.querySelectorAll('[data-xw],[data-xadd]').length"), 0, 'no extra pay for field users');
+      assert.ok(!(await pg.eval("document.body.textContent")).includes('$100'), 'no dollar amount shown');
       await pg.eval("swoOpen('Alvarez Construction')"); await pg.sleep(100);
       assert.strictEqual(await pg.eval("document.querySelectorAll('[data-swo]').length"), 0, 'no work order for field users');
       ok('field users see no work order');
