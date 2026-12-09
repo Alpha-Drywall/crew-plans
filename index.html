@@ -4804,7 +4804,58 @@ function tcCrewList(c){
 }
 /** Office: who worked for each sub this pay period (all foremen's cards), so payroll and sub work orders can split them out. */
 function tcSubSummary(cards){const by=new Map();cards.forEach(x=>(x.workers||[]).forEach(w=>{const s=tcSubOf(w);if(!s)return;const k=s.toLowerCase();const e=by.get(k)||{s,names:[],hrs:0};e.names.push(w.name||'?');e.hrs+=tcWHrs(w);by.set(k,e)}));
-  if(!by.size)return '';return '<div class="tcsubs" style="margin-top:12px"><b>Works for a sub</b>'+[...by.values()].sort((a,b)=>a.s.localeCompare(b.s)).map(e=>'<div class="tcrow"><div class="grow"><b>'+esc(e.s)+' ('+esc(tcSubTag(e.s))+')</b><div class="muted small">'+esc(e.names.join(', '))+' · '+Math.round(e.hrs*100)/100+' hrs</div></div></div>').join('')+'</div>'}
+  if(!by.size)return '';return '<div class="tcsubs" style="margin-top:12px"><b>Works for a sub</b>'+[...by.values()].sort((a,b)=>a.s.localeCompare(b.s)).map(e=>'<div class="tcrow"><div class="grow"><b>'+esc(e.s)+' ('+esc(tcSubTag(e.s))+')</b><div class="muted small">'+esc(e.names.join(', '))+' · '+Math.round(e.hrs*100)/100+' hrs</div></div><button class="btn small" data-subwo="'+esc(e.s)+'" title="Add this pay period\'s tab to the sub\'s work order workbook">Work order</button></div>').join('')+'</div>'}
+/* ===== Sub work orders (office only): a sub's pay period tab in SUBCONTRACTORS/<sub>/<sub>  WO- <year>.xlsx, from the submitted time cards (crew-sync sub_wo_info / sub_wo_write).
+   Hours by job and code for that sub's workers; per diem (code 124, $/day) = days worked on a job, prefilled for jobs that had a per diem line on recent tabs, office checks it per worker. ===== */
+const swoKey=s=>String(s||'').toLowerCase().replace(/\b(llc|inc|co|corp|company|the)\b\.?/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+/** Totals for one sub from a pay period's cards: lines [{job, jobName, code, hrs}], per diem candidates [{who, job, jobName, days}], drafts = foremen whose card with this sub's workers isn't submitted, skipped124 = travel hours left off. */
+function swoTotals(cards,sub,jobs){const k=swoKey(sub),L=new Map(),P=new Map(),drafts=[];let skipped124=0;
+  (cards||[]).forEach(c=>{const ws=(c&&c.workers||[]).filter(w=>swoKey(tcSubOf(w))===k);if(!ws.length)return;if(c.status!=='submitted'){drafts.push(c.foreman||'Foreman');return}
+    ws.forEach(w=>{for(let d=0;d<12;d++){const seen=new Set();((w.days&&w.days[d])||[]).forEach(l=>{const h=tcHrs(l);if(!h||l.kind==='vac')return;const job=tcLineNo(l),code=(String(l.code||'').match(/^\s*(\d{3})/)||[])[1]||String(l.code||'').trim();
+      if(code==='124'){skipped124=r2(skipped124+h);return}const nm=tcFormJobName(l,jobs);const key=job+'|'+code;const e=L.get(key)||{job,jobName:nm,code,hrs:0};e.hrs=r2(e.hrs+h);L.set(key,e);
+      if(job&&!seen.has(job)){seen.add(job);const pk=w.name+'|'+job;const p=P.get(pk)||{who:w.name||'?',job,jobName:nm,days:0};p.days++;P.set(pk,p)}})}})});
+  const order=c=>c==='142'?0:1;
+  const lines=[...L.values()].sort((a,b)=>(a.job===b.job?0:a.job<b.job?-1:1)||order(a.code)-order(b.code)||String(a.code).localeCompare(String(b.code)));
+  return {lines,perdiem:[...P.values()].sort((a,b)=>a.job.localeCompare(b.job)||a.who.localeCompare(b.who)),drafts,skipped124}}
+/** Work order lines (max 7 on the form) from the totals, the workbook's recent prices/names and the per diem picks (on[who|job]). flag = what the office should check. */
+function swoLines(tot,info,on){const I=info||{},P=I.prices||{},C=I.codePrices||{},N=I.names||{},PD=I.perd||{};const out=[];const jobsSeen=[];
+  const price=(job,code)=>{const a=P[job+'|'+code];if(a)return {p:a.price,flag:''};const b=C[code];if(b)return {p:b.price,flag:'Price from another job ('+b.tab+'). Check it.'};return {p:'',flag:'New job or code: type the price.'}};
+  (tot.lines||[]).forEach(l=>{if(!jobsSeen.includes(l.job))jobsSeen.push(l.job);const pr=price(l.job,l.code);out.push({kind:'hrs',name:N[l.job]||tcTitleCase(l.jobName)||l.job,job:l.job,code:l.code,qty:l.hrs,price:pr.p,flag:l.job?pr.flag:'No job number on these hours.'})});
+  jobsSeen.forEach(job=>{const days=(tot.perdiem||[]).filter(p=>p.job===job&&on[p.who+'|'+job]).reduce((a,p)=>a+p.days,0);if(!days)return;const pr=price(job,'PERD');
+    const at=out.map(x=>x.job).lastIndexOf(job);out.splice(at+1,0,{kind:'perd',name:PD[job]||((N[job]||tcTitleCase(((tot.lines||[]).find(l=>l.job===job)||{}).jobName)||job)+'(PERD)'),job,code:'124',qty:days,price:pr.p,flag:pr.flag})});
+  return out}
+const tcTitleCase=s=>String(s||'').toLowerCase().replace(/\b[a-z]/g,m=>m.toUpperCase());
+/** per diem default: on for jobs that had a per diem line on the sub's recent tabs */
+function swoPerdDefault(tot,info){const o={};(tot.perdiem||[]).forEach(p=>{o[p.who+'|'+p.job]=!!((info&&info.perd)||{})[p.job]});return o}
+async function swoOpen(sub){
+  if(!S.isAdmin)return;const end=isoAddD(TC.start,13),tab=(+end.slice(5,7))+'.'+(+end.slice(8,10))+'.'+end.slice(2,4);
+  const pb=progressBox('Reading '+sub+"'s work order workbook…");let info;
+  try{info=await pfCall({action:'sub_wo_info',sub,end})}catch(e){pb.close();toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e));return}pb.close();
+  const tot=swoTotals(TC.list||[],sub,S.jobs);const on=swoPerdDefault(tot,info);let rows=swoLines(tot,info,on);
+  const notes=[];
+  if(info.exists)notes.push('Tab '+info.tab+' is already in the workbook. Its lines will be replaced with these.');
+  if(info.newBook)notes.push('No '+end.slice(0,4)+' workbook yet: a new one ('+info.newBookName+') is started from the last tab of '+info.file+'. Move last year\'s file into its year folder when you\'re ready.');
+  if(tot.drafts.length)notes.push('Not submitted yet, so left off: '+tot.drafts.join(', ')+'.');
+  if(tot.skipped124)notes.push(tot.skipped124+' hrs of 124 travel on the cards were left off (per diem is by days below).');
+  if((info.badTabs||[]).length)notes.push('Older tab totals that are not hours × price: '+info.badTabs.join(', ')+'.');
+  const m=modal('<h2>Work order · '+esc(sub)+' · '+esc(tab)+'</h2><p class="small muted" style="margin:-4px 0 8px">'+esc(info.folder+'/'+(info.newBook?info.newBookName:info.file))+'</p><div data-swo></div>');
+  const draw=()=>{rows=swoLines(tot,info,on).map(r=>{const o=rows.find(x=>x.kind===r.kind&&x.job===r.job&&x.code===r.code);return o&&o.edited?Object.assign(r,{price:o.price,qty:r.kind==='perd'?r.qty:o.qty,edited:true}):r});
+    const total=rows.reduce((a,r)=>a+num(r.qty)*num(r.price),0),many=rows.length>7;
+    $('[data-swo]',m).innerHTML=(notes.length?'<div class="small" style="background:var(--soft,#f4f4f4);border-radius:8px;padding:8px 10px;margin-bottom:8px">'+notes.map(n=>'<div>• '+esc(n)+'</div>').join('')+'</div>':'')+
+      (rows.length?'<table class="small" style="width:100%;border-collapse:collapse"><tr class="muted"><th align="left">Job</th><th>#</th><th>Code</th><th>Hrs/days</th><th>Price</th><th align="right">Total</th></tr>'+rows.map((r,i)=>'<tr style="border-top:1px solid var(--line)"><td>'+esc(r.name)+(r.flag?'<div style="color:#b45309">'+esc(r.flag)+'</div>':'')+'</td><td align="center">'+esc(r.job)+'</td><td align="center">'+esc(r.code)+'</td><td align="center">'+(r.kind==='perd'?esc(String(r.qty))+' days':'<input data-swq="'+i+'" inputmode="decimal" style="width:64px" value="'+esc(String(r.qty))+'">')+'</td><td align="center">$<input data-swp="'+i+'" inputmode="decimal" style="width:56px" value="'+esc(String(r.price))+'"></td><td align="right">'+tcMoney(num(r.qty)*num(r.price))+'</td></tr>').join('')+'<tr style="border-top:2px solid var(--line)"><td colspan="5"><b>Total</b></td><td align="right"><b>'+tcMoney(total)+'</b></td></tr></table>':'<p class="muted">No submitted hours for '+esc(sub)+' this pay period.</p>')+
+      (many?'<p style="color:#b91c1c" class="small">The form has 7 lines; this has '+rows.length+'. Ask to combine lines or make this one in Excel.</p>':'')+
+      (tot.perdiem.length?'<div style="margin-top:10px"><b>Per diem (124)</b> <span class="muted small">days worked on the job · checked = paid per diem</span>'+tot.perdiem.map(p=>'<label class="small" style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" data-swd="'+esc(p.who+'|'+p.job)+'"'+(on[p.who+'|'+p.job]?' checked':'')+'> '+esc(p.who)+' · '+esc(p.job+' '+tcTitleCase(p.jobName))+' · '+p.days+' days</label>').join('')+'</div>':'')+
+      '<div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" data-go'+(!rows.length||many?' disabled':'')+'>'+(info.exists?'Replace tab '+esc(tab):'Add tab '+esc(tab))+'</button></div>';
+    $('[data-x]',m).onclick=()=>m.close();
+    $$('[data-swd]',m).forEach(el=>el.onchange=()=>{on[el.dataset.swd]=el.checked;draw()});
+    $$('[data-swp]',m).forEach(el=>el.onchange=()=>{const r=rows[+el.dataset.swp];r.price=el.value.trim();r.edited=true;draw()});
+    $$('[data-swq]',m).forEach(el=>el.onchange=()=>{const r=rows[+el.dataset.swq];r.qty=el.value.trim();r.edited=true;draw()});
+    $('[data-go]',m).onclick=async()=>{const bad=rows.filter(r=>!(num(r.price)>0));if(bad.length){toast('Type a price for: '+bad.map(r=>r.name+' '+r.code).join(', '));return}
+      const b=$('[data-go]',m);b.disabled=true;b.textContent='Saving…';
+      try{const r=await pfCall({action:'sub_wo_write',sub,end,lines:rows.map(r=>({name:r.name,job:r.job,code:r.code,qty:num(r.qty),price:num(r.price)}))});m.close();
+        const d=modal('<h2>Work order saved</h2><p>'+esc(r.tab)+' · '+tcMoney(r.total)+' · '+r.lines+' lines'+(r.newBook?' · new workbook '+esc(r.newBook):'')+'</p><p class="small muted">'+esc(r.file)+'</p><div class="mbtns"><button class="btn" data-x>Close</button>'+(r.webUrl?'<a class="btn primary" target="_blank" rel="noopener" href="'+esc(r.webUrl)+'">Open in Excel</a>':'')+'</div>');$('[data-x]',d).onclick=()=>d.close()}
+      catch(e){b.disabled=false;b.textContent=info.exists?'Replace tab '+tab:'Add tab '+tab;toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e))}};
+  };draw()}
 function tcAddWorkers(c){
   const on=new Set(c.workers.map(w=>tcKey(w.name)));const avail=(TC.roster||[]).filter(r=>!on.has(tcKey(r.name)));const pick=new Set();
   const m=modal('<h2>Add workers</h2>'+(avail.length?'<p class="muted small" style="margin:-4px 0 8px">Tap everyone on your crew this pay period.</p><div class="chips tcpick">'+avail.map((r,i)=>'<button type="button" class="chip" data-p="'+i+'">'+esc(r.name)+'</button>').join('')+'</div>':'<p class="muted small">Nobody on the crew list yet. Add names below and they\'ll be on the list next time.</p>')+
@@ -5153,6 +5204,7 @@ function bindTc(){
   $('#tcPrev').onclick=()=>shift(-1);$('#tcNext').onclick=()=>shift(1);
   if(!TC.card)return;const c=TC.card;
   $$('[data-tc]').forEach(el=>el.onclick=async()=>{tcFlush();if(c.owner===S.me.id)TC.retY=window.scrollY||0;const r=await run(sb.from('timecards').select('*').eq('id',el.dataset.tc).single());if(r&&r.id){TC.card=r;TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
+  $$('[data-subwo]').forEach(el=>el.onclick=e=>{e.stopPropagation();swoOpen(el.dataset.subwo)});
   if($('#tcMine'))$('#tcMine').onclick=tcMineBack;
   if($('#tcRowBack'))$('#tcRowBack').onclick=()=>TC.backJob?closeTimecards():tcMineBack();
   $('#tcForeman').oninput=e=>{const was=tcFirst(c.foreman);c.foreman=e.target.value;if(!S.isAdmin&&(!c.folder||c.folder===was))c.folder=tcFirst(c.foreman);tcChanged()};
