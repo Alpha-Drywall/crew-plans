@@ -628,7 +628,12 @@ i.brevn{font-style:normal;background:#6d28d9;color:#fff;border-radius:999px;padd
 .expamt{font-size:16px;white-space:nowrap}
 .exppd{display:inline-block;border-radius:999px;padding:1px 8px;background:#e8f0fe;color:#1d4ed8;font-weight:600;font-size:12px}.exppd.own{background:#fdf2e3;color:#9a3412}
 .expflt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 10px}
-.expflt .field{margin-bottom:8px}
+.expflt .field{margin-bottom:8px}.expflt .field.exppf{grid-column:span 2}
+.expbd{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.expfsr{display:flex;flex-wrap:wrap;gap:6px}
+button.expfs{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;min-height:36px}button.expfs.on{outline:2px solid var(--accent);outline-offset:1px}
+.expfs{display:inline-block;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px;background:#eef0f3;color:#374151}
+.expfs.filed{background:#e7f6ec;color:#166534}.expfs.wait{background:#fff7e0;color:#854d0e}.expfs.err{background:#fde8e6;color:#b42318}.expfs.nophoto{background:#eef0f3;color:#374151}
+.expjt{display:grid;grid-template-columns:minmax(0,1fr);gap:0}.expjtr{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:6px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:36px}.expjtr:last-child{border-bottom:0}.expjtr .grow{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .expchk{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:14px;min-height:36px}
 .expx{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .expdone{text-align:center;padding:20px 16px}.expok{font-size:40px;color:#15803d;line-height:1;margin-bottom:4px}
@@ -3897,7 +3902,7 @@ const EXP_MAX_BYTES=8*1024*1024;
 const EXP_MAX_AMT=50000;
 const EXP_MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const EXP_QB_HEAD=['Date','Vendor','Amount','Category/Account','Job (class)','Paid with','Person','Memo','Receipt link','Entered by','Cost code'];
-const EXP={pane:'new',rows:null,all:null,crew:null,cols:{},err:'',setup:null,loading:false,busy:false,force:false,draft:{file:null,url:''},draftV:null,done:null,f:{user:'',job:'',month:'',cat:'',paid:'',flag:false}};
+const EXP={pane:'new',rows:null,all:null,crew:null,cols:{},err:'',setup:null,loading:false,busy:false,force:false,draft:{file:null,url:''},draftV:null,done:null,f:{user:'',job:'',month:'',cat:'',paid:'',flag:false,period:'',fs:''},fil:null,fpInit:false};
 /* who can do what: submit = any signed-in person on their own login (not practice / view as / field preview); all = office only */
 /* view-only crew never get Expenses: an invite-link viewer (anonymous, no edit access on any job), the View-only preview, practice Test Viewer, or viewing as a viewer.
    Foremen (own login, or a crew link with edit access) and the office are unchanged. */
@@ -3972,7 +3977,28 @@ function expCheck(v,td,photo,o){o=o||{};const blankAmt=!String(v.amount==null?''
   if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date||''))return 'Pick the date on the receipt.';if(td&&v.date>isoAddD(td,1))return "The date can't be in the future.";if(td&&v.date<isoAddD(td,-730))return 'That date is more than 2 years ago. Check it.';
   if(!String(v.vendor||'').trim()&&!photo)return 'Enter the store or vendor.';if(!(photo&&!v.category)&&!EXP_CATS.includes(v.category))return 'Pick a category.';if(!String(v.job_id||'').trim())return 'Pick the job.';if(!EXP_PAID.some(p=>p[0]===v.paid_with))return 'Pick how it was paid.';
   if(!expCcOk(v.cost_code))return 'Pick a cost code from the list.';if(!o.noCc&&!String(v.cost_code||'').trim())return 'Pick a cost code.';if(!String(v.name||'').trim())return 'Enter your name.';if(String(v.for||'').trim().length>60)return 'That name is too long.';return ''}
-function expFilter(rows,f){f=f||{};return (rows||[]).filter(r=>r&&!r.deleted_at&&(!f.user||expPersonKey(r)===f.user)&&(!f.job||(f.job==='none'?!r.job_id:r.job_id===f.job))&&(!f.month||expMonth(r.date)===f.month)&&(!f.cat||r.category===f.cat)&&(!f.paid||r.paid_with===f.paid)&&(!f.flag||expFlags(r).length>0))}
+function expFilter(rows,f,fil){f=f||{};return (rows||[]).filter(r=>r&&!r.deleted_at&&(!f.user||expPersonKey(r)===f.user)&&(!f.job||(f.job==='none'?!r.job_id:r.job_id===f.job))&&(!f.month||expMonth(r.date)===f.month)&&(!f.cat||r.category===f.cat)&&(!f.paid||r.paid_with===f.paid)&&(!f.flag||expFlags(r).length>0)&&(!f.period||expPeriodOf(r.date)===f.period)&&(!f.fs||!fil||expFileState(r,fil[r.id])===f.fs))}
+/* Office receipts board (Expenses > All): pay periods are the time cards' 2-week periods (tcPeriodOf: the card covers period_start .. +13 days),
+   the same window the server's receipt note on a submitted time card uses, so the board and the card always agree */
+const expPeriodOf=d=>/^\d{4}-\d{2}-\d{2}/.test(String(d||''))?tcPeriodOf(String(d).slice(0,10)):'';
+/* the period the board opens on: the one payroll is working on. For the first 3 days of a new period (Wed-Fri) that's the period that just ended, then this one */
+const expBoardPeriod=td=>{const p=expPeriodOf(td);return p&&td<isoAddD(p,3)?isoAddD(p,-14):p};
+function expPeriodLabel(p){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(p||'')))return '';const e=isoAddD(p,13),sd=(s,yr)=>{const [y,m,d]=String(s).split('-').map(Number);return EXP_MON[m-1].slice(0,3)+' '+d+(yr?', '+y:'')};return sd(p,p.slice(0,4)!==e.slice(0,4))+' – '+sd(e,true)}
+/* where the server is with one receipt (f = its expense_filing row): 'filed' (in SharePoint, and not changed since), 'wait' (not filed yet, or changed since and
+   waiting to be filed again; also a receipt still in a phone's outbox), 'err' (the server's last try failed and the receipt wasn't changed after it),
+   'nophoto' (no photo: the server only files photos) */
+const expTs=v=>{const t=Date.parse(v||'');return isFinite(t)?t:0};
+function expFileState(r,f){if(!r||!r.receipt_path)return 'nophoto';if(!r.created_at||!f)return 'wait';
+  if(f.file_error&&!(expTs(r.updated_at)>expTs(f.updated_at)))return 'err';
+  if(f.filed_at&&(!f.filed_ver||expTs(f.filed_ver)>=expTs(r.updated_at)))return 'filed';return 'wait'}
+const EXP_FS=[['filed','✓','Filed','Archivado'],['wait','⏳','Waiting','Esperando'],['err','⚠','Problem','Problema'],['nophoto','🧾','No photo','Sin foto']];
+function expFsCounts(rows,fil){const c={filed:0,wait:0,err:0,nophoto:0};(rows||[]).forEach(r=>{if(r&&!r.deleted_at)c[expFileState(r,fil&&fil[r.id])]++});return c}
+/* totals by job, biggest first ("No job / shop" is its own line) */
+function expJobTotals(rows){const m={};(rows||[]).forEach(r=>{if(!r||r.deleted_at)return;const k=r.job_id||'none';const o=m[k]=m[k]||{key:k,label:expJobLabel(r),n:0,c:0};o.n++;o.c+=expCents(r.amount)});
+  return Object.keys(m).map(k=>({key:k,label:m[k].label,n:m[k].n,total:m[k].c/100})).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,undefined,{numeric:true}))}
+/* the Filed chip on an office row; the server's error or where it was filed is the tooltip */
+function expFsChip(st,f){if(st==='nophoto')return '';const o=EXP_FS.find(x=>x[0]===st);const tip=st==='err'?(f&&f.file_error)||'':st==='filed'?((f&&f.file_folder)||'Receipts')+(f&&f.file_name?' / '+f.file_name:''):'';
+  return ' <span class="expfs '+st+'"'+(tip?' title="'+esc(tip)+'"':'')+'>'+o[1]+' '+esc(vl(o[2],o[3]))+'</span>'}
 /* QuickBooks import: MM/DD/YYYY dates, plain 2-decimal amounts, and no cell that a spreadsheet would run as a formula */
 const expUs=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?m[2]+'/'+m[3]+'/'+m[1]:''};
 const expTxt=s=>{s=String(s==null?'':s).replace(/[\r\n]+/g,' ').trim();return /^[=+\-@\t]/.test(s)?"'"+s:s};
@@ -3992,7 +4018,8 @@ async function expLoad(){if(!sb||!S.me||EXP.loading)return;EXP.loading=true;EXP.
   try{const mine=await q(sb.from('expenses').select('*').eq('user_id',S.me.id).is('deleted_at',null).order('date',{ascending:false}).limit(1000));
     EXP.rows=(mine||[]).filter(r=>!r.deleted_at);EXP.setup=true;expSeeCols(mine);
     try{EXP.crew=crewOnly(await q(sb.from('crew_roster').select('name').eq('active',true).order('name')))}catch(e){EXP.crew=EXP.crew||null}
-    if(A.all){const all=await q(sb.from('expenses').select('*').is('deleted_at',null).gte('date',isoAddD(today(),-731)).order('date',{ascending:false}),'id');EXP.all=(all||[]).filter(r=>!r.deleted_at);expSeeCols(all)}}
+    if(A.all){const all=await q(sb.from('expenses').select('*').is('deleted_at',null).gte('date',isoAddD(today(),-731)).order('date',{ascending:false}),'id');EXP.all=(all||[]).filter(r=>!r.deleted_at);expSeeCols(all);
+      try{const fl=await q(sb.from('expense_filing').select('expense_id,filed_at,filed_ver,file_error,file_folder,file_name,updated_at'),'expense_id');EXP.fil={};(fl||[]).forEach(x=>{if(x&&x.expense_id)EXP.fil[x.expense_id]=x})}catch(e){EXP.fil=null}}}
   catch(e){if(expSetupErr(e)){EXP.setup=false;expSetupNote()}else EXP.err=errMsg(e)}
   finally{EXP.loading=false}
   expRepaint()}
@@ -4104,7 +4131,7 @@ async function expSubmit(root,st,old,done){
 function expRowHtml(r,who){const fl=expFlags(r),lk=!expEditable(r,S.me&&S.me.id)&&r.user_id===(S.me&&S.me.id);
   return '<button type="button" class="exprow" data-exo="'+esc(r.id)+'">'+(r.receipt_path?'<img data-path="'+esc(r.receipt_path)+'" alt="">':'<span class="expnoimg" title="No photo">🧾</span>')+
     '<span class="grow"><b class="exv">'+esc(r.vendor||'(no vendor)')+'</b><span class="muted small expmeta"><span class="exd">'+esc(fmtDay(r.date))+'</span><i> · </i><span class="exc">'+esc(expCatLabel(r.category))+'</span><i> · </i><span class="exj">'+esc(expJobLabel(r))+(r.cost_code?' · '+esc(expCcLabel(r.cost_code)):'')+'</span>'+(who?'<i> · </i><span class="exw">'+esc(r.user_name||'Someone')+(expEnteredBy(r)?'<i> · </i>'+esc(vl('Entered by ','Ingresado por '))+esc(expEnteredBy(r)):'')+'</span>':(expEnteredBy(r)?'<i> · </i><span class="exw">'+esc(vl('Entered by ','Ingresado por '))+esc(expEnteredBy(r))+'</span>':''))+'</span>'+
-    '<span class="small expst"><span class="exppd '+(r.paid_with==='own'?'own':'')+'">'+esc(r.paid_with==='own'?vl('Reimburse','Reembolso'):vl('Alpha card','Tarjeta Alpha'))+'</span>'+(fl.length?' <span class="dflag">'+esc(fl.join(' · '))+'</span>':'')+(lk?' <span class="muted" title="'+esc(vl('Locked after 7 days','Bloqueado después de 7 días'))+'">🔒</span>':'')+'</span></span>'+
+    '<span class="small expst"><span class="exppd '+(r.paid_with==='own'?'own':'')+'">'+esc(r.paid_with==='own'?vl('Reimburse','Reembolso'):vl('Alpha card','Tarjeta Alpha'))+'</span>'+(fl.length?' <span class="dflag">'+esc(fl.join(' · '))+'</span>':'')+(who&&EXP.fil?expFsChip(expFileState(r,EXP.fil[r.id]),EXP.fil[r.id]):'')+(lk?' <span class="muted" title="'+esc(vl('Locked after 7 days','Bloqueado después de 7 días'))+'">🔒</span>':'')+'</span></span>'+
     '<b class="expamt">'+(num(r.amount)>0?expMoney(r.amount):'–')+'</b></button>'}
 /** Column heads for the receipt table on computers (hidden on phones / iPads, where each receipt stays a two-line row). */
 function expHeadHtml(who){return '<div class="exphd" aria-hidden="true"><span></span><span>'+vl('Vendor','Proveedor')+'</span><span>'+vl('Date','Fecha')+'</span><span>'+vl('Category','Categoría')+'</span><span>'+vl('Job','Trabajo')+'</span>'+(who?'<span>'+vl('Person','Persona')+'</span>':'<span></span>')+'<span>'+vl('Paid with','Pagado con')+'</span><span>'+vl('Amount','Cantidad')+'</span></div>'}
@@ -4124,17 +4151,21 @@ function renderExp(){const A=expAccess(S);
     else if(all)h+=expAllHtml(src);
     else{const G=expGroup(src);h+=G.length?G.map(g=>'<div class="logday"><span>'+esc(g.label)+'</span><span class="muted small">'+g.n+' · '+expTotHtml(g)+'</span></div><div class="card expl expt">'+expHeadHtml(false)+g.rows.map(r=>expRowHtml(r,false)).join('')+'</div>').join('')+'<p class="muted small" style="text-align:center">'+vl('You can change or delete a receipt for 7 days after you turn it in.','Puedes cambiar o borrar un recibo durante 7 días después de entregarlo.')+'</p>':'<div class="empty"><b>'+vl('No receipts yet','Todavía no hay recibos')+'</b>'+(A.submit?vl('Tap Turn in to send your first one.','Toca Entregar para mandar el primero.'):'')+'</div>'}}
   return h+'</main>'}
-function expAllHtml(src){const f=EXP.f,rows=expFilter(src,f),t=expTotals(rows),ppl={},jobs={},mons={};
-  src.forEach(r=>{const pk=expPersonKey(r);ppl[pk]=r.user_name||ppl[pk]||'Someone';if(r.job_id)jobs[r.job_id]=r.job_name||jobs[r.job_id]||'Job';const m=expMonth(r.date);if(m)mons[m]=1});
-  const sel=(k,lab,opts)=>'<label class="field"><span>'+lab+'</span><select data-exf="'+k+'"><option value="">'+vl('All','Todos')+'</option>'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(f[k])===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
+function expAllHtml(src){const f=EXP.f;if(!EXP.fpInit){EXP.fpInit=true;if(!f.period&&!f.month)f.period=expBoardPeriod(tcToday())}
+  const rows=expFilter(src,f,EXP.fil),t=expTotals(rows),ppl={},jobs={},mons={},pers={};if(f.period)pers[f.period]=1;pers[expPeriodOf(tcToday())]=1;pers[expBoardPeriod(tcToday())]=1;
+  src.forEach(r=>{const pk=expPersonKey(r);ppl[pk]=r.user_name||ppl[pk]||'Someone';if(r.job_id)jobs[r.job_id]=r.job_name||jobs[r.job_id]||'Job';const m=expMonth(r.date);if(m)mons[m]=1;const pp=expPeriodOf(r.date);if(pp)pers[pp]=1});
+  const sel=(k,lab,opts)=>'<label class="field'+(k==='period'?' exppf':'')+'"><span>'+lab+'</span><select data-exf="'+k+'"><option value="">'+vl('All','Todos')+'</option>'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(f[k])===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
   const own={};rows.forEach(r=>{if(r.paid_with==='own'&&num(r.amount)>0)own[r.user_name||'Someone']=(own[r.user_name||'Someone']||0)+expCents(r.amount)});
   const nfl=rows.filter(r=>expFlags(r).length).length;
-  return '<div class="card expflt">'+sel('month',vl('Month','Mes'),Object.keys(mons).sort().reverse().map(m=>[m,expMonthLabel(m)]))+sel('user',vl('Person','Persona'),Object.keys(ppl).map(k=>[k,ppl[k]]).sort((a,b)=>a[1].localeCompare(b[1])))+
+  const fc=EXP.fil?expFsCounts(expFilter(src,Object.assign({},f,{fs:''}),EXP.fil),EXP.fil):null,jt=expJobTotals(rows);
+  const board='<div class="card expbd">'+(fc?'<div class="expfsr">'+EXP_FS.map(o=>'<button type="button" class="expfs '+o[0]+(f.fs===o[0]?' on':'')+'" data-exfs="'+o[0]+'" aria-pressed="'+(f.fs===o[0])+'">'+o[1]+' '+esc(vl(o[2],o[3]))+' <b>'+fc[o[0]]+'</b></button>').join('')+'</div>':'<div class="muted small">'+vl('Filing status couldn’t be loaded.','No se pudo cargar el estado de archivo.')+'</div>')+
+    (jt.length?'<div class="expjt"><div class="muted small" style="font-weight:700">'+vl('Totals by job','Totales por trabajo')+'</div>'+jt.map(j=>'<button type="button" class="expjtr" data-exjob="'+esc(j.key)+'"><span class="grow">'+esc(j.key==='none'?vl('No job / shop','Sin trabajo / taller'):j.label)+'</span><span class="muted small">'+j.n+'</span><b>'+expMoney(j.total)+'</b></button>').join('')+'</div>':'')+'</div>';
+  return '<div class="card expflt">'+sel('period',vl('Pay period','Periodo de pago'),Object.keys(pers).sort().reverse().map(p=>[p,expPeriodLabel(p)]))+sel('month',vl('Month','Mes'),Object.keys(mons).sort().reverse().map(m=>[m,expMonthLabel(m)]))+sel('user',vl('Person','Persona'),Object.keys(ppl).map(k=>[k,ppl[k]]).sort((a,b)=>a[1].localeCompare(b[1])))+
     sel('job',vl('Job','Trabajo'),[['none',vl('No job / shop','Sin trabajo / taller')]].concat(Object.keys(jobs).map(k=>[k,jobs[k]]).sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}))))+sel('cat',vl('Category','Categoría'),EXP_CATS.map(c=>[c,expCatLabel(c)]))+sel('paid',vl('Paid with','Pagado con'),[['card',vl('Alpha card','Tarjeta de Alpha')],['own',vl('Reimburse','Reembolso')]])+
     '<label class="expchk"><input type="checkbox" data-exflag'+(f.flag?' checked':'')+'> '+vl('Only ones missing a photo or amount','Solo los que no tienen foto o cantidad')+'</label></div>'+
     '<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="grow small"><b>'+t.n+'</b> '+vl('receipts','recibos')+' · '+expTotHtml(t)+(nfl?' · <span style="color:#b42318;font-weight:700">⚠ '+nfl+' '+vl('need a look','por revisar')+'</span>':'')+
     (Object.keys(own).length?'<div class="muted small" style="margin-top:4px">'+vl('Reimburse: ','Reembolsar: ')+Object.keys(own).sort().map(k=>esc(k)+' '+expMoney(own[k]/100)).join(' · ')+'</div>':'')+'</div></div>'+
-    '<div class="expx"><button class="btn sm" data-exx="csv">⬇ QuickBooks CSV</button><button class="btn sm" data-exx="xlsx">⬇ Excel</button><button class="btn sm" data-exx="pdf">⬇ PDF</button></div></div>'+
+    '<div class="expx"><button class="btn sm" data-exx="csv">⬇ QuickBooks CSV</button><button class="btn sm" data-exx="xlsx">⬇ Excel</button><button class="btn sm" data-exx="pdf">⬇ PDF</button></div></div>'+board+
     (rows.length?'<div class="card expl expt who">'+expHeadHtml(true)+rows.map(r=>expRowHtml(r,true)).join('')+'</div>':'<div class="empty">'+vl('No receipts match.','Ningún recibo coincide.')+'</div>')}
 /* backing out of Expenses: on the Turn in pane a typed-in or photographed receipt asks "Throw away?" first; the draft and picked photo are cleared; phone / browser back does the same (the #receipt history entry) */
 var expHash=false;
@@ -4154,9 +4185,11 @@ function bindExp(){
   $$('[data-expp]').forEach(b=>b.onclick=()=>{const fm=$('#expForm');if(fm)EXP.draftV=expRead(fm);EXP.pane=b.dataset.expp;EXP.done=null;EXP.force=true;window.scrollTo(0,0);render();if(EXP.pane!=='new'&&!EXP.loading&&(EXP.pane==='all'?!EXP.all:!EXP.rows))expLoad()});
   const ag=$('[data-exagain]');if(ag)ag.onclick=()=>{EXP.done=null;EXP.draftV=null;EXP.force=true;render();window.scrollTo(0,0)};
   const fm=$('#expForm');if(fm)expBindForm(fm,EXP.draft,null,(r,off)=>{EXP.done=Object.assign({},r,{off});EXP.draftV=null;EXP.force=true;window.scrollTo(0,0);render();toast(off?vl('Saved on this phone. It uploads when you have signal.','Guardado en este teléfono. Se sube cuando tengas señal.'):vl('Receipt turned in.','Recibo entregado.'))});
-  $$('[data-exf]').forEach(s=>s.onchange=()=>{EXP.f[s.dataset.exf]=s.value;EXP.force=true;render()});
+  $$('[data-exf]').forEach(s=>s.onchange=()=>{const k=s.dataset.exf;EXP.f[k]=s.value;if(s.value&&k==='period')EXP.f.month='';if(s.value&&k==='month')EXP.f.period='';EXP.force=true;render()});/* pay period and month don't stack: picking one clears the other */
   const fl=$('[data-exflag]');if(fl)fl.onchange=()=>{EXP.f.flag=fl.checked;EXP.force=true;render()};
-  $$('[data-exx]').forEach(b=>b.onclick=()=>expExport(b.dataset.exx,expFilter(EXP.all,EXP.f)));
+  $$('[data-exfs]').forEach(b=>b.onclick=()=>{EXP.f.fs=EXP.f.fs===b.dataset.exfs?'':b.dataset.exfs;EXP.force=true;render()});/* tap a count: only those; tap again: all */
+  $$('[data-exjob]').forEach(b=>b.onclick=()=>{EXP.f.job=EXP.f.job===b.dataset.exjob?'':b.dataset.exjob;EXP.force=true;render()});
+  $$('[data-exx]').forEach(b=>b.onclick=()=>expExport(b.dataset.exx,expFilter(EXP.all,EXP.f,EXP.fil)));
   $$('[data-exo]').forEach(b=>b.onclick=e=>{const im=e&&e.target&&e.target.closest&&e.target.closest('img[data-path]');if(im){showPhoto(im.dataset.path);return}/* the photo opens the zoom viewer; the rest of the row opens the receipt */
     const r=(EXP.pane==='all'?EXP.all:EXP.rows||[]).find(x=>x.id===b.dataset.exo)||(EXP.rows||[]).find(x=>x.id===b.dataset.exo);if(r)expView(r)});
   fillImgs($('#expView'))}
