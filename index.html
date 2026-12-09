@@ -12940,18 +12940,50 @@ async function tkOpenBidSheet(){
     if(last&&e&&!e.code){go(last);return}
     toast(pfErr(e))}
 }
+async function tkSendInvoke(body){const {data,error}=await sb.functions.invoke('crew-sync',{body});if(error){let msg=error.message;try{const x=await error.context.json();msg=x.error||msg}catch(e){}throw new Error(msg)}return data}
+/* Send to bid sheet: a preview first (nothing written), then write. Each takeoff row goes to the sheet row with the same code (or a close one),
+   else a new row; unsure ones wait for a pick. Sheet rows the app didn't write only get their qty (column C) changed. Matching: crew-sync tkmatch.js */
 async function tkSendBid(){
   if(!TK)return;if(TK.ro){toast('This is a saved version. Go back to the current takeoff to send it, or Restore this version first.');return}await tkFlush();const rows=tkRows(TK.data,tkSheets());if(!rows.length){toast('Nothing measured yet.');return}
   const un=rows.filter(r=>r.unscaled).length;
-  const j=S.job;const v=await formBox('Send to bid sheet',[{k:'folder',label:'Bid folder (in BID TRANSFER, or a full Shared Documents path)',value:j.bid_folder||j.name||'',req:true}],'Send',
-    rows.length+' row'+(rows.length===1?'':'s')+' go into the TAKEOFF tab of the BID SHEET in that folder (columns A to D: code, description, qty, units). Walls go in their section, SF items in CEILINGS, counts in HMDFS. Rows sent before are updated in place; rows you typed or changed yourself are left alone.'+(un?' Note: '+un+' item(s) have marks on sheets with no scale, and those marks are left out.':''));
-  if(!v)return;const pb=progressBox('Writing to the bid sheet…');
-  try{const {data,error}=await sb.functions.invoke('crew-sync',{body:{action:'takeoff',job_id:j.id,folder:v.folder,rows:rows.map(r=>({id:r.id,sec:r.sec,code:r.code,desc:r.desc,qty:r.qty,unit:r.unit})),prev:(TK.data.sent||{}).rows||{}}});
-    if(error){let msg=error.message;try{const x=await error.context.json();msg=x.error||msg}catch(e){}throw new Error(msg)}
-    pb.close();if(v.folder!==j.bid_folder){await run(sb.from('jobs').update({bid_folder:v.folder}).eq('id',j.id));j.bid_folder=v.folder}
+  const j=S.job;const v=await formBox('Send to bid sheet',[{k:'folder',label:'Bid folder (in BID TRANSFER, or a full Shared Documents path)',value:j.bid_folder||j.name||'',req:true}],'Preview',
+    rows.length+' row'+(rows.length===1?'':'s')+' go to the TAKEOFF tab of the BID SHEET in that folder. Each one updates the row with the same code already on the sheet (only the qty, never prices or formulas), or adds a new row in its section. You see a preview first; nothing is written until you tap Write.'+(un?' Note: '+un+' item(s) have marks on sheets with no scale, and those marks are left out.':''));
+  if(!v)return;
+  const body={action:'takeoff',job_id:j.id,folder:v.folder,rows:rows.map(r=>({id:r.id,sec:r.sec,code:r.code,desc:r.desc,qty:r.qty,unit:r.unit})),prev:(TK.data.sent||{}).rows||{}};
+  let pb=progressBox('Reading the bid sheet…'),pv;
+  try{pv=await tkSendInvoke({...body,preview:true})}catch(e){pb.close();toast(errMsg(e));return}pb.close();
+  if(!pv||!pv.preview){toast('The server needs an update for the preview. Ask the office to deploy crew-sync.');return}
+  if(v.folder!==j.bid_folder){await run(sb.from('jobs').update({bid_folder:v.folder}).eq('id',j.id));j.bid_folder=v.folder}
+  const picks=await tkSendPreview(pv);if(!picks)return;
+  pb=progressBox('Writing to the bid sheet…');
+  try{const data=await tkSendInvoke({...body,picks});pb.close();
     tkDo({t:'sent',v:{at:new Date().toISOString(),file:data.file,folder:data.folder,url:data.url||'',rows:data.map||{}}});tkRenderBody();
-    modal('<h2>Sent to the bid sheet</h2><p><b>'+esc(data.file||'')+'</b>, tab '+esc(data.tab||'TAKEOFF')+': '+(data.written||0)+' new row'+(data.written===1?'':'s')+(data.updated?', '+data.updated+' updated':'')+(data.cleared?', '+data.cleared+' cleared (items you deleted)':'')+'.</p>'+((data.warnings||[]).length?'<ul class="small">'+data.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'')+'<div class="mbtns">'+(data.url?'<a class="btn" target="_blank" rel="noopener" href="'+esc(data.url)+'">Open in Excel</a>':'')+'<button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>');
+    modal('<h2>Sent to the bid sheet</h2><p><b>'+esc(data.file||'')+'</b>, tab '+esc(data.tab||'TAKEOFF')+': '+(data.updated||0)+' updated, '+(data.written||0)+' new row'+(data.written===1?'':'s')+(data.same?', '+data.same+' already right':'')+(data.skipped?', '+data.skipped+' left out':'')+(data.cleared?', '+data.cleared+' cleared (items you deleted or moved)':'')+'.</p>'+((data.warnings||[]).length?'<ul class="small">'+data.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'')+'<div class="mbtns">'+(data.url?'<a class="btn" target="_blank" rel="noopener" href="'+esc(data.url)+'">Open in Excel</a>':'')+'<button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>');
   }catch(e){pb.close();toast(errMsg(e))}
+}
+/* the preview: counts, then the lines that need a look (unsure = pick a row, close/twin = check the row, new = check it really is new), each with a row picker.
+   Resolves to picks {[id]: {row,code}|'new'|'skip'} for those lines, or null on Cancel. */
+function tkSendPreview(pv){
+  const L=pv.lines||[],R=pv.rows||{},n=x=>(+x||0).toLocaleString();
+  const rowLbl=r=>{const i=R[r];return i?'Row '+r+': '+String(i.code).slice(0,60)+' (now '+(i.formula?'formula':n(i.qty))+')':'Row '+r};
+  const groups=[['unsure','Pick a row (left out until you pick)',l=>l.status==='unsure'],['check','Check these matches',l=>(l.status==='match'||l.status==='own')&&(l.why==='close'||l.why==='twin')],['new','New rows',l=>l.status==='new'||l.status==='full']];
+  const shown=new Set(),opt=(l,sel)=>{const o=[...new Set([...(l.row!=null?[l.row]:[]),...l.cands])].map(r=>'<option value="'+r+'"'+(String(sel)===String(r)?' selected':'')+'>'+esc(rowLbl(r))+'</option>');
+    o.push('<option value="new"'+(sel==='new'?' selected':'')+'>Add as a new row</option>','<option value="skip"'+(sel==='skip'?' selected':'')+'>Leave it out</option>');return o.join('')};
+  /* items with the same code, status and rows to pick from share one picker (a wall drawn as 16 items is one line, 16 items, total qty) */
+  const html=groups.map(([k,t,f])=>{const ls=L.filter(l=>f(l)&&!shown.has(l.id));ls.forEach(l=>shown.add(l.id));if(!ls.length)return'';
+    const G=[];ls.forEach(l=>{const key=[l.code,l.unit,l.row,l.cands.join(',')].join('|');let g=G.find(x=>x.key===key);if(!g)G.push(g={key,l,ids:[],qty:0});g.ids.push(l.id);g.qty+=l.qty});
+    return '<h3 style="margin:12px 0 4px;font-size:15px">'+esc(t)+' ('+G.length+')</h3>'+G.map(g=>'<div style="margin:6px 0"><div class="small"><b>'+esc(g.l.code)+'</b> · '+n(g.qty)+' '+esc(g.l.unit)+(g.ids.length>1?' ('+g.ids.length+' items)':'')+'</div><select data-sp="'+esc(g.ids.join('\n'))+'" style="width:100%;max-width:100%">'+opt(g.l,k==='unsure'?'skip':k==='new'?'new':g.l.row)+'</select></div>').join('')}).join('');
+  const ch=pv.changes||[];
+  const chHtml=ch.length?'<details style="margin-top:10px"><summary class="small">Qty changes ('+ch.length+')</summary><div class="small">'+ch.map(c=>esc(rowLbl(c.row))+' → <b>'+n(c.qty)+'</b>').join('<br>')+'</div></details>':'';
+  const st=L.filter(l=>l.status==='unsure').length;
+  return new Promise(res=>{
+    const m=modal('<h2>Send to bid sheet: preview</h2><p class="small muted">'+esc(pv.file||'')+', tab '+esc(pv.tab||'TAKEOFF')+'. Nothing is written yet.</p>'+
+      '<p><b>'+(pv.updated||0)+' updated, '+(pv.written||0)+' new, '+st+' unsure</b>'+(pv.same?', '+pv.same+' already right':'')+(pv.cleared?', '+pv.cleared+' old app row'+(pv.cleared===1?'':'s')+' cleared':'')+'.</p>'+
+      ((pv.warnings||[]).length?'<ul class="small">'+pv.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'')+html+chHtml+
+      '<p class="small muted" style="margin-top:10px">Write reads the sheet again with your picks, so the counts can change a little.</p><div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>Write to bid sheet</button></div>',()=>res(null));
+    $('[data-x]',m).onclick=()=>m.close();
+    $('[data-ok]',m).onclick=()=>{const picks={};$$('[data-sp]',m).forEach(s=>{const v=s.value;s.dataset.sp.split('\n').forEach(id=>{picks[id]=v==='new'||v==='skip'?v:{row:+v,code:(R[v]||{}).code||''}})});res(picks);m.close()};
+  });
 }
 /* a layout area in the markup PDF: outline, openings, then the layout like on screen; label "n 600S162-43 @16" OC · 42 pcs" / "n ACT 2x4 · 75 tiles" */
 /* a label spot inside an area (image px [x,y]): the point inside it farthest from its sides (grid search, then a finer pass), so an L or U shape's label never sits outside it */

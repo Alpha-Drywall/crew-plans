@@ -4,12 +4,14 @@ import './tkfiles.js';
 import './jobresults.js';
 import './subwo.js';
 import './bidsheet.js';
+import './tkmatch.js';
 import { unzipSync, zipSync } from 'npm:fflate@0.8.2';
 const Rcpt = (globalThis as any).Rcpt;
 const TkFiles = (globalThis as any).TkFiles;
 const BidSheet = (globalThis as any).BidSheet;
 const JobRes = (globalThis as any).JobRes;
 const SubWo = (globalThis as any).SubWo;
+const TkMatch = (globalThis as any).TkMatch;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -706,56 +708,13 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// ---- Takeoff -> bid sheet TAKEOFF tab (writes only columns A:D of free rows; never inserts rows) ----
+// ---- Takeoff -> bid sheet TAKEOFF tab (matching and planning in tkmatch.js; never inserts rows) ----
 export type TkRow = { id: string; sec: string; code: string; desc: string; qty: number; unit: string };
-export type TkPrev = Record<string, { row: number; code: string; sec?: string }>;
-const TK_LABELS = ['INTERIOR', 'EXTERIOR', 'CEILINGS', 'HMDFS'];
-const tkStr = (v: unknown) => String(v ?? '').trim();
-/** Plan the writes from the TAKEOFF tab's used range (values + formulas, rows from sheet row `top`). Pure. */
-export function planTakeoff(values: unknown[][], formulas: unknown[][], top: number, rows: TkRow[], prev: TkPrev) {
-  const R = values.length, warnings: string[] = [];
-  const A = (i: number) => tkStr((values[i] || [])[0]);
-  const blank = (i: number) => [0, 1, 2, 3].every((c) => tkStr((values[i] || [])[c]) === '') && !/^=/.test(tkStr((formulas[i] || [])[2]));
-  const label = (i: number) => { const a = A(i).toUpperCase(); return TK_LABELS.includes(a) ? a : a.startsWith('ALTERNATES') ? 'ALTERNATES' : ''; };
-  const subtotal = (i: number) => !A(i) && /^=\s*(SUBTOTAL|SUM)\(/i.test(tkStr((formulas[i] || [])[2]));
-  if (tkStr((values[0] || [])[0]).toLowerCase() !== 'name' || tkStr((values[0] || [])[2]).toLowerCase() !== 'qty') throw new Error('TAKEOFF tab row 1 should start Name / Description / Qty / Units');
-  const secs: Record<string, number[]> = {};
-  for (let i = 0; i < R; i++) {
-    const L = label(i); if (!L || secs[L]) continue;
-    const rows2: number[] = [];
-    for (let j = i + 1; j < R && !label(j) && !subtotal(j); j++) rows2.push(j);
-    secs[L] = rows2;
-  }
-  if (!secs.INTERIOR) throw new Error('No INTERIOR section label in column A of the TAKEOFF tab');
-  const used = new Set<number>(), map: TkPrev = {}, writes: { row: number; values: (string | number)[] }[] = [], clears: number[] = [];
-  let written = 0, updated = 0;
-  const want = new Set(rows.map((r) => r.id));
-  // rows written before that are still ours (column A unchanged) get updated; the rest were changed by the estimator and are left alone
-  const ours: Record<string, number> = {};
-  for (const [id, p] of Object.entries(prev || {})) {
-    const i = p.row - top; if (i < 0 || i >= R) continue;
-    if (A(i) === tkStr(p.code)) { if (want.has(id)) ours[id] = i; else clears.push(i); used.add(i); }
-  }
-  for (const r of rows) {
-    let sec = r.unit === 'EA' ? 'HMDFS' : r.sec === 'CEILINGS' || r.unit === 'SF' ? 'CEILINGS' : r.sec;
-    if (r.sec === 'ALTERNATES') sec = 'ALTERNATES';
-    if (!secs[sec]) { if (sec === 'ALTERNATES') { warnings.push(`"${r.code}" is an alternate, but this bid sheet has no ALTERNATES section. Not written.`); continue; } if (sec !== 'INTERIOR') { warnings.push(`No ${sec} section on this TAKEOFF tab, so "${r.code}" went into INTERIOR.`); sec = 'INTERIOR'; } }
-    const vals = [r.code, r.desc, r.qty, r.unit];
-    let i = ours[r.id];
-    if (i != null && !secs[sec].includes(i)) { clears.push(i); i = undefined as unknown as number; }
-    if (i != null) { updated++; } else {
-      i = secs[sec].find((k) => !used.has(k) && blank(k)) as number;
-      if (i == null) { warnings.push(`${sec} section is full: "${r.code}" (${r.qty} ${r.unit}) was not written. Make room in ${sec} and send again.`); continue; }
-      written++;
-    }
-    if (sec === 'EXTERIOR' && secs.EXTERIOR.some((k) => k !== i && A(k) === r.code)) warnings.push(`"${r.code}" appears twice in EXTERIOR; the pricing looks it up by name, so make the codes different.`);
-    used.add(i); writes.push({ row: i + top, values: vals }); map[r.id] = { row: i + top, code: r.code, sec };
-  }
-  const clearRows = clears.filter((i) => !writes.some((w) => w.row === i + top)).map((i) => i + top);
-  return { writes, clears: clearRows, map, warnings, written, updated };
-}
+export type TkPrev = Record<string, { row: number; code: string; sec?: string; own?: boolean }>;
+export type TkPicks = Record<string, { row: number; code: string } | 'new' | 'skip'>;
 
-export async function sendTakeoff(g: Graph, folderIn: string, rows: TkRow[], prev: TkPrev) {
+/** preview = plan only, write nothing (the app shows it, the user picks rows for unsure items, then sends again with picks) */
+export async function sendTakeoff(g: Graph, folderIn: string, rows: TkRow[], prev: TkPrev, picks: TkPicks = {}, preview = false) {
   const dr = await g.drive();
   const BASE = 'ESTIMATING-SUBMITTAL INFO/BID TRANSFER';
   const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
@@ -773,7 +732,7 @@ export async function sendTakeoff(g: Graph, folderIn: string, rows: TkRow[], pre
   if (!f) throw new Error(`No BID SHEET .xlsx in ${folder}`);
   const meta: any = await g.req('GET', `/drives/${dr}/items/${f.id}?$select=webUrl,name`);
   const book = `/drives/${dr}/items/${f.id}/workbook`;
-  const sess: any = await g.retry(() => g.req('POST', `${book}/createSession`, { persistChanges: true }));
+  const sess: any = await g.retry(() => g.req('POST', `${book}/createSession`, { persistChanges: !preview }));
   const H = { 'workbook-session-id': sess.id };
   try {
     const wsl: any = await g.req('GET', `${book}/worksheets?$select=id,name`, undefined, H);
@@ -785,19 +744,21 @@ export async function sendTakeoff(g: Graph, folderIn: string, rows: TkRow[], pre
     const m = String(ur.address || '').match(/!?\$?([A-Z]+)\$?(\d+)/);
     if (!m || m[1] !== 'A') throw new Error('TAKEOFF tab should start in column A');
     const top = +m[2];
-    const plan = planTakeoff(ur.values || [], ur.formulas || [], top, rows, prev);
-    for (const w of plan.writes) await g.retry(() => g.req('PATCH', `${wsp}/range(address='A${w.row}:D${w.row}')`, { values: [w.values] }, H));
+    const plan = TkMatch.plan(ur.values || [], ur.formulas || [], top, rows, prev, picks);
+    if (preview) return { preview: true, file: f.name, url: meta.webUrl, tab, folder, lines: plan.lines, rows: plan.rows, updated: plan.updated, same: plan.same, written: plan.written, skipped: plan.skipped, cleared: plan.clears.length, warnings: plan.warnings, changes: plan.writes.map((w: any) => ({ row: w.row, qty: w.qty != null ? w.qty : w.values[2], own: !!w.own })) };
+    // rows the app wrote get A:D; rows the estimator made get only the qty in C
+    for (const w of plan.writes) await g.retry(() => w.qty != null ? g.req('PATCH', `${wsp}/range(address='C${w.row}')`, { values: [[w.qty]] }, H) : g.req('PATCH', `${wsp}/range(address='A${w.row}:D${w.row}')`, { values: [w.values] }, H));
     for (const r of plan.clears) await g.retry(() => g.req('PATCH', `${wsp}/range(address='A${r}:D${r}')`, { values: [['', '', '', '']] }, H));
     // check wall heights parsed (column E) for LF rows written
     try {
-      const lf = plan.writes.filter((w) => w.values[3] === 'LF');
+      const lf = plan.writes.filter((w: any) => w.values && w.values[3] === 'LF');
       if (lf.length) {
-        const lo = Math.min(...lf.map((w) => w.row)), hi = Math.max(...lf.map((w) => w.row));
+        const lo = Math.min(...lf.map((w: any) => w.row)), hi = Math.max(...lf.map((w: any) => w.row));
         const e: any = await g.req('GET', `${wsp}/range(address='E${lo}:E${hi}')?$select=values`, undefined, H);
         for (const w of lf) { const v = Number(((e.values || [])[w.row - lo] || [])[0]); if (!(v > 0)) plan.warnings.push(`Row ${w.row} "${w.values[0]}": the sheet found no wall height in the code (column E is 0). Check the height tag, like FF14.`); }
       }
     } catch { /* checking is best effort */ }
-    return { file: f.name, url: meta.webUrl, tab, written: plan.written, updated: plan.updated, cleared: plan.clears.length, warnings: plan.warnings, map: plan.map, folder };
+    return { file: f.name, url: meta.webUrl, tab, written: plan.written, updated: plan.updated, same: plan.same, skipped: plan.skipped, cleared: plan.clears.length, warnings: plan.warnings, map: plan.map, folder };
   } finally {
     try { await g.req('POST', `${book}/closeSession`, {}, H); } catch { /* ignore */ }
   }
@@ -958,7 +919,8 @@ Deno.serve(async (req) => {
     if (action === 'takeoff') {
       if (!body.job_id || !body.folder || !Array.isArray(body.rows)) return json({ error: 'job_id, folder and rows required' }, 400);
       const rows = (body.rows as any[]).slice(0, 400).map((r) => ({ id: String(r.id), sec: String(r.sec || 'INTERIOR'), code: String(r.code || '').trim().slice(0, 250), desc: String(r.desc || '').trim().slice(0, 250), qty: Number(r.qty) || 0, unit: ['LF', 'SF', 'EA'].includes(r.unit) ? r.unit : 'LF' })).filter((r) => r.code && r.qty > 0);
-      return json(await sendTakeoff(g, String(body.folder), rows, body.prev && typeof body.prev === 'object' ? body.prev : {}));
+      const obj = (x: unknown) => (x && typeof x === 'object' ? x : {}) as any;
+      return json(await sendTakeoff(g, String(body.folder), rows, obj(body.prev), obj(body.picks), !!body.preview));
     }
     // ---- Open bid sheet (office only, read only): the newest BID SHEET in the job folder (bidsheet.js); the app opens its link in Excel Online ----
     if (action === 'bid_sheet') {
