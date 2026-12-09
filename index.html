@@ -4914,6 +4914,7 @@ function tcCrewList(c){
   rows.sort((a,b)=>a.name.localeCompare(b.name));
   const done=rows.filter(r=>r.card&&r.card.status==='submitted').length;
   let h='<div class="tcall" style="margin-top:18px"><b>Crew time cards</b> <span class="muted small">'+done+' of '+rows.length+' submitted</span>';
+  if(tcSeeMoney())h+=' <button type="button" class="btn sm" id="tcPrintR" title="'+esc(vl('One PDF: each time card, then that person\'s receipts','Un PDF: cada tarjeta y luego sus recibos'))+'">🖨 '+esc(vl('Print with receipts','Imprimir con recibos'))+'</button>';
   h+=rows.length?'<div class="tcrows">'+rows.map(r=>{const x=r.card;const [st,cl]=tcCardStatus(x);const hrs=x?(x.workers||[]).reduce((a,w)=>a+tcPayHrs(w),0):0;
     return '<div class="tcrow'+(x&&x.id===c.id?' on':'')+'"'+(x?' data-tc="'+esc(x.id)+'"':'')+'><div class="grow"><b>'+esc(r.name)+'</b><div class="muted small">'+(x?(x.workers||[]).length+' workers'+(()=>{const n=(x.workers||[]).filter(w=>tcSubOf(w)).length;return n?' ('+n+' sub)':''})()+' · '+Math.round(hrs*100)/100+' hrs':'Nothing entered yet')+'</div></div><span class="tcst'+cl+'">'+st+'</span>'+(x?'<span class="chev">›</span>':'')+'</div>'}).join('')+'</div>':'<div class="muted small" style="padding:8px 2px">No foremen yet. They show up here once they make their login.</div>';
   /* every card this period, the office login's own card too (Ken's own card carries the Alvarez crew) */
@@ -4922,6 +4923,86 @@ function tcCrewList(c){
 /** Office: who worked for each sub this pay period (all foremen's cards), so payroll and sub work orders can split them out. */
 function tcSubSummary(cards){const by=new Map();cards.forEach(x=>(x.workers||[]).forEach(w=>{const s=tcSubOf(w);if(!s)return;const k=s.toLowerCase();const e=by.get(k)||{s,names:[],hrs:0};e.names.push(w.name||'?');e.hrs+=tcWHrs(w);by.set(k,e)}));
   if(!by.size)return '';return '<div class="tcsubs" style="margin-top:12px"><b>Works for a sub</b>'+[...by.values()].sort((a,b)=>a.s.localeCompare(b.s)).map(e=>'<div class="tcrow"><div class="grow"><b>'+esc(e.s)+' ('+esc(tcSubTag(e.s))+')</b><div class="muted small">'+esc(e.names.join(', '))+' · '+Math.round(e.hrs*100)/100+' hrs</div></div><button class="btn small" data-subwo="'+esc(e.s)+'" title="Add this pay period\'s tab to the sub\'s work order workbook">Work order</button></div>').join('')+'</div>'}
+/* ===== Print with receipts (office only, tcSeeMoney): one PDF in print order: each person's time card page(s) from Josh's Ready to Print PDFs
+   (Timecards/Ready to Print Time Cards, read through crew-sync tc_print_files / tc_print_url, or picked from this computer), then a full page for each of
+   that person's app receipts for the pay period (tcRcptGet), then the next person. Receipts whose name matches no card (or more than one) go at the end
+   under "Not matched", never dropped. Nothing is saved anywhere: the PDF is downloaded for printing. ===== */
+const tcpEndTag=start=>{const [y,m,d]=isoAddD(start,13).split('-');return +m+'.'+ +d+'.'+y.slice(2)};
+/** the person on a Ready to Print page: "EMPLOYEE: JUAN ADAME (A.C) TIME CARD" -> "JUAN ADAME (A.C)" */
+const tcpName=t=>{const m=/EMPLOYEE:\s*(.+?)\s+TIME\s*CARD/i.exec(String(t||'').replace(/\s+/g,' '));return m?m[1].trim():''};
+/** name for matching: no "(A.C)" sub tags, letters only, lower case */
+const tcpKey=n=>String(n||'').replace(/\([^)]*\)/g,' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]+/g,' ').trim();
+/** pages: the person's name on each page (in print order, '' = no name). receipts: the period's receipts.
+   Returns {groups:[{key,name,pages:[i..],rc:[receipts]}], left:[receipts]}: a person's pages stay together in their order, their receipts (oldest first)
+   go after their last page. A receipt matches the person whose name is the same, else the one person whose name holds all of the receipt's words
+   ("Juan" -> "JUAN ADAME" only if no other Juan), else the one person whose words are all in the receipt's name. Anything else is left for the end. */
+function tcpPlan(pages,receipts){const groups=[],by=new Map();let last=null;
+  (pages||[]).forEach((n,i)=>{const k=tcpKey(n);if(last&&(!k||k===last.key)){last.pages.push(i);return}
+    const g={key:k,name:String(n||'').trim(),pages:[i],rc:[]};groups.push(g);last=g;if(k&&!by.has(k))by.set(k,g)});
+  const keys=[...by.keys()],W=k=>k.split(' ').filter(Boolean),has=(a,b)=>b.every(w=>a.includes(w)),left=[];
+  [...(receipts||[])].sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.vendor||'').localeCompare(String(b.vendor||''))).forEach(r=>{
+    const rk=tcpKey(r.payee_name||r.user_name),rw=W(rk);let hit=[];
+    if(rk)hit=by.has(rk)?[rk]:keys.filter(k=>has(W(k),rw));
+    if(rk&&!hit.length)hit=keys.filter(k=>has(rw,W(k)));
+    if(hit.length===1){const g=groups.filter(x=>x.key===hit[0]).pop();g.rc.push(r)}else left.push(r)});
+  return {groups,left}}
+/** WinAnsi-safe text for pdf-lib's standard fonts */
+const tcpTxt=s=>String(s==null?'':s).replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/·/g,'-').replace(/[^\x20-\x7e -ÿ]/g,'');
+/** the lines printed above a receipt photo */
+function tcpLines(r,who,off){const md=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?+m[2]+'/'+ +m[3]+'/'+m[1].slice(2):''};
+  return [(off?'NOT MATCHED TO A TIME CARD: ':'RECEIPT: ')+String(who||r.payee_name||r.user_name||'Someone').toUpperCase(),
+    [md(r.date),r.vendor||'Receipt',num(r.amount)>0?tcMoney(num(r.amount)):'',r.paid_with==='own'?'Own money - pay back':'Alpha card'].filter(Boolean).join('   '),
+    tcRcptWhere(r)+(r.payee_name&&r.user_name&&tcpKey(r.payee_name)!==tcpKey(r.user_name)?'   (turned in by '+r.user_name+')':'')].map(tcpTxt)}
+function loadPdfEdit(){if(!window.PDFLib)return loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js').then(()=>window.PDFLib);return Promise.resolve(window.PDFLib)}
+/* a receipt photo as JPEG bytes, long side up to 1800 px (null when it can't be read) */
+async function tcpPhoto(path){try{const [u]=await urlsFor([path]);if(!u)return null;const img=await new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=rej;i.src=u});
+  const c=scaledCanvas(img,img.naturalWidth,img.naturalHeight,1800);const b=await toBlob(c,.8);const o={b:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height};c.width=c.height=0;return o}catch(e){return null}}
+async function tcpPages(bytes){const lib=await loadPdfJs();const pdf=await lib.getDocument({data:bytes.slice()}).promise;const out=[];
+  for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const tc=await p.getTextContent();out.push(tcpName(tc.items.map(t=>t.str).join(' ')))}
+  try{pdf.destroy()}catch(e){}return out}
+/** files: [{name, bytes}] in print order. Returns {blob, cards, placed, left, noName} */
+async function tcpBuild(files,start,pb){const P=await loadPdfEdit();const out=await P.PDFDocument.create();
+  const F=await out.embedFont(P.StandardFonts.Helvetica),FB=await out.embedFont(P.StandardFonts.HelveticaBold);
+  const srcs=[],names=[];for(const f of files){if(pb&&pb.set)pb.set(vl('Reading ','Leyendo ')+f.name);const doc=await P.PDFDocument.load(f.bytes,{ignoreEncryption:true});const n=await tcpPages(f.bytes);
+    n.forEach((x,i)=>{names.push(x);srcs.push({doc,i})})}
+  if(pb&&pb.set)pb.set(vl('Getting the receipts…','Buscando los recibos…'));const L=await tcRcptGet(start,true);const plan=tcpPlan(names,L);
+  let done=0;const total=L.length;
+  const rcPage=async(r,who,off)=>{if(pb&&pb.set)pb.set(vl('Receipt ','Recibo ')+(++done)+' / '+total);const pg=out.addPage(P.PageSizes.Letter);const ls=tcpLines(r,who,off);
+    pg.drawText(ls[0],{x:36,y:752,size:14,font:FB,color:off?P.rgb(.75,0,0):P.rgb(0,0,0)});pg.drawText(ls[1],{x:36,y:734,size:11,font:F});pg.drawText(ls[2],{x:36,y:718,size:10,font:F,color:P.rgb(.3,.3,.3)});
+    const ph=r.receipt_path?await tcpPhoto(r.receipt_path):null;
+    if(ph){try{const im=await out.embedJpg(ph.b);const k=Math.min(540/ph.w,660/ph.h);const w=ph.w*k,h=ph.h*k;pg.drawImage(im,{x:36+(540-w)/2,y:700-h,width:w,height:h});return}catch(e){}}
+    pg.drawText(r.receipt_path?'Photo could not be loaded. Open it in Expenses.':'No photo was turned in with this receipt.',{x:36,y:680,size:11,font:F})};
+  const cache=new Map();const copy=async s=>{let m=cache.get(s.doc);if(!m){m=await out.copyPages(s.doc,s.doc.getPageIndices());cache.set(s.doc,m)}out.addPage(m[s.i])};
+  for(const g of plan.groups){for(const i of g.pages)await copy(srcs[i]);for(const r of g.rc)await rcPage(r,g.name.replace(/\s*\([^)]*\)/g,''),false)}
+  for(const r of plan.left)await rcPage(r,'',true);
+  const bytes=await out.save();return {blob:new Blob([bytes],{type:'application/pdf'}),cards:plan.groups.filter(g=>g.key).length,placed:L.length-plan.left.length,left:plan.left,noName:names.filter(n=>!n).length}}
+async function tcpOpen(start){if(!tcSeeMoney())return;const cur=start||TC.start,prev=isoAddD(cur,-14);const st={start:cur===tcPeriodOf(tcToday())?expBoardPeriod(tcToday()):cur,files:null,err:'',local:[]};
+  const lab=s=>{const md=d=>{const [,m,dd]=d.split('-');return +m+'/'+ +dd};return md(s)+' – '+md(isoAddD(s,13))+' ('+tcpEndTag(s)+')'};
+  const m=modal('<h2>'+esc(vl('Print time cards with receipts','Imprimir tarjetas con recibos'))+'</h2><p class="muted small">'+esc(vl('Makes one PDF: each person\'s time card, then their receipt photos, then the next person. Receipts that match no card go at the end.','Hace un PDF: la tarjeta de cada persona, luego sus recibos, luego la siguiente persona. Los recibos sin tarjeta van al final.'))+'</p>'+
+    '<label class="field"><span>'+esc(vl('Pay period','Periodo de pago'))+'</span><select data-per>'+[cur,prev].map(s=>'<option value="'+s+'"'+(s===st.start?' selected':'')+'>'+esc(lab(s))+'</option>').join('')+'</select></label>'+
+    '<div data-list class="small" style="margin:8px 0"></div><label class="small">'+esc(vl('Or pick PDFs from this computer: ','O escoge PDFs de esta computadora: '))+'<input type="file" accept="application/pdf,.pdf" multiple data-loc></label>'+
+    '<div class="mbtns"><button class="btn" data-x>'+esc(vl('Cancel','Cancelar'))+'</button><button class="btn primary" data-go>'+esc(vl('Make PDF','Hacer PDF'))+'</button></div>');
+  $('[data-x]',m).onclick=()=>m.close();
+  const draw=()=>{const el=$('[data-list]',m);if(!el)return;const tag=tcpEndTag(st.start);
+    if(st.err){el.innerHTML='<span style="color:#b42318">'+esc(st.err)+'</span>';return}
+    if(!st.files){el.textContent=vl('Looking in Timecards/Ready to Print Time Cards…','Buscando en Timecards/Ready to Print Time Cards…');return}
+    const on=st.files.filter(f=>f.name.includes(tag)),rest=st.files.filter(f=>!f.name.includes(tag)).slice(0,8);
+    el.innerHTML=(on.length?'':'<div class="muted">'+esc(vl('No Ready to Print PDF named '+tag+' yet. Pick one below or from this computer.','Todavía no hay PDF Ready to Print con '+tag+'.'))+'</div>')+
+      on.concat(rest).map(f=>'<label style="display:block;margin:3px 0"><input type="checkbox" data-f="'+esc(f.id)+'"'+(f.name.includes(tag)?' checked':'')+'> '+esc((f.folder?f.folder+' / ':'')+f.name)+'</label>').join('')};
+  $('[data-per]',m).onchange=e=>{st.start=e.target.value;draw()};
+  $('[data-loc]',m).onchange=e=>{st.local=[...e.target.files]};
+  pfCall({action:'tc_print_files'}).then(d=>{st.files=(d&&d.files)||[];st.files.sort((a,b)=>String(a.name).localeCompare(String(b.name)));draw()}).catch(e=>{st.err=(e&&e.code==='not_connected')?pfErr(e):vl('Could not read the Ready to Print folder: ','No se pudo leer la carpeta Ready to Print: ')+errMsg(e);draw()});draw();
+  $('[data-go]',m).onclick=async()=>{const ids=$$('[data-f]:checked',m).map(x=>x.dataset.f);if(!ids.length&&!st.local.length){toast(vl('Pick at least one time card PDF.','Escoge al menos un PDF de tarjetas.'));return}
+    const start=st.start;m.close();const pb=progressBox(vl('Getting the time cards…','Buscando las tarjetas…'));
+    try{const files=[];for(const id of ids){const f=(st.files||[]).find(x=>x.id===id);const u=await pfCall({action:'tc_print_url',item_id:id});const r=await fetch(u.url);if(!r.ok)throw new Error('Download failed ('+r.status+')');files.push({name:f?f.name:u.name,bytes:new Uint8Array(await r.arrayBuffer())})}
+      for(const f of st.local)files.push({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())});
+      const res=await tcpBuild(files,start,pb);pb.close();const name='Time Cards with Receipts '+tcpEndTag(start)+'.pdf';expDl(res.blob,name);const url=URL.createObjectURL(res.blob);
+      const d=modal('<h2>'+esc(vl('Ready to print','Listo para imprimir'))+'</h2><p>'+esc(res.cards+vl(' people\'s cards · ',' tarjetas · ')+res.placed+vl(' receipts placed after their card.',' recibos puestos después de su tarjeta.'))+'</p>'+
+        (res.left.length?'<p style="color:#b42318">'+esc(res.left.length+vl(' receipt(s) matched no card and are at the end: ',' recibo(s) sin tarjeta, al final: ')+res.left.map(r=>(r.payee_name||r.user_name||'?')).join(', '))+'</p>':'')+
+        (res.noName?'<p class="muted small">'+esc(res.noName+vl(' page(s) had no EMPLOYEE name and stay with the page before.',' página(s) sin nombre se quedan con la anterior.'))+'</p>':'')+
+        '<p class="muted small">'+esc(vl('Saved to Downloads as "'+name+'". Receipts sent only by Teams photo are not in the app, so they are not in this PDF.','Guardado en Descargas. Los recibos mandados solo por Teams no están en la app.'))+'</p><div class="mbtns"><button class="btn" data-x>'+esc(vl('Close','Cerrar'))+'</button><a class="btn primary" href="'+url+'" target="_blank" rel="noopener">'+esc(vl('Open to print','Abrir para imprimir'))+'</a></div>',()=>setTimeout(()=>URL.revokeObjectURL(url),60000));
+      $('[data-x]',d).onclick=()=>d.close()}
+    catch(e){pb.close();toast(e&&e.code==='not_connected'?pfErr(e):errMsg(e))}}}
 /* ===== Sub work orders (office only): a sub's pay period tab in SUBCONTRACTORS/<sub>/<sub>  WO- <year>.xlsx, from the submitted time cards (crew-sync sub_wo_info / sub_wo_write).
    Hours by job and code for that sub's workers; per diem (code 124, $/day) = days worked on a job, prefilled for jobs that had a per diem line on recent tabs, office checks it per worker. ===== */
 const swoKey=s=>String(s||'').toLowerCase().replace(/\b(llc|inc|co|corp|company|the)\b\.?/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
@@ -5447,6 +5528,7 @@ function bindTc(){
   if(!TC.card)return;const c=TC.card;tcMissBind();
   $$('[data-tc]').forEach(el=>el.onclick=async()=>{tcFlush();if(c.owner===S.me.id)TC.retY=window.scrollY||0;const r=await run(sb.from('timecards').select('*').eq('id',el.dataset.tc).single());if(r&&r.id){TC.card=tcPaidView(r);TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
   $$('[data-subwo]').forEach(el=>el.onclick=e=>{e.stopPropagation();swoOpen(el.dataset.subwo)});
+  if($('#tcPrintR'))$('#tcPrintR').onclick=e=>{e.stopPropagation();tcpOpen(TC.start)};
   if($('#tcMine'))$('#tcMine').onclick=tcMineBack;
   if($('#tcRowBack'))$('#tcRowBack').onclick=()=>TC.backJob?closeTimecards():tcMineBack();
   $('#tcForeman').oninput=e=>{const was=tcFirst(c.foreman);c.foreman=e.target.value;if(!S.isAdmin&&(!c.folder||c.folder===was))c.folder=tcFirst(c.foreman);tcChanged()};
