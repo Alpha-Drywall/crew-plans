@@ -18,7 +18,7 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 const names = ['num', 'clamp', 'tkArcGeo', 'tkArcPx', 'tkAreaPx', 'tkFtIn', 'TP_KINDS', 'tpBase', 'tpNeedSetup', 'tpSegs', 'tpAt', 'tpDistSeg', 'tpDistPiece', 'tpInPoly', 'tpHit',
-  'tpUnion', 'tpZr', 'tpFrac', 'tpKey', 'tpPieceQty', 'tpItemStages', 'TP_KNOWN', 'tpPert', 'tpTotals'];
+  'tpUnion', 'tpZr', 'tpFrac', 'tpKey', 'tpPieceQty', 'tpItemStages', 'TP_KNOWN', 'tpPert', 'TP_FR_ST', 'tpRate', 'tpTotals'];
 const ctx = {}; vm.createContext(ctx); vm.runInContext(names.map(grab).join('\n') + '\n;this.X={' + names.join(',') + '}', ctx);
 const X = ctx.X;
 let n = 0; const ok = name => { n++; console.log('ok - ' + name); };

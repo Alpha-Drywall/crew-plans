@@ -8722,19 +8722,22 @@ function tpLineStages(n,keys){const s=String(n||'');if(!s||BILL_MAT.test(s)||PCT
   TP_LINE_ST.forEach(([re,st])=>{const r=new RegExp(re,'g');let m;while((m=r.exec(g)))if(m.index>at){at=m.index;best=st}});if(!best)return null;
   const ks=best.split(',').filter(k=>!keys||keys.includes(k));return ks.length?ks:null}
 /* % per stage from tpTotals: {k:{pct,done,total,u}} */
-function tpStagePcts(R){const o={};((R&&R.stages)||[]).forEach(s=>{let d=0,t=0,u='SF';s.items.forEach(r=>{if(r.unit==='EA')return;if(r.unit==='LF'){if(r.wsf>0){d+=r.wsfDone;t+=r.wsf}else{d+=r.done;t+=r.total}}else{d+=r.done;t+=r.total}});
+function tpStagePcts(R){const o={};((R&&R.stages)||[]).forEach(s=>{if(s.lab&&s.lab.w>0){o[s.k]={pct:Math.min(100,Math.round(s.lab.wd/s.lab.w*100)),done:s.lab.wd,total:s.lab.w,u:s.lab.u,avg:s.lab.avg,none:s.lab.none};return}let d=0,t=0,u='SF';s.items.forEach(r=>{if(r.unit==='EA')return;if(r.unit==='LF'){if(r.wsf>0){d+=r.wsfDone;t+=r.wsf}else{d+=r.done;t+=r.total}}else{d+=r.done;t+=r.total}});
     if(!(t>0)){const e=s.items.filter(r=>r.unit==='EA');d=e.reduce((a,r)=>a+r.done,0);t=e.reduce((a,r)=>a+r.total,0);u='EA'}
     if(t>0)o[s.k]={pct:Math.min(100,Math.round(d/t*100)),done:d,total:t,u}});return o}
 function tpLinePct(line,P,lines){const st=tpLineStages(line&&line.n,Object.keys(P||{}));if(!st)return null;const xs=st.map(k=>P[k]).filter(Boolean);if(!xs.length)return null;
   const d=xs.reduce((a,x)=>a+x.done,0),t=xs.reduce((a,x)=>a+x.total,0);const multi=(lines||[]).filter(l=>{const o=tpLineStages(l&&l.n,Object.keys(P));return o&&o.join()===st.join()}).length>1;
-  return {pct:t>0?Math.min(100,Math.round(d/t*100)):0,done:d/xs.length,total:t/xs.length,u:xs[0].u,multi}}/* two stages (tape + finish) on one surface: show that surface once */
+  const avg=[...new Set(xs.flatMap(x=>x.avg||[]))],none=[...new Set(xs.flatMap(x=>x.none||[]))];
+  return {pct:t>0?Math.min(100,Math.round(d/t*100)):0,done:d/xs.length,total:t/xs.length,u:xs[0].u,multi,avg,none}}/* two stages (tape + finish) on one surface: show that surface once */
 /* read once per Billing load; null = no takeoff progress (no setup, no takeoff or nothing marked) */
 async function tpBillLoad(id){try{const T=await tpLoad(id);if(jobId()!==id)return;if(!T.ok||!T.base.shapes.length||!T.rows.length){S.billTk=null;return}
     let L=S.loaded.sheets?S.sheets:null;if(!L)try{L=await qAll(()=>sb.from('sheets').select('id,w,h,name').eq('job_id',id).order('id'))}catch(e){L=[]}if(jobId()!==id)return;const sheets={};(L||[]).forEach(s=>sheets[s.id]=s);
     S.billTk={job:id,P:tpStagePcts(tpTotals(T.base,T.rows,sheets,PHASES))};if($('#billCard'))render()}catch(e){S.billTk=null}}
 const tpBillOk=()=>!!(S.billTk&&S.job&&S.billTk.job===S.job.id);
 function tpBillCell(r,lines){if(!tpBillOk())return '–';const x=tpLinePct(r.l,S.billTk.P,lines);if(!x)return '–';
-  return x.pct+'%<div class="muted small" style="white-space:normal;min-width:88px">'+Math.round(x.done).toLocaleString('en-US')+' of '+Math.round(x.total).toLocaleString('en-US')+' '+(x.u==='EA'?'EA':'SF')+(x.multi?' · whole job':'')+'</div>'}
+  const nb=x.avg.length+x.none.length,amt=v=>x.u==='$'?'$'+Math.round(v).toLocaleString('en-US'):Math.round(v).toLocaleString('en-US');
+  return x.pct+'%<div class="muted small" style="white-space:normal;min-width:88px">'+amt(x.done)+' of '+amt(x.total)+' '+(x.u==='$'?'frame labor (FR)':x.u==='BSF'?'board SF':x.u==='EA'?'EA':'SF')+(x.multi?' · whole job':'')+
+    (nb?'<br><span title="'+esc((x.avg.length?'Counted at the average rate: #'+x.avg.join(', #'):'')+(x.none.length?(x.avg.length?' · ':'')+'No rate, counted 0: #'+x.none.join(', #'):''))+'" style="color:#b45309">'+nb+' item'+(nb>1?'s':'')+' with no '+(x.u==='$'?'FR':'board')+' in the code: #'+x.avg.concat(x.none).join(', #')+'</span>':'')+'</div>'}
 /* ===== Billing "% from cost" (office): a pay app MATERIAL line's job cost material code from its last trade word (111 framing, 121 board / drywall / hanging, 131 finishing / tape,
    141 misc, 151 acoustical / ceiling, 161 insulation; no trade word = all material codes together). % = Act. Cost ÷ Est. Cost on the newest job cost tab
    (labor.cost_dollars.mat, written by the crew-sync labor sync), whole %, capped at 100 ("over budget" when Act. is above Est.). Shown next to the PM's %, never filled in.
@@ -14093,6 +14096,18 @@ function tpItemStages(it){if(!it)return null;const c=' '+String(it.code||'').toU
 /* does item it belong to stage k? stages the rules above don't know (custom scope) take every item */
 const TP_KNOWN=['framing','blocking','layout','insulation','sheathing','board','tape','finish','frames','act'];
 function tpPert(it,k){if(!k||!TP_KNOWN.includes(k))return true;const o=tpItemStages(it);return !o||o.includes(k)}
+/* ===== Bid labor weights (Ken, Dec 9): the takeoff code already carries what the bid priced. FR<n> = frame labor $ per unit of the item (LF, EA, SF),
+   GYP<n> / HH / MR / TB / HI / SL / CMNT <n> = board SF per LF (layers per SF on an SF item). So done vs total on Billing is weighted by those:
+   framing by FR $, board by board SF (hang adds HH second layers), tape / finish by finished faces (no HH, no FT fire-tape-only). DG / DENS is the sheathing stage, so not in board. null = the code says nothing. ===== */
+const TP_FR_ST=['framing','blocking','layout'],TP_BD_ST=['board','tape','finish'];
+function tpRate(it,k){if(!it)return null;const t=' '+String(it.code||'').toUpperCase().replace(/[–—]/g,'-')+' ',rest=t.replace(/^\s*\S+/,'');
+  if(TP_FR_ST.includes(k)){const m=/\sFR(\d+(?:\.\d+)?)(?=\s)/.exec(t);return m?+m[1]:null}
+  if(!TP_BD_ST.includes(k))return null;const h=+it.h>0?+it.h:0;let n=0,any=false;
+  const ks=k==='board'?['GYP','HH','MR','TB','HI','SL','LINER','CMNT']:['GYP','MR','TB','HI','SL','CMNT'];/* DG is its own stage (sheathing) */
+  ks.forEach(c=>{const re=new RegExp('\\s'+c+'(\\d{1,3}(?:\\.\\d+)?)(?=\\s)','g');let m;while((m=re.exec(t))){n+=+m[1];any=true}});
+  if(!any){const m=/\sG(\d{1,3})(?=\s)/.exec(rest);if(m&&(String(it.unit||'').toUpperCase()==='SF'||(h>0&&+m[1]>=h*.5)))return +m[1]}/* bare G<n> only when it reads as a face count (G2 on a 10 ft wall doesn't) */
+  if(!any&&String(it.unit||'').toUpperCase()==='SF')return 1;/* an SF item of board (GYP CLG) with no number = one layer */
+  return any?n:null}
 function tpTotals(base,rows,sheets,stages,all){const B=base||tpBase(null),items={};B.items.forEach(i=>items[i.id]=i);const shapes={};B.shapes.forEach(s=>shapes[s.id]=s);
   const noScale=new Set(),tot={};/* item id -> {qty,wsf} totals of every piece */
   const pieces=[];/* {sh,seg,qty,h} */
@@ -14109,7 +14124,18 @@ function tpTotals(base,rows,sheets,stages,all){const B=base||tpBase(null),items=
       return {id,n:it.n,code:it.code||'',desc:it.desc||'',unit:it.unit||'LF',done:Math.min(d.qty,q),total:q,wsf:t.wsf,wsfDone:Math.min(d.wsf,t.wsf),pct:q>0?Math.min(100,Math.round(d.qty/q*100)):0}}).filter(r=>r.total>0&&(all||r.done>0||tpPert(items[r.id],k))).sort((a,b)=>num(a.n)-num(b.n));
     const units={};its.forEach(r=>{const u=units[r.unit]||(units[r.unit]={done:0,total:0});u.done+=r.done;u.total+=r.total});
     const w=its.reduce((a,r)=>a+r.wsf,0),wd=its.reduce((a,r)=>a+r.wsfDone,0);
-    return {k,n:st.n,c:st.c,items:its,units,wsf:w,wsfDone:wd,any:its.some(r=>r.done>0)}});
+    /* bid labor weight per item (lab / labDone): FR $ or board SF from the code. Used only when the job's codes carry them (any item has a rate for this stage).
+       Then: an item of this stage with no rate gets the average rate of the rated ones (per wall SF on walls, per unit otherwise) and is listed in avg;
+       an item that isn't this stage's (framing marked on EW1, which has no studs or FR) and has no rate counts 0. */
+    const all2=Object.keys(tot).map(id=>({id,it:items[id],r:tpRate(items[id],k)}));let lab=null;
+    if(all2.some(x=>x.r!=null)){const base2=x=>{const t=tot[x.id];return (x.it.unit||'LF')==='LF'&&t.wsf>0?t.wsf:Math.max(0,t.qty)},ukey=x=>(x.it.unit||'LF')==='LF'&&tot[x.id].wsf>0?'WSF':(x.it.unit||'LF');
+      const ag={};all2.forEach(x=>{if(x.r==null)return;const q=Math.max(0,tot[x.id].qty),b=base2(x),g=ag[ukey(x)]||(ag[ukey(x)]={w:0,b:0});g.w+=q*x.r;g.b+=b});
+      lab={avg:[],none:[]};const rt={};all2.forEach(x=>{if(x.r!=null){rt[x.id]=x.r;return}if(!tpPert(x.it,k)||!tpItemStages(x.it)||!(tot[x.id].qty>0)){rt[x.id]=0;return}/* not this stage's, code says nothing, or not drawn: 0, not flagged */
+        const g=ag[ukey(x)];const q=Math.max(0,tot[x.id].qty);if(g&&g.b>0&&q>0){rt[x.id]=g.w/g.b*base2(x)/q;lab.avg.push(x.it.n)}else{rt[x.id]=0;lab.none.push(x.it.n)}});
+      its.forEach(r=>{const x=rt[r.id]||0;r.lab=r.total*x;r.labDone=r.done*x});lab.w=its.reduce((a,r)=>a+r.lab,0);lab.wd=its.reduce((a,r)=>a+r.labDone,0);
+      /* items of this stage left out of the list (nothing done, not pertinent) still count in the total */
+      all2.forEach(x=>{if(!its.some(r=>r.id===x.id))lab.w+=Math.max(0,tot[x.id].qty)*(rt[x.id]||0)});lab.u=TP_FR_ST.includes(k)?'$':'BSF'}
+    return {k,n:st.n,c:st.c,items:its,units,wsf:w,wsfDone:wd,any:its.some(r=>r.done>0),lab}});
   return {stages:out,orphans,noScale:[...noScale]}}
 const tpOn=()=>!!(V&&V.layer==='progress');
 const tpRowsHere=()=>TPG&&TPG.ok&&V?TPG.rows.filter(r=>String(r.sheet_id)===String(V.id)):[];
