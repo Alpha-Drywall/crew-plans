@@ -2,9 +2,12 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 import './receipts.js';
 import './tkfiles.js';
 import './jobresults.js';
+import './subwo.js';
+import { unzipSync, zipSync } from 'npm:fflate@0.8.2';
 const Rcpt = (globalThis as any).Rcpt;
 const TkFiles = (globalThis as any).TkFiles;
 const JobRes = (globalThis as any).JobRes;
+const SubWo = (globalThis as any).SubWo;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -898,6 +901,18 @@ Deno.serve(async (req) => {
         const m = String((e as Error).message || e);
         if (/Microsoft (is not connected|sign-in expired)/.test(m)) return json({ error: m, code: 'not_connected' }, 409);
         throw e;
+      }
+    }
+    // ---- Sub work orders (office only): a pay period's tab in SUBCONTRACTORS/<sub>/<sub>  WO- <year>.xlsx (subwo.js) ----
+    if (action === 'sub_wo_info' || action === 'sub_wo_write') {
+      try {
+        if (delegated && (!c0 || !c0.refresh_token)) return json({ error: 'Microsoft is not connected. Office: ☰ → Microsoft connection → Connect.', code: 'not_connected' }, 409);
+        if (action === 'sub_wo_info') return json(await SubWo.info(g, body));
+        return json(await SubWo.write(g, { unzip: (b: Uint8Array) => unzipSync(b), zip: (f: Record<string, Uint8Array>) => zipSync(f, { level: 6 }) }, body, encPath));
+      } catch (e) {
+        const m = String((e as Error).message || e);
+        if (/Microsoft (is not connected|sign-in expired)/.test(m)) return json({ error: m, code: 'not_connected' }, 409);
+        return json({ error: m.slice(0, 400) }, 400);
       }
     }
     // ---- Plans from the job folder (office only, read only) ----
