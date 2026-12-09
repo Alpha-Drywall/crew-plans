@@ -19,7 +19,7 @@ const names = ['num', 'clamp', 'esc', 'money', 'f0', 'isAdminRole', 'canEditLabo
   'PCT_SKIP', 'pctGroupName', 'pctCode', 'HRS_CODES', 'lineCode', 'hoursByCode', 'BILL_MAT', 'billHoursPct', 'billMonth', 'billAdd', 'billSel', 'billMonthText',
   'r2', 'laborCut', 'billCut', 'billHoursByCode', 'billHrsNote', 'billKey', 'billPcts', 'billCtx', 'billDraft', 'BILL_VIEW_K', 'billView', 'billToggleHtml', 'billingCard',
   'tpBillOk', 'billHrsOff', 'MAT_CODES', 'matLineCode', 'billCostPct', 'billMat', 'billMatTab', 'billCostNote', 'billCostCell',
-  'MAT_UNITS', 'matUnit', 'mqThk', 'mqKind', 'mqName', 'mqLineCode', 'mqQty', 'mqPrice', 'billDlvPct', 'billDlvNote', 'billDlvCell', 'billMq'];
+  'MAT_UNITS', 'matUnit', 'mqThk', 'mqKind', 'mqName', 'mqConsumable', 'mqLineCode', 'mqQty', 'mqPrice', 'billDlvPct', 'billDlvNote', 'billDlvCell', 'billMq'];
 const S = { loaded: {}, role: 'admin' };
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { S, Math, Date, String, Number, Set, Object, Array, RegExp, isFinite, parseFloat, who: id => 'U', fmtWhen: v => String(v), lsGet: () => null, vl: en => en });
 const J = x => JSON.parse(JSON.stringify(x));
@@ -91,6 +91,18 @@ t('% delivered = delivered $ (cost-weighted, not piece count) ÷ Est. Cost; item
   assert.strictEqual(T.billDlvPct(L[0], M, L, null), null, 'no deliveries read');
   const over = J(T.billDlvPct(L[1], { '121': { est: 100 } }, L, P)); assert.strictEqual(over.pct, 100); assert.ok(over.over);
   assert.ok(T.billDlvCell({ dlv: f }).includes('1 delivered item not priced'));
+});
+t('screws, tape, mud, bead never count (not $, not "not priced"); "don\'t count" lines drop out; Finishing line gets no %', () => {
+  ['1 BX #6x1-1/4" BUGLE DRILL PT (8M)', '#12-24x2-1/2" WING TEK', 'PAPER TAPE 500\'', 'METAL CORNER BEAD 10\'', 'ALL PURPOSE MUD', 'PLUS 3 JOINT COMPOUND', 'FRAMING SCREWS'].forEach(x => assert.ok(T.mqConsumable(x), x));
+  ['362S162-43 STUD', 'SIMPSON TITEN HD', '5/8" TYPE X GYP 4x12', 'R-13 UNFACED'].forEach(x => assert.ok(!T.mqConsumable(x), x));
+  const P = J(T.mqPrice([{ id: 'a', item: '362S162-43 STUD 10\'', unit: 'PCS', got: 5 }, { id: 'b', item: '#6x1-1/4" BUGLE DRILL PT', unit: 'BX', got: 1 },
+    { id: 'c', item: '1000S162-43 HDR 14\'', unit: '', got: 1, nodlv: true }, { id: 'd', item: 'PAPER TAPE', unit: 'ROLL', got: 3 }], [{ n: '362S162-43', u: 'LF', p: 2 }]));
+  assert.deepStrictEqual(P.map(x => x.id), ['a']);
+  const L = [{ n: 'Framing Material' }, { n: 'Finishing Material' }];
+  assert.deepStrictEqual(J(T.billDlvPct(L[0], { '111': { est: 1000 } }, L, P)).miss, []);
+  assert.strictEqual(T.billDlvPct(L[1], { '131': { est: 1000 } }, L, P), null, 'Finishing: –');
+  assert.ok(/name="nodlv"/.test(html) && html.includes("(isAdminRole()?'<label class=\"mshort\" style=\"margin:0 0 10px\"><input type=\"checkbox\" name=\"nodlv\""), 'office-only box on the PO line');
+  assert.ok(/if\(nd===true\)o\.nodlv=true;else if\(nd===false\)delete o\.nodlv/.test(html), 'saving twice is the same; a foreman save (no box) leaves it alone');
 });
 t('billing card: "% delivered" column only with quotes + an order; PM\'s % untouched; footer lines up; not on past months', () => {
   S.loaded = { billing: true, labor: true }; S.job = { id: 'j', pm: null }; S.role = 'admin'; S.laborLogs = [];
