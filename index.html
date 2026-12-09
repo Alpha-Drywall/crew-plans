@@ -80,6 +80,9 @@ button{cursor:pointer}
 .tcrow{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}
 .tcst{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:#eef1f4}
 .tcst.ok{background:#dcf5e3;color:#14632e}.tcst.wait{background:#fff2d6;color:#7a4b00}
+/* Missing time cards box (office): red-ish when someone is missing; each row wraps its buttons under the name on phones */
+.tcst.miss{background:#fde3e1;color:#9b1c13}.tcmiss.has{border-color:#f0b4ae}.tcmr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 2px;border-bottom:1px solid var(--line)}.tcmr:last-child{border-bottom:0}.tcmr>.grow{min-width:150px}
+i.tcmb{font-style:normal;background:#d92d20;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;font-weight:800;line-height:17px;margin-left:4px}.hdiv .hdb i.tcmb{margin-left:0}
 .tchq{display:flex;gap:4px}.tchq button{min-width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:700;font-size:14px;color:var(--ink)}.tchq button.on{background:var(--accent);border-color:transparent}
 .tcwx{position:static;flex:none;width:36px;height:36px;background:none;color:var(--muted);border:0;font-size:16px}
 .tcrate{min-height:44px;display:flex;align-items:center;font-weight:700}
@@ -4803,6 +4806,7 @@ function tcBody(){
   const stat='<div id="tcStat" class="muted small" style="margin:0 0 10px">'+esc(tcStatusText(c))+'</div>';
   const sub='<button class="btn primary'+(wide?'':' block')+'" id="tcSubmit">'+(c.status==='submitted'?'Submit again':'Submit time cards')+'</button>';
   h+=wide?'<div class="tcbar">'+per+'<div class="tcbar-st">'+stat+'</div>'+sub+'</div>':per;
+  if(S.isAdmin&&mine&&!wide)h+=tcMissHtml(); /* computer screens: top of the side panel (keeps the card right under the pay period bar) */
   let L='',T='';
   if(wide){
     if(!mine)h+='<div class="tcnote tcview"><span class="grow">Viewing <b>'+esc(c.foreman||'a foreman')+'</b>\'s card</span><button class="btn sm" id="tcMine">Back to my card</button></div>';
@@ -4821,7 +4825,7 @@ function tcBody(){
   L+=(wide?'':sub)+'<p class="muted small" style="text-align:center">'+(S.isAdmin?'Submitting fills in a copy of the Excel time card in Timecards/'+esc(c.folder||'…')+'.':'Submitting sends your time cards to the office.')+' You can change it and submit again until payroll.</p>';
   if(S.isAdmin)L+=tcCrewList(c);
   if(!wide)return h+L;
-  return h+T+'<div class="tcgrid"><div class="tcmainc">'+L+'</div><aside class="tcside">'+tcSideHtml(c,mine,money)+'</aside></div>';
+  return h+T+'<div class="tcgrid"><div class="tcmainc">'+L+'</div><aside class="tcside">'+(S.isAdmin&&mine?tcMissHtml():'')+tcSideHtml(c,mine,money)+'</aside></div>';
 }
 /* office page row ‹ Back on Time cards: from a job's Daily report → ‹ Daily report (back to that job's tab); a foreman's card opened from Crew time cards →
    ‹ My time card (your card again, scrolled back to the Crew time cards list). Same look and place as ‹ Jobs on a job page. */
@@ -4894,6 +4898,73 @@ async function swoOpen(sub){
         const d=modal('<h2>Work order saved</h2><p>'+esc(r.tab)+' · '+tcMoney(r.total)+' · '+r.lines+' lines'+(r.newBook?' · new workbook '+esc(r.newBook):'')+'</p><p class="small muted">'+esc(r.file)+'</p><div class="mbtns"><button class="btn" data-x>Close</button>'+(r.webUrl?'<a class="btn primary" target="_blank" rel="noopener" href="'+esc(r.webUrl)+'">Open in Excel</a>':'')+'</div>');$('[data-x]',d).onclick=()=>d.close()}
       catch(e){b.disabled=false;b.textContent=info.exists?'Replace tab '+tab:'Add tab '+tab;toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e))}};
   };draw()}
+/* ===== Missing time cards (office only, for payroll): who hasn't turned in a card for the pay period, with a Teams / email nudge.
+   People = foreman logins + anyone with a card in the 3 periods before + names the office adds (no login yet).
+   Saved in office_settings 'tc_missing' = {expect:[{name,email}], skip:{<period start>:[name keys]}} (office only, no new table).
+   Wed-Fri of a new period the Home count looks at the period that just ended; after that, the current one. ===== */
+const TCM={home:null,box:null,set:null,at:0};
+function tcDuePeriod(td){const p=tcPeriodOf(td),d=Math.round((Date.parse(td+'T12:00:00Z')-Date.parse(p+'T12:00:00Z'))/864e5);return d<=2?isoAddD(p,-14):p}
+/** Same person: same name, or same first name when one side is only a first name ("Hugo" = "Hugo Aguas"). */
+function tcNameMatch(a,b){a=tcKey(a).replace(/\s+/g,' ');b=tcKey(b).replace(/\s+/g,' ');if(!a||!b)return false;if(a===b)return true;const x=a.split(' '),y=b.split(' ');return x[0]===y[0]&&(x.length===1||y.length===1)}
+/** One row per person for the period: st = in (submitted) | draft (hours, not submitted) | none (nothing yet) | nologin (office-added, no app login, no card) | skip (office said not this period). Missing ones first. */
+function tcMissRows(per,fms,cards,set){
+  set=set||{};const skip=new Set(((set.skip||{})[per])||[]),P=[],from=isoAddD(per,-42);
+  const add=o=>{if(!o.name&&!o.uid)return;const ex=P.find(p=>o.uid&&p.uid===o.uid||!(o.uid&&p.uid)&&tcNameMatch(p.name,o.name));if(ex){if(!ex.uid&&o.uid)ex.uid=o.uid;if(!ex.email&&o.email)ex.email=o.email;if(!ex.name)ex.name=o.name;return}P.push({uid:o.uid||null,name:String(o.name||'').trim(),email:o.email||''})};
+  (fms||[]).forEach(f=>add({uid:f.user_id,name:f.name,email:f.email}));
+  (cards||[]).filter(c=>c.period_start<=per&&c.period_start>=from).sort((a,b)=>a.period_start<b.period_start?1:-1).forEach(c=>add({uid:c.owner,name:c.foreman}));
+  (set.expect||[]).forEach(e=>add({name:e.name,email:e.email}));
+  const rank={draft:0,none:1,nologin:2,skip:3,in:4};
+  return P.map(p=>{const c=(cards||[]).find(x=>x.period_start===per&&(p.uid?x.owner===p.uid:tcNameMatch(x.foreman,p.name)))||null;const hrs=c?(c.workers||[]).reduce((a,w)=>a+tcWHrs(w),0):0,key=tcKey(p.name);
+    const st=c&&c.status==='submitted'?'in':skip.has(key)?'skip':c&&hrs>0?'draft':!p.uid?'nologin':'none';return Object.assign(p,{key,card:c,hrs:Math.round(hrs*100)/100,st})})
+    .sort((a,b)=>rank[a.st]-rank[b.st]||a.name.localeCompare(b.name))}
+const tcMissN=rows=>(rows||[]).filter(r=>r.st==='draft'||r.st==='none'||r.st==='nologin').length;
+const tcMd=iso=>+iso.slice(5,7)+'/'+ +iso.slice(8,10);
+/** The nudge text, English then Spanish. People with no login get the steps to make one. */
+function tcMissMsg(r,per){const n=String(r.name||'').trim().split(/\s+/)[0]||'',p=tcMd(per)+' - '+tcMd(isoAddD(per,13)),nl=r.st==='nologin';
+  return 'Hi '+n+', your time card for '+p+' isn\'t turned in yet. Please '+(nl?'open the app link the office sent you, tap ⏱ Time cards → Make my foreman login, then fill in and submit your card':'submit it in Alpha Operations (⏱ Time cards)')+'. Thanks!\n\n'+
+    'Hola '+n+', tu tarjeta de tiempo del '+p+' todavía no está entregada. Por favor '+(nl?'abre el enlace de la app que te mandó la oficina, toca ⏱ Time cards → Make my foreman login, luego llena y envía tu tarjeta':'envíala en Alpha Operations (⏱ Time cards)')+'. ¡Gracias!'}
+function tcMissNudge(r,per){const m=tcMissMsg(r,per);if(r.email&&isAlphaMail(r.email))return '<a class="btn sm" target="_blank" rel="noopener" href="'+esc(teamsUrl(r.email,m))+'">Teams</a>';
+  if(r.email)return '<a class="btn sm" href="'+esc('mailto:'+r.email+'?subject='+encodeURIComponent('Time card '+tcMd(per)+' - '+tcMd(isoAddD(per,13)))+'&body='+encodeURIComponent(m))+'">Email</a>';
+  return '<button type="button" class="btn sm" data-tcmcopy="'+esc(r.key)+'">Copy text</button>'}
+async function tcMissLoad(per){const from=isoAddD(per,-42);
+  const [fms,cards,set]=await Promise.all([q(sb.rpc('foreman_accounts')).catch(()=>[]),qAll(()=>sb.from('timecards').select('id,owner,foreman,period_start,status,workers').gte('period_start',from).lte('period_start',per).order('period_start').order('id')).catch(()=>[]),
+    q(sb.from('office_settings').select('value').eq('key','tc_missing').maybeSingle()).then(r=>(r&&r.value)||{}).catch(()=>({}))]);
+  TCM.set=set;return {per,fms:fms||[],cards:cards||[],at:Date.now()}}
+const TCM_ST={draft:['Draft, not submitted',' wait'],none:['Nothing yet',' miss'],nologin:['No app login yet',' miss'],skip:['Skipped this period',''],in:['Submitted',' ok']};
+function tcMissHtml(){const B=TCM.box;if(!B||B.per!==TC.start)return '<div id="tcMiss" class="tcall tcmiss"><b>Missing time cards</b> <span class="muted small">Checking…</span></div>';
+  const rows=tcMissRows(B.per,B.fms,B.cards,TCM.set),n=tcMissN(rows),inN=rows.filter(r=>r.st==='in').length,per=tcMd(B.per)+' - '+tcMd(isoAddD(B.per,13));
+  let h='<div id="tcMiss" class="tcall tcmiss'+(n?' has':'')+'"><div class="row" style="gap:8px;align-items:center"><b>'+(n?'⚠ '+n+' time card'+(n===1?'':'s')+' missing':'✓ No time cards missing')+'</b><span class="muted small">'+esc(per)+' · '+inN+' of '+rows.length+' in</span><span class="grow"></span><button type="button" class="btn sm" id="tcmPeople">People</button></div>';
+  h+=rows.length?'<div class="tcrows">'+rows.map(r=>{const [t,cl]=TCM_ST[r.st];const miss=r.st==='draft'||r.st==='none'||r.st==='nologin';
+    return '<div class="tcmr"><div class="grow"><b>'+esc(r.name||'?')+'</b><div class="muted small">'+(r.card?(r.card.workers||[]).length+' workers · '+r.hrs+' hrs':r.st==='nologin'?'Added by the office':'No card yet')+'</div></div><span class="tcst'+cl+'">'+t+'</span>'+
+      (miss?tcMissNudge(r,B.per):'')+(miss?'<button type="button" class="btn sm" data-tcmskip="'+esc(r.key)+'" title="Didn\'t work this pay period">Skip</button>':r.st==='skip'?'<button type="button" class="btn sm" data-tcmunskip="'+esc(r.key)+'">Undo</button>':'')+(r.card&&r.card.owner!==S.me.id?'<button type="button" class="btn sm" data-tc="'+esc(r.card.id)+'">Open</button>':'')+'</div>'}).join('')+'</div>'
+    :'<div class="muted small" style="padding:6px 2px">Nobody yet. Foremen show up once they make their login, or add names with People.</div>';
+  return h+'</div>'}
+async function tcMissSave(fn){let cur={};try{cur=(await q(sb.from('office_settings').select('value').eq('key','tc_missing').maybeSingle())||{}).value||{}}catch(e){}
+  cur={expect:Array.isArray(cur.expect)?cur.expect:[],skip:cur.skip&&typeof cur.skip==='object'?cur.skip:{}};fn(cur);
+  const keep=isoAddD(tcPeriodOf(tcToday()),-84);Object.keys(cur.skip).forEach(k=>{if(k<keep||!(cur.skip[k]||[]).length)delete cur.skip[k]});
+  if(await run(sb.from('office_settings').upsert({key:'tc_missing',value:cur,updated_at:new Date().toISOString()},{onConflict:'key'}))){TCM.set=cur;TCM.home=null;return true}return false}
+function tcMissPaint(){const el=$('#tcMiss');if(!el)return;el.outerHTML=tcMissHtml();tcMissBind()}
+function tcMissBind(){const el=$('#tcMiss');if(!el)return;const B=TCM.box;
+  if(!B||B.per!==TC.start||Date.now()-B.at>6e4){const per=TC.start;if(TCM.loading!==per){TCM.loading=per;tcMissLoad(per).then(b=>{TCM.loading=null;if(TC.start!==per)return;TCM.box=b;tcMissPaint()},()=>{TCM.loading=null})}if(!B||B.per!==TC.start)return}
+  const rows=tcMissRows(B.per,B.fms,B.cards,TCM.set),byKey=k=>rows.find(r=>r.key===k);
+  $$('[data-tc]',el).forEach(b=>b.onclick=async()=>{tcFlush();TC.retY=window.scrollY||0;const r=await run(sb.from('timecards').select('*').eq('id',b.dataset.tc).single());if(r&&r.id){TC.card=r;TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
+  $$('[data-tcmcopy]',el).forEach(b=>b.onclick=()=>{const r=byKey(b.dataset.tcmcopy);if(!r)return;const t=tcMissMsg(r,B.per);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied. Paste it in a text to '+r.name+'.'),()=>modal('<h2>Message for '+esc(r.name)+'</h2><textarea style="width:100%;min-height:180px">'+esc(t)+'</textarea><div class="mbtns"><button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>'))});
+  $$('[data-tcmskip],[data-tcmunskip]',el).forEach(b=>b.onclick=async()=>{const k=b.dataset.tcmskip||b.dataset.tcmunskip,on=!!b.dataset.tcmskip;
+    if(await tcMissSave(s=>{const a=new Set(s.skip[B.per]||[]);on?a.add(k):a.delete(k);s.skip[B.per]=[...a]}))tcMissPaint()});
+  if($('#tcmPeople'))$('#tcmPeople').onclick=()=>tcMissPeople(rows)}
+/** People: who else should turn in a card (foremen with no login yet, office staff with cards). Foreman logins and recent cards are added on their own. */
+async function tcMissPeople(rows){const ex=((TCM.set||{}).expect||[]);
+  const auto=rows.filter(r=>r.uid).map(r=>r.name);
+  const v=await formBox('Who turns in a time card',[{k:'t',label:'One per line: name, then email if you have it (e.g. Humberto Garcia, humberto@alpha-drywall.com)',type:'textarea',value:ex.map(e=>e.name+(e.email?', '+e.email:'')).join('\n')}],'Save',
+    'Foreman logins and anyone who turned in a card in the last 6 weeks are on the list on their own'+(auto.length?' ('+auto.join(', ')+')':'')+'. Add the others here. The email is used for the Teams / Email nudge.');
+  if(!v)return;const L=String(v.t||'').split(/\n/).map(s=>s.trim()).filter(Boolean).slice(0,40).map(s=>{const m=s.match(/^(.*?)[,;\s]+([^\s,;]+@[^\s,;]+)\s*$/);return m?{name:m[1].trim().slice(0,60),email:m[2].slice(0,120)}:{name:s.replace(/[,;]+$/,'').slice(0,60),email:''}}).filter(e=>e.name);
+  if(await tcMissSave(s=>{s.expect=L}))tcMissPaint()}
+/** Home: the count on Operations and the Time cards tab (office only). Loaded once, again after 5 minutes. */
+function tcMissBadge(){const H=TCM.home;if(!H||H.per!==tcDuePeriod(tcToday()))return '';const n=tcMissN(tcMissRows(H.per,H.fms,H.cards,TCM.set));return n?'<i class="tcmb" title="'+n+' time card'+(n===1?'':'s')+' missing for '+tcMd(H.per)+' - '+tcMd(isoAddD(H.per,13))+'" aria-label="'+n+' time cards missing">'+n+'</i>':''}
+function tcMissHome(){if(!homeTabs()||TCM.homeLoading)return;const per=tcDuePeriod(tcToday());if(TCM.home&&TCM.home.per===per&&Date.now()-TCM.home.at<3e5)return;
+  TCM.homeLoading=true;tcMissLoad(per).then(h=>{TCM.homeLoading=false;TCM.home=h;const b=tcMissBadge(),w=$('#app>.hhead');if(!w||!b)return;
+    const sec=w.querySelector('.hsec [data-sec="tc"] span');if(sec&&!sec.querySelector('.tcmb'))sec.insertAdjacentHTML('beforeend',b);
+    const dv=w.querySelector('.hdiv [data-div="ops"]');if(dv&&!dv.querySelector('.tcmb')){let x=dv.querySelector('.hdb');if(!x){x=document.createElement('span');x.className='hdb';dv.appendChild(x)}x.insertAdjacentHTML('beforeend',b)}},()=>{TCM.homeLoading=false})}
 function tcAddWorkers(c){
   const on=new Set(c.workers.map(w=>tcKey(w.name)));const avail=(TC.roster||[]).filter(r=>!on.has(tcKey(r.name)));const pick=new Set();
   const m=modal('<h2>Add workers</h2>'+(avail.length?'<p class="muted small" style="margin:-4px 0 8px">Tap everyone on your crew this pay period.</p><div class="chips tcpick">'+avail.map((r,i)=>'<button type="button" class="chip" data-p="'+i+'">'+esc(r.name)+'</button>').join('')+'</div>':'<p class="muted small">Nobody on the crew list yet. Add names below and they\'ll be on the list next time.</p>')+
@@ -5241,7 +5312,7 @@ function bindTc(){
   if(!$('#tcPrev'))return;
   const shift=n=>{tcFlush();TC.start=isoAddD(TC.start,14*n);TC.open=-1;loadTc()};
   $('#tcPrev').onclick=()=>shift(-1);$('#tcNext').onclick=()=>shift(1);
-  if(!TC.card)return;const c=TC.card;
+  if(!TC.card)return;const c=TC.card;tcMissBind();
   $$('[data-tc]').forEach(el=>el.onclick=async()=>{tcFlush();if(c.owner===S.me.id)TC.retY=window.scrollY||0;const r=await run(sb.from('timecards').select('*').eq('id',el.dataset.tc).single());if(r&&r.id){TC.card=r;TC.open=-1;TC.force=true;render();window.scrollTo(0,0)}});
   $$('[data-subwo]').forEach(el=>el.onclick=e=>{e.stopPropagation();swoOpen(el.dataset.subwo)});
   if($('#tcMine'))$('#tcMine').onclick=tcMineBack;
@@ -5998,8 +6069,8 @@ function homeCur(){if(S.view==='tc'||S.view==='look'||S.view==='exp')return S.vi
 function homeBarHtml(){const cur=homeCur(),td=today(),wk=bidComingGroups((S.bids||[]).filter(j=>S.myOfficeId&&j.pm===S.myOfficeId),td).filter(g=>g[0]==='today'||g[0]==='week'),nb=wk.reduce((a,g)=>a+g[2].length,0),due=wk.some(g=>g[0]==='today'),nr=bidRevCount('all'),div=homeDivOf(cur),pane=S.tkPick?'tk':lsGet('crewplans.bidPane')==='pipe'?'pipe':'list';
   const dv=(d,l,x)=>'<button type="button" data-div="'+d+'"'+(d===div?' class="on" aria-current="page"':'')+'>'+l+(x?'<span class="hdb">'+x+'</span>':'')+'</button>';
   const est=(nb?'<i class="'+(due?'tdy':'cnt')+'" title="'+(due?'You have a bid due today. ':'')+nb+' of your bids due this week (Mon-Sun). Goes away as they pass." aria-label="'+nb+' of your bids due this week">'+nb+'</i>':'')+(nr?'<i class="rev" title="'+nr+' bid'+(nr===1?'':'s')+' in for review" aria-label="'+nr+' in for review">'+nr+'</i>':'');
-  return '<nav class="hdiv" aria-label="Divisions">'+dv('est','Estimating',est)+dv('ops','Operations','')+'</nav>'+
-  (div==='ops'?'<nav class="hsec" aria-label="Operations sections">'+HOME_SECS.filter(s=>homeDivOf(s[0])==='ops'&&homeSecOk(s[0])).map(s=>'<button type="button" data-sec="'+s[0]+'"'+(s[0]===cur?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+HS_ICO[s[0]]+'</svg><span>'+s[1]+'</span></button>').join('')+'</nav>'
+  return '<nav class="hdiv" aria-label="Divisions">'+dv('est','Estimating',est)+dv('ops','Operations',tcMissBadge())+'</nav>'+
+  (div==='ops'?'<nav class="hsec" aria-label="Operations sections">'+HOME_SECS.filter(s=>homeDivOf(s[0])==='ops'&&homeSecOk(s[0])).map(s=>'<button type="button" data-sec="'+s[0]+'"'+(s[0]===cur?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+HS_ICO[s[0]]+'</svg><span>'+s[1]+(s[0]==='tc'?tcMissBadge():'')+'</span></button>').join('')+'</nav>'
    :'<nav class="hsec" aria-label="Estimating sections">'+[['list','Bid list'],['pipe','Summary'],['tk','Takeoff']].map(p=>'<button type="button" data-bpane="'+p[0]+'"'+(p[0]===pane?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+HS_ICO[p[0]==='list'?'bids':p[0]==='tk'?'tk':'dash']+'</svg><span>'+p[1]+'</span></button>').join('')+'</nav>')}
 function homeDivGo(d){if(d==='est')return homeGo('bids');const o=lsGet('crewplans.opsSec');homeGo(OPS_SECS.includes(o)&&homeSecOk(o)?o:'jobs')}
 /* wraps the screen's dark header and the section bar in one sticky block; on Time cards / Lookahead / Dashboard the back arrow hides (the bar is the way back) */
@@ -6060,6 +6131,7 @@ function homeMount(){if(!homeTabs())return;const app=$('#app');const top=app.que
   {const tr=document.createElement('div');tr.className='tr';const rf=top.querySelector('#dRef,#exRef');if(rf)tr.appendChild(rf);let a=top.querySelector('#acct');
    if(!a){a=document.createElement('button');a.id='acct';a.setAttribute('aria-label','Account');a.textContent='☰';a.onclick=acctMenu}tr.appendChild(a);top.appendChild(tr)}
   try{onFacesMount()}catch(e){}
+  try{tcMissHome()}catch(e){}
   hdrFit(w);pageRowMount();
   $$('.hsec [data-sec]',w).forEach(b=>b.onclick=()=>homeGo(b.dataset.sec));$$('.hsec [data-bpane]',w).forEach(b=>b.onclick=()=>{if(b.dataset.bpane==='tk'){S.tkPick=true;S.tkHasAt=0}else{S.tkPick=false;lsSet('crewplans.bidPane',b.dataset.bpane)}window.scrollTo(0,0);render()});$$('.hdiv [data-div]',w).forEach(b=>b.onclick=()=>homeDivGo(b.dataset.div));
   tkContBind(w);
