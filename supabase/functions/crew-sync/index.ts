@@ -86,20 +86,24 @@ export function buildLabor(sheets: { name: string; values: unknown[][] }[], rate
 export function jobNumber(name: string): string { return (String(name).match(/^\s*(\d{3,})/) || [])[1] || ''; }
 
 // ---- MASTER QUOTES tab of the job's bid sheet (Billing "% delivered", office only) ----
-// Unit prices the bid used: column A item, then AMOUNT, UOM and the winning vendor's unit price in the column right after UOM (column D).
+// Unit prices the bid used: column A item, then AMOUNT, UOM; the CURRENT AVERAGE price when the tab has it, else the vendor unit price right after UOM (column D).
 // Rows above a row with a section word (FRAMING, BOARD / SHEATHING / INSULATION, FINISHING...) take that section. Stops at TOTAL MATERIAL.
 export type MqItem = { n: string; u: string; p: number; q: number; sec: string };
 export function parseMasterQuotes(values: unknown[][]): MqItem[] | null {
   const S = (v: unknown) => String(v ?? '').trim();
-  let uc = -1, sec = '';
+  let uc = -1, ac = -1, sec = '';
   const out: MqItem[] = [];
   for (const row of values || []) {
     const r = (row || []) as unknown[];
     const a = S(r[0]);
     if (/^total\s+material/i.test(a)) break;
-    if (uc < 0) { const i = r.findIndex((v) => /^uom$/i.test(S(v))); if (i > 0 && /^amount$/i.test(S(r[i - 1]))) { uc = i; sec = a.toUpperCase(); } continue; }
+    if (uc < 0) { const i = r.findIndex((v) => /^uom$/i.test(S(v))); if (i > 0 && /^amount$/i.test(S(r[i - 1]))) { uc = i; sec = a.toUpperCase(); ac = r.findIndex((v, k) => k > i && /average/i.test(S(v))); } continue; }
     if (!a) continue;
-    const q = num(r[uc - 1]), p = num(r[uc + 1]), u = S(r[uc]).toUpperCase();
+    const q = num(r[uc - 1]), u = S(r[uc]).toUpperCase();
+    // the CURRENT AVERAGE price when the tab has that column (the job cost budget is built on it, Ken's Dalling check Dec 9): the cell under or left of
+    // the header whose next cell is qty x it (the extension); else the vendor price right after UOM
+    let p = num(r[uc + 1]);
+    if (ac > 0) for (const c of [ac - 1, ac]) { const v = num(r[c]), x = num(r[c + 1]); if (v > 0 && q > 0 && Math.abs(v * q - x) <= Math.max(1, x * 0.01)) { p = v; break; } }
     if (!S(r[uc - 1]) && !u && !(p > 0)) { if (/[A-Z]/i.test(a) && a.length < 60) sec = a.toUpperCase(); continue; }
     if (p > 0 && u) out.push({ n: a.slice(0, 80), u: u.slice(0, 10), p: Math.round(p * 10000) / 10000, q: Math.round(q * 100) / 100, sec });
   }

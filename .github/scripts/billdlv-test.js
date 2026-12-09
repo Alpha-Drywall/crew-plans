@@ -137,6 +137,8 @@ t('crew-sync: MASTER QUOTES parsed from the bid sheet (unit price right after UO
     [' BOARD / SHEATHING / INSULATION '], [' 5/8" DRYWALL ', 9000, 'SF', 0.4], [' R-13 ', 1000, 'SF', 0.45], [' TOTAL MATERIAL ', '', '', '', 1], ['AFTER', 1, 'LF', 9]];
   const R = J(X.parseMasterQuotes(V));
   assert.deepStrictEqual(R, [{ n: '362S162-43', u: 'LF', p: 1.5, q: 1000, sec: 'FRAMING' }, { n: '5/8" DRYWALL', u: 'SF', p: 0.4, q: 9000, sec: 'BOARD / SHEATHING / INSULATION' }, { n: 'R-13', u: 'SF', p: 0.45, q: 1000, sec: 'BOARD / SHEATHING / INSULATION' }]);
+  const W = [['FRAMING', 'AMOUNT', 'UOM', 'V1', 'V1 WINS', 'V2', 'V2 EXT', 'CURRENT AVERAGE'], ['362S162-43', 1000, 'LF', 1.7, 1700, 1.8, 1800, 1.5, 1500], ['250CST250-18', 10, 'LF', 1.48, 14.8, 1.5, 15, '-', '-'], ['TOTAL MATERIAL']];
+  assert.deepStrictEqual(J(X.parseMasterQuotes(W)).map(x => [x.n, x.p]), [['362S162-43', 1.5], ['250CST250-18', 1.48]], 'CURRENT AVERAGE (what the budget used), else the vendor price');
   assert.strictEqual(X.parseMasterQuotes([['nothing']]), null);
   assert.deepStrictEqual(J(X.parseAvgPrices([['Snapshot'], [], ['Category', 'Subcategory', 'Material', 'UOM', 'Avg Unit Price', 'Min'], ['', '', 'STIFFCLIP AL', 'EA', 2.4206, 1.8], ['', '', 'NO PRICE', 'EA', '']])),
     [{ n: 'STIFFCLIP AL', u: 'EA', p: 2.4206, q: 0, sec: 'AVG' }]);
