@@ -3307,7 +3307,8 @@ function sheetsRepaint(){
 }
 async function loadBudget(){const id=jobId();if(!id||!isAdminRole()){S.budget=null;return}try{const d=await q(sb.from('job_budget').select('amounts').eq('job_id',id).maybeSingle());if(jobId()===id)S.budget=d?d.amounts||{}:null}catch(e){S.budget=null}}
 async function loadAreas(){const id=jobId();if(!id)return;await loadBudget();try{const d=await q(sb.from('areas').select('*').eq('job_id',id).order('created_at'));if(jobId()!==id)return;S.areas=d;S.loaded.areas=true;if(S.tab==='progress')render()}catch(e){toast(errMsg(e))}}
-async function loadLogs(){const id=jobId();if(!id)return;if(S.tab!=='labor')S.loaded.labor=false;try{const d=await q(sb.from('logs').select('*').eq('job_id',id).order('date',{ascending:false}).limit(300));if(jobId()!==id)return;S.logs=d;S.loaded.logs=true;loadMat();if(S.tab!=='log')tmNagSync();if(S.tab==='log'){renderLogList();const b=$('#logForm');if(b&&b._fillIfEmpty)b._fillIfEmpty()}}catch(e){toast(errMsg(e))}}
+/* a log change makes the labor numbers stale: other tabs reload them when opened; Labor reloads itself; Billing keeps showing them and refreshes them here (Dec 9: setting loaded.labor false on Billing dropped % from cost / % delivered until a page refresh) */
+async function loadLogs(){const id=jobId();if(!id)return;if(S.tab!=='labor'&&S.tab!=='billing')S.loaded.labor=false;try{const d=await q(sb.from('logs').select('*').eq('job_id',id).order('date',{ascending:false}).limit(300));if(jobId()!==id)return;S.logs=d;S.loaded.logs=true;loadMat();if(S.tab!=='log')tmNagSync();if(S.tab==='billing')billLaborRefresh(id);if(S.tab==='log'){renderLogList();const b=$('#logForm');if(b&&b._fillIfEmpty)b._fillIfEmpty()}}catch(e){toast(errMsg(e))}}
 async function loadMembers(){const id=jobId();if(!id)return;try{const d=await q(sb.from('members').select('*').eq('job_id',id).order('joined_at'));if(jobId()!==id)return;S.members=d;d.forEach(m=>S.people[m.user_id]=m.name);render();if(V)buildPins()}catch(e){}}
 async function loadInvites(){const id=jobId();if(!id||!isAdminRole())return [];try{S.invites=await q(sb.from('invites').select('*').eq('job_id',id).order('created_at',{ascending:false}))}catch(e){toast(errMsg(e))}return S.invites}
 function closeJob(home){
@@ -3405,7 +3406,7 @@ function render(){
   $$('[data-money]').forEach(b=>b.classList.toggle('on',b.dataset.money===S.tab));
   if(S.tab==='plans'){$('#tabBody').innerHTML=renderPlans();bindPlans();fillImgs($('#tabBody'))}
   else if(S.tab==='progress'){$('#tabBody').innerHTML=renderProgress();bindProgress();fillImgs($('#tabBody'))}
-  else if(S.tab==='billing'){$('#tabBody').className=billView()==='form'?'mw-grid tb-billing':'';$('#tabBody').innerHTML=renderBilling();bindBillingTab()}
+  else if(S.tab==='billing'){$('#tabBody').className=billView()==='form'?'mw-grid tb-billing':'';$('#tabBody').innerHTML=renderBilling();bindBillingTab();if(S.loaded.billing&&!S.loaded.labor&&!S.laborLoading)billLaborRefresh(jobId())}
   else if(S.tab==='labor'){$('#tabBody').innerHTML=renderLabor();bindLabor();if(!S.loaded.labor&&!S.laborLoading)loadLabor()}
   else if(S.tab==='mat'){$('#tabBody').innerHTML=renderMat();bindMat();rentMount();if(!matHere())loadMat()}
   else if(S.tab==='takeoff'){$('#tabBody').innerHTML=renderTakeoff();bindTakeoff()}
@@ -8831,6 +8832,8 @@ const billTabOk=()=>!!(isAdminRole()&&S.isAdmin&&!S.asUser&&!S.viewAs&&!isPracti
 /* every time card (office reads all), split at the job cost sheet date for billHoursByCode; null = no job cost sheet or couldn’t read */
 async function billTcRead(L){const cost=laborCost(L);if(!cost||!S.job)return null;
   try{const cards=(await tcAllRead())||[];const K=tcJobKey(S.job);return tcJobSplit(cards,K[0],K[1],billCut(cost))}catch(e){return null}}
+/* Billing: reload labor (hours, job cost, quotes behind % from hours / cost / delivered) and redraw, but not while the PM is typing in the billing card */
+async function billLaborRefresh(id){if(!id||S.laborLoading)return;await loadLabor();if(S.tab!=='billing'||jobId()!==id||!S.loaded.labor)return;const a=document.activeElement;if(a&&a.closest&&a.closest('#billCard'))return;render()}
 async function loadBilling(){const id=jobId();if(!id||!isAdminRole())return;S.billEdit=null;try{const [d]=await Promise.all([q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle()),S.loaded.labor||S.laborLoading?null:loadLabor()]);if(jobId()!==id)return;const L=(d&&d.labor)||{};S.billing=L.billing||null;
     const [T,Rc,Dv]=await Promise.all([billTcRead(L),billRcptRead(id,L),billDlvRead(id,L)]);if(jobId()!==id)return;S.billTc=T;S.billRcpt=Rc;S.billDlv=Dv}catch(e){S.billing=null}S.loaded.billing=true;if(S.tab==='billing')render();
   if(S.billing&&Array.isArray(S.billing.lines)&&S.billing.lines.length)tpBillLoad(id)}
