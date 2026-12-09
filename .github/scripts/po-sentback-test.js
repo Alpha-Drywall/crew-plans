@@ -15,7 +15,7 @@ function grab(name) {
 // Sent back (not needed) on a PO line, and PO from job folder: the sent back math, the rows it writes, the daily report text, the PO date with a note after it,
 // and which job-folder files are offered as POs.
 const names = ['esc', 'num', 'MAT_UNITS', 'MAT_SYN', 'MAT_STOP', 'matUnit', 'matQ', 'matPO', 'matPOEq', 'MAT_MON', 'matDay', 'matDays', 'matTok', 'matCat', 'matScore',
-  'matParseText', 'matCalc', 'matRowText', 'PO_ST', 'poKey', 'poLeft', 'poLineDone', 'poGroups', 'poLen', 'poDelRows', 'poHist', 'poDate', 'poFileNo', 'poFileList'];
+  'matParseText', 'matCalc', 'matRowText', 'PO_ST', 'poKey', 'poLeft', 'poLineDone', 'poGroups', 'poLen', 'poDelRows', 'poHist', 'poStChip', 'poRecvTxt', 'poCopyHtml', 'poDate', 'poFileNo', 'poFileList'];
 const ctx = { Math, Date, String, Number, Set, Map, Object, Array, JSON, vl: (e) => e };
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', ctx);
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
@@ -42,6 +42,13 @@ t('delivered before the app (All delivered), then 2 bags sent back: 4 of 4', () 
   const rows = T.poDelRows(M2.lines, { d2: { qty: 0, ret: 2 } }, {});
   const l = L(T.matCalc(M2, [rep('2026-12-09', rows)], '2026-12-09'), 'd2');
   assert.deepStrictEqual([l.ordered, l.qty, l.got, l.st], [6, 4, 4, 'complete']);
+});
+
+t('delivered before the app, then ALL of it sent back: Complete at 100%, and the crew copy says so', () => {
+  const M3 = { lines: [Object.assign({}, M.lines[1], { pre: { date: '2026-11-20' } })] };
+  const C = T.matCalc(M3, [rep('2026-12-09', T.poDelRows(M3.lines, { d2: { qty: 0, ret: 6 } }, {}))], '2026-12-09'), l = L(C, 'd2');
+  assert.deepStrictEqual([l.ordered, l.qty, l.got, l.ret, l.st, l.pct], [6, 0, 0, 6, 'complete', 100]);
+  assert.ok(/Delivered before the app · 6 BAG sent back/.test(T.poCopyHtml(T.poGroups(C.lines)[0], {}, {}, '', {})), 'sent back shows on a before-the-app line');
 });
 
 t('received now and sent back in one save: two rows, the note stays on the delivery', () => {
