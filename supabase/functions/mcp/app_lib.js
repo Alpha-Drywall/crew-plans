@@ -140,7 +140,7 @@ function matCalc(M,logs,day){
   /* sent back (not needed): comes off both what was received and what the job needs, so the line can still be Complete; ordered keeps the PO's qty */
   lines.forEach(l=>{l.ordered=num(l.qty);const r=Math.round(num(l.ret)*100)/100;l.ret=r;if(r>0){l.qty=Math.max(0,Math.round((num(l.qty)-r)*100)/100);l.got=Math.max(0,l.got-r)}});
   lines.forEach(l=>{const q=num(l.qty),g=Math.round(l.got*100)/100;l.got=g;
-    l.st=!g?'none':!q?'got':g<q-1e-9?'partial':g>q+1e-9?'over':'complete';l.pct=q?Math.min(100,Math.round(g/q*100)):(g?100:0);
+    l.st=!g?(l.ret>0&&!q?'complete':'none'):!q?'got':g<q-1e-9?'partial':g>q+1e-9?'over':'complete';l.pct=q?Math.min(100,Math.round(g/q*100)):(g||l.ret>0?100:0);
     const done=l.st==='complete'||l.st==='over';if(done)l.short=null;
     l.late=!!(l.exp&&day&&l.exp<day&&!g);l.early=!!(!l.pre&&l.exp&&done&&l.last&&l.last<l.exp);const u=l.unit?' '+l.unit:'';
     if(l.short)flags.push({lvl:'short',id:l.id,t:l.item+(q?' short '+matQ(q-g)+u:' short')+' ('+(l.short.note||'backordered')+')'});
