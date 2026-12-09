@@ -19,7 +19,7 @@ const names = ['num', 'clamp', 'esc', 'money', 'f0', 'isAdminRole', 'canEditLabo
   'PCT_SKIP', 'pctGroupName', 'pctCode', 'HRS_CODES', 'lineCode', 'hoursByCode', 'BILL_MAT', 'billHoursPct', 'billMonth', 'billAdd', 'billSel', 'billMonthText',
   'r2', 'laborCut', 'billCut', 'billHoursByCode', 'billHrsNote', 'billKey', 'billPcts', 'billCtx', 'billDraft', 'BILL_VIEW_K', 'billView', 'billToggleHtml', 'billingCard',
   'tpBillOk', 'billHrsOff', 'MAT_CODES', 'matLineCode', 'billCostPct', 'billMat', 'billMatTab', 'billCostNote', 'billCostCell',
-  'MAT_UNITS', 'matUnit', 'mqThk', 'mqKind', 'mqName', 'mqLineCode', 'mqQty', 'mqPrice', 'billDlvPct', 'billDlvNote', 'billDlvCell', 'billMq'];
+  'MAT_UNITS', 'matUnit', 'mqThk', 'mqKind', 'mqName', 'mqConsumable', 'mqLineCode', 'mqQty', 'mqPrice', 'billDlvPct', 'billDlvNote', 'billDlvCell', 'billMq'];
 const S = { loaded: {}, role: 'admin' };
 const T = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { S, Math, Date, String, Number, Set, Object, Array, RegExp, isFinite, parseFloat, who: id => 'U', fmtWhen: v => String(v), lsGet: () => null, vl: en => en });
 const J = x => JSON.parse(JSON.stringify(x));
@@ -92,6 +92,18 @@ t('% delivered = delivered $ (cost-weighted, not piece count) ÷ Est. Cost; item
   const over = J(T.billDlvPct(L[1], { '121': { est: 100 } }, L, P)); assert.strictEqual(over.pct, 100); assert.ok(over.over);
   assert.ok(T.billDlvCell({ dlv: f }).includes('1 delivered item not priced'));
 });
+t('screws, tape, mud, bead never count (not $, not "not priced"); "don\'t count" lines drop out; Finishing line gets no %', () => {
+  ['1 BX #6x1-1/4" BUGLE DRILL PT (8M)', '#12-24x2-1/2" WING TEK', 'PAPER TAPE 500\'', 'METAL CORNER BEAD 10\'', 'ALL PURPOSE MUD', 'PLUS 3 JOINT COMPOUND', 'FRAMING SCREWS'].forEach(x => assert.ok(T.mqConsumable(x), x));
+  ['362S162-43 STUD', 'SIMPSON TITEN HD', '5/8" TYPE X GYP 4x12', 'R-13 UNFACED'].forEach(x => assert.ok(!T.mqConsumable(x), x));
+  const P = J(T.mqPrice([{ id: 'a', item: '362S162-43 STUD 10\'', unit: 'PCS', got: 5 }, { id: 'b', item: '#6x1-1/4" BUGLE DRILL PT', unit: 'BX', got: 1 },
+    { id: 'c', item: '1000S162-43 HDR 14\'', unit: '', got: 1, nodlv: true }, { id: 'd', item: 'PAPER TAPE', unit: 'ROLL', got: 3 }], [{ n: '362S162-43', u: 'LF', p: 2 }]));
+  assert.deepStrictEqual(P.map(x => x.id), ['a']);
+  const L = [{ n: 'Framing Material' }, { n: 'Finishing Material' }];
+  assert.deepStrictEqual(J(T.billDlvPct(L[0], { '111': { est: 1000 } }, L, P)).miss, []);
+  assert.strictEqual(T.billDlvPct(L[1], { '131': { est: 1000 } }, L, P), null, 'Finishing: –');
+  assert.ok(/name="nodlv"/.test(html) && html.includes("(isAdminRole()?'<label class=\"mshort\" style=\"margin:0 0 10px\"><input type=\"checkbox\" name=\"nodlv\""), 'office-only box on the PO line');
+  assert.ok(/if\(nd===true\)o\.nodlv=true;else if\(nd===false\)delete o\.nodlv/.test(html), 'saving twice is the same; a foreman save (no box) leaves it alone');
+});
 t('billing card: "% delivered" column only with quotes + an order; PM\'s % untouched; footer lines up; not on past months', () => {
   S.loaded = { billing: true, labor: true }; S.job = { id: 'j', pm: null }; S.role = 'admin'; S.laborLogs = [];
   S.billing = { lines: [{ n: 'Mobilization', v: 1000 }, { n: 'Framing Material', v: 5000 }, { n: 'Drywall Material', v: 3000 }], history: [{ period: T.billAdd(T.billMonth(), -1), pcts: [100, 20, 30] }] };
@@ -125,6 +137,8 @@ t('crew-sync: MASTER QUOTES parsed from the bid sheet (unit price right after UO
     [' BOARD / SHEATHING / INSULATION '], [' 5/8" DRYWALL ', 9000, 'SF', 0.4], [' R-13 ', 1000, 'SF', 0.45], [' TOTAL MATERIAL ', '', '', '', 1], ['AFTER', 1, 'LF', 9]];
   const R = J(X.parseMasterQuotes(V));
   assert.deepStrictEqual(R, [{ n: '362S162-43', u: 'LF', p: 1.5, q: 1000, sec: 'FRAMING' }, { n: '5/8" DRYWALL', u: 'SF', p: 0.4, q: 9000, sec: 'BOARD / SHEATHING / INSULATION' }, { n: 'R-13', u: 'SF', p: 0.45, q: 1000, sec: 'BOARD / SHEATHING / INSULATION' }]);
+  const W = [['FRAMING', 'AMOUNT', 'UOM', 'V1', 'V1 WINS', 'V2', 'V2 EXT', 'CURRENT AVERAGE'], ['362S162-43', 1000, 'LF', 1.7, 1700, 1.8, 1800, 1.5, 1500], ['250CST250-18', 10, 'LF', 1.48, 14.8, 1.5, 15, '-', '-'], ['TOTAL MATERIAL']];
+  assert.deepStrictEqual(J(X.parseMasterQuotes(W)).map(x => [x.n, x.p]), [['362S162-43', 1.5], ['250CST250-18', 1.48]], 'CURRENT AVERAGE (what the budget used), else the vendor price');
   assert.strictEqual(X.parseMasterQuotes([['nothing']]), null);
   assert.deepStrictEqual(J(X.parseAvgPrices([['Snapshot'], [], ['Category', 'Subcategory', 'Material', 'UOM', 'Avg Unit Price', 'Min'], ['', '', 'STIFFCLIP AL', 'EA', 2.4206, 1.8], ['', '', 'NO PRICE', 'EA', '']])),
     [{ n: 'STIFFCLIP AL', u: 'EA', p: 2.4206, q: 0, sec: 'AVG' }]);

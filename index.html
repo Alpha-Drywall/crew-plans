@@ -8796,13 +8796,15 @@ function mqQty(l,got,u){const un=matUnit(l&&l.unit),it=String((l&&l.item)||''),U
   if(U==='lf'){if(/^(lf|ft|lft)$/.test(un))return got;const m=[...it.matchAll(/(\d+(?:\.\d+)?)\s*(?:'|’|ft\b)(?:\s*-?\s*(\d+(?:\.\d+)?)\s*(?:"|”|in\b))?/gi)].pop();return m?got*(num(m[1])+num(m[2])/12):null}
   if(U==='sf'){if(/^(sf|sqft)$/.test(un))return got;const d=it.match(/(?:^|[^\d\/])(\d)\s*['’]?\s*[xX×]\s*(\d{1,2})(?!\d)/);return d?got*num(d[1])*num(d[2]):null}
   return un&&matUnit(U)===un?got:null}
-/* every PO line with something delivered, priced from MASTER QUOTES: [{id,item,code,got,price,dol}] (price null = not priced) */
+/* consumables never count in % delivered, priced or not (Ken, Dec 9): screws and other fasteners, tape, mud / compound, corner bead, adhesive */
+const mqConsumable=s=>/SCREW|BUGLE|DRILL\s*P(OI)?NT|DRILL\s*PT|\bWAFER\b|\bHWH\b|\bTEK\b|\bNAILS?\b|\bPINS?\b|FASTENER|\bTAPE\b|\bMUD\b|COMPOUND|\bJC\b|PLUS\s*3|EASY\s*SAND|\bBEAD\b|ADHESIVE|\bGLUE\b/i.test(String(s||''));
+/* every PO line with something delivered (not consumables, not lines the office marked "don't count"), priced from MASTER QUOTES: [{id,item,code,got,price,dol}] (price null = not priced) */
 function mqPrice(lines,items,avg){const prep=a=>(a||[]).map(q=>Object.assign({},q,{k:mqKind(q.n),nm:mqName(q.n)}));const Q=prep(items),A=prep(avg);
   const find=(L,k,nm)=>(k&&L.find(x=>x.k===k))||L.find(x=>x.nm===nm)||null;
-  return (lines||[]).filter(l=>num(l.got)>0).map(l=>{const k=mqKind(l.item),code=mqLineCode(l);const nm=mqName(l.item);let q=find(Q,k,nm),qq=q?mqQty(l,num(l.got),q.u):null;let avgUsed=false;if(qq==null){const a=find(A,k,nm),aq=a?mqQty(l,num(l.got),a.u):null;if(aq!=null){q=a;qq=aq;avgUsed=true}}
+  return (lines||[]).filter(l=>num(l.got)>0&&!l.nodlv&&!mqConsumable(l.item)).map(l=>{const k=mqKind(l.item),code=mqLineCode(l);const nm=mqName(l.item);let q=find(Q,k,nm),qq=q?mqQty(l,num(l.got),q.u):null;let avgUsed=false;if(qq==null){const a=find(A,k,nm),aq=a?mqQty(l,num(l.got),a.u):null;if(aq!=null){q=a;qq=aq;avgUsed=true}}
     const price=q&&qq!=null?q.p:null;return {id:l.id,item:l.item,code,got:num(l.got),unit:l.unit||'',q:q?q.n:'',avg:avgUsed,qty:qq,price,dol:price!=null?r2(qq*price):0}})}
-/* the % delivered for one pay app material line: {pct,dol,est,miss:[items not priced],over,multi} or null */
-function billDlvPct(line,M,lines,P){const c=matLineCode(line&&line.n);if(!c||!M||typeof M!=='object'||!Array.isArray(P))return null;
+/* the % delivered for one pay app material line (Finishing 131: none, its material is consumables; % from cost is the check): {pct,dol,est,miss:[items not priced],over,multi} or null */
+function billDlvPct(line,M,lines,P){const c=matLineCode(line&&line.n);if(!c||c==='131'||!M||typeof M!=='object'||!Array.isArray(P))return null;
   const ks=(c==='all'?MAT_CODES:[c]).filter(k=>M[k]&&num(M[k].est)>0);if(!ks.length)return null;const est=ks.reduce((a,k)=>a+num(M[k].est),0);
   const mine=P.filter(x=>c==='all'?true:x.code===c);const dol=r2(mine.reduce((a,x)=>a+x.dol,0));const miss=mine.filter(x=>x.price==null).map(x=>x.item);
   const multi=(lines||[]).filter(l=>matLineCode(l&&l.n)===c).length>1;return {pct:Math.min(100,Math.max(0,Math.round(dol/est*100))),dol,est,miss,over:dol>est+0.005,multi,code:c}}
@@ -9458,13 +9460,15 @@ function matLineBox(l){const isNew=!l;l=l||{};const C=matHere()?matNow():null;co
     '<label class="field"><span>Expected delivery (optional)</span><input name="exp" type="date" value="'+esc(l.exp||'')+'"></label>'+
     (cur&&cur.short?'<label class="mshort" style="margin:0 0 10px"><input type="checkbox" name="sok" style="width:20px;height:20px"> Short / backorder is taken care of (clear the flag)</label>':'')+
     '<label class="mshort" style="margin:0 0 10px"><input type="checkbox" name="pre" style="width:20px;height:20px"'+(l.pre?' checked':'')+'> Already delivered (before the app) – counts as all received</label>'+
+    (isAdminRole()?'<label class="mshort" style="margin:0 0 10px"><input type="checkbox" name="nodlv" style="width:20px;height:20px"'+(l.nodlv?' checked':'')+'> Don’t count in Billing % delivered (one-off items, e.g. a header stud)</label>':'')+
     '<div class="mbtns">'+(isNew?'':'<button type="button" class="btn danger" data-del>Delete</button>')+'<button type="button" class="btn" data-x>Cancel</button><button class="btn primary" type="submit">Save</button></div></form>');
   const f=$('form',m);$('[data-x]',m).onclick=()=>m.close();setTimeout(()=>f.item.focus(),50);
   const d=$('[data-del]',m);if(d)d.onclick=async()=>{m.close();matSave(M=>{M.lines=M.lines.filter(x=>x.id!==l.id)},'Deleted '+l.item+' from the order.')};
   f.onsubmit=async e=>{e.preventDefault();const v={po:f.po.value.trim(),sup:f.sup.value.trim(),item:f.item.value.trim(),qty:num(f.qty.value),unit:f.unit.value.trim(),exp:f.exp.value||''};if(!v.item)return;
-    S.matLastPo=v.po;S.matLastSup=v.sup;const sok=f.sok&&f.sok.checked,pre=f.pre.checked;m.close();
+    S.matLastPo=v.po;S.matLastSup=v.sup;const sok=f.sok&&f.sok.checked,pre=f.pre.checked,nd=f.nodlv?f.nodlv.checked:null;m.close();
+    const ndSet=o=>{if(nd===true)o.nodlv=true;else if(nd===false)delete o.nodlv};
     const preV=o=>pre?(o&&o.pre)||{date:v.exp&&v.exp<=today()?v.exp:today()}:undefined;
-    matSave(M=>{const o=M.lines.find(x=>x.id===l.id);if(o){Object.assign(o,v);if(sok)o.short_ok=today();const pv=preV(o);if(pv)o.pre=pv;else delete o.pre}else{const n=Object.assign({id:uuid().slice(0,8)},v);const pv=preV(null);if(pv)n.pre=pv;M.lines.push(n)}},isNew?'Line added.':'Line saved.')}}
+    matSave(M=>{const o=M.lines.find(x=>x.id===l.id);if(o){Object.assign(o,v);if(sok)o.short_ok=today();const pv=preV(o);if(pv)o.pre=pv;else delete o.pre;ndSet(o)}else{const n=Object.assign({id:uuid().slice(0,8)},v);const pv=preV(null);if(pv)n.pre=pv;ndSet(n);M.lines.push(n)}},isNew?'Line added.':'Line saved.')}}
 function matPasteBox(){
   const m=modal('<h2>Paste PO from Excel</h2><p class="small muted" style="margin:-4px 0 10px">In the PO, select the rows (item, qty and unit columns, headers OK) and copy. Paste them below.</p><form>'+
     '<div class="two"><label class="field"><span>PO #</span><input name="po" maxlength="30" value="'+esc(S.matLastPo||'')+'"></label><label class="field"><span>Supplier</span><input name="sup" list="matSupDL" maxlength="30" placeholder="FBM or LKL" value="'+esc(S.matLastSup||'')+'"></label></div>'+matSupDL+
