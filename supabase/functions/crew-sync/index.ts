@@ -725,8 +725,10 @@ export async function sendTakeoff(g: Graph, folderIn: string, rows: TkRow[], pre
     const list = (await g.children(BASE)).filter((x: any) => x.folder);
     const want = norm(folderIn.split('/').pop() || folderIn);
     const hit = list.find((x: any) => norm(x.name) === want) || list.find((x: any) => norm(x.name).startsWith(want) || want.startsWith(norm(x.name)));
-    if (!hit) throw new Error(`No folder named "${folderIn}" in BID TRANSFER. Type the folder name exactly, or the full path under Shared Documents.`);
-    folder = `${BASE}/${hit.name}`; files = await g.children(folder);
+    // not straight under BID TRANSFER: an old bid moved into XXX ... REVIEWED JOBS[/year] (bidsheet.js)
+    const mv = hit ? `${BASE}/${hit.name}` : await BidSheet.moved(g, encPath, BASE, folderIn.split('/').pop() || folderIn, '');
+    if (!mv) throw new Error(`No folder named "${folderIn}" in BID TRANSFER. Type the folder name exactly, or the full path under Shared Documents.`);
+    folder = mv; files = await g.children(folder);
   }
   const f = files.filter((x: any) => x.file && /bid\s*sheet.*\.xls[xm]$/i.test(x.name) && !/template/i.test(x.name)).sort((a: any, b: any) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
   if (!f) throw new Error(`No BID SHEET .xlsx in ${folder}`);
@@ -808,6 +810,8 @@ export async function resolvePlanFolder(g: Graph, job: { bid_folder?: string | n
       const w = pfNorm(want.name);
       it = list.filter((x) => x.folder).find((x) => pfNorm(x.name) === w) || list.filter((x) => x.folder).find((x) => pfNorm(x.name).startsWith(w) || (w && w.startsWith(pfNorm(x.name)) && pfNorm(x.name).length > 6)) || null;
     }
+    // moved since: the job's numbered folder ("288-...", top level or X COMPLETED JOBS), or XXX ... REVIEWED JOBS[/year] (bidsheet.js)
+    if (!it || !it.folder) { const p = await BidSheet.moved(g, encPath, PF_BASE, want.name, jobNumber(job.name || '')); if (p) it = await pfItem(g, p); }
   }
   if (!it || !it.folder) throw new PlanFolderError('folder_not_found', `Folder not found in SharePoint: "${want.path}". Check the folder name on the bid (Edit bid → Folder in BID TRANSFER).`, 404);
   return { id: it.id as string, path: pfItemPath(it.parentReference && it.parentReference.path, it.name), webUrl: it.webUrl as string };

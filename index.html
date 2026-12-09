@@ -6738,7 +6738,7 @@ function bidLinkHtml(j,rwhen){if(!j||j.stage==='job'&&!bidLink(j.bid_notes))retu
 function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Array.isArray(j.bid_notes)?j.bid_notes:[]).map((n,i)=>Object.assign({i},n)).filter(n=>n.kind!=='claude'&&n.kind!=='credit'&&n.kind!=='link'&&n.kind!=='deleted').reverse(),rv=bidReview(j.bid_notes),cl=claudeOf(j),revOk=j.stage==='bid'&&S.isAdmin;
   const rev=j.revision_of&&(S.bids||[]).concat(S.jobs||[]).find(x=>x.id===j.revision_of);const emails=g.map(x=>x.email).filter(Boolean);
   let h='<div class="bph">'+bidDateBlock(j.bid_date,td,false,' lg')+'<div class="grow"><h2>'+esc(j.name||'Bid')+'</h2><div class="muted small">'+(j.bid_date?esc(fmtDay(j.bid_date)):'No bid date')+' · '+(pmName(j.pm)?'Estimator '+esc(pmName(j.pm)):'No estimator')+(rev?' · Re-bid of '+esc(rev.name)+(rev.bid_date?' ('+shortDay(rev.bid_date)+')':''):'')+(j.bid_source?' · from the Excel tracker':'')+'</div></div><button class="ico" data-x aria-label="Close">✕</button></div>';
-  h+='<div class="bpacts">'+(j.stage==='bid'?'<button class="btn primary sm" data-open>Open takeoff</button><button class="btn sm" data-edit>Edit bid</button><button class="btn sm" data-award>Mark awarded</button>'+(s!=='nobid'?'<button class="btn sm" data-nobid title="We never sent a number: out of the win rate, $ bid and waiting counts">Didn’t bid</button>':'')+(revOk&&!(rv&&rv.on)?'<button class="btn sm" data-revin title="Ask the office to look this bid over. Shows an In for review badge on the bid.">In for review</button>':''):'<button class="btn primary sm" data-open>Open job</button>')+'</div>';
+  h+='<div class="bpacts">'+(j.stage==='bid'?'<button class="btn primary sm" data-open>Open takeoff</button><button class="btn sm" data-bsheet title="Open this bid\'s BID SHEET in Excel (new tab), from its job folder">Open bid sheet</button><button class="btn sm" data-edit>Edit bid</button><button class="btn sm" data-award>Mark awarded</button>'+(s!=='nobid'?'<button class="btn sm" data-nobid title="We never sent a number: out of the win rate, $ bid and waiting counts">Didn’t bid</button>':'')+(revOk&&!(rv&&rv.on)?'<button class="btn sm" data-revin title="Ask the office to look this bid over. Shows an In for review badge on the bid.">In for review</button>':''):'<button class="btn primary sm" data-open>Open job</button>')+'</div>';
   const rwhen=r=>r.ts?fmtWhen(r.ts):r.at?shortDay(r.at):'';
   h+=bidLinkHtml(j,rwhen);
   if(revOk&&CLAUDE_UI)h+=claudePanelHtml(cl,rwhen);
@@ -6762,6 +6762,7 @@ async function bidGcSave(j,list,msg){const em=[];list.forEach(g=>String(g.email|
 function bidGcForm(x){return formBox(x?'Edit GC':'Add GC',[{k:'name',label:'General contractor',value:x&&x.name||'',req:true,ph:'e.g. Okland Construction'},{k:'contact',label:'Contact (estimator / PM)',value:x&&x.contact||''},{k:'email',label:'Email (several: separate with commas)',value:x&&x.email||'',ph:'estimating@gc.com'},{k:'phone',label:'Phone',value:x&&x.phone||''},{k:'invited_at',label:'Invited on',type:'date',value:x&&x.invited_at||(x?'':today())},{k:'result',label:'Their result for us (optional)',value:x&&x.result||'',ph:'e.g. we were 2nd, went with another sub'},{k:'note',label:'Note',value:x&&x.note||''}],x?'Save GC':'Add GC')}
 function bidPanelBind(m,j,paint){const b=$('.bp',m);
   $('[data-x]',b).onclick=()=>m.close();
+  {const bs=$('[data-bsheet]',b);if(bs)bs.onclick=()=>bidSheetOpen(j,'')}
   const op=$('[data-open]',b);if(op)op.onclick=()=>{m.close();if(!(S.view==='job'&&S.job&&S.job.id===j.id)){S.openFrom='bid';openJob(j.id)}};
   const ed=$('[data-edit]',b);if(ed)ed.onclick=async()=>{if(await bidEdit(j))paint()};
   const aw=$('[data-award]',b);if(aw)aw.onclick=()=>{m.close();awardBid(j)};
@@ -12926,11 +12927,12 @@ async function tkVersions(){
 /* Open bid sheet (office, takeoff File / ☰ menu; Ken Dec 9): opens this bid's BID SHEET in Excel Online in a new tab. crew-sync bid_sheet finds the newest
    BID SHEET in the job folder (the folder Send to bid sheet uses; read only). The tab is opened on the click so pop-up blockers allow it, then pointed at the sheet.
    No sheet in the folder: says so and offers the folder. Server not updated yet: uses the link saved by the last Send to bid sheet. */
-async function tkOpenBidSheet(){
-  const j=S.job;if(!j||!pfOk())return;
+function tkOpenBidSheet(){if(!S.job||!pfOk())return;return bidSheetOpen(S.job,TK&&TK.data&&TK.data.sent&&TK.data.sent.url)}
+/* also the Estimating bid box's Open bid sheet (Ken Dec 9): j = the bid, last = a sheet link saved by Send to bid sheet (or '') */
+async function bidSheetOpen(j,last){
+  if(!j||!S.isAdmin||S.asUser)return;
   let w=null;try{w=window.open('','_blank');if(w){w.opener=null;w.document.title='Bid sheet';w.document.body.innerHTML='<p style="font:16px system-ui,sans-serif;padding:24px">Opening the bid sheet…</p>'}}catch(e){}
   const go=u=>{if(w&&!w.closed)w.location.replace(u);else window.open(u,'_blank','noopener')},shut=()=>{try{if(w&&!w.closed)w.close()}catch(e){}};
-  const last=TK&&TK.data&&TK.data.sent&&TK.data.sent.url;
   try{const r=await pfCall({action:'bid_sheet',job_id:j.id});
     if(r&&r.url){go(r.url);toast('Opening '+(r.file||'the bid sheet')+'…');return}
     if(last){go(last);return}

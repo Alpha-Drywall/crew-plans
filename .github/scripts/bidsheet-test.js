@@ -1,4 +1,4 @@
-// Tests for "Open bid sheet" in takeoff (Ken, Dec 9): File group / ☰ menu button opens the bid's BID SHEET in Excel Online in a new tab.
+// Tests for "Open bid sheet" in takeoff and the Estimating bid box (Ken, Dec 9): File group / ☰ menu button opens the bid's BID SHEET in Excel Online in a new tab.
 //  1 crew-sync/bidsheet.js finds the newest BID SHEET in the job folder (skips templates / ORIGINAL BID, looks in a BID folder next), no sheet = no_sheet + folder link
 //  2 index.ts wires action bid_sheet (office only like the other actions, read only, bid name used when no folder is set)
 //  3 app: ribbon File button and phone menu item; click opens a tab right away (pop-up blockers) and points it at the sheet; no sheet = a box with the folder link;
@@ -32,6 +32,37 @@ const D = (name) => ({ id: name, name, folder: {} });
   assert.strictEqual(r.file, 'NORDIC VALLEY WWTP BID SHEET.xlsx');
   ok('1 real folders (Bank of America Riverdale, 331-NORDIC VALLEY WWTP/BID DOCS): the sheet named after the job wins over a newer copy');
 
+  /* ---- 1b moved folders (Dec 9): XXX ... REVIEWED JOBS[/year], numbered job folders ---- */
+  {
+    // a path-based fake drive: tree[path] = [names]; folders end with '/'
+    const T = {
+      '': ['288-OTHER/', 'X COMPLETED JOBS/', 'ESTIMATING-SUBMITTAL INFO/'],
+      'X COMPLETED JOBS': ['288-MSA LABS REMODEL CARLIN/', '250-PGA FITTING STUDIO/'],
+      'ESTIMATING-SUBMITTAL INFO/BID TRANSFER': ['POSTINO\'S/', "XXX KEN'S REVIEWED JOBS/", "XXX ROB'S REVIEWED JOBS/", 'notes.xlsx'],
+      "ESTIMATING-SUBMITTAL INFO/BID TRANSFER/XXX KEN'S REVIEWED JOBS": ['2025/', '2026/'],
+      "ESTIMATING-SUBMITTAL INFO/BID TRANSFER/XXX KEN'S REVIEWED JOBS/2025": ['DALLING HANGER OLD/', 'BOOT/'],
+      "ESTIMATING-SUBMITTAL INFO/BID TRANSFER/XXX KEN'S REVIEWED JOBS/2026": ['DALLING HANGER/', 'CITY CREEK BUILDING K TI REVIEWED/'],
+      "ESTIMATING-SUBMITTAL INFO/BID TRANSFER/XXX ROB'S REVIEWED JOBS": ['Chase Bank - Lehi UT/'],
+    };
+    const ids = {}; let k = 0; const idOf = (p) => (ids[p] = ids[p] || 'i' + (++k));
+    const pathOf = (id) => Object.keys(ids).find((p) => ids[p] === id);
+    const g = { drive: async () => 'D', req: async (m, url) => {
+      let mm = url.match(/root:\/(.*?)\?/); if (mm) { const p = decodeURIComponent(mm[1]); const par = p.split('/').slice(0, -1).join('/'), nm = p.split('/').pop();
+        if (!(T[par] || []).includes(nm + '/') && !T[p]) throw new Error('GET -> 404'); return { id: idOf(p), name: nm, folder: {} }; }
+      mm = url.match(/items\/([^/]+)\/children/); const p = mm[1] === 'root' ? '' : pathOf(mm[1]);
+      return { value: (T[p] || []).map((n) => n.endsWith('/') ? { id: idOf((p ? p + '/' : '') + n.slice(0, -1)), name: n.slice(0, -1), folder: {} } : { id: 'f' + n, name: n, file: {} }) }; } };
+    const enc = (p) => p.split('/').map(encodeURIComponent).join('/'), BASE = 'ESTIMATING-SUBMITTAL INFO/BID TRANSFER';
+    assert.strictEqual(await BS.moved(g, enc, BASE, 'PGA', '250'), 'X COMPLETED JOBS/250-PGA FITTING STUDIO');
+    assert.strictEqual(await BS.moved(g, enc, BASE, 'DALLING HANGER (ELKO)', ''), BASE + "/XXX KEN'S REVIEWED JOBS/2026/DALLING HANGER", 'newest year first, name start match');
+    assert.strictEqual(await BS.moved(g, enc, BASE, 'CITY CREEK BUILDING K TI', ''), BASE + "/XXX KEN'S REVIEWED JOBS/2026/CITY CREEK BUILDING K TI REVIEWED", '" REVIEWED" added to the name');
+    assert.strictEqual(await BS.moved(g, enc, BASE, 'Chase Bank - Lehi UT', ''), BASE + "/XXX ROB'S REVIEWED JOBS/Chase Bank - Lehi UT", 'no year folder');
+    assert.strictEqual(await BS.moved(g, enc, BASE, 'BOOT BARN', ''), null, 'a short folder name (BOOT) never matches');
+    assert.strictEqual(await BS.moved(g, enc, BASE, 'NOWHERE JOB', '999'), null);
+    // a number at the top of Shared Documents wins over X COMPLETED JOBS
+    assert.strictEqual(await BS.moved(g, enc, BASE, 'X', '288'), '288-OTHER');
+    ok('1 moved folders: job number (top level, then X COMPLETED JOBS), then XXX ... REVIEWED JOBS (newest year first, " REVIEWED" ignored, no year folder ok)');
+  }
+
   /* ---- 2 index.ts wiring ---- */
   const ts = fs.readFileSync('supabase/functions/crew-sync/index.ts', 'utf8');
   assert.ok(ts.includes("import './bidsheet.js';") && ts.includes('const BidSheet = (globalThis as any).BidSheet;'));
@@ -40,7 +71,11 @@ const D = (name) => ({ id: name, name, folder: {} });
   assert.ok(!/PATCH|POST|PUT|createSession/.test(blk + fs.readFileSync('supabase/functions/crew-sync/bidsheet.js', 'utf8').replace(/^\s*\/\*[\s\S]*?\*\//, '')), 'read only');
   const gate = ts.indexOf("if (action === 'reports' || action === 'timecards' || action === 'receipts')");
   assert.ok(gate > 0 && ts.indexOf("u.rpc('is_admin')") > gate, 'bid_sheet goes through the office (is_admin) check');
-  ok('2 index.ts: bid_sheet action, office only, read only, bid name used when no folder is set');
+  {const rp = ts.slice(ts.indexOf('export async function resolvePlanFolder'), ts.indexOf('export async function listPlanFiles'));
+   assert.ok(/BidSheet\.moved\(g, encPath, PF_BASE, want\.name, jobNumber\(job\.name \|\| ''\)\)/.test(rp), 'job folder lookup (bid sheet, plans, job files) tries moved folders');
+   const st = ts.slice(ts.indexOf('export async function sendTakeoff'), ts.indexOf('export async function sendTakeoff') + 2500);
+   assert.ok(/BidSheet\.moved\(g, encPath, BASE,/.test(st), 'Send to bid sheet tries moved folders');}
+  ok('2 index.ts: bid_sheet action, office only, read only, bid name used when no folder is set; folder lookups try moved folders');
 
   /* ---- 3 app ---- */
   const { launch, openApp, BASE_INIT } = require('./browser.js');
@@ -85,6 +120,18 @@ const D = (name) => ({ id: name, name, folder: {} });
       ok('3 server not updated yet: uses the link from the last Send to bid sheet, else closes the tab and says so');
       assert.ok(/url:data\.url\|\|''/.test(html.slice(html.indexOf('async function tkSendBid('))), 'Send to bid sheet keeps the sheet link');
       ok('3 Send to bid sheet saves the sheet link with the takeoff');
+    } finally { await pg.close(); }
+    pg = await open(B, 1440);
+    try {
+      await pg.eval("tkClose&&tkClose(true)").catch(() => {}); await pg.eval(CLEAN);
+      await pg.eval("lsSet('crewplans.bidView','all');lsSet('crewplans.bidPane','list');lsSet('crewplans.bidFilt','all');homeGo('bids')"); await pg.wait("!!document.querySelector('.bidc[data-bid=\"" + BID + "\"]')", 8000);
+      await pg.eval("document.querySelector('.bidc[data-bid=\"" + BID + "\"]').click()"); await pg.wait("!!document.querySelector('.mwrap .bp [data-bsheet]')", 5000);
+      const nx = await pg.eval("(()=>{const o=document.querySelector('.mwrap .bp [data-open]');return o.nextElementSibling&&o.nextElementSibling.matches('[data-bsheet]')})()");
+      assert.ok(nx, 'Open bid sheet sits right after Open takeoff');
+      if (process.env.SHOTS) await pg.shotV(path.join(process.env.SHOTS, 'bid-box-1440.png'));
+      await pg.eval('(' + STUB + ")('ok')"); await pg.eval("document.querySelector('.mwrap .bp [data-bsheet]').click()"); await pg.wait("window.__tabs[0]&&window.__tabs[0].url", 5000);
+      assert.deepStrictEqual(await pg.eval("({fn:__fn,url:__tabs[0].url,box:!!document.querySelector('.mwrap .bp')})"), { fn: ['crew-sync:bid_sheet'], url: 'https://sp/bs.xlsx', box: true });
+      ok('3 Estimating: the bid box has Open bid sheet next to Open takeoff; it opens the sheet and the box stays open');
     } finally { await pg.close(); }
     pg = await open(B, 390);
     try {
