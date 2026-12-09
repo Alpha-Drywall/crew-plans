@@ -1095,6 +1095,31 @@ Deno.serve(async (req) => {
         throw e;
       }
     }
+    // ---- PO PDFs from the job's own numbered folder (office only, read only): <job #>-NAME/MATERIAL (Materials → Upload PO PDF → From job folder) ----
+    if (action === 'po_files' || action === 'po_file_url') {
+      if (!body.job_id) return json({ error: 'job_id required' }, 400);
+      if (action === 'po_file_url' && !body.item_id) return json({ error: 'item_id required' }, 400);
+      try {
+        if (delegated && (!c0 || !c0.refresh_token)) throw new PlanFolderError('not_connected', 'Microsoft is not connected. Office: ☰ → Microsoft connection → Connect.', 409);
+        const job = await must(sb.from('jobs').select('id,name,stage,sp_folder').eq('id', String(body.job_id)).maybeSingle());
+        if (!job) return json({ error: 'Job not found', code: 'no_job' }, 404);
+        let root = '';
+        try { root = await jobFolder(g, { name: String(job.name || ''), sp_folder: job.sp_folder }, {}); }
+        catch (e) { throw new PlanFolderError('folder_not_found', String((e as Error).message || e), 404); }
+        root = String(root).replace(/^\/+|\/+$/g, '');
+        const mat: any = await pfItem(g, root + '/MATERIAL');
+        const it: any = mat && mat.folder ? mat : await pfItem(g, root);
+        if (!it || !it.folder) throw new PlanFolderError('folder_not_found', `Folder not found in SharePoint: "${root}".`, 404);
+        const folder = { id: it.id as string, path: pfItemPath(it.parentReference && it.parentReference.path, it.name) };
+        if (action === 'po_files') { const r = await listPlanFiles(g, folder); return json({ folder: folder.path, web_url: it.webUrl, files: r.files, truncated: r.truncated }); }
+        return json({ folder: folder.path, ...(await planFileUrl(g, folder, String(body.item_id))) });
+      } catch (e) {
+        if (e instanceof PlanFolderError) return json({ error: e.message, code: e.code }, e.status);
+        const m = String((e as Error).message || e);
+        if (/Microsoft (is not connected|sign-in expired)/.test(m)) return json({ error: m, code: 'not_connected' }, 409);
+        throw e;
+      }
+    }
     // ---- Time cards with receipts (office only, read only): the Ready to Print PDFs, downloaded in the browser from SharePoint's short-lived link ----
     if (action === 'tc_print_files' || action === 'tc_print_url') {
       if (action === 'tc_print_url' && !body.item_id) return json({ error: 'item_id required' }, 400);
