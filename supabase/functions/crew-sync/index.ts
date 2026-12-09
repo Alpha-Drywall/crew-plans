@@ -3,9 +3,11 @@ import './receipts.js';
 import './tkfiles.js';
 import './jobresults.js';
 import './subwo.js';
+import './bidsheet.js';
 import { unzipSync, zipSync } from 'npm:fflate@0.8.2';
 const Rcpt = (globalThis as any).Rcpt;
 const TkFiles = (globalThis as any).TkFiles;
+const BidSheet = (globalThis as any).BidSheet;
 const JobRes = (globalThis as any).JobRes;
 const SubWo = (globalThis as any).SubWo;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
@@ -957,6 +959,29 @@ Deno.serve(async (req) => {
       if (!body.job_id || !body.folder || !Array.isArray(body.rows)) return json({ error: 'job_id, folder and rows required' }, 400);
       const rows = (body.rows as any[]).slice(0, 400).map((r) => ({ id: String(r.id), sec: String(r.sec || 'INTERIOR'), code: String(r.code || '').trim().slice(0, 250), desc: String(r.desc || '').trim().slice(0, 250), qty: Number(r.qty) || 0, unit: ['LF', 'SF', 'EA'].includes(r.unit) ? r.unit : 'LF' })).filter((r) => r.code && r.qty > 0);
       return json(await sendTakeoff(g, String(body.folder), rows, body.prev && typeof body.prev === 'object' ? body.prev : {}));
+    }
+    // ---- Open bid sheet (office only, read only): the newest BID SHEET in the job folder (bidsheet.js); the app opens its link in Excel Online ----
+    if (action === 'bid_sheet') {
+      if (!body.job_id) return json({ error: 'job_id required' }, 400);
+      try {
+        if (delegated && (!c0 || !c0.refresh_token)) throw new PlanFolderError('not_connected', 'Microsoft is not connected. Office: ☰ → Microsoft connection → Connect.', 409);
+        const job = await must(sb.from('jobs').select('id,name,stage,bid_folder,sp_folder').eq('id', String(body.job_id)).maybeSingle());
+        if (!job) return json({ error: 'Job not found', code: 'no_job' }, 404);
+        // a bid with no folder set: try its name, like Send to bid sheet does
+        if (!job.bid_folder && !job.sp_folder && job.stage === 'bid' && job.name) job.bid_folder = String(job.name);
+        let folder: any;
+        try { folder = await resolvePlanFolder(g, job); } catch (e) {
+          // an awarded job whose BID TRANSFER folder was moved: use its job folder (sp_folder / job number) instead
+          if (!(e instanceof PlanFolderError && e.code === 'folder_not_found' && job.bid_folder && job.stage !== 'bid')) throw e;
+          folder = await resolvePlanFolder(g, { ...job, bid_folder: null });
+        }
+        return json(await BidSheet.find(g, folder, (c: string, m: string, st: number) => new PlanFolderError(c, m, st)));
+      } catch (e) {
+        if (e instanceof PlanFolderError) return json({ error: e.message, code: e.code, folder_url: (e as any).folder_url || '' }, e.status);
+        const m = String((e as Error).message || e);
+        if (/Microsoft (is not connected|sign-in expired)/.test(m)) return json({ error: m, code: 'not_connected' }, 409);
+        throw e;
+      }
     }
     // ---- Takeoff job files in the job folder (office only): <job folder>/TAKEOFF FILES/*.json ----
     if (action === 'takeoff_file_save' || action === 'takeoff_file_list' || action === 'takeoff_file_get') {

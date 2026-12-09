@@ -8140,8 +8140,8 @@ async function planDraw(page,opt){opt=opt||{};const vp1=page.getViewport({scale:
 function pfOk(){return !!(S.isAdmin&&!S.asUser&&!isPractice()&&(!S.job||isAdminRole()))}
 async function pfCall(body){
   const {data,error}=await sb.functions.invoke('crew-sync',{body});
-  if(error){let msg=error.message||'',code='';try{const j=await error.context.json();msg=j.error||msg;code=j.code||''}catch(e){}const e=new Error(msg);e.code=code;throw e}
-  if(data&&data.error){const e=new Error(data.error);e.code=data.code||'';throw e}
+  if(error){let msg=error.message||'',code='',fu='';try{const j=await error.context.json();msg=j.error||msg;code=j.code||'';fu=j.folder_url||''}catch(e){}const e=new Error(msg);e.code=code;e.folder_url=fu;throw e}
+  if(data&&data.error){const e=new Error(data.error);e.code=data.code||'';e.folder_url=data.folder_url||'';throw e}
   return data;
 }
 function pfErr(e){const c=e&&e.code;
@@ -10737,7 +10737,7 @@ function tkRenderBody(){
     '<button class="btn" id="tkAddFr" title="Lay out joists, an ACT grid or CRC &amp; furring over an area: a row per member">+ Layout item</button>'+
     '<button class="btn" id="tkUp" title="Add plan sets or photos to this job (same as the Plans tab): sheets are named from the title block, revisions are matched">Upload plans</button>'+
     '<button class="btn" id="tkPlans" title="Open the Plans tab of this job: scan and fix sheets (rename titles, re-scan, manage pages)">Plans (scan &amp; fix sheets)</button>'+
-    '<button class="btn" id="tkSend">Send to bid sheet</button>'+
+    '<button class="btn" id="tkSend">Send to bid sheet</button>'+'<button class="btn" id="tkBsh" title="Open this bid\'s BID SHEET in Excel (new tab)">Open bid sheet</button>'+
     '<button class="btn" id="tkPdf" title="Make the markup PDF: a legend page plus every sheet with each row color-coded">▤ Markup PDF</button>'+
     '<button class="btn" id="tkXls">Download rows (.xlsx)</button>'+
     '<button class="btn" id="tkVer" title="Save a frozen copy of the takeoff (like As bid), view or restore one, or download / load the job file">🗂 Versions &amp; job file</button>'+
@@ -10755,7 +10755,7 @@ function tkRenderBody(){
   if(!tkIsColl('SHEETS'))h+=sheets.map(s=>{const sc=d.scales[s.id];return '<div class="card job" data-tks="'+esc(s.id)+'" style="padding:10px 12px"><div class="grow"><div class="name" style="font-size:15px">'+esc(s.name||'Sheet')+'</div><div class="small '+(sc?'muted':'')+'" style="'+(sc?'':'color:#c62828')+'">'+(sc?'<span title="'+esc(tkScaleTag(sc,s.scale_text))+'">Scale '+esc(sc.label||'set')+(sc.src==='auto'&&!sc.ok?' <span style="color:#d08a00">(not checked)</span>':'')+'</span>':esc(tkScaleTag(null,s.scale_text).replace(/^no scale/,'No scale yet')))+(cnt[s.id]?' · '+cnt[s.id]+' takeoff mark'+(cnt[s.id]===1?'':'s'):'')+'</div></div>'+(mb&&TKV&&TKV.id===s.id?'<span class="tkhere">open</span>':'<span class="chev">›</span>')+'</div>'}).join('');
   b.innerHTML=h;
   $('#tkAdd').onclick=()=>tkItemForm(null);$('#tkAddFr').onclick=()=>tkFrameForm(null);$('#tkHU2').onclick=()=>tkHistStep(false);$('#tkHR2').onclick=()=>tkHistStep(true);tkHistBtns();
-  $('#tkUp').onclick=tkUploadPlans;$('#tkPlans').onclick=()=>{tkMenuClose();tkClose(true);if(S.view==='job'&&S.job){S.tab='plans';window.scrollTo(0,0);render()}};$('#tkSend').onclick=tkSendBid;$('#tkPdf').onclick=tkMarkupPdf;{const rs=$('#tkReadSc');if(rs)rs.onclick=()=>{rs.disabled=true;tkReadScales().finally(()=>{rs.disabled=false})}}$('#tkXls').onclick=tkDownloadRows;$('#tkVer').onclick=()=>{tkMenuClose();tkVersions()};
+  $('#tkUp').onclick=tkUploadPlans;$('#tkPlans').onclick=()=>{tkMenuClose();tkClose(true);if(S.view==='job'&&S.job){S.tab='plans';window.scrollTo(0,0);render()}};$('#tkSend').onclick=tkSendBid;{const bs=$('#tkBsh');if(bs)bs.onclick=tkOpenBidSheet}$('#tkPdf').onclick=tkMarkupPdf;{const rs=$('#tkReadSc');if(rs)rs.onclick=()=>{rs.disabled=true;tkReadScales().finally(()=>{rs.disabled=false})}}$('#tkXls').onclick=tkDownloadRows;$('#tkVer').onclick=()=>{tkMenuClose();tkVersions()};
   $$('[data-tki]',b).forEach(el=>el.onclick=()=>tkItemMenu(tkItem(el.dataset.tki)));
   $$('[data-tks]',b).forEach(el=>el.onclick=()=>{const sid=el.dataset.tks;if(mb&&TKV){tkMenuClose();if(sid!==TKV.id)tkTabGo(sid);return}tkOpen(sid)});
   tkBindGroups(b,tkRenderBody);
@@ -10763,8 +10763,8 @@ function tkRenderBody(){
 /* the ☰ / ⋯ menu (phones; computers have all of it on the ribbon): a short File list. Items, sheets, Undo, + Item, Layout and Add sheets live in the ribbon, the side lists and More. */
 function tkMenuList(mb){
   const L=(id,i,t,sub)=>'<button class="tkml" id="'+id+'"><span class="tkmli" aria-hidden="true">'+i+'</span><span><b>'+esc(t)+'</b>'+(sub?'<span class="tkmls">'+esc(sub)+'</span>':'')+'</span></button>';
-  const d=TK.data;mb.innerHTML='<div class="tkmlw">'+L('tkSend','➤','Send to bid sheet',d.sent&&d.sent.at?'Last sent '+fmtWhen(d.sent.at):'Write the rows into the BID SHEET')+L('tkPdf','▤','Markup PDF','Legend page + every sheet, color-coded')+L('tkVer','🗂','Versions & job file','Save “As bid”, restore, download / load')+L('tkXls','⇩','Bid rows (.xlsx)','The rows Send to bid sheet writes')+L('tkPlans','📄','Manage sheets','Plans page: re-scan, rename, pages, revisions')+'</div><p class="small muted" style="margin:8px 4px 0"><span id="tkSaved" class="muted">'+(TK.ops.length?'Saving…':'Saved')+'</span></p>';
-  $('#tkSend',mb).onclick=tkSendBid;$('#tkPdf',mb).onclick=tkMarkupPdf;$('#tkVer',mb).onclick=tkVersions;$('#tkXls',mb).onclick=tkDownloadRows;$('#tkPlans',mb).onclick=tkManageSheets;
+  const d=TK.data;mb.innerHTML='<div class="tkmlw">'+L('tkSend','➤','Send to bid sheet',d.sent&&d.sent.at?'Last sent '+fmtWhen(d.sent.at):'Write the rows into the BID SHEET')+L('tkBsh','▦','Open bid sheet','The BID SHEET in Excel, new tab')+L('tkPdf','▤','Markup PDF','Legend page + every sheet, color-coded')+L('tkVer','🗂','Versions & job file','Save “As bid”, restore, download / load')+L('tkXls','⇩','Bid rows (.xlsx)','The rows Send to bid sheet writes')+L('tkPlans','📄','Manage sheets','Plans page: re-scan, rename, pages, revisions')+'</div><p class="small muted" style="margin:8px 4px 0"><span id="tkSaved" class="muted">'+(TK.ops.length?'Saving…':'Saved')+'</span></p>';
+  $('#tkSend',mb).onclick=tkSendBid;$('#tkBsh',mb).onclick=tkOpenBidSheet;$('#tkPdf',mb).onclick=tkMarkupPdf;$('#tkVer',mb).onclick=tkVersions;$('#tkXls',mb).onclick=tkDownloadRows;$('#tkPlans',mb).onclick=tkManageSheets;
   mb.addEventListener('click',e=>{if(e.target.closest('.tkml'))tkMenuClose()});/* each pick closes the menu after its own click ran */
 }
 /* Open job (ribbon File): pick a saved job file (.json) and load it, same as Versions & job file → Load */
@@ -11244,7 +11244,7 @@ const TK_RB_I={nb:'<path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="#1e88e5"
   lay:'<path d="M4 4h16v16H4zM4 10h16M4 15h16M10 4v16M15 4v16" fill="none" stroke="#6d4c41" stroke-width="1.5"/>',fit:'<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2"/>',
   zin:'<circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6M7 10h6M10 7v6" stroke="currentColor" stroke-width="2"/>',zout:'<circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6M7 10h6" stroke="currentColor" stroke-width="2"/>',
   lw:'<path d="M3 6h18" stroke="currentColor" stroke-width="1"/><path d="M3 12h18" stroke="currentColor" stroke-width="2.5"/><path d="M3 18h18" stroke="currentColor" stroke-width="4"/>',
-  est:'<rect x="3" y="4" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M3 14h18M10 4v16" stroke="currentColor" stroke-width="1.5"/>',open:'<path d="M3 7h6l2 2h10v10H3z" fill="#f6c453" stroke="#b7851a" stroke-width="1.5"/><path d="M3 19l3-7h17l-3 7z" fill="#fbd77a" stroke="#b7851a" stroke-width="1.5"/>',save:'<path d="M4 3h13l3 3v15H4z" fill="none" stroke="#1e88e5" stroke-width="2"/><path d="M8 3v6h8V3M8 21v-7h8v7" fill="none" stroke="#1e88e5" stroke-width="1.6"/>',ver:'<path d="M4 5h6l2 2h8v12H4z" fill="none" stroke="#6d4c41" stroke-width="2"/><path d="M8 13h8M8 16h5" stroke="#6d4c41" stroke-width="1.6"/>',mng:'<path d="M5 3h10l4 4v14H5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11h8M8 15h8" stroke="currentColor" stroke-width="1.6"/>',send:'<path d="M3 12l18-8-6 18-3-7z" fill="#1e88e5"/>',
+  est:'<rect x="3" y="4" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M3 14h18M10 4v16" stroke="currentColor" stroke-width="1.5"/>',open:'<path d="M3 7h6l2 2h10v10H3z" fill="#f6c453" stroke="#b7851a" stroke-width="1.5"/><path d="M3 19l3-7h17l-3 7z" fill="#fbd77a" stroke="#b7851a" stroke-width="1.5"/>',save:'<path d="M4 3h13l3 3v15H4z" fill="none" stroke="#1e88e5" stroke-width="2"/><path d="M8 3v6h8V3M8 21v-7h8v7" fill="none" stroke="#1e88e5" stroke-width="1.6"/>',ver:'<path d="M4 5h6l2 2h8v12H4z" fill="none" stroke="#6d4c41" stroke-width="2"/><path d="M8 13h8M8 16h5" stroke="#6d4c41" stroke-width="1.6"/>',mng:'<path d="M5 3h10l4 4v14H5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11h8M8 15h8" stroke="currentColor" stroke-width="1.6"/>',send:'<path d="M3 12l18-8-6 18-3-7z" fill="#1e88e5"/>',bsh:'<rect x="3" y="3" width="18" height="18" rx="2" fill="#1d6f42"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>',
   lnk:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1.2 1.2M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1.2-1.2" fill="none" stroke="#1e88e5" stroke-width="2.2" stroke-linecap="round"/>',
   addsh:'<path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 10v8M9 14h8" stroke="#2e9d4a" stroke-width="2.4"/>',
   pdf:'<path d="M6 2h9l5 5v15H6z" fill="#fff" stroke="#c62828" stroke-width="2"/><text x="13" y="17" font-size="6" text-anchor="middle" fill="#c62828" font-weight="700">PDF</text>'};
@@ -11253,7 +11253,7 @@ function tkRibbonHtml(){
   const B=(k,l,a,t)=>'<button type="button" class="rbB" '+a+' title="'+esc(t||l)+'">'+ic(k)+'<span>'+esc(l)+'</span></button>',S=(k,l,a,t)=>'<button type="button" class="rbS" '+a+' title="'+esc(t||l)+'">'+ic(k)+'<span class="rbT">'+esc(l)+'</span></button>';
   const G=(n,h)=>'<div class="rbG" role="group" aria-label="'+esc(n)+'"><div class="rbGi">'+h+'</div><div class="rbGn">'+esc(n)+'</div></div>',C=h=>'<div class="rbCol">'+h+'</div>';
   return '<div class="tkrb" id="tkRb" role="toolbar" aria-label="Takeoff tools">'+
-    G('File',B('open','Open job','data-rb="open"','Open a job file (.json) you saved: loads that takeoff here (asks first)')+B('save','Save job','data-rb="save"','Save the takeoff as a job file (.json) in the job folder (TAKEOFF FILES); no job folder = a download to this computer')+C(S('ver','Versions','data-rb="ver"','Save a frozen copy (like As bid), view or restore one')+S('send','Send to bid sheet','data-rb="send"','Write the takeoff rows into this bid\'s BID SHEET')+S('pdf','Markup PDF','data-rb="pdf"','A legend page plus every sheet with each row color-coded')))+
+    G('File',B('open','Open job','data-rb="open"','Open a job file (.json) you saved: loads that takeoff here (asks first)')+B('save','Save job','data-rb="save"','Save the takeoff as a job file (.json) in the job folder (TAKEOFF FILES); no job folder = a download to this computer')+B('bsh','Bid sheet','data-rb="bsh"','Open this bid\'s BID SHEET in Excel (new tab), from its job folder')+C(S('ver','Versions','data-rb="ver"','Save a frozen copy (like As bid), view or restore one')+S('send','Send to bid sheet','data-rb="send"','Write the takeoff rows into this bid\'s BID SHEET')+S('pdf','Markup PDF','data-rb="pdf"','A legend page plus every sheet with each row color-coded')))+
     G('Navigate',C(S('nb','Back','data-rb="nb"','Back to the sheet you looked at before (Alt+Left)')+S('nf','Forward','data-rb="nf"','Forward again (Alt+Right)')))+
     G('Take off',B('area','Area','data-rp="[data-lm=area]"','Area (1)')+B('run','Linear','data-rp="[data-lm=run]"','Linear (2)')+B('seg','Segment','data-rp="[data-lm=seg]"','Segment (3)')+B('count','Count','data-rp="[data-lm=count]"','Count (4)')+B('rec','Record','data-rp="[data-tm=draw]"','Start / stop recording (R)')+C(S('fin','Finish','data-rp="#tkDone"','Finish (Enter or double-click)')+S('upt','Undo point','data-rp="#tkUndo"','Undo the last point (Backspace)')+S('lw','Lines 1x','data-rp="#tkWm" id="tkRbWm"','Draw takeoff lines thicker or thinner on screen')))+
     G('Tools',B('sel','Select','data-rp="[data-tm=select]"')+B('meas','Measure','data-rp="[data-tm=measure]"'))+
@@ -11265,7 +11265,7 @@ function tkRibbonHtml(){
 
   '</div>';
 }
-function tkRibbonBind(){const rb=$('#tkRb');if(!rb)return;const out={send:tkSendBid,pdf:tkMarkupPdf,ver:()=>tkVersions(),mng:tkManageSheets,save:()=>{if(TK)tkJobFileDl((TK_LIVE&&TK.ro?TK_LIVE:TK).data,'')},open:tkJobFileOpen,nb:()=>tkNav(-1),nf:()=>tkNav(1)};
+function tkRibbonBind(){const rb=$('#tkRb');if(!rb)return;const out={bsh:tkOpenBidSheet,send:tkSendBid,pdf:tkMarkupPdf,ver:()=>tkVersions(),mng:tkManageSheets,save:()=>{if(TK)tkJobFileDl((TK_LIVE&&TK.ro?TK_LIVE:TK).data,'')},open:tkJobFileOpen,nb:()=>tkNav(-1),nf:()=>tkNav(1)};
   $$('[data-rp]',rb).forEach(b=>b.onclick=()=>{const t=$('#tkv '+b.dataset.rp);if(t&&!t.disabled)t.click()});
   $$('[data-rb]',rb).forEach(b=>b.onclick=()=>{const k=b.dataset.rb;if(!TKV)return;if(k==='auto')tkScAuto(false);else if(k==='zin'||k==='zout'){const r=TKV.stage.getBoundingClientRect();tkvZoomAt(r.left+r.width/2,r.top+r.height/2,k==='zin'?1.25:.8)}else if(k==='est')tkEstSet(true);else out[k]&&out[k]()});
   const ls=$('#tkRbLay',rb);ls.onchange=()=>{const t=$('#tkLay');if(!t)return;t.value=ls.value;t.dispatchEvent(new Event('change'))};
@@ -12923,6 +12923,23 @@ async function tkVersions(){
       else if(a==='del'){if(!await confirmBox('Delete the saved version "'+v.name+'"? This can\'t be undone.'))return;try{await q(sb.from('takeoff_versions').delete().eq('id',v.id));toast('Deleted "'+v.name+'".');fill()}catch(e){toast(tkVerErr(e))}}})};
   fill();
 }
+/* Open bid sheet (office, takeoff File / ☰ menu; Ken Dec 9): opens this bid's BID SHEET in Excel Online in a new tab. crew-sync bid_sheet finds the newest
+   BID SHEET in the job folder (the folder Send to bid sheet uses; read only). The tab is opened on the click so pop-up blockers allow it, then pointed at the sheet.
+   No sheet in the folder: says so and offers the folder. Server not updated yet: uses the link saved by the last Send to bid sheet. */
+async function tkOpenBidSheet(){
+  const j=S.job;if(!j||!pfOk())return;
+  let w=null;try{w=window.open('','_blank');if(w){w.opener=null;w.document.title='Bid sheet';w.document.body.innerHTML='<p style="font:16px system-ui,sans-serif;padding:24px">Opening the bid sheet…</p>'}}catch(e){}
+  const go=u=>{if(w&&!w.closed)w.location.replace(u);else window.open(u,'_blank','noopener')},shut=()=>{try{if(w&&!w.closed)w.close()}catch(e){}};
+  const last=TK&&TK.data&&TK.data.sent&&TK.data.sent.url;
+  try{const r=await pfCall({action:'bid_sheet',job_id:j.id});
+    if(r&&r.url){go(r.url);toast('Opening '+(r.file||'the bid sheet')+'…');return}
+    if(last){go(last);return}
+    shut();toast('The server is not updated for Open bid sheet yet.');
+  }catch(e){shut();
+    if(e&&e.code==='no_sheet'){const fu=e.folder_url||'';modal('<h2>No bid sheet found</h2><p>'+esc(e.message||'')+'</p><p class="small muted">The file name needs “BID SHEET” in it (.xlsx or .xlsm). Templates and “ORIGINAL BID” copies are skipped.</p><div class="mbtns">'+(fu?'<a class="btn" target="_blank" rel="noopener" href="'+esc(fu)+'">Open the job folder</a>':'')+'<button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>');return}
+    if(last&&e&&!e.code){go(last);return}
+    toast(pfErr(e))}
+}
 async function tkSendBid(){
   if(!TK)return;if(TK.ro){toast('This is a saved version. Go back to the current takeoff to send it, or Restore this version first.');return}await tkFlush();const rows=tkRows(TK.data,tkSheets());if(!rows.length){toast('Nothing measured yet.');return}
   const un=rows.filter(r=>r.unscaled).length;
@@ -12932,7 +12949,7 @@ async function tkSendBid(){
   try{const {data,error}=await sb.functions.invoke('crew-sync',{body:{action:'takeoff',job_id:j.id,folder:v.folder,rows:rows.map(r=>({id:r.id,sec:r.sec,code:r.code,desc:r.desc,qty:r.qty,unit:r.unit})),prev:(TK.data.sent||{}).rows||{}}});
     if(error){let msg=error.message;try{const x=await error.context.json();msg=x.error||msg}catch(e){}throw new Error(msg)}
     pb.close();if(v.folder!==j.bid_folder){await run(sb.from('jobs').update({bid_folder:v.folder}).eq('id',j.id));j.bid_folder=v.folder}
-    tkDo({t:'sent',v:{at:new Date().toISOString(),file:data.file,folder:data.folder,rows:data.map||{}}});tkRenderBody();
+    tkDo({t:'sent',v:{at:new Date().toISOString(),file:data.file,folder:data.folder,url:data.url||'',rows:data.map||{}}});tkRenderBody();
     modal('<h2>Sent to the bid sheet</h2><p><b>'+esc(data.file||'')+'</b>, tab '+esc(data.tab||'TAKEOFF')+': '+(data.written||0)+' new row'+(data.written===1?'':'s')+(data.updated?', '+data.updated+' updated':'')+(data.cleared?', '+data.cleared+' cleared (items you deleted)':'')+'.</p>'+((data.warnings||[]).length?'<ul class="small">'+data.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'')+'<div class="mbtns">'+(data.url?'<a class="btn" target="_blank" rel="noopener" href="'+esc(data.url)+'">Open in Excel</a>':'')+'<button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>');
   }catch(e){pb.close();toast(errMsg(e))}
 }
