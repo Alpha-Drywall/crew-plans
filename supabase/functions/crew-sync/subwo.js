@@ -257,9 +257,12 @@
     await g.setFormulas(book.id, tab, 'E10:E10', [[d]]);
     await g.setFormulas(book.id, tab, `B${FIRST}:B${FIRST + ROWS - 1}`, rows.map((r) => [r[0]]));
     await g.setFormulas(book.id, tab, `D${FIRST}:H${FIRST + ROWS - 1}`, rows.map((r) => r.slice(2)));
-    const chk = await g.formulas(book.id, tab, 'A1:K22');
-    const back = readTab(chk), total = lines.reduce((a, l) => a + l.qty * l.price, 0);
-    if (back.length !== lines.length || back.some(badFormula)) throw new Error('The tab did not fill the way it should. Check ' + tab + ' in Excel.');
+    // read it back; right after a new upload Excel can answer with the old copy for a few seconds, so look again before calling it wrong
+    const total = lines.reduce((a, l) => a + l.qty * l.price, 0);
+    const good = (b) => b.length === lines.length && !b.some(badFormula) && b.every((x, i) => x.qty === lines[i].qty && x.price === lines[i].price);
+    let back = [];
+    for (let i = 0; i < 6; i++) { back = readTab(await g.formulas(book.id, tab, 'A1:K22')); if (good(back)) break; if (i < 5) await new Promise((r) => setTimeout(r, (body.wait_ms ?? 2000))); }
+    if (!good(back)) throw new Error('The tab did not fill the way it should. Check ' + tab + ' in Excel.');
     const meta = await g.req('GET', `/drives/${dr}/items/${book.id}?$select=webUrl,name`);
     return { ok: true, file: L.path + '/' + meta.name, webUrl: meta.webUrl, tab, total: Math.round(total * 100) / 100, newBook: made || null, lines: lines.length };
   }

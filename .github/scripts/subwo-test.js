@@ -137,6 +137,13 @@ function tabGrid(ls) {
     assert.deepStrictEqual(A.calls.filter(c => c.m === 'SET').map(c => c.tab + '!' + c.a), ['12.8.26!B9:B9', '12.8.26!E10:E10', '12.8.26!B13:B19', '12.8.26!D13:H19']);
     assert.deepStrictEqual(A.calls.find(c => c.a === 'E10:E10').v, [[46364]]);
     assert.deepStrictEqual(r, { ok: true, file: 'SUBCONTRACTORS/Alvarez Construction/Alvarez Construction  WO- 2026.xlsx', webUrl: 'https://sp/wo', tab: '12.8.26', total: 13885, newBook: null, lines: 2 });
+    // Excel answers with the old copy at first after an upload: look again, don't fail
+    const C = mk(['11.10.26', '11.24.26']); const f0 = C.g.formulas; let reads = 0;
+    C.g.formulas = async (...a) => (++reads < 3 ? Array.from({ length: 22 }, () => Array(11).fill('')) : f0(...a));
+    const rc = await W.write(C.g, zip, Object.assign({ wait_ms: 1 }, body), p => p);
+    assert.ok(rc.ok && reads === 3, 'stale read-back retried: ' + reads);
+    const D = mk(['11.10.26', '11.24.26']); D.g.formulas = async () => Array.from({ length: 22 }, () => Array(11).fill(''));
+    await assert.rejects(W.write(D.g, zip, Object.assign({ wait_ms: 1 }, body), p => p), /did not fill/, 'still wrong after retries = error');
     const B2 = mk(['11.10.26', '11.24.26', '12.8.26']);
     await W.write(B2.g, zip, body, p => p);
     assert.ok(!B2.calls.some(c => c.m === 'PUT'), 'tab already there: no copy, just filled again');
