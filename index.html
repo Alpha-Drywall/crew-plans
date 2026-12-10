@@ -7898,6 +7898,14 @@ const ALPHA_MAIL=/@alpha-drywall\.com$/i;
 const isAlphaMail=e=>ALPHA_MAIL.test(String(e||'').trim());
 function teamsUrl(email,msg){return 'https://teams.microsoft.com/l/chat/0/0?users='+encodeURIComponent(String(email||'').trim())+'&message='+encodeURIComponent(String(msg||'').slice(0,1500))}
 const smsQrText=msg=>'SMSTO::'+String(msg||'');
+/* Teams buttons open the installed Teams app (Ken, Dec 10: "we want you to use the Teams application"). On a computer, a click on any
+   https://teams.microsoft.com/l/ link launches msteams:/l/... instead (the desktop app, message typed in); if Teams isn't installed nothing
+   opens, so a toast offers Teams on the web. Phones keep the https link: iPhone and Android hand it straight to the Teams app. */
+const teamsAppUrl=u=>String(u||'').replace(/^https:\/\/teams\.microsoft\.com\//,'msteams:/');
+function teamsLaunch(u){location.href=u}
+document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[href^="https://teams.microsoft.com/l/"]');if(!a||e.defaultPrevented||!onComputer())return;
+  e.preventDefault();const web=a.href;teamsLaunch(teamsAppUrl(web));
+  toast(vl('Opening the Teams app… Didn\'t open?','Abriendo la app de Teams… ¿No se abrió?'),{label:vl('Teams on the web','Teams en la web'),fn:()=>{window.open(web,'_blank','noopener')},ms:9000})},true);
 /* 💬 Message on Teams (Ken, Dec 10: "is there a way to message through teams using the app", yes for a quick message to a foreman from a job and a
    note on a time card or receipt). Office only. Opens Teams with the message typed in (teamsUrl), so it goes out as whoever presses Send, never as the
    server's Microsoft account. People without an @alpha-drywall.com login get Email, Text or Copy. The first line says what it's about; never put dollar
