@@ -24,7 +24,7 @@
     const title = talkTitle(t), crew = Array.isArray(t.crew) ? t.crew : [], signed = crew.filter((c) => c && c.sig).length;
     const subject = `Toolbox Talk – ${+m}/${+d}/${y} – ${title} – ${jobT}`;
     const file = `Toolbox Talk – ${+m}-${+d}-${y} – ${title} – ${jobT} – ${who}`.replace(BAD, '').slice(0, 180) + '.pdf';
-    const body = `Attached is the toolbox talk "${title}" for ${jobT}, ${+m}/${+d}/${y}, given by ${who}. ${signed} of ${crew.length} crew members signed.\n\nAlpha Drywall, LLC\nOffice (801) 682-4447`;
+    const body = `Attached is the toolbox talk "${title}" for ${jobT}, ${+m}/${+d}/${y}, given by ${who}. ${signed} of ${crew.length} crew members signed.`; // the Alpha signature is added when it is sent (mailsig.js)
     return { subject, file, body, folder: SUB, jobT, who, title };
   }
   /** Does this talk still need filing or the GC email? */

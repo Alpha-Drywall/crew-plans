@@ -4,6 +4,7 @@
 // re-saving a report resets file_tries; the report and toolbox talk status lines show each part. Made-up jobs only.
 const fs = require('fs');
 const assert = require('assert');
+require('../../supabase/functions/crew-sync/mailsig.js'); // globalThis.MailSig, as index.ts loads it
 const ts = fs.readFileSync('supabase/functions/crew-sync/index.ts', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
