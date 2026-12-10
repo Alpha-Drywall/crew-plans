@@ -6404,7 +6404,7 @@ async function jobMenu(){
     '<button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+
     '<button class="btn'+(j.stage==='bid'?'':' primary')+
     '" data-a="people">People & invite links</button>'+
-    '<button class="btn" data-a="msg">💬 '+esc(vl('Message on Teams','Mensaje por Teams'))+'</button>'+
+    '<button class="btn" data-a="msg">💬 '+esc(vl('Message on Teams','Mensaje por Teams'))+'</button>'+(pfOk()?'<button class="btn" data-a="fold">📁 '+esc(vl('Job folder (SharePoint)','Carpeta del trabajo (SharePoint)'))+'</button>':'')+
     '<button class="btn" data-a="scope">Scope items</button>'+
     '<button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button>'+
     (j.stage==='bid'?'':'<button class="btn" data-a="rfi">'+esc(vl('RFIs (questions to the GC)','RFI (preguntas al contratista)'))+
@@ -6421,6 +6421,7 @@ async function jobMenu(){
     const o={name:v.name.slice(0,120),gc_name:v.gc_name.slice(0,120),bid_date:v.bid_date||null,bid_folder:v.bid_folder.slice(0,300),pm:v.pm||null};if(await bidSave(j,o,'Bid saved.',()=>{loadJobs();render()})){loadJobs();const a=$('#app');a.dataset.tab='';render()}};
   $('[data-a=people]',m).onclick=()=>{m.close();peoplePanel()};
   $('[data-a=msg]',m).onclick=async()=>{m.close();if(!S.members||!S.members.length)await loadMembers();msgBox({about:msgAboutJob(j),subject:j.name})};
+  {const fo=$('[data-a=fold]',m);if(fo)fo.onclick=()=>{m.close();jobFolderOpen(j)}}
   $('[data-a=scope]',m).onclick=()=>{m.close();scopeEditor()};
   $('[data-a=tm]',m).onclick=()=>{m.close();S.tab='log';render();setTimeout(()=>{const b=$('#tmLog');if(b&&b.innerHTML)b.scrollIntoView({behavior:'smooth',block:'start'});else toast('No T&M tickets on this job yet. Foremen make them on the Daily Report.')},300)};
   const rfm=$('[data-a=rfi]',m);if(rfm)rfm.onclick=()=>{m.close();rfiListBox()};
@@ -7034,7 +7035,7 @@ function bidLinkHtml(j,rwhen){if(!j||j.stage==='job'&&!bidLink(j.bid_notes))retu
 function bidPanelHtml(j){const td=today(),s=bidStat(j,td),g=bidGcs(j),notes=(Array.isArray(j.bid_notes)?j.bid_notes:[]).map((n,i)=>Object.assign({i},n)).filter(n=>n.kind!=='claude'&&n.kind!=='credit'&&n.kind!=='link'&&n.kind!=='deleted').reverse(),rv=bidReview(j.bid_notes),cl=claudeOf(j),revOk=j.stage==='bid'&&S.isAdmin;
   const rev=j.revision_of&&(S.bids||[]).concat(S.jobs||[]).find(x=>x.id===j.revision_of);const emails=g.map(x=>x.email).filter(Boolean);
   let h='<div class="bph">'+bidDateBlock(j.bid_date,td,false,' lg')+'<div class="grow"><h2>'+esc(j.name||'Bid')+'</h2><div class="muted small">'+(j.bid_date?esc(fmtDay(j.bid_date)):'No bid date')+' · '+(pmName(j.pm)?'Estimator '+esc(pmName(j.pm)):'No estimator')+(rev?' · Re-bid of '+esc(rev.name)+(rev.bid_date?' ('+shortDay(rev.bid_date)+')':''):'')+(j.bid_source?' · from the Excel tracker':'')+'</div></div><button class="ico" data-x aria-label="Close">✕</button></div>';
-  h+='<div class="bpacts">'+(j.stage==='bid'?'<button class="btn primary sm" data-open>Open takeoff</button><button class="btn sm" data-bsheet data-bstip title="'+esc(bsTip())+'">Open bid sheet</button>'+(bsXlOk()?'<button class="btn sm bsdd" data-bsdd title="Open in browser or in the Excel app" aria-label="Open bid sheet: browser or Excel app">▾</button>':'')+'<button class="btn sm" data-edit>Edit bid</button><button class="btn sm" data-award>Mark awarded</button>'+(s!=='nobid'?'<button class="btn sm" data-nobid title="We never sent a number: out of the win rate, $ bid and waiting counts">Didn’t bid</button>':'')+(revOk&&!(rv&&rv.on)?'<button class="btn sm" data-revin title="Ask the office to look this bid over. Shows an In for review badge on the bid.">In for review</button>':''):'<button class="btn primary sm" data-open>Open job</button>')+'</div>';
+  h+='<div class="bpacts">'+(j.stage==='bid'?'<button class="btn primary sm" data-open>Open takeoff</button><button class="btn sm" data-bsheet data-bstip title="'+esc(bsTip())+'">Open bid sheet</button>'+(bsXlOk()?'<button class="btn sm bsdd" data-bsdd title="Open in browser or in the Excel app" aria-label="Open bid sheet: browser or Excel app">▾</button>':'')+'<button class="btn sm" data-jfold title="Open this bid\'s folder in SharePoint (new tab)">📁 Job folder</button><button class="btn sm" data-edit>Edit bid</button><button class="btn sm" data-award>Mark awarded</button>'+(s!=='nobid'?'<button class="btn sm" data-nobid title="We never sent a number: out of the win rate, $ bid and waiting counts">Didn’t bid</button>':'')+(revOk&&!(rv&&rv.on)?'<button class="btn sm" data-revin title="Ask the office to look this bid over. Shows an In for review badge on the bid.">In for review</button>':''):'<button class="btn primary sm" data-open>Open job</button>')+'</div>';
   const rwhen=r=>r.ts?fmtWhen(r.ts):r.at?shortDay(r.at):'';
   h+=bidLinkHtml(j,rwhen);
   if(revOk&&CLAUDE_UI)h+=claudePanelHtml(cl,rwhen);
@@ -7058,7 +7059,7 @@ async function bidGcSave(j,list,msg){const em=[];list.forEach(g=>String(g.email|
 function bidGcForm(x){return formBox(x?'Edit GC':'Add GC',[{k:'name',label:'General contractor',value:x&&x.name||'',req:true,ph:'e.g. Okland Construction'},{k:'contact',label:'Contact (estimator / PM)',value:x&&x.contact||''},{k:'email',label:'Email (several: separate with commas)',value:x&&x.email||'',ph:'estimating@gc.com'},{k:'phone',label:'Phone',value:x&&x.phone||''},{k:'invited_at',label:'Invited on',type:'date',value:x&&x.invited_at||(x?'':today())},{k:'result',label:'Their result for us (optional)',value:x&&x.result||'',ph:'e.g. we were 2nd, went with another sub'},{k:'note',label:'Note',value:x&&x.note||''}],x?'Save GC':'Add GC')}
 function bidPanelBind(m,j,paint){const b=$('.bp',m);
   $('[data-x]',b).onclick=()=>m.close();
-  {const bs=$('[data-bsheet]',b);if(bs)bs.onclick=()=>bidSheetOpen(j,'');const dd=$('[data-bsdd]',b);if(dd)dd.onclick=()=>bsMenu(dd,k=>bidSheetOpen(j,'',k))}
+  {const bs=$('[data-bsheet]',b);if(bs)bs.onclick=()=>bidSheetOpen(j,'');const dd=$('[data-bsdd]',b);if(dd)dd.onclick=()=>bsMenu(dd,k=>bidSheetOpen(j,'',k));const jf=$('[data-jfold]',b);if(jf)jf.onclick=()=>jobFolderOpen(j)}
   const op=$('[data-open]',b);if(op)op.onclick=()=>{m.close();if(!(S.view==='job'&&S.job&&S.job.id===j.id)){S.openFrom='bid';openJob(j.id)}};
   const ed=$('[data-edit]',b);if(ed)ed.onclick=async()=>{if(await bidEdit(j))paint()};
   const aw=$('[data-award]',b);if(aw)aw.onclick=()=>{m.close();awardBid(j)};
@@ -11709,7 +11710,7 @@ function tkRenderBody(){
   if(!tkIsColl('SHEETS'))h+=sheets.map(s=>{const sc=d.scales[s.id];return '<div class="card job" data-tks="'+esc(s.id)+'" style="padding:10px 12px"><div class="grow"><div class="name" style="font-size:15px">'+esc(s.name||'Sheet')+'</div><div class="small '+(sc?'muted':'')+'" style="'+(sc?'':'color:#c62828')+'">'+(sc?'<span title="'+esc(tkScaleTag(sc,s.scale_text))+'">Scale '+esc(sc.label||'set')+(sc.src==='auto'&&!sc.ok?' <span style="color:#d08a00">(not checked)</span>':'')+'</span>':esc(tkScaleTag(null,s.scale_text).replace(/^no scale/,'No scale yet')))+(cnt[s.id]?' · '+cnt[s.id]+' takeoff mark'+(cnt[s.id]===1?'':'s'):'')+'</div></div>'+(mb&&TKV&&TKV.id===s.id?'<span class="tkhere">open</span>':'<span class="chev">›</span>')+'</div>'}).join('');
   b.innerHTML=h;
   $('#tkAdd').onclick=()=>tkItemForm(null);$('#tkAddFr').onclick=()=>tkFrameForm(null);$('#tkHU2').onclick=()=>tkHistStep(false);$('#tkHR2').onclick=()=>tkHistStep(true);tkHistBtns();
-  $('#tkUp').onclick=tkUploadPlans;$('#tkPlans').onclick=()=>{tkMenuClose();tkClose(true);if(S.view==='job'&&S.job){S.tab='plans';window.scrollTo(0,0);render()}};$('#tkSend').onclick=tkSendBid;{const bs=$('#tkBsh');if(bs)bs.onclick=()=>tkOpenBidSheet();const dd=$('#tkBshDd');if(dd)dd.onclick=()=>bsMenu(dd,k=>tkOpenBidSheet(k))}$('#tkPdf').onclick=tkMarkupPdf;{const rs=$('#tkReadSc');if(rs)rs.onclick=()=>{rs.disabled=true;tkReadScales().finally(()=>{rs.disabled=false})}}$('#tkXls').onclick=tkDownloadRows;$('#tkVer').onclick=()=>{tkMenuClose();tkVersions()};
+  $('#tkUp').onclick=tkUploadPlans;$('#tkPlans').onclick=()=>{tkMenuClose();tkClose(true);if(S.view==='job'&&S.job){S.tab='plans';window.scrollTo(0,0);render()}};$('#tkSend').onclick=tkSendBid;{const bs=$('#tkBsh');if(bs)bs.onclick=()=>tkOpenBidSheet();const dd=$('#tkBshDd');if(dd)dd.onclick=()=>bsMenu(dd,k=>tkOpenBidSheet(k),()=>jobFolderOpen(S.job))}$('#tkPdf').onclick=tkMarkupPdf;{const rs=$('#tkReadSc');if(rs)rs.onclick=()=>{rs.disabled=true;tkReadScales().finally(()=>{rs.disabled=false})}}$('#tkXls').onclick=tkDownloadRows;$('#tkVer').onclick=()=>{tkMenuClose();tkVersions()};
   $$('[data-tki]',b).forEach(el=>el.onclick=()=>tkItemMenu(tkItem(el.dataset.tki)));
   $$('[data-tks]',b).forEach(el=>el.onclick=()=>{const sid=el.dataset.tks;if(mb&&TKV){tkMenuClose();if(sid!==TKV.id)tkTabGo(sid);return}tkOpen(sid)});
   tkBindGroups(b,tkRenderBody);
@@ -11717,8 +11718,8 @@ function tkRenderBody(){
 /* the ☰ / ⋯ menu (phones; computers have all of it on the ribbon): a short File list. Items, sheets, Undo, + Item, Layout and Add sheets live in the ribbon, the side lists and More. */
 function tkMenuList(mb){
   const L=(id,i,t,sub)=>'<button class="tkml" id="'+id+'"><span class="tkmli" aria-hidden="true">'+i+'</span><span><b>'+esc(t)+'</b>'+(sub?'<span class="tkmls">'+esc(sub)+'</span>':'')+'</span></button>';
-  const d=TK.data;mb.innerHTML='<div class="tkmlw">'+L('tkSend','➤','Send to bid sheet',d.sent&&d.sent.at?'Last sent '+fmtWhen(d.sent.at):'Write the rows into the BID SHEET')+L('tkBsh','▦','Open bid sheet',bsHow()==='xl'?'The BID SHEET in the Excel app':'The BID SHEET in Excel Online, new tab')+L('tkPdf','▤','Markup PDF','Legend page + every sheet, color-coded')+L('tkVer','🗂','Versions & job file','Save “As bid”, restore, download / load')+L('tkXls','⇩','Bid rows (.xlsx)','The rows Send to bid sheet writes')+L('tkPlans','📄','Manage sheets','Plans page: re-scan, rename, pages, revisions')+'</div><p class="small muted" style="margin:8px 4px 0"><span id="tkSaved" class="muted">'+(TK.ops.length?'Saving…':'Saved')+'</span></p>';
-  $('#tkSend',mb).onclick=tkSendBid;$('#tkBsh',mb).onclick=()=>tkOpenBidSheet();$('#tkPdf',mb).onclick=tkMarkupPdf;$('#tkVer',mb).onclick=tkVersions;$('#tkXls',mb).onclick=tkDownloadRows;$('#tkPlans',mb).onclick=tkManageSheets;
+  const d=TK.data;mb.innerHTML='<div class="tkmlw">'+L('tkSend','➤','Send to bid sheet',d.sent&&d.sent.at?'Last sent '+fmtWhen(d.sent.at):'Write the rows into the BID SHEET')+L('tkBsh','▦','Open bid sheet',bsHow()==='xl'?'The BID SHEET in the Excel app':'The BID SHEET in Excel Online, new tab')+L('tkFold','📁','Job folder','The job\'s SharePoint folder, new tab')+L('tkPdf','▤','Markup PDF','Legend page + every sheet, color-coded')+L('tkVer','🗂','Versions & job file','Save “As bid”, restore, download / load')+L('tkXls','⇩','Bid rows (.xlsx)','The rows Send to bid sheet writes')+L('tkPlans','📄','Manage sheets','Plans page: re-scan, rename, pages, revisions')+'</div><p class="small muted" style="margin:8px 4px 0"><span id="tkSaved" class="muted">'+(TK.ops.length?'Saving…':'Saved')+'</span></p>';
+  $('#tkSend',mb).onclick=tkSendBid;$('#tkBsh',mb).onclick=()=>tkOpenBidSheet();$('#tkFold',mb).onclick=()=>jobFolderOpen(S.job);$('#tkPdf',mb).onclick=tkMarkupPdf;$('#tkVer',mb).onclick=tkVersions;$('#tkXls',mb).onclick=tkDownloadRows;$('#tkPlans',mb).onclick=tkManageSheets;
   mb.addEventListener('click',e=>{if(e.target.closest('.tkml'))tkMenuClose()});/* each pick closes the menu after its own click ran */
 }
 /* Open job (ribbon File): pick a saved job file (.json) and load it, same as Versions & job file → Load */
@@ -12212,7 +12213,7 @@ function tkRibbonHtml(){
   const B=(k,l,a,t)=>'<button type="button" class="rbB" '+a+' title="'+esc(t||l)+'">'+ic(k)+'<span>'+esc(l)+'</span></button>',S=(k,l,a,t)=>'<button type="button" class="rbS" '+a+' title="'+esc(t||l)+'">'+ic(k)+'<span class="rbT">'+esc(l)+'</span></button>';
   const G=(n,h)=>'<div class="rbG" role="group" aria-label="'+esc(n)+'"><div class="rbGi">'+h+'</div><div class="rbGn">'+esc(n)+'</div></div>',C=h=>'<div class="rbCol">'+h+'</div>';
   return '<div class="tkrb" id="tkRb" role="toolbar" aria-label="Takeoff tools">'+
-    G('File',B('open','Open job','data-rb="open"','Open a job file (.json) you saved: loads that takeoff here (asks first)')+B('save','Save job','data-rb="save"','Save the takeoff as a job file (.json) in the job folder (TAKEOFF FILES); no job folder = a download to this computer')+'<span class="rbDdW">'+B('bsh','Bid sheet','data-rb="bsh" data-bstip',bsTip())+(bsXlOk()?'<button type="button" class="rbDd" data-bsdd title="Open in browser or in the Excel app" aria-label="Bid sheet: browser or Excel app">▾</button>':'')+'</span>'+C(S('ver','Versions','data-rb="ver"','Save a frozen copy (like As bid), view or restore one')+S('send','Send to bid sheet','data-rb="send"','Write the takeoff rows into this bid\'s BID SHEET')+S('pdf','Markup PDF','data-rb="pdf"','A legend page plus every sheet with each row color-coded')))+
+    G('File',B('open','Open job','data-rb="open"','Open a job file (.json) you saved: loads that takeoff here (asks first)')+B('save','Save job','data-rb="save"','Save the takeoff as a job file (.json) in the job folder (TAKEOFF FILES); no job folder = a download to this computer')+'<span class="rbDdW">'+B('bsh','Bid sheet','data-rb="bsh" data-bstip',bsTip())+(bsXlOk()?'<button type="button" class="rbDd" data-bsdd title="Open in browser or in the Excel app, or open the job folder" aria-label="Bid sheet: browser or Excel app, or the job folder">▾</button>':'')+'</span>'+C(S('ver','Versions','data-rb="ver"','Save a frozen copy (like As bid), view or restore one')+S('send','Send to bid sheet','data-rb="send"','Write the takeoff rows into this bid\'s BID SHEET')+S('pdf','Markup PDF','data-rb="pdf"','A legend page plus every sheet with each row color-coded')))+
     G('Navigate',C(S('nb','Back','data-rb="nb"','Back to the sheet you looked at before (Alt+Left)')+S('nf','Forward','data-rb="nf"','Forward again (Alt+Right)')))+
     G('Take off',B('area','Area','data-rp="[data-lm=area]"','Area (1)')+B('run','Linear','data-rp="[data-lm=run]"','Linear (2)')+B('seg','Segment','data-rp="[data-lm=seg]"','Segment (3)')+B('count','Count','data-rp="[data-lm=count]"','Count (4)')+B('rec','Record','data-rp="[data-tm=draw]"','Start / stop recording (R)')+C(S('fin','Finish','data-rp="#tkDone"','Finish (Enter or double-click)')+S('upt','Undo point','data-rp="#tkUndo"','Undo the last point (Backspace)')+S('lw','Lines 1x','data-rp="#tkWm" id="tkRbWm"','Draw takeoff lines thicker or thinner on screen')))+
     G('Tools',B('sel','Select','data-rp="[data-tm=select]"')+B('meas','Measure','data-rp="[data-tm=measure]"'))+
@@ -12227,7 +12228,7 @@ function tkRibbonHtml(){
 function tkRibbonBind(){const rb=$('#tkRb');if(!rb)return;const out={bsh:()=>tkOpenBidSheet(),send:tkSendBid,pdf:tkMarkupPdf,ver:()=>tkVersions(),mng:tkManageSheets,save:()=>{if(TK)tkJobFileDl((TK_LIVE&&TK.ro?TK_LIVE:TK).data,'')},open:tkJobFileOpen,nb:()=>tkNav(-1),nf:()=>tkNav(1)};
   $$('[data-rp]',rb).forEach(b=>b.onclick=()=>{const t=$('#tkv '+b.dataset.rp);if(t&&!t.disabled)t.click()});
   $$('[data-rb]',rb).forEach(b=>b.onclick=()=>{const k=b.dataset.rb;if(!TKV)return;if(k==='auto')tkScAuto(false);else if(k==='zin'||k==='zout'){const r=TKV.stage.getBoundingClientRect();tkvZoomAt(r.left+r.width/2,r.top+r.height/2,k==='zin'?1.25:.8)}else if(k==='est')tkEstSet(true);else out[k]&&out[k]()});
-  {const d=$('[data-bsdd]',rb),bb=$('[data-rb=bsh]',rb);if(d){d.onclick=()=>bsMenu(d,k=>tkOpenBidSheet(k));if(bb)bb.addEventListener('contextmenu',e=>{e.preventDefault();bsMenu(bb,k=>tkOpenBidSheet(k))})}}
+  {const d=$('[data-bsdd]',rb),bb=$('[data-rb=bsh]',rb);if(d){const fo=()=>jobFolderOpen(S.job);d.onclick=()=>bsMenu(d,k=>tkOpenBidSheet(k),fo);if(bb)bb.addEventListener('contextmenu',e=>{e.preventDefault();bsMenu(bb,k=>tkOpenBidSheet(k),fo)})}}
   const ls=$('#tkRbLay',rb);ls.onchange=()=>{const t=$('#tkLay');if(!t)return;t.value=ls.value;t.dispatchEvent(new Event('change'))};
   [ 'pointerdown','dblclick','contextmenu'].forEach(t=>rb.addEventListener(t,e=>e.stopPropagation()));
   if(typeof ResizeObserver!=='undefined'){let w=0;const ro=new ResizeObserver(()=>{if(!document.body.contains(rb)){ro.disconnect();return}if(rb.clientWidth!==w){w=rb.clientWidth;tkRbFitSoon()}});ro.observe(rb)}
@@ -13899,13 +13900,14 @@ function bsFileUrl(r){const f=String(r&&r.folder_url||'').replace(/\/+$/,'');if(
 function bsLaunchXl(u){window.__bsXl=u;const a=document.createElement('a');a.href='ms-excel:ofe|u|'+u;a.style.display='none';document.body.appendChild(a);a.click();a.parentNode.removeChild(a)}
 function bsTip(){return bsHow()==='xl'?'Open this bid\'s BID SHEET in the Excel app (▾ to change)':'Open this bid\'s BID SHEET in the browser, new tab (▾ for the Excel app)'}
 /* the ▾ menu: el = the button it hangs from, go(how) opens the sheet that way and the pick becomes the default */
-function bsMenu(el,go){const old=$('#bsMenu');if(old){old.parentNode.removeChild(old);return}
+function bsMenu(el,go,fold){const old=$('#bsMenu');if(old){old.parentNode.removeChild(old);return}
   const h=bsHow(),m=document.createElement('div');m.id='bsMenu';m.className='tkctx';
   const it=(k,t)=>'<button data-h="'+k+'"'+(h===k?' class="on"':'')+'>'+t+(h===k?'<span class="kb">✓ default</span>':'')+'</button>';
-  m.innerHTML=it('web','🌐 Open in browser')+it('xl','▦ Open in Excel app');
+  m.innerHTML=it('web','🌐 Open in browser')+it('xl','▦ Open in Excel app')+(fold?'<div class="tkctxsep"></div><button data-fold>📁 Open job folder</button>':'');
   document.body.appendChild(m);const r=el.getBoundingClientRect();m.style.left=Math.max(4,Math.min(r.left,innerWidth-m.offsetWidth-4))+'px';m.style.top=(r.bottom+4+m.offsetHeight>innerHeight?Math.max(4,r.top-m.offsetHeight-4):r.bottom+4)+'px';
   const shut=()=>{if(m.parentNode)m.parentNode.removeChild(m);document.removeEventListener('pointerdown',off,true)},off=e=>{if(!m.contains(e.target)&&!el.contains(e.target))shut()};
   setTimeout(()=>document.addEventListener('pointerdown',off,true),0);
+  {const fb=$('[data-fold]',m);if(fb)fb.onclick=()=>{shut();fold()}}
   $$('[data-h]',m).forEach(b=>b.onclick=()=>{const k=b.dataset.h;lsSet('crewplans.bsHow',k);shut();$$('[data-bstip]').forEach(x=>x.title=bsTip());go(k)})}
 /* also the Estimating bid box's Open bid sheet (Ken Dec 9): j = the bid, last = a sheet link saved by Send to bid sheet (or '') */
 async function bidSheetOpen(j,last,how){
@@ -13921,6 +13923,17 @@ async function bidSheetOpen(j,last,how){
     if(e&&e.code==='no_sheet'){const fu=e.folder_url||'';modal('<h2>No bid sheet found</h2><p>'+esc(e.message||'')+'</p><p class="small muted">The file name needs “BID SHEET” in it (.xlsx or .xlsm). Templates and “ORIGINAL BID” copies are skipped.</p><div class="mbtns">'+(fu?'<a class="btn" target="_blank" rel="noopener" href="'+esc(fu)+'">Open the job folder</a>':'')+'<button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>');return}
     if(last&&e&&!e.code){go(last);return}
     toast(pfErr(e))}
+}
+/* 📁 Job folder (Ken Dec 10, office only: the folders hold contracts and prices): opens the job's SharePoint folder in a new tab.
+   Same folder Open bid sheet / Send to bid sheet use (crew-sync bid_sheet: bid folder, numbered job folder, moved REVIEWED / COMPLETED folders);
+   its folder_url comes back with the sheet, or with the no_sheet error when the folder has no bid sheet. No server change. */
+async function jobFolderOpen(j){
+  if(!j||!pfOk())return;
+  let w=null;try{w=window.open('','_blank');if(w){w.opener=null;w.document.title='Job folder';w.document.body.innerHTML='<p style="font:16px system-ui,sans-serif;padding:24px">Opening the job folder…</p>'}}catch(e){}
+  const go=u=>{if(w&&!w.closed)w.location.replace(u);else window.open(u,'_blank','noopener')},shut=()=>{try{if(w&&!w.closed)w.close()}catch(e){}};
+  let u='';
+  try{const r=await pfCall({action:'bid_sheet',job_id:j.id});u=r&&r.folder_url||''}catch(e){u=e&&e.folder_url||'';if(!u){shut();toast(pfErr(e));return}}
+  if(u){go(u);toast('Opening the job folder…')}else{shut();toast('The server is not updated for Job folder yet.')}
 }
 /* Excel app: no blank tab (Excel opens, not the browser). The link needs a click, so if the server took long and the browser no longer counts it
    as the click, a box with an Open in Excel button is shown. No file address (old server, only the last Send link): opens in the browser instead. */
