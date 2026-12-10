@@ -11725,8 +11725,8 @@ function tkMenuList(mb){
   mb.addEventListener('click',e=>{if(e.target.closest('.tkml'))tkMenuClose()});/* each pick closes the menu after its own click ran */
 }
 /* Open job (ribbon File): pick a saved job file (.json) and load it, same as Versions & job file → Load */
-function tkJobFileOpen(){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.hidden=true;document.body.appendChild(inp);
-  inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();if(f)tkJobFileLoad(f)};inp.addEventListener('cancel',()=>inp.remove());inp.click()}
+function tkJobFileOpen(){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json,.SwiftJob,.swiftjob,.zip';inp.hidden=true;document.body.appendChild(inp);
+  inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();if(f){if(/\.(swiftjob|zip)$/i.test(f.name))tkPsLoad(f);else tkJobFileLoad(f)}};inp.addEventListener('cancel',()=>inp.remove());inp.click()}
 /* Manage sheets: leave the takeoff for the bid's / job's Plans page (scan & fix sheets) */
 function tkManageSheets(){tkMenuClose();tkClose(true);if(S.view==='job'&&S.job){S.tab='plans';window.scrollTo(0,0);render()}}
 async function tkItemForm(it,pre){
@@ -12215,7 +12215,7 @@ function tkRibbonHtml(){
   const B=(k,l,a,t)=>'<button type="button" class="rbB" '+a+' title="'+esc(t||l)+'">'+ic(k)+'<span>'+esc(l)+'</span></button>',S=(k,l,a,t)=>'<button type="button" class="rbS" '+a+' title="'+esc(t||l)+'">'+ic(k)+'<span class="rbT">'+esc(l)+'</span></button>';
   const G=(n,h)=>'<div class="rbG" role="group" aria-label="'+esc(n)+'"><div class="rbGi">'+h+'</div><div class="rbGn">'+esc(n)+'</div></div>',C=h=>'<div class="rbCol">'+h+'</div>';
   return '<div class="tkrb" id="tkRb" role="toolbar" aria-label="Takeoff tools">'+
-    G('File',B('open','Open job','data-rb="open"','Open a job file (.json) you saved: loads that takeoff here (asks first)')+B('save','Save job','data-rb="save"','Save the takeoff as a job file (.json) in the job folder (TAKEOFF FILES); no job folder = a download to this computer')+'<span class="rbDdW">'+B('bsh','Bid sheet','data-rb="bsh" data-bstip',bsTip())+(bsXlOk()?'<button type="button" class="rbDd" data-bsdd title="Open in browser or in the Excel app, or open the job folder" aria-label="Bid sheet: browser or Excel app, or the job folder">▾</button>':'')+'</span>'+C(S('ver','Versions','data-rb="ver"','Save a frozen copy (like As bid), view or restore one')+S('send','Send to bid sheet','data-rb="send"','Write the takeoff rows into this bid\'s BID SHEET')+S('pdf','Markup PDF','data-rb="pdf"','A legend page plus every sheet with each row color-coded')))+
+    G('File',B('open','Open job','data-rb="open"','Open a job file (.json) you saved, or a PlanSwift job (.SwiftJob) to import its takeoff here (asks first)')+B('save','Save job','data-rb="save"','Save the takeoff as a job file (.json) in the job folder (TAKEOFF FILES); no job folder = a download to this computer')+'<span class="rbDdW">'+B('bsh','Bid sheet','data-rb="bsh" data-bstip',bsTip())+(bsXlOk()?'<button type="button" class="rbDd" data-bsdd title="Open in browser or in the Excel app, or open the job folder" aria-label="Bid sheet: browser or Excel app, or the job folder">▾</button>':'')+'</span>'+C(S('ver','Versions','data-rb="ver"','Save a frozen copy (like As bid), view or restore one')+S('send','Send to bid sheet','data-rb="send"','Write the takeoff rows into this bid\'s BID SHEET')+S('pdf','Markup PDF','data-rb="pdf"','A legend page plus every sheet with each row color-coded')))+
     G('Navigate',C(S('nb','Back','data-rb="nb"','Back to the sheet you looked at before (Alt+Left)')+S('nf','Forward','data-rb="nf"','Forward again (Alt+Right)')))+
     G('Take off',B('area','Area','data-rp="[data-lm=area]"','Area (1)')+B('run','Linear','data-rp="[data-lm=run]"','Linear (2)')+B('seg','Segment','data-rp="[data-lm=seg]"','Segment (3)')+B('count','Count','data-rp="[data-lm=count]"','Count (4)')+B('rec','Record','data-rp="[data-tm=draw]"','Start / stop recording (R)')+C(S('fin','Finish','data-rp="#tkDone"','Finish (Enter or double-click)')+S('upt','Undo point','data-rp="#tkUndo"','Undo the last point (Backspace)')+S('lw','Lines 1x','data-rp="#tkWm" id="tkRbWm"','Draw takeoff lines thicker or thinner on screen')))+
     G('Tools',B('sel','Select','data-rp="[data-tm=select]"')+B('meas','Measure','data-rp="[data-tm=measure]"'))+
@@ -13859,14 +13859,158 @@ async function tkJobFileLoad(file){
   if(!await confirmBox(msg,'Load',false))return;$$('.mwrap').forEach(x=>x.close?x.close():x.remove());
   await tkReplaceWith(m.d,'Load job file','Before job file');
 }
+/* ===== Import PlanSwift job (Ken, Dec 10): Takeoff > File > PlanSwift reads an estimator's .SwiftJob (a zip: one XMLData.XML + one TIFF per page)
+   and draws every PlanSwift line / area / count on this job's sheets, as takeoff items named like the PlanSwift items. Only the XML is read for the takeoff;
+   a page's TIFF is used to line the page up with the app sheet (same frame = nothing to do; another crop or paper size = found scale + shift).
+   Run twice: the lines the last import drew (by 'PlanSwift') are replaced, items with the same code are reused, a version is saved first every time. ===== */
+const psEnt=s=>String(s||'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi,(m,n)=>String.fromCharCode(parseInt(n,16))).replace(/&amp;/g,'&');
+const PS_KIND={Segment:'line',Linear:'line',Area:'poly',Count:'count'};
+/* XMLData.XML -> {pages:{guid:{name,scale (page px per foot)}}, items:[{name,color,k,secs:[{page,pts:[x,y,...]}]}]} (points in page TIFF pixels) */
+function psXml(txt){
+  const out={pages:{},items:[]},st=[],re=/<Item\b([^>]*?)(\/?)>|<\/Item>|<Property\b([^>]*?)(?:\/>|>([\s\S]*?)<\/Property>)/g;
+  const at=(a,k)=>{const r=new RegExp('\\b'+k+'="([^"]*)"').exec(a||'');return r?psEnt(r[1]):''};let m;
+  while((m=re.exec(txt))){
+    if(m[0].charAt(1)==='I'){if(!m[2])st.push({cls:at(m[1],'Class'),name:at(m[1],'Name'),p:{},secs:[]});continue}
+    if(m[0]==='</Item>'){const it=st.pop();if(!it)continue;const P=it.p,top=st[st.length-1];
+      if(it.cls==='Page'){if(P.GUID)out.pages[P.GUID]={name:String(P.Name||it.name||'').trim(),scale:+P.ScaleX||0}}
+      else if(/ Section$/.test(it.cls)){const pts=[];String(P.DigitizerData||'').replace(/X="(-?[\d.eE+-]+)"\s+Y="(-?[\d.eE+-]+)"/g,(z,x,y)=>{pts.push(+x,+y);return z});
+        if(top&&pts.length&&P.PageGUID)top.secs.push({page:P.PageGUID,pts})}
+      else if(PS_KIND[it.cls]&&it.secs.length){const c=+P.Color||0;out.items.push({name:String(P.Name||it.name||'').replace(/\s+/g,' ').trim(),color:'#'+[c&255,(c>>8)&255,(c>>16)&255].map(v=>v.toString(16).padStart(2,'0')).join(''),k:PS_KIND[it.cls],secs:it.secs})}
+      continue}
+    const it=st[st.length-1];if(it){const n=at(m[3],'Name');if(n&&!(n in it.p))it.p[n]=m[4]!=null?psEnt(m[4]):''}}
+  return out}
+/* item fields read from a PlanSwift name (Josh's bid-sheet names: TYP B-6X16'/SND/..., EXT-6'' 16GX12.5'/..., GYPX8'; Ken's HT11) */
+function psItemOf(it){const n=it.name,U=n.toUpperCase();let h=null,m=[...U.matchAll(/X(\d+(?:\.\d+)?)'/g)];
+  if(m.length)h=+m[m.length-1][1];else if((m=/-\d(?:\.\d+)?X(\d+(?:\.\d+)?)/.exec(U)))h=+m[1];else if((m=/\bHT(\d+(?:\.\d+)?)\b/.exec(U)))h=+m[1];
+  if(/BOLTS?\b/.test(U))h=null;
+  const sec=/^ALT\b/.test(U)?'ALTERNATES':/DOOR FRAME|\bHMDF/.test(U)?'HMDFS':/^EXT(?!END)/.test(U)?'EXTERIOR':/CEIL|\bCLG\b|SOFFIT|\bACT\b|\bSUBS?\b/.test(U)?'CEILINGS':'INTERIOR';
+  return {code:n.slice(0,200),desc:'From PlanSwift',sec,unit:it.k==='poly'?'SF':it.k==='count'?'EA':'LF',h:h>0&&h<200?h:null,w:null,color:it.color}}
+/* quantity in PlanSwift's own feet (to show next to the estimator's numbers) */
+function psQty(it,pages){let q=0;it.secs.forEach(s=>{const sc=(pages[s.page]||{}).scale;if(!(sc>0))return;const p=s.pts;
+  if(it.k==='count')q+=p.length/2;else if(it.k==='line'){for(let i=2;i+1<p.length;i+=2)q+=Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1])/sc}
+  else{let a=0;for(let i=0;i<p.length;i+=2){const j=(i+2)%p.length;a+=p[i]*p[j+1]-p[j]*p[i+1]}q+=Math.abs(a)/2/sc/sc}});return q}
+/* sheet number of a PlanSwift page or app sheet: "3.5 ROOF" = "3.50 – ROOF ..." (trailing zeros after the dot don't count) */
+function psNo(name){const t=String(name||'').trim().split(/\s+[–-]\s+|\s+/)[0].toUpperCase().replace(/[^A-Z0-9.]/g,'');const m=/^([A-Z]*)(\d+)(?:\.(\d+))?([A-Z]*)$/.exec(t);
+  return m?m[1]+(+m[2])+(m[3]!=null?'.'+(m[3].replace(/0+$/,'')||'0'):'')+m[4]:t}
+/* ---- TIFF: size from the header (any compression); small gray picture for lining up (none / PackBits, 1 or 8 bit) ---- */
+function psTiff(buf){try{const v=new DataView(buf),le=v.getUint16(0)===0x4949,g16=o=>v.getUint16(o,le),g32=o=>v.getUint32(o,le);if(g16(2)!==42)return null;
+  const ifd=g32(4),n=g16(ifd),t={};for(let i=0;i<n;i++){const e=ifd+2+i*12,tag=g16(e),typ=g16(e+2),cnt=g32(e+4),sz=typ===3?2:4,off=cnt*sz<=4?e+8:g32(e+8),vals=[];
+    if(typ===3||typ===4)for(let k=0;k<cnt;k++)vals.push(typ===3?g16(off+k*2):g32(off+k*4));t[tag]=vals}
+  if(!t[256]||!t[257])return null;return {w:t[256][0],h:t[257][0],bps:(t[258]||[1])[0],comp:(t[259]||[1])[0],photo:(t[262]||[0])[0],off:t[273]||[],cnt:t[279]||[],spp:(t[277]||[1])[0]}}catch(e){return null}}
+/* darkness 0..1 averaged into an SW-wide picture: {w,h,a:Float32Array} or null when the TIFF can't be read here */
+function psTiffDark(buf,SW){const T=psTiff(buf);if(!T||T.spp!==1||![1,2,4,8].includes(T.bps)||(T.comp!==1&&T.comp!==32773)||!T.off.length)return null;
+  const f=T.w/SW,SH=Math.max(1,Math.round(T.h/f)),acc=new Float32Array(SW*SH),nn=new Float32Array(SW*SH),rb=Math.ceil(T.w*T.bps/8),u8=new Uint8Array(buf),row=new Uint8Array(rb),stp=Math.max(1,Math.floor(f/2));
+  const blackIs0=T.photo===1,mx=(1<<T.bps)-1,bp=T.bps;let y=0;
+  const doRow=r=>{if(y%stp===0){const sy=Math.min(SH-1,Math.floor(y/f))*SW;for(let x=0;x<T.w;x+=stp){let on=bp===8?r[x]/255:((r[(x*bp)>>3]>>(8-bp-((x*bp)&7)))&mx)/mx;if(blackIs0)on=1-on;const i=sy+Math.min(SW-1,Math.floor(x/f));acc[i]+=on;nn[i]++}}y++};
+  for(let s=0;s<T.off.length&&y<T.h;s++){let p=T.off[s];const end=p+(T.cnt[s]||0);
+    if(T.comp===1){while(p+rb<=end&&y<T.h){doRow(u8.subarray(p,p+rb));p+=rb}}
+    else{let k=0;while(p<end&&y<T.h){const c=(u8[p++]<<24)>>24;if(c>=0){for(let j=0;j<=c&&p<end;j++){row[k++]=u8[p++];if(k===rb){doRow(row);k=0}}}else if(c!==-128){const b=u8[p++];for(let j=0;j<1-c;j++){row[k++]=b;if(k===rb){doRow(row);k=0}}}}}}
+  for(let i=0;i<acc.length;i++)acc[i]=nn[i]?acc[i]/nn[i]:0;return {w:SW,h:SH,a:acc}}
+/* ---- lining a PlanSwift page up with an app sheet: app = s*page + d on each axis (page and sheet in 0..1). Ink profiles find s and d per axis,
+   then the whole picture is compared: the found fit is used only when it beats "same frame" clearly. ---- */
+function psProf(D,axis,N){const o=new Float64Array(N),n=new Float64Array(N);for(let y=0;y<D.h;y++)for(let x=0;x<D.w;x++){const u=axis?y/D.h:x/D.w,b=Math.min(N-1,Math.floor(u*N));o[b]+=D.a[y*D.w+x];n[b]++}
+  for(let i=0;i<N;i++)o[i]=n[i]?o[i]/n[i]:0;return o}
+function psFit1(pp,pa,N){const at=(s,d)=>{let sx=0,sy=0,sxx=0,syy=0,sxy=0,c=0;for(let i=0;i<N;i++){const j=Math.floor((s*(i+.5)/N+d)*N);if(j<0||j>=N)continue;const a=pp[i],b=pa[j];sx+=a;sy+=b;sxx+=a*a;syy+=b*b;sxy+=a*b;c++}
+    if(c<N*.4)return -2;const va=sxx-sx*sx/c,vb=syy-sy*sy/c;return va>0&&vb>0?(sxy-sx*sy/c)/Math.sqrt(va*vb):-2};
+  const all=[];for(let s=.7;s<=1.4;s+=.005)for(let d=-.35;d<=.35;d+=1/N)all.push({r:at(s,d),s,d});all.sort((a,b)=>b.r-a.r);
+  const top=[];for(const c of all){if(top.length>=4)break;if(top.every(t=>Math.abs(t.s-c.s)>.02||Math.abs(t.d-c.d)>.02))top.push(c)}return top}
+function psScore(P,A,tf){let sx=0,sy=0,sxx=0,syy=0,sxy=0,c=0;for(let y=0;y<P.h;y+=2)for(let x=0;x<P.w;x+=2){const u=(x+.5)/P.w,v=(y+.5)/P.h,X=Math.floor((tf.sx*u+tf.dx)*A.w),Y=Math.floor((tf.sy*v+tf.dy)*A.h);
+    if(X<0||Y<0||X>=A.w||Y>=A.h)continue;const a=P.a[y*P.w+x],b=A.a[Y*A.w+X];sx+=a;sy+=b;sxx+=a*a;syy+=b*b;sxy+=a*b;c++}
+  const va=sxx-sx*sx/c,vb=syy-sy*sy/c;return c>P.w*P.h/10&&va>0&&vb>0?(sxy-sx*sy/c)/Math.sqrt(va*vb):0}
+/* best few fits per axis from ink profiles, the best pair by whole-picture score, then small steps on the whole picture to settle it */
+function psAlign(P,A){const N=400,ID={sx:1,sy:1,dx:0,dy:0},r0=psScore(P,A,ID);if(r0>.6)return {tf:ID,how:'same',r:r0};
+  const fx=psFit1(psProf(P,0,N),psProf(A,0,N),N),fy=psFit1(psProf(P,1,N),psProf(A,1,N),N);let tf=ID,r1=-1;
+  fx.forEach(a=>fy.forEach(b=>{const t={sx:a.s,sy:b.s,dx:a.d,dy:b.d},r=psScore(P,A,t);if(r>r1){r1=r;tf=t}}));
+  const mv=[['sx'],['sy'],['dx'],['dy'],['sx','dx'],['sy','dy']];for(const st of [.016,.008,.004,.002,.001,.0005]){let moved=true,k=0;while(moved&&k++<40){moved=false;for(const m of mv)for(const sg of [-1,1]){const t={...tf};t[m[0]]+=sg*st;if(m[1])t[m[1]]-=sg*st/2;const r=psScore(P,A,t);if(r>r1+1e-6){r1=r;tf=t;moved=true}}}}
+  if(r1>r0+.05&&r1>.25)return {tf,how:'fit',r:r1};return r0>.25?{tf:ID,how:'same',r:r0}:r1>.25?{tf,how:'fit',r:r1}:{tf:ID,how:'none',r:Math.max(r0,r1)}}
+/* darkness picture of an app sheet image, SW wide */
+function psImgDark(img,SW){const H=Math.max(1,Math.round(SW*(img.naturalHeight||img.height)/(img.naturalWidth||img.width))),c=document.createElement('canvas');c.width=SW;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,SW,H);x.drawImage(img,0,0,SW,H);const d=x.getImageData(0,0,SW,H).data,a=new Float32Array(SW*H);for(let i=0;i<a.length;i++)a[i]=1-(d[i*4]+d[i*4+1]+d[i*4+2])/765;return {w:SW,h:H,a}}
+/* the takeoff changes for an import: plan = {items:[{...psItem, on}], pages:{guid:{sheet,tf,tw,th,scale,setScale,sheetW}}} -> ops */
+function psOps(data,plan){const ops=[],nz=s=>String(s).replace(/\s+/g,' ').trim().toUpperCase(),by={};(data.items||[]).forEach(i=>{if(!by[nz(i.code)])by[nz(i.code)]=i.id});
+  (data.shapes||[]).forEach(s=>{if(s.by==='PlanSwift')ops.push({t:'del_shape',id:s.id})});let n=0;
+  plan.items.filter(it=>it.on).forEach(it=>{const f=psItemOf(it);let id=by[nz(f.code)];if(!id){id=uuid();by[nz(f.code)]=id;ops.push({t:'item',v:{id,...f}})}
+    it.secs.forEach(s=>{const pg=plan.pages[s.page];if(!pg||!pg.sheet||!(pg.tw>0)||!(pg.th>0))return;const t=pg.tf||{sx:1,sy:1,dx:0,dy:0},p=[];
+      for(let i=0;i+1<s.pts.length;i+=2)p.push(+(t.sx*s.pts[i]/pg.tw+t.dx).toFixed(5),+(t.sy*s.pts[i+1]/pg.th+t.dy).toFixed(5));
+      if(it.k==='count'){for(let i=0;i+1<p.length;i+=2){ops.push({t:'shape',v:{id:uuid(),item:id,sheet:pg.sheet,k:'count',p:[p[i],p[i+1]],by:'PlanSwift'}});n++}}
+      else if(p.length>=(it.k==='poly'?6:4)){ops.push({t:'shape',v:{id:uuid(),item:id,sheet:pg.sheet,k:it.k,p,by:'PlanSwift'}});n++}})});
+  Object.values(plan.pages).forEach(pg=>{if(pg.sheet&&pg.setScale&&pg.scale>0&&pg.sheetW>0)ops.push({t:'scale',sheet:pg.sheet,v:{fpp:pg.tw/(pg.scale*(pg.tf?pg.tf.sx:1)*pg.sheetW),how:'planswift',label:'From PlanSwift'}})});
+  return {ops,shapes:n}}
+/* ---- the PlanSwift button: pick the .SwiftJob, line pages up with sheets, preview, import ---- */
+function tkPsOpen(){const inp=document.createElement('input');inp.type='file';inp.accept='.SwiftJob,.swiftjob,.zip';inp.hidden=true;document.body.appendChild(inp);
+  inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();if(f)tkPsLoad(f)};inp.addEventListener('cancel',()=>inp.remove());inp.click()}
+const psTxt=u=>{const h=new TextDecoder('ascii').decode(u.subarray(0,200));return new TextDecoder(u[0]===0xEF&&u[1]===0xBB||/encoding="utf-8"/i.test(h)?'utf-8':'windows-1252').decode(u)};
+/* the app sheet for a PlanSwift page: same name, else same sheet number */
+function psSheetFor(name,sheets){const nz=x=>String(x||'').replace(/\s+/g,' ').trim().toUpperCase(),n=nz(name);
+  return sheets.find(s=>nz(s.name)===n)||sheets.find(s=>psNo(s.name)&&psNo(s.name)===psNo(name))||null}
+/* job scope stages the picked items need that the job doesn't list yet (Insulation for R13 / SND walls, ...), in the scope list's order */
+function psScopeAdds(items,pages,job){if(!job||!Array.isArray(job.scope)||!job.scope.length)return [];const have=new Set(job.scope.map(x=>x&&x.k)),need=new Set();
+  items.filter(it=>it.on&&it.secs.some(s=>pages[s.page]&&pages[s.page].sheet)).forEach(it=>{const f=psItemOf(it);(tpItemStages(f)||[]).forEach(k=>{if(k!=='blocking'||/BLOCK|BLKG/i.test(f.code))need.add(k)})});/* every stud wall lists blocking; only a real blocking item adds it */
+  return SCOPE_CATALOG.filter(c=>need.has(c.k)&&!have.has(c.k)).map(c=>c.k)}
+function psScopeMerge(cur,adds){const ix=k=>{const i=SCOPE_CATALOG.findIndex(c=>c.k===k);return i<0?1e3:i};
+  return cur.map(x=>({...x})).concat(adds.filter(k=>!cur.some(x=>x.k===k)).map(k=>({...SCOPE_CATALOG.find(c=>c.k===k),w:0}))).map((x,i)=>[x,i]).sort((p,q)=>(ix(p[0].k)-ix(q[0].k))||(p[1]-q[1])).map(p=>p[0])}
+async function psLineUp(pg,s){pg.tf=null;pg.how='none';pg.r=0;if(!s)return;
+  if(!pg.P&&pg.buf)pg.P=psTiffDark(pg.buf,600);
+  if(!pg.P){const same=Math.abs(pg.tw/pg.th-s.w/s.h)<.01;pg.tf={sx:1,sy:1,dx:0,dy:0};pg.how=same?'nopic':'nopicoff';return}
+  try{const A=psImgDark(await sheetImage(s),600),a=psAlign(pg.P,A);pg.tf=a.tf;pg.how=a.how;pg.r=a.r}catch(e){pg.tf={sx:1,sy:1,dx:0,dy:0};pg.how='noimg'}}
+async function tkPsLoad(file){
+  if(!TK)return;if(TK.ro)tkVerEnd(false);const pb=progressBox('Reading the PlanSwift job…');let J,zip;
+  try{if(!window.JSZip)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');zip=await JSZip.loadAsync(file);
+    const xf=Object.values(zip.files).find(f=>!f.dir&&/(^|\/)XMLData\.XML$/i.test(f.name));if(!xf)throw new Error("That file has no PlanSwift takeoff in it (no XMLData.XML). Pick the .SwiftJob file.");
+    J=psXml(psTxt(await xf.async('uint8array')))}
+  catch(e){pb.close();toast(e&&/zip|central directory|end of data/i.test(e.message||'')?"That isn't a PlanSwift job file (.SwiftJob).":errMsg(e));return}
+  if(!J.items.length){pb.close();toast('No lines, areas or counts were found in that PlanSwift job.');return}
+  const used={};J.items.forEach(it=>it.secs.forEach(s=>{used[s.page]=1}));const sheets=tkSheets(),tifs=Object.values(zip.files).filter(f=>!f.dir&&/\.tiff?$/i.test(f.name)),pages={};
+  const ids=Object.keys(used).filter(g=>J.pages[g]);let i=0;
+  for(const g of ids){const pg={...J.pages[g],guid:g};pages[g]=pg;pb.set('Lining up page '+(++i)+' of '+ids.length+': '+pg.name);await new Promise(r=>setTimeout(r,0));
+    const tf=tifs.find(f=>f.name.toUpperCase().includes(g.replace(/[{}]/g,'').toUpperCase()))||tifs.find(f=>f.name.split('/').slice(-2,-1)[0]===pg.name);
+    if(tf){pg.buf=(await tf.async('uint8array')).buffer;const h=psTiff(pg.buf);if(h){pg.tw=h.w;pg.th=h.h}}
+    const s=pg.tw?psSheetFor(pg.name,sheets):null;pg.sheet=s?s.id:'';await psLineUp(pg,s)}
+  pb.close();tkPsPreview(file.name,J,pages,sheets)}
+function tkPsPreview(fname,J,pages,sheets){
+  const byCode={};TK.data.items.forEach(x=>{const k=String(x.code).replace(/\s+/g,' ').trim().toUpperCase();if(!byCode[k])byCode[k]=x});
+  const items=J.items.map(it=>({...it,on:true,q:psQty(it,J.pages)})),PG=Object.values(pages).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  const old=TK.data.shapes.filter(s=>s.by==='PlanSwift').length,sh=id=>sheets.find(s=>s.id===id);
+  const how=pg=>!pg.tw?'<span style="color:#c62828">no page picture in the file, left out</span>':!pg.sheet?'<span class="muted">not placed</span>':
+    pg.how==='same'?'✓ same frame':pg.how==='fit'?'✓ lined up (page scaled '+Math.round(pg.tf.sx*100)+'%, moved)':pg.how==='nopic'?'same size, not checked':
+    '<span style="color:#c62828">couldn\'t line it up: check it after</span>';
+  const scl=pg=>{const s=sh(pg.sheet);if(!s||!(pg.scale>0)||!pg.tw)return '';const f=pg.tw/(pg.scale*(pg.tf?pg.tf.sx:1)*s.w),cur=tkScaleOf(s.id);
+    pg.fpp=f;if(!cur||!(cur.fpp>0)){pg.setScale=true;return ' · scale set from PlanSwift'}const d=Math.abs(cur.fpp/f-1);pg.setScale=pg.setScale&&d>.03;
+    return d>.03?' · <label style="color:#c62828"><input type="checkbox" data-pss="'+esc(pg.guid)+'"'+(pg.setScale?' checked':'')+'> sheet scale is '+Math.round(d*100)+'% off PlanSwift: use PlanSwift\'s</label>':''};
+  const opts=pg=>'<option value="">Leave out</option>'+sheets.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===pg.sheet?' selected':'')+'>'+esc(s.name)+'</option>').join('');
+  const m=modal('<h2>Import PlanSwift job</h2><p class="small muted" style="margin:-4px 0 8px">'+esc(fname)+': '+items.length+' item'+(items.length===1?'':'s')+' on '+PG.length+' page'+(PG.length===1?'':'s')+'. The takeoff is saved as a version first'+(old?'; the '+old+' line'+(old===1?'':'s')+' from the last PlanSwift import are replaced':'')+'.</p>'+
+    '<h3 style="margin:6px 0">Pages</h3><div id="psPg"></div><h3 style="margin:10px 0 6px">Items <button class="btn sm" id="psAll">All / none</button></h3><div id="psIt" style="max-height:40vh;overflow:auto"></div>'+
+    '<div id="psSc" style="margin-top:8px"></div>'+'<div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" id="psGo">Import</button></div>');
+  const fillPg=()=>{$('#psPg',m).innerHTML=PG.map(pg=>'<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0"><b style="min-width:9em">'+esc(pg.name)+'</b> → <select style="max-width:24em;flex:1 1 12em;min-width:0" data-psp="'+esc(pg.guid)+'"'+(pg.tw?'':' disabled')+'>'+opts(pg)+'</select><span class="small" data-psh="'+esc(pg.guid)+'">'+how(pg)+scl(pg)+'</span></div>').join('');
+    $$('[data-psp]',m).forEach(el=>el.onchange=async()=>{const pg=pages[el.dataset.psp];pg.sheet=el.value;pg.setScale=false;$('[data-psh="'+CSS.escape(pg.guid)+'"]',m).textContent='lining up…';await psLineUp(pg,sh(pg.sheet));fillPg();fillIt()});
+    $$('[data-pss]',m).forEach(el=>el.onchange=()=>{pages[el.dataset.pss].setScale=el.checked})};
+  const fillIt=()=>{$('#psIt',m).innerHTML=items.map((it,i)=>{const f=psItemOf(it),ex=byCode[f.code.replace(/\s+/g,' ').trim().toUpperCase()],on=it.secs.some(s=>pages[s.page]&&pages[s.page].sheet);
+    return '<label class="row" style="gap:6px;align-items:center;margin:2px 0'+(on?'':';opacity:.5')+'"><input type="checkbox" data-psi="'+i+'"'+(it.on?' checked':'')+'><span style="width:12px;height:12px;border-radius:2px;background:'+esc(f.color)+';flex:none"></span><span class="grow">'+esc(f.code)+(ex?' <span class="small muted">→ adds to #'+esc(String(ex.n||''))+'</span>':'')+(on?'':' <span class="small muted">(no sheet)</span>')+'</span><span class="small muted">'+Math.round(it.q).toLocaleString('en-US')+' '+f.unit+'</span></label>'}).join('');
+    $$('[data-psi]',m).forEach(el=>el.onchange=()=>{items[+el.dataset.psi].on=el.checked;fillSc()});fillSc()};
+  const job=S.job&&S.job.id===TK.job?S.job:null,scOff=new Set();
+  const fillSc=()=>{const el=$('#psSc',m);if(!el)return;const ad=psScopeAdds(items,pages,job);if(!ad.length){el.innerHTML='';return}
+    el.innerHTML='<div class="small"><b>Add to the job\'s Scope</b> (these items need it for Progress and Billing): '+ad.map(k=>'<label style="margin-right:10px"><input type="checkbox" data-psc="'+esc(k)+'"'+(scOff.has(k)?'':' checked')+'> '+esc(SCOPE_CATALOG.find(c=>c.k===k).n)+'</label>').join('')+'</div>';
+    $$('[data-psc]',el).forEach(x=>x.onchange=()=>{if(x.checked)scOff.delete(x.dataset.psc);else scOff.add(x.dataset.psc)})};
+  fillPg();fillIt();$('[data-x]',m).onclick=()=>m.close();
+  $('#psAll',m).onclick=()=>{const v=!items.every(it=>it.on);items.forEach(it=>it.on=v);fillIt()};
+  $('#psGo',m).onclick=async()=>{const pl={items,pages:{}};PG.forEach(pg=>{const s=sh(pg.sheet);if(s&&pg.tw)pl.pages[pg.guid]={sheet:s.id,tf:pg.tf,tw:pg.tw,th:pg.th,scale:pg.scale,setScale:!!pg.setScale,sheetW:s.w}});
+    if(!Object.keys(pl.pages).length){toast('Pick a sheet for at least one page.');return}if(!items.some(it=>it.on)){toast('Check at least one item.');return}
+    pl.scope=job?psScopeAdds(items,pages,job).filter(k=>!scOff.has(k)):[];m.close();await tkPsImport(pl)}}
+async function tkPsImport(pl){if(TK&&TK.ro)tkVerEnd(false);if(!TK)return;const before='Before PlanSwift import';
+  let kept=false;try{await tkVerSave(before+' '+tkVerDay(),TK);kept=true}catch(e){if(!tkVerMissing(e)){toast("Couldn't save the current takeoff as a version first, so nothing was changed: "+errMsg(e));return}}
+  const r=psOps(TK.data,pl);if(!r.ops.length){toast('Nothing to import.');return}
+  let scMsg='';if(pl.scope&&pl.scope.length&&S.job&&S.job.id===TK.job){const sc=psScopeMerge(S.job.scope||[],pl.scope);const q=await sb.from('jobs').update({scope:sc}).eq('id',S.job.id);
+    if(q.error)scMsg=" Couldn't add to the job's Scope: "+errMsg(q.error)+'.';else{S.job.scope=sc;PHASES=normScope(sc);scMsg=' Added to the job\'s Scope: '+pl.scope.map(k=>SCOPE_CATALOG.find(c=>c.k===k).n).join(', ')+'.'}}
+  const e=tkDo(r.ops,{label:'Import PlanSwift'});tkReopen();const msg='Imported '+r.shapes+' PlanSwift mark'+(r.shapes===1?'':'s')+'.'+scMsg+(kept?' The takeoff from before is saved as "'+before+' '+tkVerDay()+'".':'');
+  if(e)tkUndoToast(msg,e);else toast(msg)}
 /* ---- the Versions & job file box (☰ Takeoff menu) ---- */
 async function tkVersions(){
   if(!TK)return;const jid=TK.job;
   const m=modal('<h2>Versions &amp; job file</h2><p class="small muted" style="margin:-4px 0 10px">A saved version is a frozen copy of this takeoff (like "As bid"). Later edits never change it. View it, restore it, or download it as a job file for the job folder.</p>'+
-    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn primary" id="tvSave">Save version…</button><button class="btn" id="tvDl" title="Save the takeoff as it is now as one file (.json) in the job folder (TAKEOFF FILES). No job folder = it downloads to this computer.">⤓ Download job file</button><label class="btn" title="Bring back a takeoff from a job file">⤒ Load job file<input type="file" id="tvLoad" accept=".json,application/json" hidden></label></div>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn primary" id="tvSave">Save version…</button><button class="btn" id="tvDl" title="Save the takeoff as it is now as one file (.json) in the job folder (TAKEOFF FILES). No job folder = it downloads to this computer.">⤓ Download job file</button><label class="btn" title="Bring back a takeoff from a job file">⤒ Load job file<input type="file" id="tvLoad" accept=".json,application/json" hidden></label><button class="btn" id="tvPs" title="Import a PlanSwift job (.SwiftJob): its lines, areas and counts go on the matching sheets">⤒ Import PlanSwift job</button></div>'+
     '<div id="tvList"><p class="muted">Loading versions…</p></div>'+(pfOk()?'<div id="tvFiles" class="small muted" style="margin-top:6px">Job files in the job folder: <button class="btn sm" id="tvFilesB">Show</button></div>':'')+'<div class="mbtns"><button class="btn" data-x>Close</button></div>');
   m.classList.add('tkverm');$('[data-x]',m).onclick=()=>m.close();
-  $('#tvDl',m).onclick=()=>tkJobFileDl((TK_LIVE&&TK&&TK.ro?TK_LIVE:TK).data,'');
+  $('#tvPs',m).onclick=()=>{m.close();tkPsOpen()};$('#tvDl',m).onclick=()=>tkJobFileDl((TK_LIVE&&TK&&TK.ro?TK_LIVE:TK).data,'');
   $('#tvLoad',m).onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)tkJobFileLoad(f)};
   {const fb=$('#tvFilesB',m);if(fb)fb.onclick=async()=>{const el=$('#tvFiles',m);el.innerHTML='Looking in the job folder…';let r;
     try{r=await pfCall({action:'takeoff_file_list',job_id:jid});if(!r||!Array.isArray(r.files))throw new Error('The server is not updated for job files yet.')}catch(e){el.textContent=e&&e.code?pfErr(e):String((e&&e.message)||e);return}
