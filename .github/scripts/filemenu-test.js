@@ -45,7 +45,7 @@ const vis = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)})
       assert.ok(await pg.eval(vis('#tkBack')), 'phone keeps the ☰ / ⋯ button');
       await pg.eval("document.querySelector('#tkBack').click()"); await pg.wait("!!document.querySelector('#tkMenu .tkml')");
       const m = await pg.eval("({ids:[...document.querySelectorAll('#tkMenu .tkml')].map(b=>b.id),lists:!!document.querySelector('#tkMenu [data-tki],#tkMenu [data-tks]'),foot:['tkRen','tkExit','tkHome'].every(i=>!!document.querySelector('#tkMenu #'+i))})");
-      assert.deepStrictEqual(m, { ids: ['tkSend', 'tkBsh', 'tkPdf', 'tkVer', 'tkXls', 'tkPlans'], lists: false, foot: true }, 'phone menu: a short File list, no item / sheet lists');
+      assert.deepStrictEqual(m, { ids: ['tkSend', 'tkBsh', 'tkFold', 'tkPdf', 'tkVer', 'tkXls', 'tkPlans'], lists: false, foot: true }, 'phone menu: a short File list, no item / sheet lists');
       if (SHOTS) { await pg.sleep(700); await pg.shotV(path.join(SHOTS, 'file-phone.png')); }
       await pg.eval("document.querySelector('#tkMenu #tkVer').click()"); await pg.wait("!document.querySelector('#tkMenu')&&!!document.querySelector('.mwrap')", 5000);
       ok('phone: ☰ opens a short File list (Send, Markup PDF, Versions, Bid rows, Manage sheets + Rename / Back / Home); a pick closes it and runs');
