@@ -7893,7 +7893,8 @@ async function msgPeople(first){
   const [ad,fa]=await Promise.all([q(sb.from('admins').select('id,name,email,user_id')).catch(()=>[]),q(sb.rpc('foreman_accounts')).catch(()=>[])]);
   const byUid={};(fa||[]).concat(ad||[]).forEach(x=>{if(x&&x.user_id&&x.email&&!byUid[x.user_id])byUid[x.user_id]=x.email});
   const out=[],seen=new Set(),add=(uid,name,email)=>{email=String(email||(uid&&byUid[uid])||'').trim().toLowerCase();name=String(name||'').trim();
-    if(!name&&!email)return;const k=uid||email||('n:'+name.toLowerCase());if(seen.has(k)||(email&&seen.has(email)))return;if(S.me&&uid&&uid===S.me.id)return;
+    if(!isAlphaMail(email))return; /* Teams people only: an @alpha-drywall.com login (Ken, Dec 10) */
+    const k=uid||email;if(seen.has(k)||(email&&seen.has(email)))return;if(S.me&&uid&&uid===S.me.id)return;
     seen.add(k);if(email)seen.add(email);out.push({uid:uid||'',name:name||email,email})};
   if(first)add(first.uid,first.name,first.email);
   if(S.view==='job'&&S.job){const ms=S.members||[];ms.filter(m=>m.role==='editor').concat(ms.filter(m=>m.role!=='editor')).forEach(m=>add(m.user_id,m.name))}
@@ -7902,6 +7903,7 @@ async function msgPeople(first){
 const msgHi=p=>p&&p.name?'Hi '+String(p.name).trim().split(/\s+/)[0]+', ':'';
 async function msgBox(o){
   o=o||{};const ppl=await msgPeople(o.first);
+  if(o.first&&!(ppl[0]&&(o.first.uid?ppl[0].uid===o.first.uid:tcNameMatch(ppl[0].name,o.first.name)))){toast((o.first.name||vl('This person','Esta persona'))+vl(' has no Teams account (no @alpha-drywall.com login).',' no tiene cuenta de Teams (no tiene cuenta @alpha-drywall.com).'));return}
   if(!ppl.length){toast(vl('Nobody to message yet.','Todavía no hay a quién mandar mensaje.'));return}
   const m=modal('<h2>💬 '+esc(vl('Message on Teams','Mensaje por Teams'))+'</h2>'+
     '<label class="field"><span>'+esc(vl('To','Para'))+'</span><select data-to style="border:1px solid var(--line);border-radius:10px;padding:8px;min-height:44px">'+
