@@ -7,7 +7,7 @@ const html = fs.readFileSync('index.html', 'utf8');
 const a = html.indexOf('/* ===== Import PlanSwift job'), b = html.indexOf('async function tkPsLoad(');
 assert.ok(a > 0 && b > a, 'PlanSwift import code found');
 let id = 0;
-const ctx = { uuid: () => 'u' + (++id), TextDecoder, console, tpItemStages: i => /R13|SND/.test(i.code) ? ['framing', 'insulation', 'board'] : ['framing', 'board', 'layout'] }; vm.createContext(ctx);
+const ctx = { uuid: () => 'u' + (++id), TextDecoder, console, tpItemStages: i => /R13|SND/.test(i.code) ? ['framing', 'insulation', 'board'] : ['framing', 'blocking', 'board', 'layout'] }; vm.createContext(ctx);
 vm.runInContext(html.split('\n').find(l => l.startsWith('const SCOPE_CATALOG=')).replace('const ', 'var '), ctx);
 vm.runInContext(html.slice(a, b) + '\n;this.X={psXml,psItemOf,psQty,psNo,psTiff,psTiffDark,psAlign,psOps,psSheetFor,psTxt,psScopeAdds,psScopeMerge}', ctx); const X = ctx.X;
 let n = 0; const ok = m => { n++; console.log('ok - ' + m); };
@@ -86,6 +86,7 @@ assert.ok(/inp\.accept='[^']*\.SwiftJob/.test(html) && /swiftjob\|zip\)\$\/i\.te
 { const its = [{ name: "EXT-6'' 16GX12'/R13X1", k: 'line', on: true, secs: [{ page: 'A' }] }, { name: 'GYP CLG', k: 'poly', on: true, secs: [{ page: 'B' }] }, { name: 'SOUND-3.5X10/SND/G2', k: 'line', on: false, secs: [{ page: 'A' }] }];
   const pgs = { A: { sheet: 's1' }, B: { sheet: '' } }, job = { scope: [{ k: 'framing', n: 'Framing', c: '#000', w: 5 }, { k: 'board', n: 'Board', c: '#111', w: 0, lvl: 5 }, { k: 'custom-x', n: 'X', c: '#222', w: 0 }] };
   assert.strictEqual(X.psScopeAdds(its, pgs, job).join(), 'insulation', 'only stages of checked items with a sheet, only real scope items, not already there');
+  assert.strictEqual(X.psScopeAdds(its.concat([{ name: 'BLOCKING 2X6', k: 'line', on: true, secs: [{ page: 'A' }] }]), pgs, job).join(), 'blocking,insulation', 'blocking only from a blocking item');
   assert.strictEqual(X.psScopeAdds(its, pgs, { scope: [] }).length, 0, 'job with no scope list left alone');
   const m = X.psScopeMerge(job.scope, ['insulation']);
   assert.strictEqual(m.map(x => x.k).join(), 'framing,insulation,board,custom-x', 'added in scope-list order, custom items last');

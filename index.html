@@ -13943,7 +13943,7 @@ function psSheetFor(name,sheets){const nz=x=>String(x||'').replace(/\s+/g,' ').t
   return sheets.find(s=>nz(s.name)===n)||sheets.find(s=>psNo(s.name)&&psNo(s.name)===psNo(name))||null}
 /* job scope stages the picked items need that the job doesn't list yet (Insulation for R13 / SND walls, ...), in the scope list's order */
 function psScopeAdds(items,pages,job){if(!job||!Array.isArray(job.scope)||!job.scope.length)return [];const have=new Set(job.scope.map(x=>x&&x.k)),need=new Set();
-  items.filter(it=>it.on&&it.secs.some(s=>pages[s.page]&&pages[s.page].sheet)).forEach(it=>(tpItemStages(psItemOf(it))||[]).forEach(k=>need.add(k)));
+  items.filter(it=>it.on&&it.secs.some(s=>pages[s.page]&&pages[s.page].sheet)).forEach(it=>{const f=psItemOf(it);(tpItemStages(f)||[]).forEach(k=>{if(k!=='blocking'||/BLOCK|BLKG/i.test(f.code))need.add(k)})});/* every stud wall lists blocking; only a real blocking item adds it */
   return SCOPE_CATALOG.filter(c=>need.has(c.k)&&!have.has(c.k)).map(c=>c.k)}
 function psScopeMerge(cur,adds){const ix=k=>{const i=SCOPE_CATALOG.findIndex(c=>c.k===k);return i<0?1e3:i};
   return cur.map(x=>({...x})).concat(adds.filter(k=>!cur.some(x=>x.k===k)).map(k=>({...SCOPE_CATALOG.find(c=>c.k===k),w:0}))).map((x,i)=>[x,i]).sort((p,q)=>(ix(p[0].k)-ix(q[0].k))||(p[1]-q[1])).map(p=>p[0])}
