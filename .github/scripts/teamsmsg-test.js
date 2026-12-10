@@ -50,6 +50,11 @@ const BOX = `(()=>{const m=document.querySelector('.mwrap');if(!m||!m.querySelec
       const c = await pg.eval("(()=>{const s=document.querySelector('.mwrap [data-to]');s.value=[...s.options].findIndex(o=>/Josh/.test(o.textContent));s.dispatchEvent(new Event('change'));return 1})()") && await pg.eval(BOX);
       assert.ok(c.teams && /^Hi Josh, About /.test(c.msg) && /users=josh%40alpha-drywall\.com/.test(c.href), 'greeting follows the person picked');
       ok('Teams opens with the message typed in; picking someone else changes the greeting');
+      // computer: the click opens the Teams app (msteams:), with a toast offering Teams on the web
+      const app = await pg.eval("(()=>{window.__tl=[];teamsLaunch=u=>window.__tl.push(u);const a=document.querySelector('.mwrap [data-teams]');const web=a.href;a.click();const t=[...document.querySelectorAll('.toast')].map(x=>x.textContent).join('|');return {web,tl:window.__tl,t}})()");
+      assert.deepStrictEqual(app.tl, [app.web.replace('https://teams.microsoft.com/', 'msteams:/')], 'computer: opens the Teams app');
+      assert.ok(/^msteams:\/l\/chat\/0\/0\?users=josh%40alpha-drywall\.com&message=Hi%20Josh/.test(app.tl[0]) && /Opening the Teams app/.test(app.t) && /Teams on the web/.test(app.t), JSON.stringify(app));
+      ok('Teams button opens the installed Teams app on a computer (Teams on the web if it does not open); phones keep the app link');
       // no Teams account: no box, says so
       await pg.eval("document.querySelectorAll('.mwrap').forEach(e=>e.remove());msgBox({first:{uid:'u-hugo',name:'Hugo Agua'},about:'x'})");
       await pg.sleep(800);
@@ -72,6 +77,13 @@ const BOX = `(()=>{const m=document.querySelector('.mwrap');if(!m||!m.querySelec
       assert.strictEqual(t, 'About your time card for pay period 11/30 – 12/13: ');
       ok('time card message names the pay period');
     } finally { await pg.close(); }
+    const ph = await openApp(B, { width: 390, height: 844, app: html, mock: MOCK, init: BASE_INIT });
+    try {
+      await ph.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000);
+      const phone = await ph.eval("(()=>{window.__tl=[];teamsLaunch=u=>window.__tl.push(u);const a=document.createElement('a');a.href='https://teams.microsoft.com/l/chat/0/0?users=x%40alpha-drywall.com';document.body.appendChild(a);let p=null;a.addEventListener('click',e=>{p=e.defaultPrevented;e.preventDefault()});a.click();a.remove();return {p,tl:window.__tl.length}})()");
+      assert.deepStrictEqual(phone, { p: false, tl: 0 }, 'phone: the https link is left alone (the phone hands it to the Teams app)');
+      ok('phone: Teams links left as app links');
+    } finally { await ph.close(); }
   } finally { await B.close(); }
   console.log(n + ' tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
