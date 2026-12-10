@@ -10365,13 +10365,24 @@ const TM_OFFICE=['sent','approved','rejected'];
 const TM_REASONS=['GC not on site','GC will sign later','GC refused to sign'];
 const tmIs=x=>!!(x&&x.tm);
 const tmNo=n=>'T&M-'+String(Math.max(0,Math.round(num(n)))).padStart(3,'0');
-const tmSt=t=>TM_OFFICE.includes(t&&t.status)?t.status:(t&&t.sig?'signed':'unsigned');
+/** Signed = the GC signed on the phone, or a photo of the signed paper copy (or the GC's own form) is on the ticket. */
+const tmSigned=t=>!!(t&&(t.sig||(Array.isArray(t.paper)&&t.paper.length)));
+const tmSt=t=>TM_OFFICE.includes(t&&t.status)?t.status:(tmSigned(t)?'signed':'unsigned');
 const tmHrs=t=>r2(((t&&t.crew)||[]).reduce((a,c)=>a+num(c.hrs),0));
 const tmIs172=c=>/^\s*0*172\b|extra|t\s*&\s*m/i.test(String(c||''));
 const tmBody=t=>JSON.stringify([t.work||'',t.loc||'',(t.crew||[]).map(c=>[c.name||'',num(c.hrs)]),(t.mats||[]).map(m=>[m.item||'',num(m.qty),m.unit||''])]);
 const tmOld=(t,date,now)=>tmSt(t)==='unsigned'&&!!date&&date<isoAddD(now,-2);
-/** Next ticket number on the job: one more than the highest on any report (plus tickets not saved yet). */
-function tmNext(logs,more){let n=0;const see=x=>{if(tmIs(x))n=Math.max(n,num(x.no))};(logs||[]).forEach(l=>(l.extra_work||[]).forEach(see));(more||[]).forEach(see);return n+1}
+/** Next ticket number: one more than the highest on the job's reports, the open form and the company-wide top (top, from tm_top_no). New tickets start at 5000 (Ken, Dec 10) so they never match a paper book number. */
+const TM_START=5000;
+function tmNext(logs,more,top){let n=Math.max(TM_START-1,num(top));const see=x=>{if(tmIs(x))n=Math.max(n,num(x.no))};(logs||[]).forEach(l=>(l.extra_work||[]).forEach(see));(more||[]).forEach(see);return n+1}
+/** Company-wide highest ticket number (public.tm_top_no, docs/tm-numbers.sql) into S.tmTop. Before that SQL is run, or with no signal (3 s), S.tmTop stays as it was and the job's own numbers decide. */
+async function tmTopLoad(){try{const r=await Promise.race([sb.rpc('tm_top_no'),new Promise(res=>setTimeout(()=>res(null),3000))]);if(r&&!r.error&&r.data!=null&&isFinite(Number(r.data)))S.tmTop=Math.max(num(S.tmTop),num(r.data))}catch(e){}return S.tmTop||0}
+/** 🧾 T&M ticket from an Extra work pin (Plans sheet): opens the pin's ticket, or starts one for today with the pin's note, sheet and photos. The ticket keeps the pin id, so a CO made from the same pin picks it up. */
+async function tmFromPin(pin,text){if(!S.job||!pin)return;if(!S.loaded.logs||!Array.isArray(S.logs))await loadLogs();
+  const ex=tmAll(S.logs).find(x=>x.t.pin&&String(x.t.pin)===String(pin.id));if(ex){tmOpen(ex.l,ex.t);return}
+  if(!canWrite()){toast(vl('No T&M ticket on this pin yet.','Este pin todavía no tiene boleta T&M.'));return}
+  await tmTopLoad();const sh=(S.sheets||[]).find(x=>x.id===pin.sheet_id);
+  tmEditor({tm:1,id:uuid(),no:tmNext(S.logs,[],S.tmTop),pin:pin.id,work:String(text||pin.text||'').trim().slice(0,2000),loc:sh?String(sh.name||'').slice(0,120):'',crew:[],mats:[],photos:(pin.photos||[]).filter(x=>typeof x==='string').slice(0,8)},{date:today(),isNew:true})}
 /** Every ticket on the job with its report, newest number first. Plain old rows are not tickets. */
 function tmAll(logs){const out=[];(logs||[]).forEach(l=>(l.extra_work||[]).forEach(t=>{if(tmIs(t))out.push({t,l})}));return out.sort((a,b)=>num(b.t.no)-num(a.t.no)||String(b.l.date).localeCompare(String(a.l.date)))}
 /** Crew for a ticket: each worker's hours on this job that day coded 172 (Extra) on the time card. */
@@ -10382,26 +10393,29 @@ function tmLeft(crew,others){const used={};(others||[]).forEach(t=>(t.crew||[]).
   return (crew||[]).map(c=>{const k=String(c.name||'').trim().toLowerCase();const h=r2(num(c.hrs)-(used[k]||0));used[k]=Math.max(0,(used[k]||0)-num(c.hrs));return {name:c.name,hrs:h}}).filter(c=>c.hrs>0)}
 /** GC signs on the phone: Unsigned -> Signed (an office status like Approved stays). */
 function tmSign(t,name,sig,when){if(!sig||!String(name||'').trim())throw new Error('Signature and GC name needed');const n=Object.assign({},t,{by:String(name).trim().slice(0,60),sig,signed_at:when,no_sig:null});if(!TM_OFFICE.includes(n.status))n.status='signed';return n}
-function tmUnsign(t){const n=Object.assign({},t,{sig:null,signed_at:null});if(!TM_OFFICE.includes(n.status))n.status='unsigned';return n}
+function tmUnsign(t){const n=Object.assign({},t,{sig:null,signed_at:null});if(!TM_OFFICE.includes(n.status))n.status=tmSigned(n)?'signed':'unsigned';return n}
 /** Office sets Sent / Approved / Rejected, or 'open' to go back to Signed/Unsigned (from the signature). Also GC CO #, approved $ and notes. */
-function tmSetStatus(t,s,o){o=o||{};if(s!=='open'&&!TM_OFFICE.includes(s))throw new Error('Unknown status: '+s);const n=Object.assign({},t);n.status=s==='open'?(t.sig?'signed':'unsigned'):s;
-  ['co','notes'].forEach(k=>{if(o[k]!=null)n[k]=String(o[k]).trim().slice(0,k==='co'?40:1000)});if(o.amt!=null)n.amt=String(o.amt).trim()===''?null:r2(num(String(o.amt).replace(/[$,\s]/g,'')));
+function tmSetStatus(t,s,o){o=o||{};if(s!=='open'&&!TM_OFFICE.includes(s))throw new Error('Unknown status: '+s);const n=Object.assign({},t);n.status=s==='open'?(tmSigned(t)?'signed':'unsigned'):s;
+  ['co','notes','cono'].forEach(k=>{if(o[k]!=null)n[k]=String(o[k]).trim().slice(0,k==='notes'?1000:40)});if(Array.isArray(o.paper))n.paper=o.paper.slice(0,8);if(o.amt!=null)n.amt=String(o.amt).trim()===''?null:r2(num(String(o.amt).replace(/[$,\s]/g,'')));
   if(o.by)n.upd_by=o.by;if(o.at)n.upd_at=o.at;return n}
 /** The foreman's copy of the rows wins, but the office's fields (status, CO #, $, notes) and a newer GC signature come from the saved copy. Office-handled tickets can't be dropped. */
 function tmMerge(mine,saved){const sv={};(saved||[]).forEach(x=>{if(tmIs(x)&&x.id)sv[x.id]=x});const seen=new Set();
-  const out=(mine||[]).map(x=>{const s=tmIs(x)&&x.id&&sv[x.id];if(!s)return x;seen.add(x.id);const n=Object.assign({},x);['co','amt','notes','upd_by','upd_at'].forEach(k=>{if(s[k]!==undefined)n[k]=s[k]});
-    if(s.sig&&!n.sig&&tmBody(s)===tmBody(n))Object.assign(n,{sig:s.sig,signed_at:s.signed_at,by:s.by,no_sig:null});if(TM_OFFICE.includes(s.status))n.status=s.status;else if(!TM_OFFICE.includes(n.status))n.status=n.sig?'signed':'unsigned';return n});
+  const out=(mine||[]).map(x=>{const s=tmIs(x)&&x.id&&sv[x.id];if(!s)return x;seen.add(x.id);const n=Object.assign({},x);['co','cono','amt','notes','upd_by','upd_at'].forEach(k=>{if(s[k]!==undefined)n[k]=s[k]});if(Array.isArray(s.paper)&&s.paper.length)n.paper=[...new Set((n.paper||[]).concat(s.paper))].slice(0,8);
+    if(s.sig&&!n.sig&&tmBody(s)===tmBody(n))Object.assign(n,{sig:s.sig,signed_at:s.signed_at,by:s.by,no_sig:null});if(TM_OFFICE.includes(s.status))n.status=s.status;else if(!TM_OFFICE.includes(n.status))n.status=tmSigned(n)?'signed':'unsigned';return n});
   Object.keys(sv).forEach(id=>{if(!seen.has(id)&&TM_OFFICE.includes(sv[id].status))out.push(sv[id])});return out}
 /** One line of text for a row (ticket or plain old row): report list. */
 function tmText(x){if(!tmIs(x))return (x.work||'')+(x.by?' – auth. '+x.by:'')+(x.awa?' – AWA '+x.awa:'');
-  return tmNo(x.no)+' '+(x.work||'')+(x.loc?' @ '+x.loc:'')+(tmHrs(x)?' – '+tmHrs(x)+' hrs':'')+' – '+(x.sig?'GC signed'+(x.by?' ('+x.by+')':''):'not signed'+(x.no_sig?' ('+x.no_sig+')':''))}
+  return tmNo(x.no)+' '+(x.work||'')+(x.loc?' @ '+x.loc:'')+(tmHrs(x)?' – '+tmHrs(x)+' hrs':'')+' – '+(x.sig?'GC signed'+(x.by?' ('+x.by+')':''):tmSigned(x)?'signed paper copy':'not signed'+(x.no_sig?' ('+x.no_sig+')':''))}
 /** Daily report PDF "Additional Work" cells: [work, authorized by, AWA #]. */
-function tmCells(r){r=r||{};if(!tmIs(r))return [r.work||'',r.by||'',r.awa||''];return [tmNo(r.no)+' '+(r.work||''),(r.by||'')+(r.sig?' (signed)':' (NOT signed)'),r.awa||'']}
+function tmCells(r){r=r||{};if(!tmIs(r))return [r.work||'',r.by||'',r.awa||''];return [tmNo(r.no)+' '+(r.work||''),(r.by||'')+(tmSigned(r)?' (signed)':' (NOT signed)'),r.awa||'']}
 const tmWhenTxt=v=>{const d=new Date(v);if(!v||isNaN(d))return '';const p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())};
 /** Office T&M log as CSV rows (for the CO workbook). */
 function tmCsv(list,job){const H=['Job','Ticket #','Date','Foreman','Description','Location','Crew hours','Crew','Materials','GC rep','GC signed','Signed at','Not signed reason','Status','GC CO #','Approved $','Notes','GC ref / AWA #'];
   return [H].concat((list||[]).slice().sort((a,b)=>num(a.t.no)-num(b.t.no)).map(({t,l})=>[(job&&job.name)||'',tmNo(t.no),l.date||'',l.name||'',t.work||'',t.loc||'',tmHrs(t),(t.crew||[]).map(c=>(c.name||'')+' '+num(c.hrs)).join('; '),
     (t.mats||[]).map(m=>[m.qty,m.unit,m.item].filter(v=>v!=null&&v!=='').join(' ')).join('; '),t.by||'',t.sig?'Yes':'No',tmWhenTxt(t.signed_at),t.sig?'':(t.no_sig||''),TM_ST[tmSt(t)],t.co||'',t.amt==null||t.amt===''?'':num(t.amt),t.notes||'',t.awa||'']))}
+/** The app change order a ticket counts toward: the one the office picked (cono), else the CO made from the ticket's pin. cos = job_budget.labor.cos. */
+function tmCoOf(t,cos){const L=Array.isArray(cos)?cos:[];if(!t)return null;if(t.cono!=null&&String(t.cono).trim()){const k=String(t.cono).replace(/^0+(?=\d)/,'').trim();return L.find(c=>String(c.no)===k)||{no:k,d:''}}
+  return t.pin?L.find(c=>c&&c.pin&&String(c.pin.id)===String(t.pin))||null:null}
 const tmChip=t=>'<span class="tmst '+tmSt(t)+'">'+esc(TM_ST[tmSt(t)])+'</span>';
 const tmMoney=n=>'$'+num(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 /** Change the extra work rows on one report (job, author, date), starting from the saved copy. Own report: upsert (makes the report row if there isn't one yet). Someone else's: update by id (office). */
@@ -10421,9 +10435,10 @@ function tmDetail(t,l){const crew=t.crew||[],mats=t.mats||[];
     (crew.length?'<table class="tmtab"><tr><th>Crew</th><th>Hrs</th></tr>'+crew.map(c=>'<tr><td>'+esc(c.name||'')+'</td><td>'+f1(num(c.hrs))+'</td></tr>').join('')+'<tr><td><b>Total</b></td><td><b>'+f1(tmHrs(t))+'</b></td></tr></table>':'<div class="kv muted">No crew hours.</div>')+
     (mats.length?'<table class="tmtab"><tr><th>Material</th><th>Qty</th></tr>'+mats.map(m=>'<tr><td>'+esc(m.item||'')+'</td><td>'+esc([m.qty,m.unit].filter(v=>v!=null&&v!=='').join(' '))+'</td></tr>').join('')+'</table>':'')+
     ((t.photos||[]).length?'<div class="photos">'+t.photos.map(p=>'<img class="ph" alt="" data-path="'+esc(p)+'">').join('')+'</div>':'')+
-    '<div class="field tmsig" style="margin-top:8px"><span>GC signature</span>'+(t.sig?'<img alt="GC signature" src="'+esc(t.sig)+'"><div class="muted small">'+esc(t.by||'')+' · '+esc(fmtWhen(t.signed_at))+'</div>':'<div style="color:#b42318;font-weight:700">Not signed'+(t.no_sig?' – '+esc(t.no_sig):'')+'</div>')+'</div>'}
+    ((t.paper||[]).length?'<div class="field" style="margin-top:8px"><span>Signed paper copy / GC form</span><div class="photos">'+t.paper.map(p=>'<img class="ph" alt="" data-path="'+esc(p)+'">').join('')+'</div></div>':'')+
+    '<div class="field tmsig" style="margin-top:8px"><span>GC signature</span>'+(t.sig?'<img alt="GC signature" src="'+esc(t.sig)+'"><div class="muted small">'+esc(t.by||'')+' · '+esc(fmtWhen(t.signed_at))+'</div>':tmSigned(t)?'<div class="muted small">Signed on paper (photo above).</div>':'<div style="color:#b42318;font-weight:700">Not signed'+(t.no_sig?' – '+esc(t.no_sig):'')+'</div>')+'</div>'}
 /** Ticket editor (author): description, location, crew & hours (from the time card's 172 lines), materials, photos, and the GC's signature on this phone. Saves right away. */
-function tmEditor(t0,o){o=o||{};const t=JSON.parse(JSON.stringify(t0)),d=o.date,jid=S.job.id;let photos=(t.photos||[]).filter(p=>typeof p==='string'),pad=null,resign=false;
+function tmEditor(t0,o){o=o||{};const t=JSON.parse(JSON.stringify(t0)),d=o.date,jid=S.job.id;let photos=(t.photos||[]).filter(p=>typeof p==='string'),paper=(t.paper||[]).filter(p=>typeof p==='string'),pad=null,resign=false;
   const m=modal('<h2 style="display:flex;gap:8px;align-items:center"><span class="grow">'+esc(tmNo(t.no))+'</span>'+tmChip(t)+'</h2><div class="muted small" style="margin:-6px 0 10px">'+esc(S.job.name)+' · '+fmtDay(d)+'</div><form class="tmed">'+
     '<label class="field"><span>Extra work done</span><textarea name="work" maxlength="2000" placeholder="e.g. Added 2 rated walls at elevator lobby per GC super">'+esc(t.work||'')+'</textarea></label>'+
     '<div class="two"><label class="field"><span>Location / area</span><input name="loc" maxlength="120" value="'+esc(t.loc||'')+'" placeholder="e.g. Level 2, Rm 204"></label><label class="field"><span>GC ref / AWA # (optional)</span><input name="awa" maxlength="40" value="'+esc(t.awa||'')+'"></label></div>'+
@@ -10431,6 +10446,7 @@ function tmEditor(t0,o){o=o||{};const t=JSON.parse(JSON.stringify(t0)),d=o.date,
     '<fieldset class="codes"><legend>Materials used</legend>'+rowsEditor('tmmat',[{k:'item',ph:'e.g. 5/8 Type X'},{k:'qty',ph:'Qty',num:1},{k:'unit',ph:'Unit'}],t.mats)+'</fieldset>'+
     '<div class="field"><span>Photos (optional)</span><div class="photos" data-ph></div></div>'+
     '<fieldset class="codes" style="border:2px solid var(--head)"><legend>GC signature</legend><label class="field"><span>GC rep name (print)</span><input name="by" maxlength="60" value="'+esc(t.by||'')+'" placeholder="GC superintendent"></label><div data-sigbox></div>'+
+    '<div class="field"><span>'+esc(vl('Signed on paper or on the GC’s own form? Add a photo of it','¿Firmado en papel o en la forma del GC? Agrega una foto'))+'</span><div class="photos" data-paper></div></div>'+
     '<label class="field"><span>Can’t get it signed now?</span><select name="no_sig"><option value="">—</option>'+TM_REASONS.map(r=>'<option'+(t.no_sig===r?' selected':'')+'>'+esc(r)+'</option>').join('')+'</select></label></fieldset>'+
     '<div class="mbtns">'+(o.isNew?'':'<button type="button" class="btn danger" data-del>Delete</button>')+'<button type="button" class="btn" data-pdf>PDF</button><button type="button" class="btn" data-x>Cancel</button><button class="btn primary" type="submit">Save ticket</button></div></form>');
   const form=$('form',m);bindRows(form);
@@ -10444,6 +10460,11 @@ function tmEditor(t0,o){o=o||{};const t=JSON.parse(JSON.stringify(t0)),d=o.date,
     fillImgs(b);$$('.ph',b).forEach(i=>i.onclick=()=>showPhoto(i.dataset.path,$$('.ph',b).map(x=>x.dataset.path)));const inp=$('input[type=file]',b);inp.onchange=async()=>{const fs=[...inp.files].filter(isImgFile);inp.value='';const lab=$('.addph',b);if(lab)lab.innerHTML='<b>…</b>Uploading';
       for(const f of fs){try{photos.push(await putFile(jid+'/photos/'+uuid()+'.jpg',await photoFromFile(f)))}catch(e){toast(errMsg(e))}}drawPh()}};
   drawPh();
+  const drawPaper=()=>{const b=$('[data-paper]',form);b.innerHTML=paper.map((p,i)=>'<span style="position:relative;display:inline-block"><img class="ph" alt="" data-path="'+esc(p)+'"><button type="button" class="ico" data-prm="'+i+'" aria-label="Remove" style="position:absolute;top:-6px;right:-6px">✕</button></span>').join('')+'<label class="addph"><b>+</b>Photo<input type="file" accept="image/*,.heic,.heif" multiple hidden></label>';
+    fillImgs(b);$$('.ph',b).forEach(i=>i.onclick=()=>showPhoto(i.dataset.path,paper));$$('[data-prm]',b).forEach(x=>x.onclick=()=>{paper.splice(+x.dataset.prm,1);drawPaper()});
+    const inp=$('input[type=file]',b);inp.onchange=async()=>{const fs=[...inp.files].filter(isImgFile);inp.value='';const lab=$('.addph',b);if(lab)lab.innerHTML='<b>…</b>Uploading';
+      for(const f of fs){try{paper.push(await putFile(jid+'/photos/'+uuid()+'.jpg',await photoFromFile(f)))}catch(e){toast(errMsg(e))}}drawPaper()}};
+  drawPaper();
   const tcLine=$('[data-tmtc]',form);
   const tcFill=async force=>{const K=tcJobKey(S.job);const card=await tcCardFor(S.me.id,d);if(!document.body.contains(form))return;const all=tmCrew172(card,d,K[0],K[1]);
     const ml=(S.logs||[]).find(l=>l.date===d&&l.user_id===S.me.id),f=$('#logForm'),oth=((f&&f._tks&&f._tks(d))||(ml&&ml.extra_work)||[]).filter(x=>tmIs(x)&&x.id!==t.id),cr=tmLeft(all,oth);
@@ -10453,7 +10474,7 @@ function tmEditor(t0,o){o=o||{};const t=JSON.parse(JSON.stringify(t0)),d=o.date,
     const empty=readRows(form,'tmcrew').length===0;if(cr.length&&(force||empty))setR('tmcrew',cr)};
   tcFill(false);
   const collect=()=>{const n=Object.assign({},t,{tm:1,work:form.work.value.trim().slice(0,2000),loc:form.loc.value.trim().slice(0,120),awa:form.awa.value.trim().slice(0,40),by:form.by.value.trim().slice(0,60),
-    crew:readRows(form,'tmcrew').map(c=>({name:c.name||'',hrs:num(c.hrs)})),mats:readRows(form,'tmmat'),photos:photos.slice(),no_sig:form.no_sig.value||null});
+    crew:readRows(form,'tmcrew').map(c=>({name:c.name||'',hrs:num(c.hrs)})),mats:readRows(form,'tmmat'),photos:photos.slice(),paper:paper.slice(0,8),no_sig:form.no_sig.value||null});
     const sg=pad&&pad.get();if(sg&&n.by)return tmSign(n,n.by,sg,new Date().toISOString());if(resign||!n.sig)return tmUnsign(n);return n};
   $('[data-x]',form).onclick=()=>m.close();
   $('[data-pdf]',form).onclick=()=>tmPdfMenu(collect(),{date:d,name:lsGet('crewplans.logName')||myName()});
@@ -10464,7 +10485,7 @@ function tmEditor(t0,o){o=o||{};const t=JSON.parse(JSON.stringify(t0)),d=o.date,
     if(!n.created_at)n.created_at=new Date().toISOString();const btn=$('button[type=submit]',form);btn.disabled=true;
     const ok=await tmWrite(d,S.me.id,a=>{let i=a.findIndex(x=>tmIs(x)&&x.id===n.id);
       if(i<0&&o.orig)i=a.findIndex(x=>!tmIs(x)&&(x.work||'')===(o.orig.work||'')&&(x.by||'')===(o.orig.by||'')&&(x.awa||'')===(o.orig.awa||''));
-      if(i<0&&tmAll(S.logs).concat(a.filter(tmIs).map(x=>({t:x}))).some(x=>x.t.id!==n.id&&num(x.t.no)===num(n.no)))n.no=tmNext(S.logs,a);
+      if(i<0&&tmAll(S.logs).concat(a.filter(tmIs).map(x=>({t:x}))).some(x=>x.t.id!==n.id&&num(x.t.no)===num(n.no)))n.no=tmNext(S.logs,a,S.tmTop);
       if(i>=0)a[i]=tmMerge([n],[a[i]])[0];else a.push(n);return a},n.sig?tmNo(n.no)+' signed and saved.':tmNo(n.no)+' saved. Still needs the GC’s signature.');
     btn.disabled=false;if(ok)m.close()};
 }
@@ -10472,13 +10493,22 @@ function tmEditor(t0,o){o=o||{};const t=JSON.parse(JSON.stringify(t0)),d=o.date,
 function tmView(l,t){const off=isAdminRole(),st=tmSt(t);
   const m=modal('<h2 style="display:flex;gap:8px;align-items:center"><span class="grow">'+esc(tmNo(t.no))+'</span>'+tmChip(t)+'</h2>'+tmDetail(t,l)+
     (off?'<form style="margin-top:12px"><fieldset class="codes"><legend>Office</legend><label class="field"><span>Status</span><select name="st"><option value="open">'+(t.sig?'Signed':'Unsigned')+' (open)</option>'+TM_OFFICE.map(s=>'<option value="'+s+'"'+(st===s?' selected':'')+'>'+esc(TM_ST[s])+'</option>').join('')+'</select></label>'+
+      '<label class="field"><span>Counts toward our change order</span><select name="cono"><option value="">'+esc(t.cono||'—')+'</option></select></label><div class="muted small" data-cohint style="margin:-4px 0 6px"></div>'+
+      '<div class="field"><span>Signed paper copy / GC form</span><div class="photos" data-paper></div></div>'+
       '<div class="two"><label class="field"><span>GC CO #</span><input name="co" maxlength="40" value="'+esc(t.co||'')+'"></label><label class="field"><span>Approved $</span><input name="amt" inputmode="decimal" value="'+esc(t.amt==null?'':t.amt)+'" placeholder="0.00"></label></div>'+
       '<label class="field"><span>Notes</span><textarea name="notes" maxlength="1000">'+esc(t.notes||'')+'</textarea></label>'+(t.upd_at?'<div class="muted small">Last office change '+esc(fmtWhen(t.upd_at))+(t.upd_by?' by '+esc(t.upd_by):'')+'</div>':'')+'</fieldset>'+
       '<div class="mbtns"><button type="button" class="btn" data-pdf>PDF</button><button type="button" class="btn" data-x>Cancel</button><button class="btn primary" type="submit">Save</button></div></form>'
     :'<div class="mbtns"><button type="button" class="btn" data-pdf>PDF</button><button type="button" class="btn primary" data-x>Close</button></div>'));
   fillImgs(m);$$('.ph',m).forEach(i=>i.onclick=()=>showPhoto(i.dataset.path,$$('.ph',m).map(x=>x.dataset.path)));
   $('[data-x]',m).onclick=()=>m.close();$('[data-pdf]',m).onclick=()=>tmPdfMenu(t,l);
-  const f=$('form',m);if(f)f.onsubmit=async e=>{e.preventDefault();const v={co:f.co.value,amt:f.amt.value,notes:f.notes.value,by:myName()||'Office',at:new Date().toISOString()};
+  const f=$('form',m);let paper=(t.paper||[]).filter(x=>typeof x==='string');
+  if(f){const pb=$('[data-paper]',f);const drawPaper=()=>{pb.innerHTML=paper.map(x=>'<img class="ph" alt="" data-path="'+esc(x)+'">').join('')+'<label class="addph"><b>+</b>Photo<input type="file" accept="image/*,.heic,.heif" multiple hidden></label>';fillImgs(pb);
+      $$('.ph',pb).forEach(i=>i.onclick=()=>showPhoto(i.dataset.path,paper));const inp=$('input[type=file]',pb);inp.onchange=async()=>{const fs=[...inp.files].filter(isImgFile);inp.value='';for(const x of fs){try{paper.push(await putFile(S.job.id+'/photos/'+uuid()+'.jpg',await photoFromFile(x)))}catch(e){toast(errMsg(e))}}drawPaper()}};drawPaper();
+    (async()=>{let cos=[];try{const d=await q(sb.from('job_budget').select('labor').eq('job_id',S.job.id).maybeSingle());cos=coClean(d&&d.labor&&d.labor.cos)}catch(e){}if(!document.body.contains(f))return;
+      const cur=tmCoOf(t,cos),sel=f.cono;sel.innerHTML='<option value="">'+esc(vl('Not on a change order','Sin orden de cambio'))+'</option>'+cos.filter(c=>c.st!=='void').map(c=>'<option value="'+esc(c.no)+'"'+(cur&&String(cur.no)===String(c.no)?' selected':'')+'>CO '+esc(c.no)+(c.d?' – '+esc(String(c.d).slice(0,50)):'')+(c.st==='pending'?' (pending)':'')+'</option>').join('');
+      if(cur&&!cos.some(c=>String(c.no)===String(cur.no)))sel.insertAdjacentHTML('beforeend','<option value="'+esc(cur.no)+'" selected>CO '+esc(cur.no)+'</option>');
+      const h=$('[data-cohint]',f);if(h)h.textContent=!t.cono&&cur?vl('Picked up from the change order made from this ticket’s pin.','Tomada de la orden de cambio hecha desde el pin de esta boleta.'):t.pin&&!cur?vl('From a pin. Making a change order from that pin ties it here.','De un pin. Al hacer una orden de cambio desde ese pin, se liga aquí.'):''})()}
+  if(f)f.onsubmit=async e=>{e.preventDefault();const v={co:f.co.value,amt:f.amt.value,notes:f.notes.value,cono:f.cono.value,paper,by:myName()||'Office',at:new Date().toISOString()};
     if(String(v.amt).trim()&&!isFinite(Number(String(v.amt).replace(/[$,\s]/g,'')))){toast('Approved $ should be a number.');f.amt.focus();return}
     if(await tmWrite(l.date,l.user_id,a=>{const i=a.findIndex(x=>tmIs(x)&&x.id===t.id);if(i<0){toast('That ticket was deleted.');return null}a[i]=tmSetStatus(a[i],f.st.value,v);return a},tmNo(t.no)+' updated.'))m.close()}}
 /** Office T&M log for the job (Daily Report tab): filters, totals, unsigned > 2 days highlighted, CSV export. */
@@ -10492,7 +10522,7 @@ function renderTmLog(){const box=$('#tmLog');if(!box)return;if(!isAdminRole()||!
     list.map(({t,l})=>{const ol=tmOld(t,l.date,td);const age=ol?Math.round((Date.parse(td)-Date.parse(l.date))/864e5):0;
       return '<button class="tmt'+(ol?' old':'')+'" data-tmo="'+esc(l.id+'|'+t.id)+'"><div class="row"><b>'+esc(tmNo(t.no))+'</b><span class="muted small grow">'+fmtDay(l.date)+' · '+esc(logName(l))+'</span>'+tmChip(t)+'</div>'+
         '<div class="small" style="margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.work||'(no description)')+(t.loc?' <span class="muted">@ '+esc(t.loc)+'</span>':'')+'</div>'+
-        '<div class="muted small">'+f1(tmHrs(t))+' hrs · '+(t.sig?'GC signed ✓':'<span style="color:#b42318">Not signed'+(t.no_sig?' – '+esc(t.no_sig):'')+'</span>')+(t.co?' · CO '+esc(t.co):'')+(t.amt!=null&&t.amt!==''?' · '+tmMoney(t.amt):'')+(ol?' · <b style="color:#b42318">⚠ '+age+' days unsigned</b>':'')+'</div></button>'}).join('')+'</div>';
+        '<div class="muted small">'+f1(tmHrs(t))+' hrs · '+(t.sig?'GC signed ✓':'<span style="color:#b42318">Not signed'+(t.no_sig?' – '+esc(t.no_sig):'')+'</span>')+(t.cono?' · Our CO '+esc(t.cono):'')+(t.co?' · GC CO '+esc(t.co):'')+(t.amt!=null&&t.amt!==''?' · '+tmMoney(t.amt):'')+(ol?' · <b style="color:#b42318">⚠ '+age+' days unsigned</b>':'')+'</div></button>'}).join('')+'</div>';
   $$('[data-tmf]',box).forEach(b=>b.onclick=()=>{S.tmF=b.dataset.tmf;renderTmLog()});
   $$('[data-tmo]',box).forEach(b=>b.onclick=()=>{const [lid,tid]=b.dataset.tmo.split('|');const x=tmFind(lid,tid);if(x)tmView(x.l,x.t)});
   $('[data-tmcsv]',box).onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([toCsv(tmCsv(list,S.job))],{type:'text/csv'}));a.download=fileSafe((S.job&&S.job.name)||'Job')+' T&M log '+today()+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}}
@@ -10504,30 +10534,49 @@ function tmNagSync(){const tb=$('#tabBody');if(!tb)return;const old=$('#tmNag',t
   const nc=$('#nudgeCard',tb);if(nc)nc.insertAdjacentHTML('afterend',html);else tb.insertAdjacentHTML('afterbegin',html);
   $$('[data-tmsig]',tb).forEach(b=>b.onclick=()=>{const [lid,tid]=b.dataset.tmsig.split('|');const x=tmFind(lid,tid);if(x)tmEditor(x.t,{date:x.l.date,focusSig:true})})}
 async function tmImg(path){const [u]=await urlsFor([path]);if(!u)return null;const i=await loadImg(u);const c=scaledCanvas(i,i.naturalWidth,i.naturalHeight,500);return {d:c.toDataURL('image/jpeg',.75),w:c.width,h:c.height}}
-/** One-page T&M ticket PDF (same look as the daily report). */
+/** T&M ticket PDF laid out like Alpha's paper T&M book page (ADDITIONAL WORK AUTHORIZATION, Work Order #): GC, date, project, description, Labor (Regular / Premium only / 1.5 OT / Double time),
+   Material (Qty / Unit price / Total) and Equipment rows, the authorization words and both sign lines. Price columns stay blank: the office prices it later (field users never see $).
+   Photos, and photos of a signed paper copy or the GC's own form, follow on more pages. */
+const TM_AUTH='Alpha Drywall LLC is hereby authorized and instructed to effect the following modifications to the contract for the above listed project. By signing this the general contractor agrees that this work was done above and beyond the contract price.';
+const TM_FOOT='This form shall be used for the issuance of scope of work changes from the Contractor where the time required for preparation and execution of a formal Change Order would result in delay or stoppage of the work, or would allow a hazardous condition to exist. A duly authorized Change Order shall replace this Work Order as soon as possible and shall bear appropriate reference to this work order.';
+const tmWoNo=t=>num(t&&t.no)>=TM_START?String(Math.round(num(t.no))):tmNo(t&&t.no);
 async function tmPdf(t,l,job){
   await loadPdfLib();const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});const W=612,L=36,R=576;let y;
-  doc.setFont('helvetica','normal');doc.addImage(LOGO_PNG,'PNG',W/2-95,24,190,80);
-  doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('T&M TICKET',L,124);doc.text(tmNo(t.no),R,124,{align:'right'});
+  doc.setFont('helvetica','normal');doc.addImage(LOGO_PNG,'PNG',W/2-80,20,160,67);
+  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('WORK ORDER',R-50,28,{align:'center'});doc.setFontSize(15);doc.setTextColor(180,35,24);doc.text(tmWoNo(t),R-50,46,{align:'center'});doc.setTextColor(0);
+  doc.setFontSize(7.5);doc.text('On Going',R-50,60,{align:'center'});doc.setLineWidth(.6);doc.rect(R-80,63,30,12);doc.rect(R-50,63,30,12);doc.setFont('helvetica','normal');doc.text('Y'+(t.ongoing===true?'  X':''),R-68,72);doc.text('N'+(t.ongoing===false?'  X':''),R-38,72);
+  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('ADDITIONAL WORK AUTHORIZATION',W/2,106,{align:'center'});
   const line=(lab,val,x,yy,w)=>{doc.setFontSize(9);doc.setFont('helvetica','normal');doc.text(lab,x,yy,{align:'right'});doc.setFont('helvetica','bold');doc.text(doc.splitTextToSize(String(val||''),w-6)[0]||'',x+4,yy);doc.setLineWidth(.5);doc.line(x+2,yy+2,x+w,yy+2)};
-  line('Contractor:',job.gc_name||'',90,148,230);line('Date:',fmtDay(l.date),390,148,186);
-  line('Job Name:',(job.name||'').replace(/^\s*\d{3,}\s*[-–]\s*/,''),90,166,230);line('Job No.',jobNo(job),390,166,186);
-  line('Location:',t.loc||'',90,184,230);line('Foreman:',l.name||'',390,184,186);
-  y=198;const box=(title,text,minL)=>{doc.setFontSize(9);const ls=doc.splitTextToSize(String(text||''),R-L-8).slice(0,14);const n=Math.max(minL,ls.length);const h=14+n*11+4;doc.setLineWidth(.6);doc.rect(L,y,R-L,h);doc.setFont('helvetica','bold');doc.text(title,L+3,y+10);doc.setFont('helvetica','normal');doc.text(ls,L+4,y+22);y+=h};
-  box('Extra Work Performed:',t.work,4);if(t.awa){y+=4;doc.setFontSize(9);doc.text('GC ref / AWA #: '+t.awa,L,y+8);y+=10}
-  y+=8;const top=y,cw=(R-L)*.46,mx=L+(R-L)*.5,mw=R-mx;
-  const cell=(x,w,txt,b,al)=>{doc.rect(x,y,w,14);doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(8.5);const s=doc.splitTextToSize(String(txt==null?'':txt),w-6)[0]||'';al==='r'?doc.text(s,x+w-3,y+10,{align:'right'}):doc.text(s,x+3,y+10)};
-  const crew=(t.crew||[]).slice(0,16);cell(L,cw*.7,'Crew',1);cell(L+cw*.7,cw*.3,'Hours',1,'r');y+=14;for(let i=0;i<Math.max(4,crew.length);i++){const c=crew[i]||{};cell(L,cw*.7,c.name||'');cell(L+cw*.7,cw*.3,crew[i]?f1(num(c.hrs)):'',0,'r');y+=14}
-  cell(L,cw*.7,'Total crew hours',1);cell(L+cw*.7,cw*.3,f1(tmHrs(t)),1,'r');y+=14;const yc=y;y=top;
-  const mats=(t.mats||[]).slice(0,16);cell(mx,mw*.6,'Materials Used',1);cell(mx+mw*.6,mw*.2,'Qty',1,'r');cell(mx+mw*.8,mw*.2,'Unit',1);y+=14;for(let i=0;i<Math.max(4,mats.length);i++){const a=mats[i]||{};cell(mx,mw*.6,a.item||'');cell(mx+mw*.6,mw*.2,a.qty,0,'r');cell(mx+mw*.8,mw*.2,a.unit||'');y+=14}
-  y=Math.max(y,yc)+12;
-  const ph=(t.photos||[]).slice(0,4);if(ph.length){const imgs=[];for(const p of ph){try{const im=await tmImg(p);if(im)imgs.push(im)}catch(e){}}
-    if(imgs.length){doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('Photos',L,y+8);y+=12;const bw=(R-L-30)/4,bh=bw*.75;let x=L;imgs.forEach(im=>{const k=Math.min(bw/im.w,bh/im.h);try{doc.addImage(im.d,'JPEG',x,y,im.w*k,im.h*k)}catch(e){}x+=bw+10});y+=bh+12}}
+  line('General Contractor',job.gc_name||'',L+92,128,262);line('Date',fmtDay(l.date),L+400,128,140);
+  line('Project Number',(jobNo(job)+' '+(job.name||'').replace(/^\s*\d{3,}\s*[-–]\s*/,'')).trim(),L+92,146,262);line('Foreman',l.name||'',L+400,146,140);
+  line('Location',t.loc||'',L+92,164,262);line('GC ref / AWA #',t.awa||'',L+400,164,140);
+  y=176;doc.setLineWidth(.8);doc.setFontSize(8);doc.setFont('helvetica','normal');const au=doc.splitTextToSize(TM_AUTH,R-L-8);const ds=doc.splitTextToSize(String(t.work||''),R-L-8).slice(0,12);const nd=Math.max(5,ds.length);
+  const bh=8+au.length*9+nd*13+6;doc.rect(L,y,R-L,bh);doc.text(au,L+4,y+10);let yy=y+12+au.length*9;doc.setFont('helvetica','bold');doc.setFontSize(10);
+  for(let i=0;i<nd;i++){if(ds[i])doc.text(ds[i],L+4,yy+8);doc.setLineWidth(.3);doc.line(L,yy+11,R,yy+11);yy+=13}y+=bh+6;
+  const cell=(x,w,txt,bold,al)=>{doc.setLineWidth(.5);doc.rect(x,y,w,14);doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(8.5);const s=doc.splitTextToSize(String(txt==null?'':txt),w-6)[0]||'';al==='r'?doc.text(s,x+w-3,y+10,{align:'right'}):al==='c'?doc.text(s,x+w/2,y+10,{align:'center'}):doc.text(s,x+3,y+10)};
+  const lab=[['Labor: Employee',.36],['Regular',.16],['Premium Only',.16],['1.5 Overtime',.16],['Double Time',.16]].map(c=>[c[0],c[1]*(R-L)]);
+  const row=(vals,bold)=>{let x=L;lab.forEach((c,i)=>{cell(x,c[1],vals[i],bold,i?'c':'');x+=c[1]});y+=14};
+  row(lab.map(c=>c[0]),1);const crew=(t.crew||[]).slice(0,14);for(let i=0;i<Math.max(5,crew.length);i++){const c=crew[i];row(c?[c.name||'',f1(num(c.hrs)),'','','']:['','','','',''])}
+  row(['Total hours',f1(tmHrs(t)),'','',''],1);y+=6;
+  const mc=[['Material',.58],['Qty',.14],['Unit Price',.14],['Total',.14]].map(c=>[c[0],c[1]*(R-L)]);
+  const mrow=(vals,bold)=>{let x=L;mc.forEach((c,i)=>{cell(x,c[1],vals[i],bold,i?'c':'');x+=c[1]});y+=14};
+  mrow(mc.map(c=>c[0]),1);const mats=(t.mats||[]).slice(0,12);for(let i=0;i<Math.max(5,mats.length);i++){const a=mats[i];mrow(a?[a.item||'',[a.qty,a.unit].filter(v=>v!=null&&v!=='').join(' '),'','']:['','','',''])}y+=6;
+  const ec=[['Equipment',.37],['Hours',.09],['Days',.09],['Weeks',.09],['Months',.09],['Rate',.13],['Total',.14]].map(c=>[c[0],c[1]*(R-L)]);
+  const erow=(vals,bold)=>{let x=L;ec.forEach((c,i)=>{cell(x,c[1],vals[i],bold,i?'c':'');x+=c[1]});y+=14};
+  erow(ec.map(c=>c[0]),1);const eq=(t.equip||[]).slice(0,4);for(let i=0;i<Math.max(2,eq.length);i++){const e=eq[i];erow(e?[e.item||'',e.hrs||'',e.days||'',e.weeks||'',e.months||'','','']:['','','','','','',''])}
   if(y>600){doc.addPage();y=60}
-  doc.setFont('helvetica','italic');doc.setFontSize(8.5);doc.text(doc.splitTextToSize('By signing, the general contractor’s representative agrees the extra work above was performed by Alpha Drywall on a time-and-material basis and is outside the contract scope.',R-L),L,y+8);y+=42;
-  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(t.by||'',L+110,y,{align:'center'});doc.setLineWidth(.5);doc.line(L+20,y+3,L+200,y+3);doc.setFont('helvetica','italic');doc.setFontSize(8);doc.text('GC Representative (Print)',L+110,y+13,{align:'center'});
-  if(t.sig){try{doc.addImage(t.sig,'PNG',L+250,y-38,160,44)}catch(e){}}else{doc.setTextColor(180,35,24);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('NOT SIGNED'+(t.no_sig?' – '+t.no_sig:''),L+252,y-4);doc.setTextColor(0)}
-  doc.line(L+246,y+3,R,y+3);doc.setFont('helvetica','italic');doc.setFontSize(8);doc.text('GC Signature'+(t.signed_at?'   ·   Signed '+tmWhenTxt(t.signed_at):''),L+246+(R-L-246)/2,y+13,{align:'center'});
+  y+=8;doc.setFont('helvetica','normal');doc.setFontSize(7.5);const ft=doc.splitTextToSize(TM_FOOT,R-L);doc.text(ft,L,y+6);y+=ft.length*9+30;
+  doc.setLineWidth(.5);const sx=L+250;
+  if(t.sig){try{doc.addImage(t.sig,'PNG',sx+20,y-40,150,42)}catch(e){}}else if(!tmSigned(t)){doc.setTextColor(180,35,24);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('NOT SIGNED'+(t.no_sig?' – '+t.no_sig:''),sx+4,y-6);doc.setTextColor(0)}
+  else{doc.setFont('helvetica','italic');doc.setFontSize(9);doc.text('Signed on paper – copy attached',sx+4,y-6)}
+  doc.line(L+60,y+3,L+200,y+3);doc.line(sx,y+3,R,y+3);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(t.signed_at?tmWhenTxt(t.signed_at).slice(0,10):'',L+130,y,{align:'center'});
+  doc.setFont('helvetica','italic');doc.setFontSize(8);doc.text('Date',L+130,y+13,{align:'center'});doc.text('General Contractor’s Resident Project Representative'+(t.by?' – '+t.by:''),sx+(R-sx)/2,y+13,{align:'center'});
+  y+=44;doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(l.name||'',sx+(R-sx)/2,y,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(fmtDay(l.date),L+130,y,{align:'center'});
+  doc.line(L+60,y+3,L+200,y+3);doc.line(sx,y+3,R,y+3);doc.setFont('helvetica','italic');doc.setFontSize(8);doc.text('Date',L+130,y+13,{align:'center'});doc.text('Alpha Drywall’s Authorized Representative',sx+(R-sx)/2,y+13,{align:'center'});
+  const more=[['Signed paper copy / GC form',(t.paper||[]).slice(0,4)],['Photos',(t.photos||[]).slice(0,4)]];
+  for(const [title,ps] of more){if(!ps.length)continue;const imgs=[];for(const p of ps){try{const im=await tmImg(p);if(im)imgs.push(im)}catch(e){}}if(!imgs.length)continue;
+    for(let i=0;i<imgs.length;i+=2){doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(tmWoNo(t)+' – '+title,L,50);let py=66;
+      imgs.slice(i,i+2).forEach(im=>{const k=Math.min((R-L)/im.w,320/im.h);try{doc.addImage(im.d,'JPEG',L,py,im.w*k,im.h*k)}catch(e){}py+=im.h*k+14})}}
   pdfFoot(doc,W);return doc.output('blob')}
 /** Make the ticket PDF, then offer Open / Share / Download. */
 async function tmPdfMenu(t,l){const name=fileSafe(jobNo()+' '+tmNo(t.no)+' '+((l&&l.date)||''))+'.pdf';let blob;
@@ -10799,9 +10848,9 @@ function renderLogForm(keep){
   const drawTk=()=>{if(paper)drawTkPaper();else tmBox.innerHTML=tks.map((x,i)=>tmIs(x)?'<div class="tmt"><div class="row"><b>'+esc(tmNo(x.no))+'</b><span class="grow"></span>'+tmChip(x)+'</div><div class="small" style="margin:3px 0">'+esc(x.work||'')+(x.loc?' <span class="muted">@ '+esc(x.loc)+'</span>':'')+'</div><div class="row"><span class="muted small grow">'+f1(tmHrs(x))+' crew hrs'+(x.sig?' · signed by '+esc(x.by||'GC'):x.no_sig?' · '+esc(x.no_sig):'')+'</span><button type="button" class="btn sm" data-tmi="'+i+'">'+(TM_OFFICE.includes(x.status)?'View':x.sig?'Open':'Open / sign')+'</button></div></div>'
       :'<div class="tmt"><div class="small">'+esc(tmText(x))+'</div><div class="row" style="justify-content:flex-end;gap:6px;margin-top:4px"><button type="button" class="btn sm" data-tmi="'+i+'">Make T&amp;M ticket</button><button type="button" class="btn sm" data-tmrm="'+i+'" style="color:var(--danger)">Remove</button></div></div>').join('');
     $$('[data-tmi]',tmBox).forEach(b=>b.onclick=()=>{const x=tks[+b.dataset.tmi];const d=form.date.value||today();const L=mine(d);
-      if(tmIs(x)){if(TM_OFFICE.includes(x.status)&&L)tmView(L,x);else tmEditor(x,{date:d})}else tmEditor(Object.assign({},x,{tm:1,id:uuid(),no:tmNext(S.logs,tks)}),{date:d,isNew:true,orig:x})});
+      if(tmIs(x)){if(TM_OFFICE.includes(x.status)&&L)tmView(L,x);else tmEditor(x,{date:d})}else tmTopLoad().then(()=>tmEditor(Object.assign({},x,{tm:1,id:uuid(),no:tmNext(S.logs,tks,S.tmTop)}),{date:d,isNew:true,orig:x}))});
     $$('[data-tmrm]',tmBox).forEach(b=>b.onclick=()=>{tks.splice(+b.dataset.tmrm,1);touched=true;drawTk()})};
-  $('[data-tmadd]',form).onclick=()=>tmEditor({tm:1,id:uuid(),no:tmNext(S.logs,tks),work:'',crew:[],mats:[],photos:[]},{date:form.date.value||today(),isNew:true});
+  $('[data-tmadd]',form).onclick=async()=>{await tmTopLoad();tmEditor({tm:1,id:uuid(),no:tmNext(S.logs,tks,S.tmTop),work:'',crew:[],mats:[],photos:[]},{date:form.date.value||today(),isNew:true})};
   box._tks=d=>(form.date.value||today())===d?tks:null;
   box._tm=(d,ew)=>{if((form.date.value||today())===d){tks=JSON.parse(JSON.stringify(ew||[]));drawTk()}};
   $('[data-sigclr]',form).onclick=()=>{pad.clear();touched=true};
@@ -16165,7 +16214,7 @@ function pinDialog(pin,at){
     (isNew||pin.kind==='prev'||lay!=='plans'?'':'<div data-thr>'+pinThreadHtml(pin)+'</div>'+(ro?'':'<div class="row" style="gap:6px;align-items:flex-end;margin-bottom:8px"><textarea data-rtx rows="2" maxlength="1000" style="flex:1;min-width:0" placeholder="'+esc(vl('Write a reply…','Escribe una respuesta…'))+'"></textarea><button type="button" class="btn" data-rsend>'+esc(vl('Reply','Responder'))+'</button></div>'))+
     (isNew?'':'<div class="muted small">Added by '+esc(who(pin.created_by))+' · '+esc(fmtWhen(pin.created_at))+(pin.status==='done'?'<br>Marked done by '+esc(who(pin.done_by))+' · '+esc(fmtWhen(pin.done_at)):'')+'</div>')+
     '<div class="mbtns">'+(!isNew&&!ro&&(pin.created_by===S.me.id||isAdminRole())?'<button class="btn danger" data-del>Delete</button>':'')+(!isNew&&!ro&&canWrite()?'<button class="btn" data-pcp="copy">Copy to '+pcName(pcOther(lay))+'</button><button class="btn" data-pcp="move">Move to '+pcName(pcOther(lay))+'</button>':'')+(!isNew&&!ro?'<button class="btn" data-done>'+(pin.status==='done'?'Reopen':'Mark done')+'</button>':'')+
-    (ro?'':rfiPinBtn(pin,lay))+(!isNew&&!ro&&typeof billTabOk==='function'&&billTabOk()&&pin.kind!=='prev'?'<button type="button" class="btn" data-copin>📝 '+esc(vl('Change order','Orden de cambio'))+'</button>':'')+'<button class="btn" data-x>'+(ro?'Close':'Cancel')+'</button>'+(ro?'':'<button class="btn primary" data-save>Save</button>')+'</div>');
+    (ro?'':rfiPinBtn(pin,lay))+(!isNew&&lay==='plans'&&pin.kind==='extra'&&(canWrite()||isAdminRole())?'<button type="button" class="btn" data-tmpin>🧾 '+esc(vl('T&M ticket','Boleta T&M'))+'</button>':'')+(!isNew&&!ro&&typeof billTabOk==='function'&&billTabOk()&&pin.kind!=='prev'?'<button type="button" class="btn" data-copin>📝 '+esc(vl('Change order','Orden de cambio'))+'</button>':'')+'<button class="btn" data-x>'+(ro?'Close':'Cancel')+'</button>'+(ro?'':'<button class="btn primary" data-save>Save</button>')+'</div>');
   const syncK=()=>{$$('[data-k]',m).forEach(b=>b.classList.toggle('on',b.dataset.k===kind));const pp=$('[data-punch]',m);if(pp)pp.hidden=kind!=='punch'};syncK();
   $$('[data-k]',m).forEach(b=>b.onclick=()=>{kind=b.dataset.k;syncK()});
   const drawPh=()=>{
@@ -16200,6 +16249,7 @@ function pinDialog(pin,at){
     toast(reopen?'Pin reopened.':'Pin marked done.',{fn:async()=>{if(await run(sb.from('pins').update(old).eq('id',pin.id)))loadSheetData()}})}};
   $$('[data-pcp]',m).forEach(b=>b.onclick=async()=>{m.close();await pcDo([{table:'pins',rows:[pin]}],{target:pcOther(lay),move:b.dataset.pcp==='move'})});
   const cpb=$('[data-copin]',m);if(cpb)cpb.onclick=()=>{m.close();coFromPin(pin)};
+  const tpb=$('[data-tmpin]',m);if(tpb)tpb.onclick=()=>{const tx=$('[data-text]',m);m.close();tmFromPin(pin,tx?tx.value.trim():'')};
   const rfb=$('[data-rfipin]',m);if(rfb)rfb.onclick=()=>{const t=$('[data-text]',m).value.trim();m.close();rfiFromPin(pin,at,t)};
   const dl=$('[data-del]',m);
   if(dl)dl.onclick=async()=>{m.close();const row={...pin};if(await run(sb.from('pins').delete().eq('id',pin.id))){loadSheetData();toast('Pin deleted.',{fn:()=>rowBack('pins',row,loadSheetData)})}};
