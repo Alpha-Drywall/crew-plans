@@ -13885,7 +13885,7 @@ function psXml(txt){
 function psItemOf(it){const n=it.name,U=n.toUpperCase();let h=null,m=[...U.matchAll(/X\s*(\d+(?:\.\d+)?)'/g)];
   if(m.length)h=+m[m.length-1][1];else if((m=/-\d(?:\.\d+)?X(\d+(?:\.\d+)?)/.exec(U)))h=+m[1];else if((m=/\bHT(\d+(?:\.\d+)?)\b/.exec(U)))h=+m[1];else if((m=/\bX\s+(\d+(?:\.\d+)?)\s*$/.exec(U)))h=+m[1];/* Ken's GYP X 20 */
   if(/BOLTS?\b/.test(U))h=null;
-  const sec=/^ALT\b/.test(U)?'ALTERNATES':/DOOR FRAME|\bHMDF/.test(U)?'HMDFS':/^EXT(?!END)/.test(U)?'EXTERIOR':/CEIL|\bCLG\b|SOFFIT|\bACT\b|\bSUBS?\b/.test(U)?'CEILINGS':'INTERIOR';
+  const sec=/^ALT\b/.test(U)?'ALTERNATES':/DOOR FRAME|\bHMDF/.test(U)?'HMDFS':/^EXT(?!END)/.test(U)?'EXTERIOR':/CEIL|\bCLG\b|SOFFIT|\bACT\b|ACOUSTIC|\bLIDS?\b|\bSUSP?\b|SUSPENDED|\bSUBS?\b/.test(U)?'CEILINGS':'INTERIOR';
   return {code:n.slice(0,200),desc:'From PlanSwift',sec,unit:it.k==='poly'?'SF':it.k==='count'?'EA':'LF',h:h>0&&h<200?h:null,w:null,color:it.color}}
 /* quantity in PlanSwift's own feet (to show next to the estimator's numbers) */
 function psQty(it,pages){let q=0;it.secs.forEach(s=>{const sc=(pages[s.page]||{}).scale;if(!(sc>0))return;const p=s.pts;

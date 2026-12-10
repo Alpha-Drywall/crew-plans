@@ -95,7 +95,9 @@ assert.strictEqual(o.shapes, 4); ok('ops: replace last import, reuse items, line
   assert.strictEqual(dels, 'a1,a2', 'replace: every line on the picked sheets goes, other sheets stay');
   assert.strictEqual(rp.ops.filter(x => x.t === 'del_item').map(x => x.id).join(), 'k1', 'emptied item goes; the reused item and other-sheet item stay');
   assert.strictEqual(rp.gone, 2); assert.strictEqual(X.psOnSheets(d2, ['s2']), 2); ok('Replace what is already on these sheets'); }
-assert.strictEqual(X.psItemOf({ name: 'GYP X 20', k: 'line', color: '#000' }).h, 20, 'GYP X 20 height'); assert.strictEqual(X.psItemOf({ name: "GYP X 18'", k: 'line', color: '#000' }).h, 18);
+assert.strictEqual(X.psItemOf({ name: 'GYP X 20', k: 'line', color: '#000' }).h, 20, 'GYP X 20 height');
+for (const nm of ['ACOUSTIC GRID', 'SUSPENDED GYP LID', 'SUS GYP CLG', 'ACT 2X4']) assert.strictEqual(X.psItemOf({ name: nm, k: 'poly', color: '#000' }).sec, 'CEILINGS', nm + ' goes in Ceilings');
+assert.strictEqual(X.psItemOf({ name: 'GYP X 10', k: 'line', color: '#000' }).sec, 'INTERIOR'); assert.strictEqual(X.psItemOf({ name: "GYP X 18'", k: 'line', color: '#000' }).h, 18);
 ok('heights written with spaces');
 plan.pages['{P1}'].setScale = false; assert.ok(!X.psOps(data, plan).ops.some(x => x.t === 'scale'), 'scale kept when not asked'); ok('sheet scale kept unless picked');
 assert.ok(/inp\.accept='[^']*\.SwiftJob/.test(html) && /swiftjob\|zip\)\$\/i\.test\(f\.name\)\)tkPsLoad\(f\)/.test(html), 'Open job takes a .SwiftJob'); assert.ok(/id="tvPs"/.test(html), 'Versions box button'); ok('File > Open job takes a .SwiftJob; Versions box has Import PlanSwift job');
