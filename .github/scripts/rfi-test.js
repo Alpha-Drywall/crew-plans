@@ -196,10 +196,10 @@ async function officeRun(B) {
     const pin = await pg.eval(`JSON.parse(JSON.stringify(window.__db.pins.find(p=>p.id==='${r2.pin_id}')||null))`);
     assert.ok(pin && pin.kind === 'question' && pin.layer === 'plans' && pin.sheet_id === 'js1' && Math.abs(pin.x - .62) < 1e-9 && /^RFI 002: Soffit height/.test(pin.text), 'pin dropped where tapped: ' + JSON.stringify(pin));
     assert.strictEqual(await pg.eval('V.mode'), 'pan', 'back to Move like a saved pin');
-    // the existing pin's dialog: the same buttons as before, plus the RFI number
+    // the existing pin's dialog: the same buttons as before, plus the RFI number and (office) 📝 Change order
     await pg.wait(`V.pins.some(p=>p.id==='${r2.pin_id}')`); await pg.eval(`pinDialog(V.pins.find(p=>p.id==='${r2.pin_id}'))`); await pg.wait("!!document.querySelector('.mwrap .mbtns')");
     const oldPin = await pg.eval("[...document.querySelectorAll('.mwrap .mbtns button')].map(b=>b.textContent.trim()).join('|')");
-    assert.strictEqual(oldPin, 'Delete|Copy to Progress|Move to Progress|Mark done|RFI 002|Cancel|Save', 'pin dialog keeps Delete, Copy / Move, Mark done, Cancel, Save');
+    assert.strictEqual(oldPin, 'Delete|Copy to Progress|Move to Progress|Mark done|RFI 002|📝 Change order|Cancel|Save', 'pin dialog keeps Delete, Copy / Move, Mark done, Cancel, Save (office also gets 📝 Change order)');
     assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('.mwrap .chips [data-k]')].map(b=>b.dataset.k)"), ['issue', 'question', 'extra', 'note', 'punch'], 'pin kinds unchanged (Issue, Question, Extra work, Note), plus Punch on plans sheets');
     await tap(pg, '.mwrap [data-rfipin]'); await pg.wait("!!document.querySelector('.mwrap [data-rfisend]')");
     assert.ok(/RFI 002/.test(await pg.eval("document.querySelector('.mwrap h2').textContent")), 'the pin opens its RFI');
