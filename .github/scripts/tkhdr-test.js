@@ -17,13 +17,15 @@ function mockFor(role) {
   assert.notStrictEqual(m, MOCK0); return m;
 }
 const memSeed = role => "window.__seedMembers=['" + J0 + "','j331','j318'].map(j=>({job_id:j,user_id:'u-office',role:'" + (role === 'viewer' ? 'viewer' : 'editor') + "',name:'Ken'}));\n";
+/* each page starts on Home: pages share one browser's localStorage, and the app reopens crewplans.lastJob (the bid an earlier page opened) at start-up.
+   On a busy CI runner that reopen finished after the test had clicked the Takeoff pane, and the takeoff viewer covered the click (Dec 10). */
 const CLEAN = "document.querySelectorAll('.mwrap:not(.tcshw),.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())";
 /** the form under a root: every field and data- control (names only, no values that change by the minute), minus the header bits the page row may hold */
 const SIG = root => `(()=>{const r=document.querySelector(${JSON.stringify(root)});if(!r)return null;
   return [...r.querySelectorAll('input,select,textarea,button,[data-fday],label>span,.field>span')].filter(e=>!e.closest('.tchd,.pgrow,[data-tcv],.drvw')).map(e=>e.tagName+(e.name?'[name='+e.name+']':'')+(e.type&&e.tagName==='INPUT'?'['+e.type+']':'')+
     [...e.attributes].filter(a=>a.name.startsWith('data-')).map(a=>'['+a.name+']').join('')+(e.tagName==='SPAN'?':'+e.textContent.trim():'')+(e.tagName==='SELECT'?'#'+e.options.length:''))})()`;
 async function withApp(B, app, w, role, fn, extra) {
-  const init = (role !== 'office' ? memSeed(role) : '') + BASE_INIT + "if(!sessionStorage.getItem('__kt')){sessionStorage.setItem('__kt','1');localStorage.removeItem('acv.pageWidth');" + (extra || '') + "}" + SEED;
+  const init = (role !== 'office' ? memSeed(role) : '') + BASE_INIT + "if(!sessionStorage.getItem('__kt')){sessionStorage.setItem('__kt','1');localStorage.removeItem('acv.pageWidth');localStorage.removeItem('crewplans.lastJob');" + (extra || '') + "}" + SEED;
   const pg = await openApp(B, { width: w, height: w < 700 ? 844 : 900, app, mock: mockFor(role), init });
   const boot = async () => { await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN); };
   pg.reload = async () => { await pg.eval('location.reload()'); await pg.sleep(400); await boot(); };
