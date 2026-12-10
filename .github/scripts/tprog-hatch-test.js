@@ -1,4 +1,4 @@
-// 📐 Takeoff progress (Josh, Dec 10): what's left for the picked stage is hatched in the item's color (only items that belong to that stage),
+// 📐 Takeoff progress (Josh, Dec 10): what's left for the picked stage is red-striped (one look for every item, Ken) (only items that belong to that stage),
 // and pressing 📐 turns every other stage layer off; picking another stage swaps; All stages and leaving 📐 bring the layers back.
 const fs = require('fs');
 const path = require('path');
@@ -30,10 +30,10 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
     assert.strictEqual(await hidden(), [...other].sort().join()); ok('📐 turns every other stage layer off');
     const hx = () => pg.eval("[...document.querySelectorAll('#tpG .tphx')].map(e=>e.tagName+':'+e.getAttribute(e.tagName==='polygon'?'fill':'stroke'))");
     let h = await hx();
-    assert.strictEqual(h.filter(x => /tpx-e11d48/.test(x) && /^polyline/.test(x)).length, 2, 'both segments of the board wall hatched: ' + h);
-    assert.ok(h.some(x => /^polygon:url\(#tpx-16a34a\)/.test(x)), 'area hatched: ' + h);
-    assert.ok(!h.some(x => /0ea5e9/.test(x)), 'studs (not this stage) not hatched: ' + h);
-    ok('not-done work of the picked stage is hatched in the item color; other stages\' items are not');
+    assert.strictEqual(h.filter(x => /^polyline/.test(x)).length, 2, 'both segments of the board wall hatched, the studs wall not: ' + h);
+    assert.ok(h.every(x => /url\(#tpx-todo\)/.test(x)), 'one red stripe for every item (Ken, Dec 10): ' + h);
+    assert.ok(h.some(x => /^polygon/.test(x)), 'area hatched: ' + h);
+    ok('not-done work of the picked stage is red-striped, the same for every item; other stages\' items are not');
     await pg.eval(`(()=>{const R=(shape,seg,a,b,x)=>Object.assign({id:uuid(),job_id:S.job.id,sheet_id:'js1',shape,seg,stage:'${st}',a,b,period:null,created_at:new Date().toISOString()},x||{});
       TPG.rows.push(R('s1',0,0,.5),R('s1',1,0,1,{side:1}),R('s3',null,null,null));drawMarks()})()`);
     const lens = await pg.eval("[...document.querySelectorAll('#tpG polyline.tphx')].map(e=>{const p=e.getAttribute('points').trim().split(' ').map(q=>q.split(',').map(Number));const a=p[0],b=p[p.length-1];return Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/V.W*100)})");
