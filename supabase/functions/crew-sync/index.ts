@@ -7,6 +7,7 @@ import './bidsheet.js';
 import './tkmatch.js';
 import './talks.js';
 import './tcmail.js';
+import './tcreview.js';
 import { unzipSync, zipSync } from 'npm:fflate@0.8.2';
 const Rcpt = (globalThis as any).Rcpt;
 const TkFiles = (globalThis as any).TkFiles;
@@ -16,6 +17,7 @@ const SubWo = (globalThis as any).SubWo;
 const TkMatch = (globalThis as any).TkMatch;
 const Talks = (globalThis as any).Talks;
 const TcMail = (globalThis as any).TcMail;
+const TcReview = (globalThis as any).TcReview;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -408,6 +410,8 @@ export type TcWorker = { name: string; rate?: number | string; sub?: string; day
 const isoAdd = (iso: string, d: number) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
 export const excelSerial = (iso: string) => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 864e5);
 export function tcEnd(start: string) { return isoAdd(start, 13); }
+/** Today's date in Utah (the office's day), YYYY-MM-DD. */
+export function denverToday(d = new Date()) { return d.toLocaleDateString('en-CA', { timeZone: 'America/Denver' }); }
 /** Tab names a period's sheet may have: end date as M.D.YY (also MM.DD.YY and M.D.YYYY). */
 export const TC_MASTER_FOLDER = 'Timecards/Humberto';
 /** Josh's print-ready time card PDFs (one page per person), read by the office "Print with receipts" button. */
@@ -704,6 +708,62 @@ export async function mailTimecards(g: Graph, db: { mailPending(): Promise<any[]
       await g.sendMail(mail.from, [mail.to], TcMail.cardSubject(c, kind), { html }, att);
       await db.setTimecard(c.id, { mail_sent_at: now, mail_error: null, mail_tries: 0, mail_tried_at: now }); out.push({ id: c.id, ok: true, mail: kind });
     } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setTimecard(c.id, { mail_error: msg, mail_tries: tries, mail_tried_at: now }); out.push({ id: c.id, error: msg }); }
+  }
+  return out;
+}
+/** Final review of a pay period's time cards before they go to Shayla (Alpha Office). Rules and wording: tcreview.js.
+    kind 'auto' (every server run): one "all in" or one "still missing" post to the reviewers per period.
+    kind 'ask' (office pressed Ask for final review): post to the reviewers now. kind 'send' (Send all to Shayla): one post to Alpha Office. */
+export type TcRevDb = {
+  settings(): Promise<any>; saveP(fn: (p: Record<string, any>) => void): Promise<void>; fms(): Promise<any[]>; missSet(): Promise<any>;
+  cards(from: string, to: string): Promise<any[]>; receipts?(start: string, end: string): Promise<any[]>; rcptLinks?(ids: string[]): Promise<any[]>; fileUrl?(name: string): Promise<string>;
+};
+export async function reviewTimecards(g: Graph, db: TcRevDb, today: string, now: string, opt: { kind?: 'auto' | 'ask' | 'send'; per?: string; by?: string } = {}) {
+  const kind = opt.kind || 'auto', set = TcReview.settings(await db.settings());
+  const pers: string[] = opt.per ? [opt.per] : TcReview.periodsToCheck(today);
+  const out: any[] = [];
+  if (kind !== 'send' && !set.reviewers.length) return out;
+  if (kind === 'send' && !set.to) throw new Error('No Alpha Office address set for time cards');
+  const fms = kind === 'send' ? [] : await db.fms().catch(() => []), ms = kind === 'send' ? {} : await db.missSet().catch(() => ({}));
+  const cards = await db.cards(isoAdd(pers[0], -42), pers[pers.length - 1]);
+  let meMail = ''; const post = async (to: string[], html: string) => {
+    if (!meMail) { const me: any = await g.req('GET', '/me?$select=mail,userPrincipalName'); meMail = String((me && (me.mail || me.userPrincipalName)) || ''); }
+    const ok: string[] = [], err: string[] = [];
+    for (const t of TcReview.sendList(to, meMail)) {
+      try { const chat = await teamsChat(g, t); await g.req('POST', `/chats/${chat.id}/messages`, { body: { contentType: 'html', content: html } }); ok.push(t); }
+      catch (e) { const m = String((e as Error).message || e); err.push(t + ': ' + (/403|Forbidden|scope|consent|Authorization/i.test(m) ? 'Teams needs one more Microsoft permission. Office: ☰ → Microsoft connection → Connect again.' : m.slice(0, 200))); }
+    }
+    return { ok, err };
+  };
+  for (const per of pers) {
+    const st = set.p[per] || {};
+    if (kind === 'send') {
+      const L = cards.filter((c: any) => c.status === 'submitted' && c.period_start === per);
+      if (!L.length) { out.push({ per, error: 'No submitted time cards for this pay period yet.' }); continue; }
+      const end = tcEnd(per);
+      const exps = db.receipts ? await db.receipts(per, end) : [];
+      const blocks = new Map<string, string>();
+      for (const c of L) {
+        const rc = tcReceipts(c.workers || [], exps, per);
+        const ids = Object.values(rc).flatMap((r) => r.items.map((i) => i.id || '')).filter(Boolean);
+        const links: Record<string, string> = {}; if (ids.length && db.rcptLinks) for (const f of (await db.rcptLinks(ids)) || []) if (f && f.file_url) links[f.expense_id] = f.file_url;
+        let fileUrl = ''; if (c.file_name && db.fileUrl) { try { fileUrl = await db.fileUrl(c.file_name); } catch { fileUrl = ''; } }
+        blocks.set(c.id, TcMail.cardTeamsHtml(c, { receipts: rc, links, fileName: c.file_name || (c.folder ? 'Timecards/' + c.folder : ''), fileUrl }));
+      }
+      const r = await post([set.to], TcReview.officeHtml(per, L, (c: any) => blocks.get(c.id) || '', opt.by));
+      if (r.ok.length) await db.saveP((p) => { p[per] = { ...(p[per] || {}), sent_at: now, sent_by: opt.by || '', sent_n: L.length }; });
+      out.push({ per, kind, n: L.length, ...r });
+      continue;
+    }
+    const R = TcReview.rows(per, fms, cards, ms);
+    const k = kind === 'ask' ? 'ask' : TcReview.todo(per, R, st, today);
+    if (!k) continue;
+    const field = k === 'allin' ? 'allin_at' : k === 'missing' ? 'missing_at' : 'review_at';
+    // claim it first so two runs at once don't both post; given back if nobody got it
+    await db.saveP((p) => { p[per] = { ...(p[per] || {}), [field]: now, ...(k === 'ask' ? { review_by: opt.by || '' } : {}) }; });
+    const r = await post(set.reviewers, TcReview.reviewHtml(k, per, R, k === 'ask' ? opt.by : ''));
+    if (!r.ok.length && k !== 'ask') await db.saveP((p) => { if (p[per]) delete p[per][field]; });
+    out.push({ per, kind: k, ...r });
   }
   return out;
 }
@@ -1144,6 +1204,27 @@ Deno.serve(async (req) => {
     const out: Record<string, unknown> = {};
     // the Alpha Time Cards mailbox (office_settings 'tc_mail', added by docs/timecards-mail.sql); null = nothing is emailed yet
     const tcMail = async () => { try { return TcMail.mailSet(((await must(sb.from('office_settings').select('value').eq('key', 'tc_mail').maybeSingle())) || {}).value); } catch { return null; } };
+    // final review of a pay period's time cards (tcreview.js): office_settings 'tc_review' holds who reviews, Alpha Office and what was sent
+    const revDb: TcRevDb = {
+      settings: async () => ((await must(sb.from('office_settings').select('value').eq('key', 'tc_review').maybeSingle())) || {}).value || null,
+      saveP: async (fn) => {
+        const cur = ((await must(sb.from('office_settings').select('value').eq('key', 'tc_review').maybeSingle())) || {}).value || {};
+        const p = { ...(cur.p || {}) }; fn(p);
+        await must(sb.from('office_settings').upsert({ key: 'tc_review', value: { ...cur, p: TcReview.prune(p, denverToday()) }, updated_at: new Date().toISOString() }, { onConflict: 'key' }));
+      },
+      fms: async () => { const { data, error } = await sb.rpc('foreman_accounts'); return error ? [] : (data || []); },
+      missSet: async () => ((await must(sb.from('office_settings').select('value').eq('key', 'tc_missing').maybeSingle())) || {}).value || {},
+      cards: async (a: string, b: string) => must(sb.from('timecards').select('id,owner,foreman,folder,period_start,status,workers,pdf_path,file_name,submitted_at').gte('period_start', a).lte('period_start', b).order('period_start').limit(1000)),
+      receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with,job_name,cost_code').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
+      rcptLinks: async (ids: string[]) => ids.length ? must(sb.from('expense_filing').select('expense_id,file_url').in('expense_id', ids)) : [],
+      fileUrl: async (name: string) => { const dr = await g.drive(); const it: any = await g.req('GET', `/drives/${dr}/root:/${encPath(name)}?$select=webUrl`); return (it && it.webUrl) || ''; },
+    };
+    if (action === 'tc_review_ask' || action === 'tc_send_office') {
+      const per = String(body.per || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(per) || TcReview.periodOf(per) !== per) return json({ error: 'per (pay period start) required' }, 400);
+      let by = who; try { const a = await must(sb.from('admins').select('name').ilike('email', who).maybeSingle()); if (a && a.name) by = a.name; } catch { /* keep the email */ }
+      out.review = await reviewTimecards(g, revDb, denverToday(), new Date().toISOString(), { kind: action === 'tc_send_office' ? 'send' : 'ask', per, by });
+      return json(out);
+    }
     // office test: file one card into a test folder without marking it filed
     if (action === 'tc_test') {
       if (!body.card_id || !body.folder) return json({ error: 'card_id and folder required' }, 400);
@@ -1174,6 +1255,8 @@ Deno.serve(async (req) => {
         } catch (e) { out.mail = { error: String((e as Error).message || e).slice(0, 300) }; }
       }
     }
+    // after filing and the timecards@ email: tell Rob and Josh once a period's cards are all in (or still missing after it ended)
+    if (action === 'timecards' || action === 'all') { try { out.review = await reviewTimecards(g, revDb, denverToday(), new Date().toISOString()); } catch (e) { out.review = { error: String((e as Error).message || e).slice(0, 300) }; } }
     if (action === 'timecards' || action === 'all') out.teams = await sendTimecardPdfs(g, {
       teamsPending: async () => ((await must(sb.from('timecards').select('id,foreman,folder,period_start,workers,teams_to,pdf_path,submitted_at,teams_sent_at,teams_error,teams_tries').eq('status', 'submitted').not('teams_to', 'is', null).not('pdf_path', 'is', null).lt('teams_tries', 4).limit(10))) as any[]).filter((c) => !c.teams_sent_at || c.teams_sent_at < c.submitted_at),
       setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },

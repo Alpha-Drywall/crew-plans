@@ -91,6 +91,32 @@
     return h;
   }
 
+  /** One card in the "Send all to Shayla" Teams post (tcreview.js): who, workers, hours by job / code, receipts to pay back, the Excel link.
+      Hours only, like the email. A card that has its own PDF (sent in Teams on submit) just points to that PDF. */
+  function cardTeamsHtml(c, opt) {
+    const o = opt || {}, rc = o.receipts || {}, links = o.links || {};
+    const k = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const who = String(c.foreman || '').trim() || 'Foreman';
+    if (c.pdf_path) return '<p><b>' + esc(who) + '</b>: PDF sent in Teams with the card.</p>';
+    const ws = (c.workers || []).filter(Boolean);
+    let tot = 0; ws.forEach((w) => { tot += workerHrs(w); });
+    let h = '<p><b>' + esc(who) + '\'s card</b> – ' + ws.length + ' worker' + (ws.length === 1 ? '' : 's') + ' · ' + r2(tot) + ' hrs';
+    ws.forEach((w) => {
+      const sum = new Map();
+      for (let d = 0; d < 12; d++) ((w.days && w.days[d]) || []).filter((l) => l && l.kind !== 'off' && hrsOf(l) > 0).forEach((l) => {
+        const job = l.kind === 'vac' ? 'Vacation' : String(l.job || l.name || ''), kk = job + '|' + String(l.code || ''); const x = sum.get(kk) || { job, code: String(l.code || ''), h: 0 }; x.h += hrsOf(l); sum.set(kk, x);
+      });
+      const sub = String(w.sub || '').trim();
+      h += '<br>• ' + esc(w.name || 'Worker') + (sub ? ' (' + esc(sub) + ')' : '') + ': ' + workerHrs(w) + ' hrs' +
+        (sum.size ? ' (' + [...sum.values()].map((x) => esc(x.job || '?') + (x.code ? ' / ' + esc(x.code) : '') + ' ' + r2(x.h)).join(', ') + ')' : '');
+      const r = rc[k(w.name)];
+      if (r && r.n > 0) h += ' – receipts: ' + (r.own > 0 ? '<b>reimburse ' + money(r.own) + '</b>' : 'Alpha card') +
+        (r.items || []).filter((x) => x.id && links[x.id] && /^https:\/\//.test(links[x.id])).map((x) => ' <a href="' + esc(links[x.id]) + '">' + esc(md(x.d) + ' ' + (x.vendor || 'receipt')) + '</a>').join('');
+    });
+    if (o.fileName) h += '<br>Excel: ' + (o.fileUrl && /^https:\/\//.test(o.fileUrl) ? '<a href="' + esc(o.fileUrl) + '">' + esc(o.fileName) + '</a>' : esc(o.fileName));
+    return h + '</p>';
+  }
+
   /** Does this receipt still need its email? 'new' | 'updated' | null. Waits until the photo is filed (so the filed copy can be attached). */
   function rcptTodo(r, f, set) {
     const F = f || {};
@@ -109,6 +135,6 @@
     return 'Receipt – ' + who + ' – ' + d + ' ' + (String((r && r.vendor) || '').trim() || 'receipt') + amt + ' – ' + (r && r.paid_with === 'own' ? 'REIMBURSE' : 'Alpha card') + (kind === 'updated' ? ' (updated)' : '');
   }
 
-  const api = { TO, mailSet, cardTodo, cardSubject, cardHtml, workerHrs, rcptTodo, rcptSubject };
+  const api = { TO, mailSet, cardTodo, cardSubject, cardHtml, cardTeamsHtml, workerHrs, rcptTodo, rcptSubject };
   globalThis.TcMail = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
