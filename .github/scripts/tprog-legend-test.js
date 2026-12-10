@@ -22,7 +22,7 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
     const row = k => pg.eval(`(()=>{const P=PHASES.find(p=>p.k==='${k}');const r=[...document.querySelectorAll('#prevLg .plst')].find(e=>e.textContent.includes(P.n));return r?r.textContent:null})()`);
     let t = await row(st); assert.ok(/sheet 0%.*job 0%/.test(t), 'starts at 0: ' + t);
     const key = await pg.eval("document.querySelector('#prevLg .plkeyb').textContent");
-    assert.ok(/Red stripes = still to do/.test(key) && /Color = done/.test(key) && /Green ✓ = all stages done/.test(key) && /not this stage/.test(key) && /Locked work looks the same/.test(key), key);
+    assert.ok(/Red stripes = still to do/.test(key) && /Color = done/.test(key) && /Green ✓ = all stages done/.test(key) && /not this stage/.test(key) && /Dashed = locked/.test(key), key);
     assert.ok(await pg.eval("(()=>{const L=document.querySelector('#prevLg .plbd');return L.firstElementChild.classList.contains('plkeyb')})()"), 'the plain key comes first');
     assert.ok(!(await pg.eval("/\\$/.test(document.querySelector('#prevLg').textContent)")), 'no dollars');
     ok('a progress sheet with a takeoff shows the Legend: each stage at 0% (sheet and job) and the key, no dollars');
