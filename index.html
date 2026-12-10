@@ -14664,12 +14664,13 @@ function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGe
     else if(s.k==='count')h+='<circle cx="'+(s.p[0]*W).toFixed(1)+'" cy="'+(s.p[1]*H).toFixed(1)+'" r="'+(sw*(2.2+i*.9)).toFixed(1)+'" fill="none" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.7).toFixed(1)+'"'+lk+'/>'});
   /* the gray goes under the stripes and above the gray takeoff lines (Takeoff mode), so h is split at the end of the takeoff drawing */
   /* Complete: one solid dark green with a ✓ (one per wall run, on its longest complete piece; one per area) */
-  let cmp='';const ck=(x,y)=>'<g class="tpck"><circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(u*3.4).toFixed(1)+'" fill="'+TP_DONE_C+'" stroke="#fff" stroke-width="'+(u*.8).toFixed(1)+'"/><path d="M'+(x-u*1.6).toFixed(1)+' '+y.toFixed(1)+'l'+(u*1.1).toFixed(1)+' '+(u*1.2).toFixed(1)+'l'+(u*2.2).toFixed(1)+' '+(-u*2.4).toFixed(1)+'" fill="none" stroke="#fff" stroke-width="'+(u*.9).toFixed(1)+'" stroke-linecap="round" stroke-linejoin="round"/></g>';
+  /* the ✓ is sized to the wall too (Ken, Dec 10: Complete marks too wide), never smaller than ~10 screen px across */
+  let cmp='';const ck=(x,y,g)=>{const r=Math.max(g*.75,5*px1);return '<g class="tpck"><circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="'+TP_DONE_C+'" stroke="#fff" stroke-width="'+(r*.22).toFixed(1)+'"/><path d="M'+(x-r*.47).toFixed(1)+' '+y.toFixed(1)+'l'+(r*.32).toFixed(1)+' '+(r*.35).toFixed(1)+'l'+(r*.65).toFixed(1)+' '+(-r*.7).toFixed(1)+'" fill="none" stroke="#fff" stroke-width="'+(r*.26).toFixed(1)+'" stroke-linecap="round" stroke-linejoin="round"/></g>'};
   base.forEach(s=>{if(s.k==='line'){let best=null;tpSegs(s,W,H).forEach((sg,i)=>{if(!isLk(s,i))return;const P=[];for(let k=0;k<=12;k++)P.push(tpAt(sg,k/12));
       cmp+='<polyline class="tpcmp" points="'+P.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ')+'" fill="none" stroke="'+TP_DONE_C+'" stroke-opacity=".85" stroke-width="'+wallPx(s).toFixed(1)+'" stroke-linecap="butt"/>';if(!best||sg.len>best.len)best={len:sg.len,q:P[6]}});
-      if(best)cmp+=ck(best.q.x,best.q.y)}
+      if(best)cmp+=ck(best.q.x,best.q.y,wallPx(s))}
     else if(s.k==='poly'&&!s.deduct&&isLk(s,null)){let q='',cx=0,cy=0,n=0;for(let k=0;k+1<s.p.length;k+=2){const x=s.p[k]*W,y=s.p[k+1]*H;q+=x.toFixed(1)+','+y.toFixed(1)+' ';cx+=x;cy+=y;n++}
-      cmp+='<polygon class="tpcmp" points="'+q+'" fill="'+TP_DONE_C+'" fill-opacity=".45" stroke="'+TP_DONE_C+'" stroke-width="'+(sw*.6).toFixed(1)+'"/>';if(n)cmp+=ck(cx/n,cy/n)}});
+      cmp+='<polygon class="tpcmp" points="'+q+'" fill="'+TP_DONE_C+'" fill-opacity=".45" stroke="'+TP_DONE_C+'" stroke-width="'+(sw*.6).toFixed(1)+'"/>';if(n)cmp+=ck(cx/n,cy/n,8*px1)}});
   g.innerHTML=h.slice(0,hBase)+'<g opacity=".55">'+gray+'</g>'+cmp+halo+h.slice(hBase)+dots;tpLgSoon()}
 /* Takeoff mode on: load (once per sheet open) and say what's missing */
 async function tpMode(){if(!V)return;if(!TPG||TPG.job!==S.job.id||!TPG.ok){const h=$('#hint');if(h){h.textContent=vl('Loading the takeoff…','Cargando la cuantificación…');h.style.display='block'}await tpLoad(S.job.id)}
