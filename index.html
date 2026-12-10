@@ -289,6 +289,18 @@ main.jhm .dtab tr.dhot td{background:#fff8f7}main.jhm .dtab .jhlr{white-space:no
  .pgrow[data-pgrow=jobs] .prr .btn{padding:4px 10px}
  .pgrow[data-pgrow=jobs] .prr #newJob{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
  .pgrow[data-pgrow=jobs] .prfa{margin-left:auto}}
+/* Bid list page row on phones: title centered, My bids / All bids one centered row, then ONE tight button row: + New bid (fills), Select, ⋯ More (≡ Compact, ⤓ Tracker .xlsx, ↻ Refresh move into More). Computers keep the full row. */
+.pgrow #bidMore{display:none}
+@media (max-width:699px){.pgrow[data-pgrow=list] .prf{gap:8px}
+ .pgrow[data-pgrow=list] .prt{text-align:center}
+ .pgrow[data-pgrow=list] .bscope{flex:1 1 100%;min-width:0;justify-content:safe center;overflow-x:auto;scrollbar-width:none}
+ .pgrow[data-pgrow=list] .bscope::-webkit-scrollbar{display:none}
+ .pgrow[data-pgrow=list] .bscope .chip{padding:4px 14px}
+ .pgrow[data-pgrow=list] .prr{flex:1 1 100%;margin-left:0;justify-content:flex-start;flex-wrap:nowrap;gap:6px}
+ .pgrow[data-pgrow=list] .prr .btn{padding:4px 12px}
+ .pgrow[data-pgrow=list] #newBid{order:-1;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .pgrow[data-pgrow=list] .vdens,.pgrow[data-pgrow=list] #listRef,.pgrow[data-pgrow=list] #trkDl{display:none}
+ .pgrow[data-pgrow=list] #bidMore{display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:18px}}
 @media (max-width:1599px){.pgrow.jhbd .jhal{display:none}.pgrow.jhbd .jhai{display:inline}}
 @media (max-width:1099px){.pgrow .jhal,.pgrow .jhsl,.pgrow .jhpr{display:none}.pgrow .jhai,.pgrow .jhsi{display:inline}.pgrow .jhsum{min-width:var(--pr-ctl);padding:0 8px}}
 @media (min-width:700px) and (max-width:899px){.pgrow #newJob{font-size:0;min-width:var(--pr-ctl);padding:0 10px}.pgrow #newJob::before{content:'+';font-size:20px;line-height:1}}
@@ -6775,7 +6787,12 @@ const bidRevCount=bv=>(S.bids||[]).filter(j=>j.stage==='bid'&&bidInRev(j)&&(bv!=
 function bidClaudeTip(w){return '<span class="bctip bctip-'+w+'" title="'+esc(vl('In any Claude chat (a new one is fine), type this with the job’s name. Claude splits the plans, does the takeoff, builds the bid sheet and the material quote request, and fills in the bid here.','En cualquier chat de Claude, escribe esto con el nombre del trabajo. Claude separa los planos, hace el takeoff, arma la hoja de licitación y la solicitud de cotización, y llena la licitación aquí.'))+'"><b class="bctk" aria-hidden="true">✦</b><span class="bctt">'+vl('Tip: in any Claude chat, say ','Consejo: en cualquier chat de Claude, di ')+'<q>'+vl('Set up the bid for <i>[job name]</i>','Set up the bid for <i>[nombre del trabajo]</i>')+'</q></span></span>'}
 function bidScopeBar(min){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine';
   return pageRow({id:min?'tk':'list',title:min?vl('Takeoff','Takeoff'):vl('Bids','Licitaciones'),switches:'<div class="chips bscope"><button class="chip'+(bv==='mine'?' on':'')+'" data-bview="mine">'+vl('My bids','Mis licitaciones')+'</button><button class="chip'+(bv==='all'?' on':'')+'" data-bview="all">'+vl('All bids','Todas las licitaciones')+'</button></div>'+(min?'':bidClaudeTip('pr')),
-    actions:(min?'':densChip('home')+'<button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button>'+listRefHtml())+trkBtnHtml()})}
+    actions:(min?'':densChip('home')+'<button class="btn sm'+(S.bidSel?' on':'')+'" id="bidSelBtn" aria-pressed="'+!!S.bidSel+'" title="Pick several bids to mark didn’t bid or delete">'+(S.bidSel?'Done':'Select')+'</button><button class="btn primary sm" id="newBid">+ New bid</button>'+listRefHtml()+'<button class="btn sm prico" id="bidMore" title="'+esc(vl('More','Más'))+'" aria-label="'+esc(vl('More','Más'))+'">⋯</button>')+trkBtnHtml()})}
+/* ⋯ More on the phone Bid list page row (phones hide ≡ Compact, ↻ and ⤓ Tracker .xlsx there to keep one tight row): each item clicks the hidden button, so it does exactly what the computer's button does */
+function bidMoreMenu(){const dn=densOn('home');
+  const m=modal('<h2>'+vl('Bids','Licitaciones')+'</h2><div style="display:grid;gap:10px"><button class="btn" data-a="dens" aria-pressed="'+dn+'">≡ '+vl('Compact list','Lista compacta')+(dn?' ✓':'')+'</button><button class="btn" data-a="trk">⤓ Tracker .xlsx</button><button class="btn" data-a="ref"'+(S.listLoading?' disabled':'')+'>↻ '+vl('Refresh','Actualizar')+'</button><button class="btn" data-a="x">'+vl('Cancel','Cancelar')+'</button></div>');
+  const go=sel=>()=>{m.close();const b=$(sel);if(b&&!b.disabled)b.click()};
+  $('[data-a=dens]',m).onclick=go('.pgrow [data-dens=home]');$('[data-a=trk]',m).onclick=go('#trkDl');$('[data-a=ref]',m).onclick=go('#listRef');$('[data-a=x]',m).onclick=()=>m.close()}
 function renderBidList(){const bv=lsGet('crewplans.bidView')==='all'?'all':'mine',f=lsGet('crewplans.bidFilt')||'open';
   let h=bidClaudeTip('ln');
   h+='<div class="bfil"><div class="hseg sm">'+[['open','Open'],['rev','In review'],['res','Results'],['all','All']].map(x=>{const n=x[0]==='rev'?bidRevCount(bv):0;return '<button data-bfilt="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+(n?' <i class="brevn">'+n+'</i>':'')+'</button>'}).join('')+'</div><input type="search" id="bidQ" placeholder="Search bids" aria-label="Search bids" value="'+esc(S.bidQ||'')+'" autocomplete="off"></div>';
@@ -6889,6 +6906,7 @@ function bindBidsSec(){
   $$('[data-bwd]').forEach(b=>b.onclick=()=>bidWeekGo(b.dataset.bwd));
   const qq=$('#bidQ');if(qq)qq.oninput=()=>{S.bidQ=qq.value;$('#bidList').innerHTML=bidListHtml();bindBidList()};
   if($('#trkDl'))$('#trkDl').onclick=trkDownload;
+  if($('#bidMore'))$('#bidMore').onclick=bidMoreMenu;
   const sb2=$('#bidSelBtn');if(sb2)sb2.onclick=()=>{S.bidSel=S.bidSel?null:new Set();render()};
   bindBidList();bindBidDeleted();bindBidFu();tkPickBind();if($('#pipe'))bindPipe()}
 /* save fields on a bid/job row. With msg: shows the message with an Undo that writes the old values back (after = how to redraw, default bidRefresh) */
