@@ -13882,8 +13882,8 @@ function psXml(txt){
     const it=st[st.length-1];if(it){const n=at(m[3],'Name');if(n&&!(n in it.p))it.p[n]=m[4]!=null?psEnt(m[4]):''}}
   return out}
 /* item fields read from a PlanSwift name (Josh's bid-sheet names: TYP B-6X16'/SND/..., EXT-6'' 16GX12.5'/..., GYPX8'; Ken's HT11) */
-function psItemOf(it){const n=it.name,U=n.toUpperCase();let h=null,m=[...U.matchAll(/X(\d+(?:\.\d+)?)'/g)];
-  if(m.length)h=+m[m.length-1][1];else if((m=/-\d(?:\.\d+)?X(\d+(?:\.\d+)?)/.exec(U)))h=+m[1];else if((m=/\bHT(\d+(?:\.\d+)?)\b/.exec(U)))h=+m[1];
+function psItemOf(it){const n=it.name,U=n.toUpperCase();let h=null,m=[...U.matchAll(/X\s*(\d+(?:\.\d+)?)'/g)];
+  if(m.length)h=+m[m.length-1][1];else if((m=/-\d(?:\.\d+)?X(\d+(?:\.\d+)?)/.exec(U)))h=+m[1];else if((m=/\bHT(\d+(?:\.\d+)?)\b/.exec(U)))h=+m[1];else if((m=/\bX\s+(\d+(?:\.\d+)?)\s*$/.exec(U)))h=+m[1];/* Ken's GYP X 20 */
   if(/BOLTS?\b/.test(U))h=null;
   const sec=/^ALT\b/.test(U)?'ALTERNATES':/DOOR FRAME|\bHMDF/.test(U)?'HMDFS':/^EXT(?!END)/.test(U)?'EXTERIOR':/CEIL|\bCLG\b|SOFFIT|\bACT\b|\bSUBS?\b/.test(U)?'CEILINGS':'INTERIOR';
   return {code:n.slice(0,200),desc:'From PlanSwift',sec,unit:it.k==='poly'?'SF':it.k==='count'?'EA':'LF',h:h>0&&h<200?h:null,w:null,color:it.color}}
@@ -13930,14 +13930,21 @@ function psImgDark(img,SW){const H=Math.max(1,Math.round(SW*(img.naturalHeight||
   x.fillStyle='#fff';x.fillRect(0,0,SW,H);x.drawImage(img,0,0,SW,H);const d=x.getImageData(0,0,SW,H).data,a=new Float32Array(SW*H);for(let i=0;i<a.length;i++)a[i]=1-(d[i*4]+d[i*4+1]+d[i*4+2])/765;return {w:SW,h:H,a}}
 /* the takeoff changes for an import: plan = {items:[{...psItem, on}], pages:{guid:{sheet,tf,tw,th,scale,setScale,sheetW}}} -> ops */
 function psOps(data,plan){const ops=[],nz=s=>String(s).replace(/\s+/g,' ').trim().toUpperCase(),by={};(data.items||[]).forEach(i=>{if(!by[nz(i.code)])by[nz(i.code)]=i.id});
-  (data.shapes||[]).forEach(s=>{if(s.by==='PlanSwift')ops.push({t:'del_shape',id:s.id})});let n=0;
-  plan.items.filter(it=>it.on).forEach(it=>{const f=psItemOf(it);let id=by[nz(f.code)];if(!id){id=uuid();by[nz(f.code)]=id;ops.push({t:'item',v:{id,...f}})}
+  /* replace: everything already drawn on the picked sheets goes too, and items it leaves empty (the import's own items are kept) */
+  const shs=new Set(Object.values(plan.pages).map(p=>p.sheet).filter(Boolean)),gone=new Set();
+  (data.shapes||[]).forEach(s=>{if(s.by==='PlanSwift'||(plan.replace&&shs.has(s.sheet))){ops.push({t:'del_shape',id:s.id});gone.add(s.id)}});let n=0;
+  const keepIt=new Set();
+  plan.items.filter(it=>it.on).forEach(it=>{const f=psItemOf(it);let id=by[nz(f.code)];if(!id){id=uuid();by[nz(f.code)]=id;ops.push({t:'item',v:{id,...f}})}keepIt.add(id);
     it.secs.forEach(s=>{const pg=plan.pages[s.page];if(!pg||!pg.sheet||!(pg.tw>0)||!(pg.th>0))return;const t=pg.tf||{sx:1,sy:1,dx:0,dy:0},p=[];
       for(let i=0;i+1<s.pts.length;i+=2)p.push(+(t.sx*s.pts[i]/pg.tw+t.dx).toFixed(5),+(t.sy*s.pts[i+1]/pg.th+t.dy).toFixed(5));
       if(it.k==='count'){for(let i=0;i+1<p.length;i+=2){ops.push({t:'shape',v:{id:uuid(),item:id,sheet:pg.sheet,k:'count',p:[p[i],p[i+1]],by:'PlanSwift'}});n++}}
       else if(p.length>=(it.k==='poly'?6:4)){ops.push({t:'shape',v:{id:uuid(),item:id,sheet:pg.sheet,k:it.k,p,by:'PlanSwift'}});n++}})});
   Object.values(plan.pages).forEach(pg=>{if(pg.sheet&&pg.setScale&&pg.scale>0&&pg.sheetW>0)ops.push({t:'scale',sheet:pg.sheet,v:{fpp:pg.tw/(pg.scale*(pg.tf?pg.tf.sx:1)*pg.sheetW),how:'planswift',label:'From PlanSwift'}})});
-  return {ops,shapes:n}}
+  let gi=0;if(plan.replace){const had=new Set(),left=new Set();(data.shapes||[]).forEach(s=>{(gone.has(s.id)?had:left).add(s.item)});
+    (data.items||[]).forEach(i=>{if(had.has(i.id)&&!left.has(i.id)&&!keepIt.has(i.id)){ops.push({t:'del_item',id:i.id});gi++}})}
+  return {ops,shapes:n,gone:[...gone].length,goneItems:gi}}
+/* lines already on the picked sheets that aren't from a PlanSwift import (what Replace would take off) */
+function psOnSheets(data,sheetIds){const s=new Set(sheetIds);return (data.shapes||[]).filter(x=>s.has(x.sheet)&&x.by!=='PlanSwift').length}
 /* ---- the PlanSwift button: pick the .SwiftJob, line pages up with sheets, preview, import ---- */
 function tkPsOpen(){const inp=document.createElement('input');inp.type='file';inp.accept='.SwiftJob,.swiftjob,.zip';inp.hidden=true;document.body.appendChild(inp);
   inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();if(f)tkPsLoad(f)};inp.addEventListener('cancel',()=>inp.remove());inp.click()}
@@ -13987,10 +13994,13 @@ function tkPsPreview(fname,J,pages,sheets){
   const opts=pg=>'<option value="">Leave out</option>'+sheets.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===pg.sheet?' selected':'')+'>'+esc(s.name)+'</option>').join('');
   const m=modal('<h2>Import PlanSwift job</h2><p class="small muted" style="margin:-4px 0 8px">'+esc(fname)+': '+items.length+' item'+(items.length===1?'':'s')+' on '+PG.length+' page'+(PG.length===1?'':'s')+'. The takeoff is saved as a version first'+(old?'; the '+old+' line'+(old===1?'':'s')+' from the last PlanSwift import are replaced':'')+'.</p>'+
     '<h3 style="margin:6px 0">Pages</h3><div id="psPg"></div><h3 style="margin:10px 0 6px">Items <button class="btn sm" id="psAll">All / none</button></h3><div id="psIt" style="max-height:40vh;overflow:auto"></div>'+
-    '<div id="psSc" style="margin-top:8px"></div>'+'<div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" id="psGo">Import</button></div>');
+    '<div id="psSc" style="margin-top:8px"></div><div id="psRp" class="small" style="margin-top:6px"></div>'+'<div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" id="psGo">Import</button></div>');
+  let repl=false;const fillRp=()=>{const el=$('#psRp',m);if(!el)return;const k=psOnSheets(TK.data,PG.filter(pg=>pg.sheet&&pg.tw).map(pg=>pg.sheet));
+    if(!k){el.innerHTML='';repl=false;return}el.innerHTML='<label style="color:#b45309"><input type="checkbox" id="psRpC"'+(repl?' checked':'')+'> <b>Replace what\'s already on these sheets</b>: '+k+' line'+(k===1?'':'s')+' drawn before (not from PlanSwift) come off, so nothing is counted twice</label>';
+    $('#psRpC',el).onchange=e=>{repl=e.target.checked}};
   const fillPg=()=>{$('#psPg',m).innerHTML=PG.map(pg=>'<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0"><b style="min-width:9em">'+esc(pg.name)+'</b> → <select style="max-width:24em;flex:1 1 12em;min-width:0" data-psp="'+esc(pg.guid)+'"'+(pg.tw?'':' disabled')+'>'+opts(pg)+'</select><span class="small" data-psh="'+esc(pg.guid)+'">'+how(pg)+scl(pg)+'</span></div>').join('');
     $$('[data-psp]',m).forEach(el=>el.onchange=async()=>{const pg=pages[el.dataset.psp];pg.sheet=el.value;pg.setScale=false;$('[data-psh="'+CSS.escape(pg.guid)+'"]',m).textContent='lining up…';await psLineUp(pg,sh(pg.sheet));fillPg();fillIt()});
-    $$('[data-pss]',m).forEach(el=>el.onchange=()=>{pages[el.dataset.pss].setScale=el.checked})};
+    $$('[data-pss]',m).forEach(el=>el.onchange=()=>{pages[el.dataset.pss].setScale=el.checked});fillRp()};
   const fillIt=()=>{$('#psIt',m).innerHTML=items.map((it,i)=>{const f=psItemOf(it),ex=byCode[f.code.replace(/\s+/g,' ').trim().toUpperCase()],on=it.secs.some(s=>pages[s.page]&&pages[s.page].sheet);
     return '<label class="row" style="gap:6px;align-items:center;margin:2px 0'+(on?'':';opacity:.5')+'"><input type="checkbox" data-psi="'+i+'"'+(it.on?' checked':'')+'><span style="width:12px;height:12px;border-radius:2px;background:'+esc(f.color)+';flex:none"></span><span class="grow">'+esc(f.code)+(ex?' <span class="small muted">→ adds to #'+esc(String(ex.n||''))+'</span>':'')+(on?'':' <span class="small muted">(no sheet)</span>')+'</span><span class="small muted">'+Math.round(it.q).toLocaleString('en-US')+' '+f.unit+'</span></label>'}).join('');
     $$('[data-psi]',m).forEach(el=>el.onchange=()=>{items[+el.dataset.psi].on=el.checked;fillSc()});fillSc()};
@@ -14002,13 +14012,13 @@ function tkPsPreview(fname,J,pages,sheets){
   $('#psAll',m).onclick=()=>{const v=!items.every(it=>it.on);items.forEach(it=>it.on=v);fillIt()};
   $('#psGo',m).onclick=async()=>{const pl={items,pages:{}};PG.forEach(pg=>{const s=sh(pg.sheet);if(s&&pg.tw)pl.pages[pg.guid]={sheet:s.id,tf:pg.tf,tw:pg.tw,th:pg.th,scale:pg.scale,setScale:!!pg.setScale,sheetW:s.w}});
     if(!Object.keys(pl.pages).length){toast('Pick a sheet for at least one page.');return}if(!items.some(it=>it.on)){toast('Check at least one item.');return}
-    pl.scope=job?psScopeAdds(items,pages,job).filter(k=>!scOff.has(k)):[];m.close();await tkPsImport(pl)}}
+    pl.replace=repl;pl.scope=job?psScopeAdds(items,pages,job).filter(k=>!scOff.has(k)):[];m.close();await tkPsImport(pl)}}
 async function tkPsImport(pl){if(TK&&TK.ro)tkVerEnd(false);if(!TK)return;const before='Before PlanSwift import';
   let kept=false;try{await tkVerSave(before+' '+tkVerDay(),TK);kept=true}catch(e){if(!tkVerMissing(e)){toast("Couldn't save the current takeoff as a version first, so nothing was changed: "+errMsg(e));return}}
   const r=psOps(TK.data,pl);if(!r.ops.length){toast('Nothing to import.');return}
   let scMsg='';if(pl.scope&&pl.scope.length&&S.job&&S.job.id===TK.job){const sc=psScopeMerge(S.job.scope||[],pl.scope);const q=await sb.from('jobs').update({scope:sc}).eq('id',S.job.id);
     if(q.error)scMsg=" Couldn't add to the job's Scope: "+errMsg(q.error)+'.';else{S.job.scope=sc;PHASES=normScope(sc);scMsg=' Added to the job\'s Scope: '+pl.scope.map(k=>SCOPE_CATALOG.find(c=>c.k===k).n).join(', ')+'.'}}
-  const e=tkDo(r.ops,{label:'Import PlanSwift'});tkReopen();const msg='Imported '+r.shapes+' PlanSwift mark'+(r.shapes===1?'':'s')+'.'+scMsg+(kept?' The takeoff from before is saved as "'+before+' '+tkVerDay()+'".':'');
+  const e=tkDo(r.ops,{label:'Import PlanSwift'});tkReopen();const msg='Imported '+r.shapes+' PlanSwift mark'+(r.shapes===1?'':'s')+'.'+(pl.replace&&r.gone?' Took off '+r.gone+' line'+(r.gone===1?'':'s')+' that were there before'+(r.goneItems?' and '+r.goneItems+' empty item'+(r.goneItems===1?'':'s'):'')+'.':'')+scMsg+(kept?' The takeoff from before is saved as "'+before+' '+tkVerDay()+'".':'');
   if(e)tkUndoToast(msg,e);else toast(msg)}
 /* ---- the Versions & job file box (☰ Takeoff menu) ---- */
 async function tkVersions(){
@@ -14667,16 +14677,16 @@ function tpPieceQty(sh,seg,sheet,scale){if(!sh)return null;if(sh.k==='count')ret
    DG / PLY / OSB sheathing, HMDF frames, ACT). null = the code doesn't say, so it counts under every stage. One item can be in several stages. */
 function tpItemStages(it){if(!it)return null;const c=' '+String(it.code||'').toUpperCase().replace(/[\/,;]+/g,' ')+' ',d=' '+String(it.desc||'').toUpperCase()+' ';
   if(/\bHMDFS?\b|\bHM\b|DOOR FRAMES?|\bSET FRAMES?\b/.test(c))return ['frames'];
-  if(/\bACT\b|ACOUSTICAL|CEILING TILE/.test(c))return ['act'];
+  if(/\bACT\b|ACOUSTICAL|ACOUSTIC (?:GRID|TILE|CEIL)|CEILING TILE/.test(c))return ['act'];
   const only=/GYP ONLY|BOARD ONLY|BY OTHERS/.test(c+d);const o=[];
   /* bid-sheet wall names (Josh, Dec 10: TYPICAL-3.5X16'/SND/CLK/G2/FRM 7.25, EXT-6'' 16GX12.5'/CRC/R13X1/FRM 12): stud width x height (3.5X16', 6X19),
      gauge x height (16GX12.5') and FRM <n> (framing $ per LF) all mean the item is framed. Width x height on a sheathing item (4X8 PLY) doesn't count by itself. */
   const bidFr=/\bFRM\s?\d/.test(c)||/\d{1,2}GX\d/.test(c)||(/[\s-]\d{1,2}(?:\.\d+)?X\d/.test(c)&&!/\bPLY|\bOSB|\bDG\d|\bDNS|DENS/.test(c));
-  if(!only&&(bidFr||/\d{3}(?:S|T|U|CH|VS|F)\d{0,3}|\b2X\d|\bSTUDS?\b|\bJOISTS?\b|\bRAFTERS?\b|\bOPNG|\bOPENINGS?\b|\bBKG\b|\bHAT\b|\s\(?\d?\)?C?RC\b|\bTRACK\b|\bFH\d|\bBR\d/.test(c)))o.push('framing','blocking','layout');
+  if(!only&&(bidFr||/\d{3}(?:S|T|U|CH|VS|F)\d{0,3}|\b2X\d|\bSTUDS?\b|\bJOISTS?\b|\bRAFTERS?\b|\bOPNG|\bOPENINGS?\b|\bBKG\b|\bBACKING\b|\bBLOCKING\b|\bHAT\b|\s\(?\d?\)?C?RC\b|\bTRACK\b|\bFH\d|\bBR\d/.test(c)))o.push('framing','blocking','layout');
   /* a gyp ceiling (Ken, Dec 10) is always framed (CRC / furring / joists) even when the bid line has no framing code; GYP ONLY / BY OTHERS = someone else frames it */
   if(!only&&!o.includes('framing')&&tpGypClg(it))o.push('framing','blocking','layout');
   if(/\bR-?\d{2}(?:\b|X)|\bINS\d*\b|\bSB\d*\b|\bSAB\b|\bSNDX?\b|\bSNDX|\bBATTS?\b|\bSOUND\b/.test(c))o.push('insulation');
-  if(/\bDG\d|\bDNS|PLY|\bOSB|SHEATH|T&G/.test(c))o.push('sheathing');
+  if(/\bDG\d|\bDNS|PLY|\bOSB|SHEATH|T&G/.test(c)||(/DENS/.test(c)&&!/MINUS DENS/.test(c)))o.push('sheathing');/* DENS34' / DENS X 20 / DENSGLASS (Ken); MINUS DENS = a swap to gyp */
   if(/\bGYP|\bG\d+\b|\bHH\d|\bFT\d|\bGWB|DRYWALL|\bSL\d|\bLINER|\bMR\d|\bTB\d|\bCMNT|\bCLG\b/.test(c)){const L=typeof tpLevel==='function'?tpLevel(it):4;o.push('board','tape');if(L>=2)o.push('coat1');if(L>=3)o.push('coat2');if(L>=5)o.push('skim');o.push('finish','suspended-gyp-ceilings')}
   return o.length?o:null}
 /* a gyp board ceiling / soffit lid area: SF, board in the code, and CLG / CEIL / SOFFIT / LID / SUS / SUSP / SUSPENDED (Ken's old names) in the code or description (wood subs, ACT are not) */

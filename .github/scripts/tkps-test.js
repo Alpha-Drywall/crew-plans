@@ -9,7 +9,7 @@ assert.ok(a > 0 && b > a, 'PlanSwift import code found');
 let id = 0;
 const ctx = { uuid: () => 'u' + (++id), TextDecoder, console, tpItemStages: i => /R13|SND/.test(i.code) ? ['framing', 'insulation', 'board'] : ['framing', 'blocking', 'board', 'layout'] }; vm.createContext(ctx);
 vm.runInContext(html.split('\n').find(l => l.startsWith('const SCOPE_CATALOG=')).replace('const ', 'var '), ctx);
-vm.runInContext(html.slice(a, b) + '\n;this.X={psXml,psItemOf,psQty,psNo,psTiff,psTiffDark,psAlign,psOps,psSheetFor,psTxt,psScopeAdds,psScopeMerge}', ctx); const X = ctx.X;
+vm.runInContext(html.slice(a, b) + '\n;this.X={psXml,psItemOf,psQty,psNo,psTiff,psTiffDark,psAlign,psOps,psSheetFor,psTxt,psScopeAdds,psScopeMerge,psOnSheets}', ctx); const X = ctx.X;
 let n = 0; const ok = m => { n++; console.log('ok - ' + m); };
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const dig = pts => esc('<Points>' + pts.map(([x, y]) => '<Point X="' + x + '" Y="' + y + '" PointType="Normal"/>').join('') + '</Points>');
@@ -88,6 +88,15 @@ assert.strictEqual(ops.filter(x => x.t === 'shape' && x.v.k === 'count').length,
 assert.ok(!ops.some(x => x.t === 'item' && x.v.code.startsWith('GYP')), 'unchecked item left out');
 const sc = ops.find(x => x.t === 'scale'); assert.strictEqual(sc.sheet, 's2'); assert.ok(Math.abs(sc.v.fpp - 500 / (25 * .5 * 1000)) < 1e-9, 'scale from PlanSwift');
 assert.strictEqual(o.shapes, 4); ok('ops: replace last import, reuse items, line-up, counts, scale');
+{ const d2 = { items: [{ id: 'k1', code: 'OLD WALL' }, { id: 'k2', code: "WALL A-3.5X10'/G2/FRM 7" }, { id: 'k3', code: 'OTHER SHEET' }],
+    shapes: [{ id: 'a1', item: 'k1', sheet: 's2', by: 'Claude' }, { id: 'a2', item: 'k2', sheet: 's2' }, { id: 'a3', item: 'k3', sheet: 's9' }] };
+  const keep = X.psOps(d2, plan); assert.ok(!keep.ops.some(x => x.t === 'del_shape'), 'no replace: old lines stay');
+  const rp = X.psOps(d2, { ...plan, replace: true }), dels = rp.ops.filter(x => x.t === 'del_shape').map(x => x.id).sort().join();
+  assert.strictEqual(dels, 'a1,a2', 'replace: every line on the picked sheets goes, other sheets stay');
+  assert.strictEqual(rp.ops.filter(x => x.t === 'del_item').map(x => x.id).join(), 'k1', 'emptied item goes; the reused item and other-sheet item stay');
+  assert.strictEqual(rp.gone, 2); assert.strictEqual(X.psOnSheets(d2, ['s2']), 2); ok('Replace what is already on these sheets'); }
+assert.strictEqual(X.psItemOf({ name: 'GYP X 20', k: 'line', color: '#000' }).h, 20, 'GYP X 20 height'); assert.strictEqual(X.psItemOf({ name: "GYP X 18'", k: 'line', color: '#000' }).h, 18);
+ok('heights written with spaces');
 plan.pages['{P1}'].setScale = false; assert.ok(!X.psOps(data, plan).ops.some(x => x.t === 'scale'), 'scale kept when not asked'); ok('sheet scale kept unless picked');
 assert.ok(/inp\.accept='[^']*\.SwiftJob/.test(html) && /swiftjob\|zip\)\$\/i\.test\(f\.name\)\)tkPsLoad\(f\)/.test(html), 'Open job takes a .SwiftJob'); assert.ok(/id="tvPs"/.test(html), 'Versions box button'); ok('File > Open job takes a .SwiftJob; Versions box has Import PlanSwift job');
 { const its = [{ name: "EXT-6'' 16GX12'/R13X1", k: 'line', on: true, secs: [{ page: 'A' }] }, { name: 'GYP CLG', k: 'poly', on: true, secs: [{ page: 'B' }] }, { name: 'SOUND-3.5X10/SND/G2', k: 'line', on: false, secs: [{ page: 'A' }] }];
