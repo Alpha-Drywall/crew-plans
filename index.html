@@ -8927,7 +8927,7 @@ function billHrsNote(k,x){if(!x)return '';const s=f0(x.used)+' of '+f0(x.bh)+' h
 /* a pay app line's % from hours: null = no matching code or no budget (keep last month). Mobilization / Submittals = 100 once any trade line is above 0.
    Material lines get none: time card hours say nothing about material on site, so the office types those %s. */
 const BILL_MAT=/\bmat(?:erials?|\u2019l|'l)?\b/i;
-function billHoursPct(line,H,lines){const n=String(line&&line.n||'');const h=H||{};if(BILL_MAT.test(n))return null;
+function billHoursPct(line,H,lines){const n=String(line&&line.n||'');const h=H||{};if(BILL_MAT.test(n)||(typeof billIsCO==='function'&&billIsCO(n)))return null;
   if(PCT_SKIP.test(n))return (lines||[]).some(l=>{const c=!PCT_SKIP.test(String(l&&l.n||''))&&lineCode(l&&l.n);return c&&h[c]&&h[c].pct>0})?100:null;
   const c=lineCode(n);return c&&h[c]?h[c].pct:null}
 /* job Done %: the line %s weighted by pay app $ (lines without a suggestion and Mob / Submittals left out); no pay app lines -> each trade code (not 142) weighted by its budgeted hours */
@@ -8939,7 +8939,7 @@ function hoursDone(lines,H,C){const h=H||{};const ls=(lines||[]).filter(l=>!PCT_
    walls by wall SF (LF x height; LF when no height), areas by SF; doors and other counts only when a stage has nothing else. Shown next to % from hours for the PM to confirm, never filled in.
    Job-wide: a trade with lines in more than one area (Bldg A / Bldg B) gets the same % on each, marked "whole job". Material lines and Mobilization / Submittals: none. ===== */
 const TP_LINE_ST=[['insul','insulation'],['sheath','sheathing'],['block','blocking'],['acoustic|\\bact\\b|ceiling tile','act'],['door|\\bframes\\b','frames'],['finish|tap(e|ing)','tape,coat1,coat2,skim,finish'],['hang|board|drywall|gyp','board'],['framing|frame(?!s)|stud','framing']];
-function tpLineStages(n,keys){const s=String(n||'');if(!s||BILL_MAT.test(s)||PCT_SKIP.test(s))return null;const g=(pctGroupName(s)||s).toLowerCase();let best=null,at=-1;
+function tpLineStages(n,keys){const s=String(n||'');if(!s||BILL_MAT.test(s)||PCT_SKIP.test(s)||(typeof billIsCO==='function'&&billIsCO(s)))return null;const g=(pctGroupName(s)||s).toLowerCase();let best=null,at=-1;
   TP_LINE_ST.forEach(([re,st])=>{const r=new RegExp(re,'g');let m;while((m=r.exec(g)))if(m.index>at){at=m.index;best=st}});if(!best)return null;
   const ks=best.split(',').filter(k=>keys?keys.includes(k):!['coat1','coat2','skim'].includes(k));/* coats only where the job has them */return ks.length?ks:null}
 /* % per stage from tpTotals: {k:{pct,done,total,u}} */
@@ -8953,9 +8953,10 @@ function tpLinePct(line,P,lines){const st=tpLineStages(line&&line.n,Object.keys(
 /* read once per Billing load; null = no takeoff progress (no setup, no takeoff or nothing marked) */
 async function tpBillLoad(id){try{const T=await tpLoad(id);if(jobId()!==id)return;if(!T.ok||!T.base.shapes.length||!T.rows.length){S.billTk=null;return}
     let L=S.loaded.sheets?S.sheets:null;if(!L)try{L=await qAll(()=>sb.from('sheets').select('id,w,h,name').eq('job_id',id).order('id'))}catch(e){L=[]}if(jobId()!==id)return;const sheets={};(L||[]).forEach(s=>sheets[s.id]=s);
-    S.billTk={job:id,P:tpStagePcts(tpTotals(T.base,T.rows,sheets,PHASES))};if($('#billCard'))render()}catch(e){S.billTk=null}}
+    const sp=typeof tpCoBases==='function'?tpCoBases(T.all||T.base,coApproved):{base:T.base,co:{}},co={};Object.keys(sp.co).forEach(n=>{co[n]=tpStagePcts(tpTotals(sp.co[n],T.rows,sheets,PHASES))});
+    S.billTk={job:id,P:tpStagePcts(tpTotals(sp.base,T.rows,sheets,PHASES)),co};if($('#billCard'))render()}catch(e){S.billTk=null}}
 const tpBillOk=()=>!!(S.billTk&&S.job&&S.billTk.job===S.job.id);
-function tpBillCell(r,lines){if(!tpBillOk())return '–';const x=tpLinePct(r.l,S.billTk.P,lines);if(!x)return '–';
+function tpBillCell(r,lines){if(!tpBillOk())return '–';if(typeof tpCoCell==='function'&&billIsCO(r.l&&r.l.n))return tpCoCell(r.l);const x=tpLinePct(r.l,S.billTk.P,lines);if(!x)return '–';
   const nb=x.avg.length+x.none.length,amt=v=>x.u==='$'?'$'+Math.round(v).toLocaleString('en-US'):Math.round(v).toLocaleString('en-US');
   return x.pct+'%<div class="muted small" style="white-space:normal;min-width:88px">'+amt(x.done)+' of '+amt(x.total)+' '+(x.u==='$'?'frame labor (FR)':x.u==='BSF'?'board SF':x.u==='EA'?'EA':'SF')+(x.multi?' · whole job':'')+
     (nb?'<br><span title="'+esc((x.avg.length?'Counted at the average rate: #'+x.avg.join(', #'):'')+(x.none.length?(x.avg.length?' · ':'')+'No rate, counted 0: #'+x.none.join(', #'):''))+'" style="color:#b45309">'+nb+' item'+(nb>1?'s':'')+' with no '+(x.u==='$'?'FR':'board')+' in the code: #'+x.avg.concat(x.none).join(', #')+'</span>':'')+'</div>'}
@@ -8964,7 +8965,7 @@ function tpBillCell(r,lines){if(!tpBillOk())return '–';const x=tpLinePct(r.l,S
    (labor.cost_dollars.mat, written by the crew-sync labor sync), whole %, capped at 100 ("over budget" when Act. is above Est.). Shown next to the PM's %, never filled in.
    A trade split across areas (Bldg A / Bldg B material) gets the same job-wide % on each, marked "whole job". Labor lines and Mobilization / Submittals: none. ===== */
 const MAT_CODES=['111','121','131','141','151','161'];
-function matLineCode(n){const s=String(n||'');if(!BILL_MAT.test(s)||PCT_SKIP.test(s))return null;const g=String(pctGroupName(s)||s).toLowerCase();
+function matLineCode(n){const s=String(n||'');if(!BILL_MAT.test(s)||PCT_SKIP.test(s)||(typeof billIsCO==='function'&&billIsCO(s)))return null;const g=String(pctGroupName(s)||s).toLowerCase();
   const m=g.match(/insul|acoustic|ceiling|\bact\b|framing|frame(?!s)|stud|hang|board|drywall|gyp|finish|tap|misc/g);if(!m)return 'all';const w=m[m.length-1];
   return w==='insul'?'161':/acoustic|ceiling|act/.test(w)?'151':/fram|stud/.test(w)?'111':w==='finish'||w==='tap'?'131':w==='misc'?'141':'121'}
 function billCostPct(line,M,lines,R){const c=matLineCode(line&&line.n);if(!c||!M||typeof M!=='object')return null;
@@ -9044,7 +9045,7 @@ async function billTcRead(L){const cost=laborCost(L);if(!cost||!S.job)return nul
   try{const cards=(await tcAllRead())||[];const K=tcJobKey(S.job);return tcJobSplit(cards,K[0],K[1],billCut(cost))}catch(e){return null}}
 /* Billing: reload labor (hours, job cost, quotes behind % from hours / cost / delivered) and redraw, but not while the PM is typing in the billing card */
 async function billLaborRefresh(id){if(!id||S.laborLoading)return;await loadLabor();if(S.tab!=='billing'||jobId()!==id||!S.loaded.labor)return;const a=document.activeElement;if(a&&a.closest&&a.closest('#billCard'))return;render()}
-async function loadBilling(){const id=jobId();if(!id||!isAdminRole())return;S.billEdit=null;try{const [d]=await Promise.all([q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle()),S.loaded.labor||S.laborLoading?null:loadLabor()]);if(jobId()!==id)return;const L=(d&&d.labor)||{};S.billing=L.billing||null;
+async function loadBilling(){const id=jobId();if(!id||!isAdminRole())return;S.billEdit=null;try{const [d]=await Promise.all([q(sb.from('job_budget').select('labor').eq('job_id',id).maybeSingle()),S.loaded.labor||S.laborLoading?null:loadLabor()]);if(jobId()!==id)return;const L=(d&&d.labor)||{};S.billing=L.billing||null;S.cos={job:id,list:typeof coClean==='function'?coClean(L.cos):[]};
     const [T,Rc,Dv]=await Promise.all([billTcRead(L),billRcptRead(id,L),billDlvRead(id,L)]);if(jobId()!==id)return;S.billTc=T;S.billRcpt=Rc;S.billDlv=Dv}catch(e){S.billing=null}S.loaded.billing=true;if(S.tab==='billing')render();
   if(S.billing&&Array.isArray(S.billing.lines)&&S.billing.lines.length)tpBillLoad(id)}
 const billMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -9057,7 +9058,7 @@ const billKey=n=>String(n||'').toLowerCase().replace(/[^a-z0-9#]+/g,' ').trim();
 function billPcts(h,lines,oldNames){const p=h&&Array.isArray(h.pcts)?h.pcts:[];const ls=lines||[];
   const nm=h&&Array.isArray(h.names)&&h.names.length===p.length?h.names:Array.isArray(oldNames)&&oldNames.length===p.length?oldNames:null;
   if(!nm)return ls.map((l,i)=>i<p.length?num(p[i]):0);
-  const used=new Set();return ls.map((l,i)=>{const k=billKey(l&&l.n);let j=nm.findIndex((x,jj)=>!used.has(jj)&&billKey(x)===k);if(j<0&&nm.length===ls.length&&!used.has(i)&&!ls.some(o=>billKey(o&&o.n)===billKey(nm[i])))j=i;if(j<0)return 0;used.add(j);return num(p[j])})}
+  const used=new Set();return ls.map((l,i)=>{const k=billKey(l&&l.n);let j=nm.findIndex((x,jj)=>!used.has(jj)&&billKey(x)===k);if(j<0&&typeof coNoOf==='function'&&coNoOf(l&&l.n))j=nm.findIndex((x,jj)=>!used.has(jj)&&coNoOf(x)===coNoOf(l&&l.n));if(j<0&&nm.length===ls.length&&!used.has(i)&&!ls.some(o=>billKey(o&&o.n)===billKey(nm[i])))j=i;if(j<0)return 0;used.add(j);return num(p[j])})}
 /* ===== Billing: one place that works out the month shown (lines, last month, this month's confirmed %s, % from hours) for App view and Form view ===== */
 function billCtx(){const B=S.billing;
   const hist=(B.history||[]).slice().sort((a,b)=>a.period<b.period?-1:1);const cur=billSel();const now=cur===billMonth();
@@ -9065,7 +9066,7 @@ function billCtx(){const B=S.billing;
   const pv=prev?billPcts(prev,B.lines):null,mv=mine?billPcts(mine,B.lines):null;
   const C=S.loaded.labor&&S.labor?laborCalc():null;const H=billHoursByCode(C,S.billTc);const noHrs=!Object.keys(H).length;const M=S.loaded.labor&&typeof billMat==='function'?billMat():null;
   const MQ=M&&typeof billMq==='function'?billMq():null;const DP=MQ&&S.billDlv&&S.job&&S.billDlv.job===S.job.id?mqPrice(S.billDlv.lines,MQ.items,MQ.avg):null;
-  const rows=B.lines.map((l,i)=>{const last=pv?pv[i]:0;const crew=now?billHoursPct(l,H,B.lines):null;const code=PCT_SKIP.test(String(l.n||''))||BILL_MAT.test(String(l.n||''))?null:lineCode(l.n);const sug=Math.min(100,Math.max(last,crew==null?last:crew));const val=mv?mv[i]:sug;const cost=now&&M?billCostPct(l,M,B.lines,S.billRcpt&&S.job&&S.billRcpt.job===S.job.id?S.billRcpt:null):null;const dlv=now&&M&&DP?billDlvPct(l,M,B.lines,DP):null;return {l,i,last,crew,code,sug,val,cost,dlv}});
+  const rows=B.lines.map((l,i)=>{const last=pv?pv[i]:0;const crew=now?billHoursPct(l,H,B.lines):null;const code=PCT_SKIP.test(String(l.n||''))||BILL_MAT.test(String(l.n||''))||(typeof billIsCO==='function'&&billIsCO(l.n))?null:lineCode(l.n);const sug=Math.min(100,Math.max(last,crew==null?last:crew));const val=mv?mv[i]:sug;const cost=now&&M?billCostPct(l,M,B.lines,S.billRcpt&&S.job&&S.billRcpt.job===S.job.id?S.billRcpt:null):null;const dlv=now&&M&&DP?billDlvPct(l,M,B.lines,DP):null;return {l,i,last,crew,code,sug,val,cost,dlv}});
   const X={B,hist,cur,now,prev,mine,ed,pv,mv,H,noHrs,rows,hasCost:rows.some(r=>r.cost),hasDlv:rows.some(r=>r.dlv),tot:B.lines.reduce((a,l)=>a+num(l.v),0)};const v=billDraft(X);rows.forEach((r,i)=>{r.val=v[i]});return X}
 /* what's typed this month but not confirmed yet: kept per job + month so switching Form view / App view (or tapping lines in Form view) keeps it; Confirm saves it. Default = the saved / suggested %s. */
 function billDraft(X){const e=S.billEdit,id=S.job&&S.job.id;
@@ -9119,6 +9120,95 @@ function billSetView(v){v=v==='form'?'form':'app';lsSet(BILL_VIEW_K,v);return v}
 function billToggleHtml(v){return '<div class="drvw bilvw" role="group" aria-label="'+esc(vl('Pay app layout','Diseño de la solicitud de pago'))+'">'+[['form',vl('Form view','Vista de formulario')],['app',vl('App view','Vista de la app')]].map(([k,l])=>'<button type="button" data-blv="'+k+'" aria-pressed="'+(v===k)+'"'+(v===k?' class="on"':'')+'>'+esc(l)+'</button>').join('')+'</div>'}
 /* a change order line (the pay app loader names them "C.O.#1 …" / "CO # 1 - …"; "Change Order 2" too) */
 const billIsCO=n=>/^\s*(c\.?\s*o\.?\s*#?\s*\d|change\s+order\b)/i.test(String(n||''));
+/* ===== Change orders (Ken, Dec 10): a CO = its own pay app line + its own takeoff items + their progress.
+   The list lives in job_budget.labor.cos [{no,d,amt,st:'pending'|'approved'|'void',at,by,upd}] (office only, like labor.rfis). An approved CO with an amount
+   is a pay app line "C.O.#<no> <description>" (a:1 = added in the app); a GC pay app loaded later with its own C.O. #<no> line takes its place (matched by CO #, not name).
+   Takeoff items carry co:'<no>' (that CO's work: never counted on the base contract lines, only on its own CO line) or out:'<no>' (base work removed or changed
+   by that CO: off the progress sheets, and counted as done on the base lines once the CO is approved, since the original lines keep their scheduled value and the CO line
+   takes the money off). The field sees "CO 3" (and "pending") on CO work in 📐 Progress, never an amount: takeoff_progress_base passes only no / d / st
+   (docs/change-orders.sql). A CO line's % from takeoff = its own items, each stage weighted by the base contract's labor line for that stage (even when there is none). ===== */
+const coNoOf=n=>{const m=String(n||'').match(/^\s*(?:c\.?\s*o\.?|change\s+order)\s*(?:no\.?|#)?\s*0*(\d+)/i);return m?(m[1]||'0'):null};
+const CO_ST={pending:['Pending','Pendiente','#fff4e5','#9a3412'],approved:['Approved','Aprobado','#dcfce7','#166534'],void:['Not approved','No aprobado','#f1f5f9','#64748b']};
+function coClean(a){return (Array.isArray(a)?a:[]).filter(c=>c&&c.no!=null&&String(c.no).trim()).map(c=>Object.assign({},c,{no:String(c.no).replace(/^0+(?=\d)/,'').trim(),st:CO_ST[c.st]?c.st:'pending'}))}
+/* every CO of the job: the saved list plus CO lines on the pay app that have no record (loaded from the GC pay app = approved) */
+function coAll(list,lines){const o=coClean(list);(lines||[]).forEach(l=>{const n=coNoOf(l&&l.n);if(!n||o.some(c=>c.no===n))return;o.push({no:n,d:String(l.n).replace(/^\s*(?:c\.?\s*o\.?|change\s+order)\s*(?:no\.?|#)?\s*\d+\s*[-–—:]?\s*/i,'').trim(),amt:num(l.v),st:'approved',xl:1})});
+  return o.sort((a,b)=>num(a.no)-num(b.no)||String(a.no).localeCompare(String(b.no)))}
+const coCur=()=>S.job&&S.cos&&S.cos.job===S.job.id?coAll(S.cos.list,S.billing&&S.billing.lines):[];
+/* approved = saved as approved, or the pay app already has its line */
+function coApproved(n){n=String(n);const c=coCur().find(x=>x.no===n);return !!(c&&c.st==='approved')}
+const coTag=(it,cos)=>{if(!it)return '';if(it.co){const c=(cos||[]).find(x=>String(x.no)===String(it.co));return 'CO '+it.co+(c&&c.st==='pending'?' '+vl('pending','pendiente'):'')}return it.out?vl('Out per CO ','Quitado por CO ')+it.out:''};
+/* progress sheets leave out base work a CO removed */
+function tpNoOut(B){const out=new Set(B.items.filter(i=>i.out).map(i=>String(i.id)));if(!out.size)return B;return Object.assign({},B,{items:B.items.filter(i=>!out.has(String(i.id))),shapes:B.shapes.filter(s=>!out.has(String(s.item)))})}
+/* the takeoff split for Billing: base = not CO work (out-per-CO items done when apr(no)); co[no] = that CO's own items */
+function tpCoBases(B,apr){const its=B.items,mk=(f,done)=>{const ids=new Set(its.filter(f).map(i=>String(i.id)));return {items:its.filter(i=>ids.has(String(i.id))),shapes:B.shapes.filter(s=>ids.has(String(s.item))),scales:B.scales,allDone:done||null}};
+  const base=mk(i=>!i.co,new Set(its.filter(i=>i.out&&apr&&apr(String(i.out))).map(i=>String(i.id))));const co={};
+  [...new Set(its.filter(i=>i.co).map(i=>String(i.co)))].forEach(n=>{co[n]=mk(i=>String(i.co||'')===n)});return {base,co}}
+/* labor weight per stage from the base contract lines ($ of each labor line split over its stages) */
+function tpCoW(lines){const w={};(lines||[]).forEach(l=>{const st=tpLineStages(l&&l.n);if(!st)return;st.forEach(k=>{w[k]=(w[k]||0)+num(l.v)/st.length})});return w}
+/* one CO's % from its stage %s (P from tpStagePcts): known stages only, weighted by w; a stage with no base line gets the average weight */
+function tpCoPct(P,w){const ks=Object.keys(P||{}).filter(k=>P[k]&&P[k].total>0&&(TP_KNOWN.includes(k)||w[k]>0||/coat|skim/.test(k)));if(!ks.length)return null;
+  const have=ks.filter(k=>w[k]>0).map(k=>w[k]),avg=have.length?have.reduce((a,b)=>a+b,0)/have.length:1;let tw=0,td=0;
+  ks.forEach(k=>{const x=w[k]>0?w[k]:avg;tw+=x;td+=x*P[k].pct});return {pct:Math.round(td/tw),st:ks.map(k=>({k,pct:P[k].pct})),even:!have.length}}
+function tpCoCell(l){const n=coNoOf(l&&l.n);if(num(l&&l.v)<0)return '–<div class="muted small" style="white-space:normal;min-width:88px">'+esc(vl('Deduct: bill it all at once','Deducción: se factura toda de una vez'))+'</div>';
+  const P=S.billTk&&S.billTk.co&&S.billTk.co[n];const x=P&&tpCoPct(P,tpCoW(S.billing&&S.billing.lines));
+  if(!x)return '–<div class="muted small" style="white-space:normal;min-width:88px">'+esc(P?vl('Nothing to count yet','Nada que contar aún'):vl('No CO '+n+' items on the takeoff','No hay partidas del CO '+n+' en la cuantificación'))+'</div>';
+  return x.pct+'%<div class="muted small" style="white-space:normal;min-width:88px">'+esc(x.st.map(s=>phase(s.k).n+' '+s.pct+'%').join(' · '))+' · '+esc(vl('CO '+n+' items only','solo partidas del CO '+n))+'</div>'}
+/* saved %s of a line in any month > 0 */
+function coBilled(bill,i){return ((bill&&bill.history)||[]).some(h=>num(billPcts(h,bill.lines)[i])>0)}
+/* the saved list + billing after saving one CO: approved with an amount = its pay app line (added, or renamed / re-priced when the app added it);
+   no longer approved = an app-added line comes off, unless a month was already billed on it. A pay app line loaded from the GC workbook is never changed here. */
+function coMerge(L,rec,now,me){const cos=coClean(L.cos);const no=String(rec.no).replace(/^0+(?=\d)/,'').trim();const i=cos.findIndex(c=>c.no===no);const old=i>=0?cos[i]:null;
+  const r=Object.assign({},old||{at:now,by:me||null},rec,{no,upd:now});if(i>=0)cos[i]=r;else cos.push(r);cos.sort((a,b)=>num(a.no)-num(b.no));
+  let bill=L.billing?Object.assign({},L.billing,{lines:(L.billing.lines||[]).map(l=>Object.assign({},l))}):null;const nm='C.O.#'+no+(r.d?' '+r.d:'');
+  const li=bill?bill.lines.findIndex(l=>coNoOf(l&&l.n)===no):-1;
+  if(r.st==='approved'&&num(r.amt)){if(li<0){bill=bill||{lines:[],history:[]};bill.lines.push({n:nm,v:r2(num(r.amt)),a:1})}else if(bill.lines[li].a)bill.lines[li]=Object.assign(bill.lines[li],{n:nm,v:r2(num(r.amt))})}
+  else if(li>=0&&bill.lines[li].a&&!coBilled(bill,li))bill.lines.splice(li,1);
+  return {cos,bill,rec:r}}
+/* save one CO: re-read, change only labor.cos (+ billing for its line), write only if updated_at has not moved (else retry), like rfiPut */
+async function coPut(jid,rec){const now=new Date().toISOString();
+  for(let i=0;i<4;i++){const row=await q(sb.from('job_budget').select('labor,updated_at').eq('job_id',jid).maybeSingle());const L=(row&&row.labor)||{};const m=coMerge(L,rec,now,S.me&&S.me.id);
+    const labor=Object.assign({},L,{cos:m.cos},m.bill?{billing:m.bill}:{});
+    if(!row){try{await q(sb.from('job_budget').insert({job_id:jid,labor,updated_at:now}))}catch(e){if(/duplicate|23505/i.test(String(e&&(e.code||'')+' '+(e.message||''))))continue;throw e}}
+    else{let u=sb.from('job_budget').update({labor,updated_at:now}).eq('job_id',jid);u=row.updated_at?u.eq('updated_at',row.updated_at):u.is('updated_at',null);const d=await q(u.select('job_id'));if(!d||!d.length)continue}
+    if(S.job&&S.job.id===jid){S.cos={job:jid,list:m.cos};S.billing=m.bill||S.billing;if(S.labor){S.labor.cos=m.cos;if(m.bill)S.labor.billing=m.bill}}return m.rec}
+  throw new Error(vl('Someone else saved this job at the same moment. Try again.','Alguien más guardó este trabajo al mismo tiempo. Intenta otra vez.'))}
+/* the office's CO list for a job (takeoff item form): saved list + pay app CO lines */
+async function coFetch(jid){const d=await q(sb.from('job_budget').select('labor').eq('job_id',jid).maybeSingle());const L=(d&&d.labor)||{};return coAll(L.cos,L.billing&&L.billing.lines)}
+/* Billing tab: Change orders card (office) */
+function coCard(){if(!S.loaded.billing||!S.job)return '';const cos=coCur();const tk=S.billTk&&S.billTk.co||{},w=tpCoW(S.billing&&S.billing.lines);
+  return '<div class="card" id="coCard" style="margin-bottom:12px"><div class="row" style="gap:8px;align-items:center"><b class="grow" style="font-size:17px">'+esc(vl('Change orders','Órdenes de cambio'))+'</b><button type="button" class="btn sm primary" data-coadd>+ '+esc(vl('Change order','Orden de cambio'))+'</button></div>'+
+    '<div class="muted small" style="margin:2px 0 6px">'+esc(vl('Each approved CO is its own pay app line. Put its work in the takeoff (item ⋯ → Change order) so the field can mark it in 📐 Progress; its line gets its own % from takeoff.','Cada CO aprobado es su propia línea de la solicitud de pago. Pon su trabajo en la cuantificación (partida ⋯ → Orden de cambio) para que el campo marque su avance; su línea tiene su propio % de la cuantificación.'))+'</div>'+
+    (cos.length?cos.map(c=>{const s=CO_ST[c.st]||CO_ST.pending,x=tk[c.no]&&tpCoPct(tk[c.no],w);
+      return '<button type="button" class="rfirow" data-coed="'+esc(c.no)+'"><span class="rfino">CO '+esc(c.no)+'</span><span class="grow">'+esc(c.d||'')+'<small class="muted">'+(c.amt?esc(money(num(c.amt))):'')+(x?(c.amt?' · ':'')+esc(vl('Takeoff ','Cuantificación ')+x.pct+'%'):'')+(c.xl?' · '+esc(vl('from the pay app','de la solicitud de pago')):'')+'</small></span><span class="badge" style="background:'+s[2]+';color:'+s[3]+'">'+esc(vl(s[0],s[1]))+'</span></button>'}).join('')
+      :'<div class="muted small">'+esc(vl('No change orders on this job yet.','Todavía no hay órdenes de cambio en este trabajo.'))+'</div>')+coFlagsHtml(cos)+'</div>'}
+async function coEdit(no,pre){const jid=S.job&&S.job.id;if(!jid||!billTabOk())return null;pre=pre||{};const cos=pre.cos||coCur();const c=no!=null?cos.find(x=>x.no===String(no)):null;
+  const next=String(Math.max(0,...cos.map(x=>num(x.no)))+1);
+  const v=await formBox(c?'CO '+c.no:vl('New change order','Nueva orden de cambio'),[
+    {k:'no',label:vl('CO #','CO #'),value:c?c.no:next,req:true},
+    {k:'d',label:vl('Description','Descripción'),value:c?c.d||'':pre.d||'',ph:vl('Added soffit at corridor 110','Plafón agregado en pasillo 110')},
+    {k:'amt',label:vl('Amount ($, minus for a deduct)','Monto ($, menos para deducción)'),value:c&&c.amt!=null?String(c.amt):pre.amt!=null?String(pre.amt):'',ph:'4,250'},
+    {k:'st',label:vl('Status','Estado'),type:'select',value:c?c.st:'pending',options:Object.keys(CO_ST).map(k=>[k,vl(CO_ST[k][0],CO_ST[k][1])])}
+  ],c?'Save':vl('Add','Agregar'),vl('Approved with an amount = its own pay app line. Pending COs can be marked in the field but are not billed.','Aprobado con monto = su propia línea. Los CO pendientes se pueden marcar en el campo pero no se facturan.'));
+  if(!v)return null;const n=String(v.no||'').replace(/[^0-9A-Za-z.\-]/g,'').replace(/^0+(?=\d)/,'');if(!n){toast(vl('Type a CO #.','Escribe un CO #.'));return null}
+  if(c&&c.no!==n){toast(vl('A CO # can\'t change. Set this one to Not approved and add a new one.','El CO # no se puede cambiar. Pon este como No aprobado y agrega uno nuevo.'));return null}
+  if(!c&&cos.some(x=>x.no===n)){toast('CO '+n+vl(' is already on this job.',' ya está en este trabajo.'));return null}
+  const amt=String(v.amt||'').trim()===''?null:payNum(v.amt);if(String(v.amt||'').trim()&&amt==null){toast(vl('Check the amount: ','Revisa el monto: ')+v.amt);return null}
+  if(v.st==='approved'&&!amt){toast(vl('An approved CO needs its amount for the pay app line.','Un CO aprobado necesita su monto para la línea de pago.'));return null}
+  const rec=Object.assign({no:n,d:String(v.d||'').trim().slice(0,200),amt:amt==null?null:r2(amt),st:CO_ST[v.st]?v.st:'pending'},pre.pin?{pin:pre.pin}:{},Array.isArray(pre.photos)&&pre.photos.length?{photos:pre.photos.filter(x=>typeof x==='string').slice(0,40)}:{});
+  try{const r=await coPut(jid,rec);toast('CO '+r.no+vl(' saved.',' guardado.'));if(S.coFlags&&S.coFlags.job===jid)S.coFlags=null;if(S.tab==='billing')render();if(S.billing&&S.billing.lines&&S.billing.lines.length)tpBillLoad(jid);return r}
+  catch(e){toast(errMsg(e));return null}}
+function coBind(){const b=$('[data-coadd]');if(b)b.onclick=()=>coEdit(null);$$('[data-coed]').forEach(x=>x.onclick=()=>coEdit(x.dataset.coed));
+  $$('[data-coflag]').forEach(x=>x.onclick=()=>{const p=((S.coFlags&&S.coFlags.list)||[]).find(y=>String(y.id)===x.dataset.coflag);if(p)coFromPin(p)})}
+/* "Extra work" pins dropped on the plans (foremen flag extra work this way, no $): open ones not yet on a CO, listed on the Change orders card */
+async function coFlagsLoad(jid){try{const d=await qAll(()=>sb.from('pins').select('*').eq('job_id',jid).eq('kind','extra').order('created_at').order('id'));if(jobId()!==jid)return;S.coFlags={job:jid,list:(d||[]).filter(p=>p.status!=='done')}}catch(e){S.coFlags={job:jid,list:[]}}if(S.tab==='billing'&&$('#coCard'))render()}
+function coFlagsHtml(cos){const jid=S.job&&S.job.id;if(!jid)return '';if(!S.coFlags||S.coFlags.job!==jid){if(!S.coFlagsBusy){S.coFlagsBusy=true;coFlagsLoad(jid).finally(()=>{S.coFlagsBusy=false})}return ''}
+  const used=new Set(cos.filter(c=>c.pin&&c.pin.id).map(c=>String(c.pin.id))),ps=S.coFlags.list.filter(p=>!used.has(String(p.id)));if(!ps.length)return '';
+  const sn=id=>{const x=(S.sheets||[]).find(s=>s.id===id);return x?x.name:''};
+  return '<div class="small" style="margin:10px 0 4px;font-weight:600">'+esc(vl('Extra work flagged on the plans','Trabajo extra marcado en los planos'))+'</div>'+ps.map(p=>'<button type="button" class="rfirow" data-coflag="'+esc(p.id)+'"><span class="rfino">📍</span><span class="grow">'+esc(String(p.text||vl('Extra work','Trabajo extra')).slice(0,140))+'<small class="muted">'+esc([sn(p.sheet_id),p.layer==='progress'?'Progress':'',who(p.created_by),fmtWhen(p.created_at)].filter(Boolean).join(' · '))+'</small></span><span class="badge">'+esc(vl('Start CO','Crear CO'))+'</span></button>').join('')}
+/* 📝 Change order from a pin (office): starts a CO with the pin's note and photos and keeps where it is; a pin already on a CO opens that CO */
+async function coFromPin(pin){const jid=S.job&&S.job.id;if(!jid||!pin||!billTabOk())return;let L={};try{const d=await q(sb.from('job_budget').select('labor').eq('job_id',jid).maybeSingle());L=(d&&d.labor)||{}}catch(e){toast(errMsg(e));return}
+  const list=coAll(L.cos,L.billing&&L.billing.lines);S.cos={job:jid,list:coClean(L.cos)};const c=list.find(x=>x.pin&&String(x.pin.id)===String(pin.id));
+  return coEdit(c?c.no:null,{d:String(pin.text||'').replace(/\s+/g,' ').trim().slice(0,200),pin:{id:pin.id,sheet:pin.sheet_id,layer:pin.layer,x:pin.x,y:pin.y},photos:pin.photos,cos:list})}
 /* the Continuation Sheet (G703) math for every line and the G702 lines from it. lines [{n,v}], pv = last confirmed month's %s (null = none), v = this month's %s (to date).
    D previous = C × last %, G total to date = C × this %, E this period = G − D, I balance to finish = C − G. F stored and J retainage aren't kept (null). */
 function payFormCalc(lines,pv,v){
@@ -9195,8 +9285,8 @@ function payFormSheet(X,i,upd){if(!X.ed)return;const old=$('.mwrap.pfsh');if(old
 function renderBilling(){
   if(!billTabOk())return '<div class="empty">Office only.</div>';
   if(!S.loaded.billing&&!S.billLoading){S.billLoading=true;loadBilling().finally(()=>{S.billLoading=false})}
-  return '<div class="row" style="margin:0 2px 10px;gap:8px;flex-wrap:wrap"><span class="grow muted small">Pay app lines and this month’s billing. Office only.</span><label class="btn sm primary" id="payAppLoad" title="Read the GC pay app workbook: its Continuation Sheet lines and the Payment sheet’s application # and period.">📄 Load pay app (.xlsx)<input type="file" id="payAppFile" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>'+billingCard()}
-function bindBillingTab(){const f=$('#payAppFile');if(f)f.onchange=()=>{const x=f.files&&f.files[0];f.value='';if(x)billLoadPayApp(x)};bindBilling()}
+  return '<div class="row" style="margin:0 2px 10px;gap:8px;flex-wrap:wrap"><span class="grow muted small">Pay app lines and this month’s billing. Office only.</span><label class="btn sm primary" id="payAppLoad" title="Read the GC pay app workbook: its Continuation Sheet lines and the Payment sheet’s application # and period.">📄 Load pay app (.xlsx)<input type="file" id="payAppFile" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>'+billingCard()+(typeof coCard==='function'?coCard():'')}
+function bindBillingTab(){const f=$('#payAppFile');if(f)f.onchange=()=>{const x=f.files&&f.files[0];f.value='';if(x)billLoadPayApp(x)};bindBilling();if(typeof coBind==='function')coBind()}
 
 /* ===== Load pay app (.xlsx, office): Continuation Sheet (G703) lines + Payment sheet (G702) application #, period and contract sum. Cached values only (no formulas are run). ===== */
 const payTxt=v=>String(v==null?'':v).replace(/\s+/g,' ').trim().toUpperCase();
@@ -9240,10 +9330,11 @@ function payAppParse(sheets){const P=payAppLines(sheets);const G=payAppG702(shee
   P.sum=G&&G.sum!=null?G.sum:null;P.match=P.sum==null?null:Math.abs(P.sum-P.total)<0.005;
   P.source='Pay App'+(P.no?' '+P.no:'')+(P.period?' '+PAY_MON[+P.period.slice(5,7)-1]+' '+P.period.slice(0,4):'');return P}
 /* new labor.billing from a parsed pay app: its lines, source, loaded_at and history with that period’s entry set (pcts = to date / scheduled); other months kept, re-matched to the new lines by name */
-function payAppBilling(old,P,by,now){const lines=P.lines.map(l=>({n:l.n,v:l.v}));const names=lines.map(l=>l.n);const per=P.period||billMonth();
+function payAppBilling(old,P,by,now){const lines=P.lines.map(l=>({n:l.n,v:l.v}));const coN=typeof coNoOf==='function'?coNoOf:()=>null,xl=new Set(lines.map(l=>coN(l.n)).filter(Boolean));
+  ((old&&old.lines)||[]).forEach(l=>{const c=l&&l.a&&coN(l.n);if(c&&!xl.has(c))lines.push({n:l.n,v:l.v,a:1})});/* a CO added in the app (+ Change order) stays until the GC pay app has its own C.O. # line */const names=lines.map(l=>l.n);const per=P.period||billMonth();
   const oldNames=old&&Array.isArray(old.lines)?old.lines.map(l=>l&&l.n):null;
   const history=((old&&old.history)||[]).filter(h=>h&&h.period&&h.period!==per).map(h=>Object.assign({},h,{pcts:billPcts(h,lines,oldNames),names}));
-  history.push({period:per,pcts:P.lines.map(l=>l.pct),names,at:now,by:by||null,from:P.source});history.sort((a,b)=>a.period<b.period?-1:1);
+  history.push({period:per,pcts:lines.map((l,i)=>i<P.lines.length?P.lines[i].pct:(()=>{const o=((old&&old.history)||[]).filter(h=>h&&h.period&&h.period<per).slice(-1)[0];return o?billPcts(o,[l],null)[0]:0})()),names,at:now,by:by||null,from:P.source});history.sort((a,b)=>a.period<b.period?-1:1);
   return {lines,source:P.source,loaded_at:now,history}}
 /* ExcelJS workbook -> sheets of cached values (formula results, rich text joined, errors blank) */
 const payCell=v=>{if(v==null)return null;if(v instanceof Date||typeof v!=='object')return v;if('result' in v)return payCell(v.result);if(Array.isArray(v.richText))return v.richText.map(t=>t.text).join('');if('text' in v)return v.text;return null};
@@ -11637,6 +11728,10 @@ function tkJobFileOpen(){const inp=document.createElement('input');inp.type='fil
 function tkManageSheets(){tkMenuClose();tkClose(true);if(S.view==='job'&&S.job){S.tab='plans';window.scrollTo(0,0);render()}}
 async function tkItemForm(it,pre){
   const isNew=!it;const d=TK.data;pre=pre||{};const PV=new Map();
+  let cos=[];try{if(typeof coFetch==='function'&&TK.job)cos=await coFetch(TK.job)}catch(e){}/* change orders: tag an item as a CO's work, or as base work a CO took out */
+  const coF=cos.length||(it&&(it.co||it.out))?[{k:'co',label:vl('Change order (CO work is counted only on its own CO line, and the field sees it as CO work)','Orden de cambio (el trabajo del CO cuenta solo en su propia línea)'),type:'select',value:it&&it.co?'co:'+it.co:it&&it.out?'out:'+it.out:pre.co?'co:'+pre.co:'',
+    options:[['',vl('Base contract','Contrato original')]].concat(cos.map(c=>['co:'+c.no,'CO '+c.no+vl(' work',' trabajo')+(c.d?' · '+c.d:'')+(c.st==='pending'?' ('+vl('pending','pendiente')+')':'')]),cos.map(c=>['out:'+c.no,vl('Out per CO ','Quitado por CO ')+c.no+vl(' (removed or changed by it)',' (quitado o cambiado)')]),
+      it&&it.co&&!cos.some(c=>c.no===String(it.co))?[['co:'+it.co,'CO '+it.co]]:[],it&&it.out&&!cos.some(c=>c.no===String(it.out))?[['out:'+it.out,vl('Out per CO ','Quitado por CO ')+it.out]]:[])}]:[];
   const fp=formBox(isNew?'New takeoff item':'Takeoff item',[
     {k:'code',label:'Code for the TAKEOFF tab (column A, same as you type it in the bid sheet)',value:it?it.code:'',req:true,ph:'362S162-25 FF14 G28 FR4'},
     {k:'desc',label:'Description (column B, optional)',value:it?it.desc:'',ph:'Corridor and office walls'},
@@ -11646,7 +11741,7 @@ async function tkItemForm(it,pre){
     {k:'w',label:'Line width in inches: tap a size, type one, or Auto (full wall thickness from the code)',value:it&&+it.w>0?tkInStr(+it.w):'',ph:'auto: '+tkInStr(tkCodeWidth(it?it.code:'',it&&it.h))},
     {k:'color',label:'Color',type:'select',value:it?it.color:tkNextColor(d.items),options:tkColorOpts(it&&it.color)},
     {k:'tag',label:'Height labels on the plan (the @10\'-0" tag on walls with their own height, and notes)',type:'select',value:it&&TK_TAGPX[it.tag]?it.tag:'off',options:[['off','Off'],['S','On, small'],['M','On, medium'],['L','On, large']]}
-  ],isNew?'Add':'Save');
+  ].concat(coF),isNew?'Add':'Save');
   {const ws=$$('.mwrap'),m=ws[ws.length-1],ci=m&&$('[name=code]',m),hi=m&&$('[name=h]',m),wi=m&&$('[name=w]',m);
     if(ci&&wi){const upd=()=>{const hv=hi&&hi.value?tkFeet(hi.value):0;wi.placeholder='auto: '+tkInStr(tkCodeWidth(ci.value,hv>0?hv:0))};ci.addEventListener('input',upd);if(hi)hi.addEventListener('input',upd);upd()}
     if(wi){const row=document.createElement('div');row.className='chips tkwp';row.innerHTML=[['','Auto'],['5/8','5/8"'],['1','1"'],['2-1/2','2-1/2"'],['3-5/8','3-5/8"'],['6','6"'],['8','8"']].map(x=>'<button type="button" class="chip" data-wp="'+x[0]+'">'+x[1]+'</button>').join('');
@@ -11659,6 +11754,7 @@ async function tkItemForm(it,pre){
   const h=v.h?tkFeet(v.h):tkCodeHeight(v.code);if(v.h&&!(h>0)){toast('Check the height: '+v.h);return null}
   const wi=v.w?tkInches(v.w):0;if(v.w&&!(wi>0&&wi<=48)){toast('Check the line width (inches): '+v.w);return null}
   const nv={id:it?it.id:uuid(),n:it?it.n:(Math.max(0,...d.items.map(x=>x.n||0))+1),code:v.code.slice(0,200),desc:v.desc.slice(0,200),sec:v.sec,unit:v.unit,h:h>0?Math.round(h*1000)/1000:null,w:wi>0?Math.round(wi*1000)/1000:null,color:v.color,tag:TK_TAGPX[v.tag]?v.tag:null};
+  if(coF.length){const cm=/^(co|out):(.+)$/.exec(v.co||'');nv.co=cm&&cm[1]==='co'?cm[2]:null;nv.out=cm&&cm[1]==='out'?cm[2]:null}
   if(!isNew&&it.unit!==nv.unit&&TK.data.shapes.some(s=>s.item===it.id)){toast('This item already has marks, so its measure stays '+it.unit+'. Make a new item instead.');nv.unit=it.unit}
   if(nv.tag&&(isNew||!TK_TAGPX[it.tag]))tkMkTagOn();
   tkDo({t:'item',v:nv});if(!TKV)tkRenderBody();else{TKV.item=nv.id;tkvPaint()}
@@ -12245,7 +12341,7 @@ function tkpRow(c,it,o){
   let h='<div class="tkit'+(o.sheet?' tkit2':'')+(cur&&it.id===c.item?' on':'')+(cur&&c.hl===it.id?' hl':'')+(cur&&c.ps===it.id?' ps':'')+(rec?' rec':'')+'" data-it="'+esc(it.id)+'"'+(o.sheet?' data-its="'+esc(o.sheet)+'"':'')+'>'+
     '<button class="tkrec" data-rec="'+esc(it.id)+'"'+(o.sheet?' data-recs="'+esc(o.sheet)+'"':'')+' title="'+(rec?'Taking off this item now':'Take off with this item'+on)+'" aria-label="Take off with '+esc(it.code||'item')+'" aria-pressed="'+!!rec+'"><i></i></button>'+
     (o.sheet?'':'<button class="tkxb" data-xi="'+esc(it.id)+'" title="Sheets this item is on" aria-expanded="'+x+'">'+(x?'▾':'▸')+'</button>')+
-    '<div class="grow"><div class="c" title="'+esc(it.code+(it.desc?' — '+it.desc:''))+'">'+esc(it.code)+'</div>'+(it.desc?'<div class="tkd">'+esc(it.desc)+'</div>':'')+sub+'</div>'+
+    '<div class="grow"><div class="c" title="'+esc(it.code+(it.desc?' — '+it.desc:''))+'">'+esc(it.code)+'</div>'+(it.desc?'<div class="tkd">'+esc(it.desc)+'</div>':'')+((it.co||it.out)&&typeof coTag==='function'?'<div class="tkd" style="color:#9a3412;font-weight:600">'+esc(coTag(it))+'</div>':'')+sub+'</div>'+
     '<div class="q"><div>'+esc(tkFmtQty(t.qty||0,it.unit))+(t.unscaled?' <span class="tkns" title="'+t.unscaled+' mark(s) on a sheet with no scale">!</span>':'')+'</div>'+(o.sheet?'<div class="small muted">'+t.marks+' mark'+(t.marks===1?'':'s')+'</div>':'<div class="small muted">all: '+esc(tkFmtQty((o.a||{}).qty||0,it.unit))+'</div>')+'</div>'+
     (o.sheet?'<span class="tkdot ph"></span>':'<button class="tkdot" data-ed="'+esc(it.id)+'" title="Edit">⋯</button>')+
     '<button class="sw tksw" data-col="'+esc(it.id)+'" style="background:'+esc(it.color)+'" title="Color: '+esc(tkColorName(it.color))+' (click to change)" aria-label="Change the color of '+esc(it.code||'item')+'" aria-haspopup="dialog"></button>'+
@@ -14315,12 +14411,12 @@ let TPG=null;/* {job,base:{items,shapes,scales},rows,ok,need,err} for the open j
 const TP_KINDS=['line','poly','count'];
 function tpBase(d){d=d&&typeof d==='object'?d:{};const items=Array.isArray(d.items)?d.items.filter(i=>i&&i.id!=null):[];
   const shapes=(Array.isArray(d.shapes)?d.shapes:[]).filter(s=>s&&s.id!=null&&TP_KINDS.includes(s.k)&&Array.isArray(s.p)&&s.p.length>=2);
-  return {items,shapes,scales:d.scales&&typeof d.scales==='object'?d.scales:{}}}
+  return {items,shapes,scales:d.scales&&typeof d.scales==='object'?d.scales:{},...(Array.isArray(d.cos)&&d.cos.length?{cos:d.cos.filter(c=>c&&c.no!=null)}:{})}}
 /* the setup SQL hasn't been run yet (function or table missing) */
 function tpNeedSetup(e){const c=String(e&&e.code||''),m=String(e&&e.message||e||'');return c==='PGRST202'||c==='PGRST205'||c==='42883'||c==='42P01'||(/takeoff_progress/.test(m)&&/does not exist|could not find|schema cache/i.test(m))}
 async function tpLoad(jid){
   const T={job:jid,base:tpBase(null),rows:[],ok:false,need:false,err:''};
-  try{const b=await sb.rpc('takeoff_progress_base',{j:jid});if(b.error)throw b.error;T.base=tpBase(b.data);
+  try{const b=await sb.rpc('takeoff_progress_base',{j:jid});if(b.error)throw b.error;T.all=tpBase(b.data);T.base=typeof tpNoOut==='function'?tpNoOut(T.all):T.all;
     T.rows=await qAll(()=>sb.from('takeoff_progress').select('*').eq('job_id',jid).order('created_at').order('id'));T.ok=true}
   catch(e){if(tpNeedSetup(e))T.need=true;else T.err=errMsg(e)}
   if(S.job&&S.job.id===jid)TPG=T;return T}
@@ -14440,9 +14536,9 @@ function tpTotals(base,rows,sheets,stages,all){const B=base||tpBase(null),items=
   const orphans=(rows||[]).filter(r=>{const sh=shapes[r.shape];if(!sh)return true;if(r.seg==null)return sh.k==='line';return sh.k!=='line'||r.seg>=Math.floor(sh.p.length/2)-1}).length;
   const ks=(stages||[]).map(s=>s.k);(rows||[]).forEach(r=>{if(!ks.includes(r.stage))ks.push(r.stage)});
   const out=ks.map(k=>{const st=(stages||[]).find(s=>s.k===k)||{k,n:k,c:'#64748b'};const di={};
-    pieces.forEach(p=>{if(p.qty<0)return;const rs=by[k+'#'+tpKey(p.sh.id,p.seg)]||[];const f=Math.min(1,tpFrac(rs,p.h,0,1,p.sh.k==='line'&&rs.some(r=>r.side)&&tpFaces(items[p.sh.item])===1?0:undefined));/* a one-face wall: a one-side mark is all of it */if(!f)return;const d=di[p.sh.item]||(di[p.sh.item]={qty:0,wsf:0});d.qty+=p.qty*f;if(p.sh.k==='line')d.wsf+=p.qty*f*p.h});
+    pieces.forEach(p=>{if(p.qty<0)return;const rs=by[k+'#'+tpKey(p.sh.id,p.seg)]||[];const f=B.allDone&&B.allDone.has(String(p.sh.item))?1:Math.min(1,tpFrac(rs,p.h,0,1,p.sh.k==='line'&&rs.some(r=>r.side)&&tpFaces(items[p.sh.item])===1?0:undefined));/* a one-face wall: a one-side mark is all of it */if(!f)return;const d=di[p.sh.item]||(di[p.sh.item]={qty:0,wsf:0});d.qty+=p.qty*f;if(p.sh.k==='line')d.wsf+=p.qty*f*p.h});
     const its=Object.keys(tot).map(id=>{const it=items[id],t=tot[id],d=di[id]||{qty:0,wsf:0};const q=Math.max(0,t.qty);
-      return {id,n:it.n,code:it.code||'',desc:it.desc||'',unit:it.unit||'LF',done:Math.min(d.qty,q),total:q,wsf:t.wsf,wsfDone:Math.min(d.wsf,t.wsf),pct:q>0?Math.min(100,Math.round(d.qty/q*100)):0}}).filter(r=>r.total>0&&(all||r.done>0||tpPert(items[r.id],k))).sort((a,b)=>num(a.n)-num(b.n));
+      return {id,n:it.n,code:it.code||'',desc:it.desc||'',co:it.co||null,unit:it.unit||'LF',done:Math.min(d.qty,q),total:q,wsf:t.wsf,wsfDone:Math.min(d.wsf,t.wsf),pct:q>0?Math.min(100,Math.round(d.qty/q*100)):0}}).filter(r=>r.total>0&&(all||r.done>0||tpPert(items[r.id],k))).sort((a,b)=>num(a.n)-num(b.n));
     const units={};its.forEach(r=>{const u=units[r.unit]||(units[r.unit]={done:0,total:0});u.done+=r.done;u.total+=r.total});
     const w=its.reduce((a,r)=>a+r.wsf,0),wd=its.reduce((a,r)=>a+r.wsfDone,0);
     /* bid labor weight per item (lab / labDone): FR $ or board SF from the code. Used only when the job's codes carry them (any item has a rate for this stage).
@@ -14640,7 +14736,7 @@ async function tpRemove(rows,quiet){const T=TPG,v=V,ids=rows.map(r=>r.id);T.rows
 /* hold on a done piece: who marked it and when; take it back or finish the whole wall */
 function tpInfo(h,rows){const T=TPG,it=T.base.items.find(i=>String(i.id)===String(h.sh.item))||{},sheet=S.sheets.find(s=>s.id===V.id),q=tpPieceQty(h.sh,h.seg,sheet,T.base.scales[V.id]);
   const lk=rows.some(r=>r.period),st=phase(rows[0].stage).n;
-  const m=modal('<h2>'+esc(st)+' · '+esc([it.n?'#'+it.n:'',it.code,it.desc].filter(Boolean).join(' '))+'</h2>'+(q!=null?'<p>'+esc((h.seg!=null?vl('This piece','Esta parte')+': ':'')+tpQtyText(q,it.unit||(h.sh.k==='poly'?'SF':h.sh.k==='count'?'EA':'LF')))+'</p>':'')+
+  const m=modal('<h2>'+esc(st)+' · '+esc([it.n?'#'+it.n:'',it.code,it.desc,typeof coTag==='function'?coTag(it,T.base.cos):''].filter(Boolean).join(' '))+'</h2>'+(q!=null?'<p>'+esc((h.seg!=null?vl('This piece','Esta parte')+': ':'')+tpQtyText(q,it.unit||(h.sh.k==='poly'?'SF':h.sh.k==='count'?'EA':'LF')))+'</p>':'')+
     rows.map(r=>'<p class="small muted">'+esc((r.side?vl('One side','Un lado')+' · ':'')+(tpZTxt(r)?tpZTxt(r)+' · ':'')+vl('Marked by','Marcado por')+' '+(r.by_name||'—')+', '+new Date(r.created_at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+(r.period?' · 🔒 '+String(r.period).split('|')[0]:''))+'</p>').join('')+
     '<div class="mbtns">'+(h.sh.k==='line'?'<button class="btn" data-all>'+vl('Mark whole wall','Marcar todo el muro')+'</button>':'')+(lk?'':'<button class="btn" data-rm>'+vl('Take back','Quitar')+'</button>')+'<button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');
   $('[data-x]',m).onclick=()=>m.close();if($('[data-rm]',m))$('[data-rm]',m).onclick=()=>{m.close();tpRemove(rows)};
@@ -14650,12 +14746,16 @@ async function tpTotalsBox(){const jid=S.job&&S.job.id;if(!jid)return;const pb=p
   if(T.need){toast(isAdminRole()?'Takeoff progress needs docs/takeoff-progress.sql run once in Supabase.':vl('Ask the office to turn on takeoff progress.','Pide a la oficina que active el avance.'));return}
   if(T.err){toast(T.err);return}if(!T.base.shapes.length){toast(vl('This job has no takeoff yet.','Este trabajo aún no tiene cuantificación.'));return}
   const sheets={};(S.sheets||[]).forEach(s=>sheets[s.id]=s);const R=tpTotals(T.base,T.rows,sheets,PHASES,!!S.tpAll);
+  /* change orders: the base contract first, then each CO's own items under its own heading (footage only) */
+  const G=typeof tpCoBases==='function'?tpCoBases(T.base,null):{base:T.base,co:{}},cos=T.base.cos||[],cks=Object.keys(G.co).sort((a,b)=>num(a)-num(b));
+  const grp=[{B:G.base}].concat(cks.map(n=>{const c=cos.find(x=>String(x.no)===n);return {B:G.co[n],co:1,h:'CO '+n+(c&&c.d?' · '+c.d:'')+(c&&c.st==='pending'?' ('+vl('pending','pendiente')+')':'')}}));
   const ut=(u,x)=>u==='LF'?Math.round(x).toLocaleString('en-US')+' LF':Math.round(x).toLocaleString('en-US')+' '+u;
   const bar=(pct,c)=>'<div style="height:8px;border-radius:4px;background:#e5e7eb;overflow:hidden;margin:4px 0 2px"><div style="height:100%;width:'+clamp(pct,0,100)+'%;background:'+c+'"></div></div>';
   let h='<h2>'+vl('Takeoff progress','Avance de la cuantificación')+'</h2><p class="small muted" style="margin-top:0">'+vl('Done vs the takeoff, by stage. Walls by length, ceilings by area.','Hecho contra la cuantificación, por etapa. Muros por largo, techos por área.')+' '+vl('Each stage lists only its own items (batts: R-13, SB…; board and tape: GYP…).','Cada etapa muestra solo sus partidas.')+'</p><label class="small" style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" id="tpAll"'+(S.tpAll?' checked':'')+'> '+vl('Show all items under every stage','Mostrar todas las partidas en cada etapa')+'</label>';
-  R.stages.forEach(s=>{const us=Object.keys(s.units);const main=s.units.LF||s.units.SF||s.units[us[0]]||{done:0,total:0};const pct=main.total>0?Math.round(main.done/main.total*100):0;
+  grp.forEach(g=>{const R2=cks.length?tpTotals(g.B,T.rows,sheets,PHASES,!!S.tpAll):R;if(g.h)h+='<h3 style="margin:14px 0 2px">'+esc(g.h)+'</h3>';
+  R2.stages.forEach(s=>{if(g.co&&!s.items.length)return;const us=Object.keys(s.units);const main=s.units.LF||s.units.SF||s.units[us[0]]||{done:0,total:0};const pct=main.total>0?Math.round(main.done/main.total*100):0;
     h+='<details class="tpst" style="margin:8px 0;border:1px solid #e5e7eb;border-radius:8px;padding:6px 8px"'+(s.any?' open':'')+'><summary style="cursor:pointer"><b style="color:'+s.c+'">'+esc(s.n)+'</b> <b>'+pct+'%</b> <span class="small muted">'+us.map(u=>ut(u,s.units[u].done)+' / '+ut(u,s.units[u].total)).join(' · ')+(s.wsf>0?' · '+Math.round(s.wsfDone).toLocaleString('en-US')+' / '+Math.round(s.wsf).toLocaleString('en-US')+' '+vl('wall SF','SF de muro'):'')+'</span>'+bar(pct,s.c)+'</summary>'+
-      s.items.map(r=>'<div class="small" style="display:flex;gap:6px;justify-content:space-between;padding:2px 0;border-top:1px solid #f1f5f9"><span>'+esc([r.n?'#'+r.n:'',r.code,r.desc].filter(Boolean).join(' '))+'</span><span style="white-space:nowrap">'+ut(r.unit,r.done)+' / '+ut(r.unit,r.total)+' · <b>'+r.pct+'%</b></span></div>').join('')+'</details>'});
+      s.items.map(r=>'<div class="small" style="display:flex;gap:6px;justify-content:space-between;padding:2px 0;border-top:1px solid #f1f5f9"><span>'+esc([r.n?'#'+r.n:'',r.code,r.desc].filter(Boolean).join(' '))+'</span><span style="white-space:nowrap">'+ut(r.unit,r.done)+' / '+ut(r.unit,r.total)+' · <b>'+r.pct+'%</b></span></div>').join('')+'</details>'})});
   if(R.noScale.length)h+='<p class="small muted">'+vl('Not counted (sheet has no takeoff scale)','Sin contar (hoja sin escala)')+': '+esc(R.noScale.map(id=>(sheets[id]&&sheets[id].name)||'sheet').join(', '))+'</p>';
   if(R.orphans)h+='<p class="small" style="color:#b45309">'+R.orphans+' '+vl('marked pieces no longer match the takeoff (it was changed after they were marked).','partes marcadas ya no coinciden con la cuantificación.')+'</p>';
   const m=modal(h+'<div class="mbtns"><button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');$('[data-x]',m).onclick=()=>m.close();
@@ -15736,7 +15836,7 @@ function pinDialog(pin,at){
     (!isNew&&pin.punch&&(pin.done_photos||[]).length?'<div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted)">'+vl('Done photos','Fotos de terminado')+'</span><div class="photos" data-dph>'+pin.done_photos.map(p=>'<img class="ph" alt="" data-path="'+esc(p)+'">').join('')+'</div></div>':'')+
     (isNew?'':'<div class="muted small">Added by '+esc(who(pin.created_by))+' · '+esc(fmtWhen(pin.created_at))+(pin.status==='done'?'<br>Marked done by '+esc(who(pin.done_by))+' · '+esc(fmtWhen(pin.done_at)):'')+'</div>')+
     '<div class="mbtns">'+(!isNew&&!ro&&(pin.created_by===S.me.id||isAdminRole())?'<button class="btn danger" data-del>Delete</button>':'')+(!isNew&&!ro&&canWrite()?'<button class="btn" data-pcp="copy">Copy to '+pcName(pcOther(lay))+'</button><button class="btn" data-pcp="move">Move to '+pcName(pcOther(lay))+'</button>':'')+(!isNew&&!ro?'<button class="btn" data-done>'+(pin.status==='done'?'Reopen':'Mark done')+'</button>':'')+
-    (ro?'':rfiPinBtn(pin,lay))+'<button class="btn" data-x>'+(ro?'Close':'Cancel')+'</button>'+(ro?'':'<button class="btn primary" data-save>Save</button>')+'</div>');
+    (ro?'':rfiPinBtn(pin,lay))+(!isNew&&!ro&&typeof billTabOk==='function'&&billTabOk()&&pin.kind!=='prev'?'<button type="button" class="btn" data-copin>📝 '+esc(vl('Change order','Orden de cambio'))+'</button>':'')+'<button class="btn" data-x>'+(ro?'Close':'Cancel')+'</button>'+(ro?'':'<button class="btn primary" data-save>Save</button>')+'</div>');
   const syncK=()=>{$$('[data-k]',m).forEach(b=>b.classList.toggle('on',b.dataset.k===kind));const pp=$('[data-punch]',m);if(pp)pp.hidden=kind!=='punch'};syncK();
   $$('[data-k]',m).forEach(b=>b.onclick=()=>{kind=b.dataset.k;syncK()});
   const drawPh=()=>{
@@ -15768,6 +15868,7 @@ function pinDialog(pin,at){
     if(await run(sb.from('pins').update(reopen?{status:'open',done_by:null,done_at:null}:Object.assign({status:'done',done_by:S.me.id,done_at:new Date().toISOString()},extra)).eq('id',pin.id))){m.close();loadSheetData();if(pin.punch)punchRefresh();
     toast(reopen?'Pin reopened.':'Pin marked done.',{fn:async()=>{if(await run(sb.from('pins').update(old).eq('id',pin.id)))loadSheetData()}})}};
   $$('[data-pcp]',m).forEach(b=>b.onclick=async()=>{m.close();await pcDo([{table:'pins',rows:[pin]}],{target:pcOther(lay),move:b.dataset.pcp==='move'})});
+  const cpb=$('[data-copin]',m);if(cpb)cpb.onclick=()=>{m.close();coFromPin(pin)};
   const rfb=$('[data-rfipin]',m);if(rfb)rfb.onclick=()=>{const t=$('[data-text]',m).value.trim();m.close();rfiFromPin(pin,at,t)};
   const dl=$('[data-del]',m);
   if(dl)dl.onclick=async()=>{m.close();const row={...pin};if(await run(sb.from('pins').delete().eq('id',pin.id))){loadSheetData();toast('Pin deleted.',{fn:()=>rowBack('pins',row,loadSheetData)})}};
