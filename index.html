@@ -1809,10 +1809,10 @@ const SB_URL='https://fgdjqhkrpbxjsuobyhwl.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZnZGpxaGtycGJ4anN1b2J5aHdsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NzA5NjYsImV4cCI6MjExMDU0Njk2Nn0.-K_MLnctOyAvjZ9F5Zkw_MW9CfMZt3m_cocrLk4G9ik';
 
 /* ===== constants & helpers ===== */
-const SCOPE_CATALOG=[{k:'framing',n:'Framing',c:'#2563eb'},{k:'blocking',n:'Blocking',c:'#92400e'},{k:'insulation',n:'Insulation',c:'#db2777'},{k:'sheathing',n:'Sheathing',c:'#65a30d'},{k:'board',n:'Board',c:'#ea580c'},{k:'tape',n:'Tape',c:'#9333ea'},{k:'finish',n:'Finish',c:'#16a34a'},{k:'act',n:'ACT',c:'#0891b2'},{k:'frames',n:'Doors & Frames',c:'#475569'}];
+const SCOPE_CATALOG=[{k:'framing',n:'Framing',c:'#2563eb'},{k:'blocking',n:'Blocking',c:'#92400e'},{k:'insulation',n:'Insulation',c:'#db2777'},{k:'sheathing',n:'Sheathing',c:'#65a30d'},{k:'board',n:'Board',c:'#ea580c'},{k:'tape',n:'Tape',c:'#9333ea'},{k:'coat1',n:'1st coat',c:'#c026d3'},{k:'coat2',n:'2nd coat',c:'#7c3aed'},{k:'skim',n:'Skim coat',c:'#0d9488'},{k:'finish',n:'Finish',c:'#16a34a'},{k:'act',n:'ACT',c:'#0891b2'},{k:'frames',n:'Doors & Frames',c:'#475569'}];
 const CUSTOM_COLORS=['#ca8a04','#be123c','#4f46e5','#0d9488','#7c3aed','#a16207','#0369a1','#15803d'];
 const DEFAULT_SCOPE=['framing','board','tape','finish'].map(k=>SCOPE_CATALOG.find(x=>x.k===k));
-function normScope(sc){if(!Array.isArray(sc)||!sc.length)return DEFAULT_SCOPE;const out=[];const seen=new Set();sc.forEach((x,i)=>{if(!x||typeof x.k!=='string'||!/^[a-z0-9_-]{1,30}$/.test(x.k)||seen.has(x.k))return;seen.add(x.k);const cat=SCOPE_CATALOG.find(c=>c.k===x.k);const col=/^#[0-9a-fA-F]{6}$/.test(x.c||'')?x.c:(cat?cat.c:CUSTOM_COLORS[i%CUSTOM_COLORS.length]);out.push({k:x.k,n:String(x.n||(cat&&cat.n)||x.k).slice(0,24),c:col,w:Math.max(0,num(x.w,0))})});return out.length?out:DEFAULT_SCOPE}
+function normScope(sc){if(!Array.isArray(sc)||!sc.length)return DEFAULT_SCOPE;const out=[];const seen=new Set();sc.forEach((x,i)=>{if(!x||typeof x.k!=='string'||!/^[a-z0-9_-]{1,30}$/.test(x.k)||seen.has(x.k))return;seen.add(x.k);const cat=SCOPE_CATALOG.find(c=>c.k===x.k);const col=/^#[0-9a-fA-F]{6}$/.test(x.c||'')?x.c:(cat?cat.c:CUSTOM_COLORS[i%CUSTOM_COLORS.length]);out.push(Object.assign({k:x.k,n:String(x.n||(cat&&cat.n)||x.k).slice(0,24),c:col,w:Math.max(0,num(x.w,0))},+x.lvl>=1&&+x.lvl<=5?{lvl:Math.round(+x.lvl)}:{}))});return out.length?out:DEFAULT_SCOPE}
 let PHASES=DEFAULT_SCOPE;
 const PIN_KINDS=[{k:'issue',n:'Issue',i:'!'},{k:'question',n:'Question',i:'?'},{k:'extra',n:'Extra work',i:'$'},{k:'note',n:'Note',i:'i'}];
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
@@ -5177,7 +5177,7 @@ function swoRcptRows(cards,sub,exps,start,end,info,tot){const k=swoKey(sub),W=ne
   return [...by.values()].map(o=>{const nm=N[o.job]||tcTitleCase((((tot&&tot.lines)||[]).find(l=>l.job===o.job)||{}).jobName)||o.job;
     return {kind:'extra',rcpt:true,name:(nm+' (Receipts - '+o.who+')').slice(0,60),job:o.job,code:'124',qty:1,price:o.cents/100,flag:o.who+' paid with his own money: '+o.items.join('; ')+'.',edited:true}})}
 function swoExtraRows(tot,info){const N=(info&&info.names)||{};return ((tot&&tot.extras)||[]).map(x=>{const nm=N[x.job]||tcTitleCase(((tot.lines||[]).find(l=>l.job===x.job)||{}).jobName)||x.job;
-  return {kind:'extra',name:(nm+' ('+x.what+' - '+x.who+')').slice(0,60),job:x.job,code:x.code,qty:1,price:x.amt,flag:'Extra pay on '+(x.foreman?x.foreman+'\'s':'the')+' time card.',edited:true}})}
+  return {kind:'extra',name:(nm+' ('+x.what+' - '+swoProper(x.who)+')').slice(0,60),job:x.job,code:x.code,qty:1,price:x.amt,flag:'Extra pay on '+(x.foreman?x.foreman+'\'s':'the')+' time card.',edited:true}})}
 /** a flat-amount line (gas money, a bonus): one line, qty 1 x the amount, on a job; default code 124 travel. null = cancelled. */
 async function swoAskExtra(tot,info){const jobs=[...new Set((tot.lines||[]).map(l=>l.job).filter(Boolean))];
   const f=await formBox('Add a line',[{k:'job',label:'Job #',value:jobs[0]||'',req:true},{k:'what',label:'What for',ph:'e.g. Gas - Juan Romero',req:true},{k:'code',label:'Code',value:'124'},{k:'amt',label:'Amount $',type:'number',req:true}],'Add','Goes on the work order as one line (1 x the amount).');
@@ -7719,6 +7719,7 @@ function scopeEditor(){
   const draw=()=>'<h2>Scope items for '+esc(S.job.name)+'</h2><p class="muted" style="margin-top:0">These are the colors crews mark up with and the progress bars on this job.</p>'+
     SCOPE_CATALOG.map(c=>'<label class="lrow"><input type="checkbox" data-k="'+c.k+'" '+(cur.some(x=>x.k===c.k)?'checked':'')+'><span class="dot" style="background:'+c.c+'"></span><span class="grow">'+esc(c.n)+'</span></label>').join('')+
     custom.map(c=>'<label class="lrow"><input type="checkbox" data-k="'+esc(c.k)+'" checked><span class="dot" style="background:'+c.c+'"></span><span class="grow">'+esc(c.n)+'</span></label>').join('')+
+    '<label class="lrow" style="margin-top:6px"><span class="grow">'+vl('Finish level (sets which coats show in Progress; an item can say L5 in its code)','Nivel de acabado')+'</span><select data-lvl>'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(n===((cur.find(x=>+x.lvl>=1)||{}).lvl||4)?' selected':'')+'>Level '+n+'</option>').join('')+'</select></label>'+
     '<div class="row" style="margin-top:10px"><input class="grow" data-new placeholder="Add another item (e.g. FRP, Shaft wall)" style="border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px"><button class="btn" data-add>Add</button></div>'+
     '<div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>Save</button></div>';
   const m=modal(draw());
@@ -7732,6 +7733,7 @@ function scopeEditor(){
       const wOf=k=>{const x=cur.find(c=>c.k===k);return x?x.w:0};
       const sc=SCOPE_CATALOG.filter(c=>on.has(c.k)).concat(custom.filter(c=>on.has(c.k))).map(c=>Object.assign({},c,{w:wOf(c.k)}));
       if(!sc.length){toast('Pick at least one item.');return}
+      {sc.forEach(c=>delete c.lvl);const lv=+(($('[data-lvl]',m)||{}).value||4);if(lv!==4||cur.some(x=>+x.lvl>=1))(sc.find(c=>c.k==='tape')||sc[0]).lvl=lv}/* the job's finish level rides on the Tape entry */
       if(await run(sb.from('jobs').update({scope:sc}).eq('id',S.job.id),'Scope saved.')){S.job.scope=sc;PHASES=normScope(sc);m.close();render();loadJobs()}
     };
   };
@@ -7898,6 +7900,14 @@ const ALPHA_MAIL=/@alpha-drywall\.com$/i;
 const isAlphaMail=e=>ALPHA_MAIL.test(String(e||'').trim());
 function teamsUrl(email,msg){return 'https://teams.microsoft.com/l/chat/0/0?users='+encodeURIComponent(String(email||'').trim())+'&message='+encodeURIComponent(String(msg||'').slice(0,1500))}
 const smsQrText=msg=>'SMSTO::'+String(msg||'');
+/* Teams buttons open the installed Teams app (Ken, Dec 10: "we want you to use the Teams application"). On a computer, a click on any
+   https://teams.microsoft.com/l/ link launches msteams:/l/... instead (the desktop app, message typed in); if Teams isn't installed nothing
+   opens, so a toast offers Teams on the web. Phones keep the https link: iPhone and Android hand it straight to the Teams app. */
+const teamsAppUrl=u=>String(u||'').replace(/^https:\/\/teams\.microsoft\.com\//,'msteams:/');
+function teamsLaunch(u){location.href=u}
+document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[href^="https://teams.microsoft.com/l/"]');if(!a||e.defaultPrevented||!onComputer())return;
+  e.preventDefault();const web=a.href;teamsLaunch(teamsAppUrl(web));
+  toast(vl('Opening the Teams app… Didn\'t open?','Abriendo la app de Teams… ¿No se abrió?'),{label:vl('Teams on the web','Teams en la web'),fn:()=>{window.open(web,'_blank','noopener')},ms:9000})},true);
 /* 💬 Message on Teams (Ken, Dec 10: "is there a way to message through teams using the app", yes for a quick message to a foreman from a job and a
    note on a time card or receipt). Office only. Opens Teams with the message typed in (teamsUrl), so it goes out as whoever presses Send, never as the
    server's Microsoft account. People without an @alpha-drywall.com login get Email, Text or Copy. The first line says what it's about; never put dollar
@@ -8928,10 +8938,10 @@ function hoursDone(lines,H,C){const h=H||{};const ls=(lines||[]).filter(l=>!PCT_
 /* ===== Billing "% from takeoff" (office): each pay app labor line's stage(s) from its trade word, % = done vs total on the takeoff (Progress → 📐 Takeoff), weighted by surface:
    walls by wall SF (LF x height; LF when no height), areas by SF; doors and other counts only when a stage has nothing else. Shown next to % from hours for the PM to confirm, never filled in.
    Job-wide: a trade with lines in more than one area (Bldg A / Bldg B) gets the same % on each, marked "whole job". Material lines and Mobilization / Submittals: none. ===== */
-const TP_LINE_ST=[['insul','insulation'],['sheath','sheathing'],['block','blocking'],['acoustic|\\bact\\b|ceiling tile','act'],['door|\\bframes\\b','frames'],['finish|tap(e|ing)','tape,finish'],['hang|board|drywall|gyp','board'],['framing|frame(?!s)|stud','framing']];
+const TP_LINE_ST=[['insul','insulation'],['sheath','sheathing'],['block','blocking'],['acoustic|\\bact\\b|ceiling tile','act'],['door|\\bframes\\b','frames'],['finish|tap(e|ing)','tape,coat1,coat2,skim,finish'],['hang|board|drywall|gyp','board'],['framing|frame(?!s)|stud','framing']];
 function tpLineStages(n,keys){const s=String(n||'');if(!s||BILL_MAT.test(s)||PCT_SKIP.test(s)||(typeof billIsCO==='function'&&billIsCO(s)))return null;const g=(pctGroupName(s)||s).toLowerCase();let best=null,at=-1;
   TP_LINE_ST.forEach(([re,st])=>{const r=new RegExp(re,'g');let m;while((m=r.exec(g)))if(m.index>at){at=m.index;best=st}});if(!best)return null;
-  const ks=best.split(',').filter(k=>!keys||keys.includes(k));return ks.length?ks:null}
+  const ks=best.split(',').filter(k=>keys?keys.includes(k):!['coat1','coat2','skim'].includes(k));/* coats only where the job has them */return ks.length?ks:null}
 /* % per stage from tpTotals: {k:{pct,done,total,u}} */
 function tpStagePcts(R){const o={};((R&&R.stages)||[]).forEach(s=>{if(s.lab&&s.lab.w>0){o[s.k]={pct:Math.min(100,Math.round(s.lab.wd/s.lab.w*100)),done:s.lab.wd,total:s.lab.w,u:s.lab.u,avg:s.lab.avg,none:s.lab.none};return}let d=0,t=0,u='SF';s.items.forEach(r=>{if(r.unit==='EA')return;if(r.unit==='LF'){if(r.wsf>0){d+=r.wsfDone;t+=r.wsf}else{d+=r.done;t+=r.total}}else{d+=r.done;t+=r.total}});
     if(!(t>0)){const e=s.items.filter(r=>r.unit==='EA');d=e.reduce((a,r)=>a+r.done,0);t=e.reduce((a,r)=>a+r.total,0);u='EA'}
@@ -14454,7 +14464,7 @@ async function tpZPick(){const z=tpZSet();const v=await formBox(vl('Height to ma
    on the side of the line you tap (side 1 = left of the way the wall was drawn, 2 = right; the app never shows the numbers, the mark sits on that side).
    Board, tape and finish only (framing, batts and the rest have no sides). A wall whose board is on one face only (1S in the code, or GYP<n> about one face
    of its height) is marked whole: one face is all of it. Counted as half the wall per face, so billing % stays right. ===== */
-const TP_SIDED=['board','tape','finish'];
+const TP_SIDED=['board','tape','coat1','coat2','skim','finish'];
 const tpSdOn=()=>lsGet('acv.tpSd')==='1';
 const tpSdBtn=()=>vl('Sides','Lados')+': '+(tpSdOn()?vl('One','Uno'):vl('Both','Ambos'));
 function tpSdToggle(){lsSet('acv.tpSd',tpSdOn()?'':'1');const b=$('#tpSd');if(b)b.textContent=tpSdBtn();hint();
@@ -14489,15 +14499,21 @@ function tpItemStages(it){if(!it)return null;const c=' '+String(it.code||'').toU
   if(!only&&/\d{3}(?:S|T|U|CH|VS|F)\d{0,3}|\b2X\d|\bSTUDS?\b|\bJOISTS?\b|\bRAFTERS?\b|\bOPNG|\bOPENINGS?\b|\bBKG\b|\bHAT\b|\s\(?\d?\)?C?RC\b|\bTRACK\b|\bFH\d|\bBR\d/.test(c))o.push('framing','blocking','layout');
   if(/\bR-?\d{2}\b|\bINS\d*\b|\bSB\d*\b|\bSAB\b|\bSNDX|\bBATTS?\b|\bSOUND\b/.test(c))o.push('insulation');
   if(/\bDG\d|\bDNS|PLY|\bOSB|SHEATH|T&G/.test(c))o.push('sheathing');
-  if(/\bGYP|\bG\d+\b|\bHH\d|\bFT\d|\bGWB|DRYWALL|\bSL\d|\bLINER|\bMR\d|\bTB\d|\bCMNT|\bCLG\b/.test(c))o.push('board','tape','finish','suspended-gyp-ceilings');
+  if(/\bGYP|\bG\d+\b|\bHH\d|\bFT\d|\bGWB|DRYWALL|\bSL\d|\bLINER|\bMR\d|\bTB\d|\bCMNT|\bCLG\b/.test(c)){const L=typeof tpLevel==='function'?tpLevel(it):4;o.push('board','tape');if(L>=2)o.push('coat1');if(L>=3)o.push('coat2');if(L>=5)o.push('skim');o.push('finish','suspended-gyp-ceilings')}
   return o.length?o:null}
 /* does item it belong to stage k? stages the rules above don't know (custom scope) take every item */
-const TP_KNOWN=['framing','blocking','layout','insulation','sheathing','board','tape','finish','frames','act'];
+const TP_KNOWN=['framing','blocking','layout','insulation','sheathing','board','tape','coat1','coat2','skim','finish','frames','act'];
+/* finish coats (Ken + Josh, Dec 10; GA-214 levels): L1 tape only, L2 + 1st coat, L3/L4 + 2nd coat, L5 + skim. The job's level is set in Scope (default 4);
+   an item says its own with L5 / LVL 5 / LEVEL 5 in its code or description (a Level 5 lobby drawn as its own item). Finish done = its coats done (you can't finish first). */
+const TP_COATS=['coat1','coat2','skim'];
+function tpJobLvl(){const p=(PHASES||[]).find(x=>+x.lvl>=1);return p?+p.lvl:4}
+function tpLevel(it){const t=' '+String(it&&it.code||'')+' '+String(it&&it.desc||'')+' ',m=/[\s(\/,;-](?:LEVEL|LVL|L)\s*-?\s*([1-5])(?=[\s),\/;]|$)/i.exec(t);return m?+m[1]:tpJobLvl()}
+const tpStOf=(r,k)=>r.stage===k||(TP_COATS.includes(k)&&r.stage==='finish');
 function tpPert(it,k){if(!k||!TP_KNOWN.includes(k))return true;const o=tpItemStages(it);return !o||o.includes(k)}
 /* ===== Bid labor weights (Ken, Dec 9): the takeoff code already carries what the bid priced. FR<n> = frame labor $ per unit of the item (LF, EA, SF),
    GYP<n> / HH / MR / TB / HI / SL / CMNT <n> = board SF per LF (layers per SF on an SF item). So done vs total on Billing is weighted by those:
    framing by FR $, board by board SF (hang adds HH second layers), tape / finish by finished faces (no HH, no FT fire-tape-only). DG / DENS is the sheathing stage, so not in board. null = the code says nothing. ===== */
-const TP_FR_ST=['framing','blocking','layout'],TP_BD_ST=['board','tape','finish'];
+const TP_FR_ST=['framing','blocking','layout'],TP_BD_ST=['board','tape','coat1','coat2','skim','finish'];
 function tpRate(it,k){if(!it)return null;const t=' '+String(it.code||'').toUpperCase().replace(/[–—]/g,'-')+' ',rest=t.replace(/^\s*\S+/,'');
   if(TP_FR_ST.includes(k)){const m=/\sFR(\d+(?:\.\d+)?)(?=\s)/.exec(t);return m?+m[1]:null}
   if(!TP_BD_ST.includes(k))return null;const h=+it.h>0?+it.h:0;let n=0,any=false;
@@ -14513,7 +14529,7 @@ function tpTotals(base,rows,sheets,stages,all){const B=base||tpBase(null),items=
     if(sh.k==='line'){const n=Math.max(0,Math.floor(sh.p.length/2)-1);for(let i=0;i<n;i++){const q=tpPieceQty(sh,i,sheet,sc);if(q==null){noScale.add(sh.sheet);continue}pieces.push({sh,seg:i,qty:q,h})}}
     else{const q=tpPieceQty(sh,null,sheet,sc);if(q==null){noScale.add(sh.sheet);return}pieces.push({sh,seg:null,qty:sh.deduct?-q:q,h:0})}});
   pieces.forEach(p=>{const t=tot[p.sh.item]||(tot[p.sh.item]={qty:0,wsf:0});t.qty+=p.qty;if(p.sh.k==='line')t.wsf+=p.qty*p.h});
-  const by={};(rows||[]).forEach(r=>{(by[r.stage+'#'+tpKey(r.shape,r.seg)]=by[r.stage+'#'+tpKey(r.shape,r.seg)]||[]).push(r)});
+  const by={};(rows||[]).forEach(r=>{(r.stage==='finish'?['finish'].concat(TP_COATS.filter(k=>{const sh=shapes[r.shape];return tpPert(sh&&items[sh.item],k)})):[r.stage]).forEach(k=>{(by[k+'#'+tpKey(r.shape,r.seg)]=by[k+'#'+tpKey(r.shape,r.seg)]||[]).push(r)})});/* finish done counts its coats */
   const orphans=(rows||[]).filter(r=>{const sh=shapes[r.shape];if(!sh)return true;if(r.seg==null)return sh.k==='line';return sh.k!=='line'||r.seg>=Math.floor(sh.p.length/2)-1}).length;
   const ks=(stages||[]).map(s=>s.k);(rows||[]).forEach(r=>{if(!ks.includes(r.stage))ks.push(r.stage)});
   const out=ks.map(k=>{const st=(stages||[]).find(s=>s.k===k)||{k,n:k,c:'#64748b'};const di={};
@@ -14547,14 +14563,14 @@ const TP_DONE_C='#166534';
 function tpDoneReq(it){return PHASES.map(p=>p.k).filter(k=>TP_KNOWN.includes(k)&&tpPert(it,k))}
 function tpDoneFn(base,rows){const its={};base.items.forEach(i=>its[i.id]=i);const by={};(rows||[]).forEach(r=>{const k=tpKey(r.shape,r.seg==null?null:+r.seg);(by[k]||(by[k]=[])).push(r)});const rq={};
   return (sh,seg)=>{if(!sh||sh.k==='count')return false;const it=its[sh.item],R=rq[sh.item]||(rq[sh.item]=tpDoneReq(it));if(!R.length)return false;const rs=by[tpKey(sh.id,sh.k==='line'?seg:null)];if(!rs)return false;
-    if(sh.k!=='line')return R.every(k=>rs.some(r=>r.stage===k));const h=tpH(sh),one=tpFaces(it)===1;
-    return R.every(k=>{const x=rs.filter(r=>r.stage===k);return x.length&&tpFrac(x,h,0,1,one&&x.some(r=>r.side)?0:undefined)>=1-1e-6})}}
+    if(sh.k!=='line')return R.every(k=>rs.some(r=>tpStOf(r,k)));const h=tpH(sh),one=tpFaces(it)===1;
+    return R.every(k=>{const x=rs.filter(r=>tpStOf(r,k));return x.length&&tpFrac(x,h,0,1,one&&x.some(r=>r.side)?0:undefined)>=1-1e-6})}}
 /* complete and not unlocked: taps can't change it */
 function tpIsLock(sh,seg){const T=TPG;if(!T||!T.ok||!sh)return false;const k=tpKey(sh.id,sh.k==='line'?seg:null);if(T.unl&&T.unl.has(k))return false;return tpDoneFn(T.base,T.rows.filter(r=>r.shape===sh.id))(sh,seg)}
 /* hold on a complete piece: each stage and who marked it, earlier unlocks, and Unlock (office + the job's foremen) */
 async function tpDoneInfo(h){const T=TPG,it=T.base.items.find(i=>String(i.id)===String(h.sh.item))||{},seg=h.sh.k==='line'?h.seg:null,key=tpKey(h.sh.id,seg);
   const rs=T.rows.filter(r=>r.shape===h.sh.id&&(seg==null?r.seg==null:+r.seg===seg)),when=x=>new Date(x).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-  const st=tpDoneReq(it).map(k=>{const x=rs.filter(r=>r.stage===k).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));return '<p class="small" style="margin:3px 0"><b style="color:'+phase(k).c+'">'+esc(phase(k).n)+'</b> · '+esc(x.map(r=>(r.side?vl('one side','un lado')+' ':'')+(tpZTxt(r)?tpZTxt(r)+' ':'')+(r.by_name||'—')+', '+when(r.created_at)+(r.period?' 🔒':'')).join(' · '))+'</p>'}).join('');
+  const st=tpDoneReq(it).map(k=>{const x=rs.filter(r=>tpStOf(r,k)).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));return '<p class="small" style="margin:3px 0"><b style="color:'+phase(k).c+'">'+esc(phase(k).n)+'</b> · '+esc(x.map(r=>(r.side?vl('one side','un lado')+' ':'')+(tpZTxt(r)?tpZTxt(r)+' ':'')+(r.by_name||'—')+', '+when(r.created_at)+(r.period?' 🔒':'')).join(' · '))+'</p>'}).join('');
   const m=modal('<h2><span style="color:'+TP_DONE_C+'">✓ '+vl('Complete','Completo')+'</span> · '+esc([it.n?'#'+it.n:'',it.code,it.desc].filter(Boolean).join(' '))+'</h2><p class="small muted" style="margin-top:0">'+vl('Every stage is done here, so it is locked. Unlock it to fix a mistake.','Todas las etapas están hechas, así que está bloqueado. Desbloquéalo para corregir.')+'</p>'+st+'<div data-ul class="small muted"></div>'+
     '<div class="mbtns">'+(canWrite()?'<button class="btn" data-un>🔓 '+vl('Unlock to fix','Desbloquear para corregir')+'</button>':'')+'<button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');
   $('[data-x]',m).onclick=()=>m.close();
@@ -14565,7 +14581,7 @@ async function tpDoneInfo(h){const T=TPG,it=T.base.items.find(i=>String(i.id)===
   try{let qq=sb.from('takeoff_unlocks').select('by_name,created_at,seg').eq('job_id',S.job.id).eq('shape',String(h.sh.id));const d=await q(qq.order('created_at',{ascending:false}).limit(20));
     const L=(d||[]).filter(x=>seg==null?x.seg==null:+x.seg===seg);const el=$('[data-ul]',m);if(el&&L.length)el.innerHTML=L.map(x=>'🔓 '+esc(vl('Unlocked by ','Desbloqueado por ')+(x.by_name||'—')+', '+when(x.created_at))).join('<br>')}catch(e){}}
 /* what's still to do for a stage on this sheet: wall pieces not covered by a done row (locked periods count as done; a one-side or part-height row leaves the wall hatched under it) and areas with no row */
-function tpHatchLeft(base,stage){const rows=tpRowsHere().filter(r=>r.stage===stage),cov={},ar=new Set();
+function tpHatchLeft(base,stage){const rows=tpRowsHere().filter(r=>tpStOf(r,stage)),cov={},ar=new Set();
   const its={},shI={};TPG.base.items.forEach(i=>its[i.id]=i);base.forEach(x=>shI[x.id]=x.item);
   rows.forEach(r=>{if(r.seg==null){ar.add(r.shape);return}if((r.side&&tpFaces(its[shI[r.shape]])!==1)||tpZTxt(r))return;/* one-face walls: one side is the whole wall */const k=tpKey(r.shape,+r.seg);(cov[k]||(cov[k]=[])).push([clamp(num(r.a,0),0,1),clamp(num(r.b,1),0,1)])});
   return {area:id=>ar.has(id),left:(id,seg)=>{const L=(cov[tpKey(id,seg)]||[]).sort((x,y)=>x[0]-y[0]),o=[];let t=0;L.forEach(([a,b])=>{if(a>t+.005)o.push([t,a]);t=Math.max(t,b)});if(t<.995)o.push([t,1]);return o}}}
