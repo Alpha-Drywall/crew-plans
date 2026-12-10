@@ -7726,9 +7726,11 @@ function scopeEditor(){
   const m=modal(draw());
   const bind=()=>{
     $('[data-x]',m).onclick=()=>m.close();
+    /* Ken (Dec 10): picking the finish level checks the coat stages it needs (L1 none, L2 1st, L3/L4 1st + 2nd, L5 + skim); boxes can still be changed by hand */
+    {const lv=$('[data-lvl]',m);if(lv)lv.onchange=()=>{const L=+lv.value;[['coat1',2],['coat2',3],['skim',5]].forEach(([k,min])=>{const c=$('[data-k="'+k+'"]',m);if(c)c.checked=L>=min});const t=$('[data-k="tape"]',m);if(t)t.checked=true}}
     $('[data-add]',m).onclick=()=>{const n=$('[data-new]',m).value.trim().slice(0,24);if(!n)return;const k=n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)||'item';if(SCOPE_CATALOG.some(c=>c.k===k)||custom.some(c=>c.k===k)){toast('That item is already on the list.');return}
       const checked=new Set($$('[data-k]',m).filter(x=>x.checked).map(x=>x.dataset.k));custom.push({k,n,c:CUSTOM_COLORS[custom.length%CUSTOM_COLORS.length]});
-      $('.mcard',m).innerHTML=draw();$$('[data-k]',m).forEach(x=>x.checked=checked.has(x.dataset.k)||x.dataset.k===k);bind()};
+      const lvv=($('[data-lvl]',m)||{}).value;$('.mcard',m).innerHTML=draw();$$('[data-k]',m).forEach(x=>x.checked=checked.has(x.dataset.k)||x.dataset.k===k);if(lvv&&$('[data-lvl]',m))$('[data-lvl]',m).value=lvv;bind()};
     $('[data-ok]',m).onclick=async()=>{
       const on=new Set($$('[data-k]',m).filter(x=>x.checked).map(x=>x.dataset.k));
       const wOf=k=>{const x=cur.find(c=>c.k===k);return x?x.w:0};
