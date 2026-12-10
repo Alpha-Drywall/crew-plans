@@ -74,15 +74,15 @@ const ROWS = [
     assert.deepStrictEqual(Array.from(F.jrFullNames(['Ken', 'Josh', 'Shayla', 'Rob Henstra', 'Tom'], ['Ken VanSickle', 'Josh Carlson', 'josh', null, 'Tom A', 'Tom B'])), ['Josh Carlson', 'Ken VanSickle', 'Rob Henstra', 'Shayla', 'Tom'], 'office first names get the one full name seen; two Toms stay Tom');
     assert.strictEqual(F.jrCanon('Ken', ['Ken VanSickle', 'Ken Smith']), 'Ken', 'ambiguous first name stays');
   });
-  await t('person chips: All, my own name first, each other first name, No PM; a saved pick that is gone falls back to All', async () => {
+  await t('person chips: All, names A to Z (Ken, Dec 9), first name on the chip, No PM; a saved pick that is gone falls back to All', async () => {
     const p = F.jrPeople(ROWS, 'Pat', 'Lee');
-    assert.deepStrictEqual(Array.from(p.chips, c => c.join('=')), ['=All', 'Pat=Pat', 'Lee=Lee', '@none=No name']); assert.strictEqual(p.pick, 'Lee');
+    assert.deepStrictEqual(Array.from(p.chips, c => c.join('=')), ['=All', 'Lee=Lee', 'Pat=Pat', '@none=No name']); assert.strictEqual(p.pick, 'Lee');
     assert.deepStrictEqual(Array.from(F.jrPeople(ROWS, 'Sam Jones', 'Gone').chips, c => c[1]), ['All', 'Lee', 'Pat', 'No name'], 'my name not first when I have no jobs here');
     assert.strictEqual(F.jrPeople(ROWS, '', 'Gone').pick, '');
     const B2 = [{ who: 'Lee', est: 'Pat', status: 'done' }, { who: 'Lee', ests: ['Kim Long'], status: 'done' }, { who: 'Pat', status: 'done' }, { who: '', status: 'done' }];
     assert.deepStrictEqual(B2.map(r => F.jrBidOf(r)), ['Pat', 'Kim Long', 'Pat', ''], 'Bid by: saved estimator, else app estimator, else the PM');
-    assert.deepStrictEqual(Array.from(F.jrPeople(B2, 'Pat', '', 'bid').chips, c => c.join('=')), ['=All', 'Pat=Pat', 'Kim Long=Kim', '@none=No name']);
-    assert.deepStrictEqual(Array.from(F.jrPeople(B2, 'Pat', '', 'ran').chips, c => c.join('=')), ['=All', 'Pat=Pat', 'Lee=Lee', '@none=No name']);
+    assert.deepStrictEqual(Array.from(F.jrPeople(B2, 'Pat', '', 'bid').chips, c => c.join('=')), ['=All', 'Kim Long=Kim', 'Pat=Pat', '@none=No name']);
+    assert.deepStrictEqual(Array.from(F.jrPeople(B2, 'Pat', '', 'ran').chips, c => c.join('=')), ['=All', 'Lee=Lee', 'Pat=Pat', '@none=No name']);
     assert.ok(F.jrWhoOk(B2[0], 'Pat', 'bid') && !F.jrWhoOk(B2[0], 'Pat', 'ran') && F.jrWhoOk(B2[0], 'Lee', 'ran'), 'a shared job counts for the estimator under Bid by and the PM under Ran by');
     assert.deepStrictEqual(Array.from(F.jrPeople([{ who: 'Kim Long (est. Pat)' }], '', '').chips, c => c.join('=')), ['=All', 'Kim Long=Kim'], 'first name on the chip, est. note ignored, no No PM when all named');
   });
@@ -201,7 +201,7 @@ const ROWS = [
           { job_no: '913', name: 'TEST C', status: 'done', year: 2025, pm: 'Josh Carlson', est: 'ken vansickle', contract: 1000, cost: 950 }];
         await pg.eval("window.__db.job_results=" + JSON.stringify(rows) + ";lsSet('acv.jrYear','2025');lsSet('acv.jrWho',null);lsSet('acv.jrBy',null);lsSet('acv.jobsView','results');S.jr=null;homeGo('jobs')");
         await pg.wait("document.querySelectorAll('.jrhd').length===3");
-        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jrw]')].map(b=>b.dataset.jrw+'='+b.textContent)"), ['=All', 'Ken VanSickle=Ken', 'Josh Carlson=Josh']);
+        assert.deepStrictEqual(await pg.eval("[...document.querySelectorAll('[data-jrw]')].map(b=>b.dataset.jrw+'='+b.textContent)"), ['=All', 'Josh Carlson=Josh', 'Ken VanSickle=Ken']);
         await clickEl(pg, '[data-jrw="Ken VanSickle"]'); await pg.wait("document.querySelectorAll('.jrhd').length===2");
         await clickEl(pg, '[data-jrby=bid]'); await pg.wait("document.querySelectorAll('.jrhd').length===3", 5000);
         await clickEl(pg, '[data-jrj="911"]'); await pg.wait("!!document.querySelector('[data-jrpm=\"911\"]')");
@@ -215,6 +215,26 @@ const ROWS = [
       assert.notStrictEqual(mock, MOCK0);
       await withApp(1280, mock, async pg => {
         await pg.eval("lsSet('acv.jobsView','results');homeGo('jobs')"); await pg.wait("!!document.querySelector('.empty')&&/one-time setup/.test(document.querySelector('main').textContent)");
+      });
+    });
+    await t('phone 390: summary card instead of tiles, years and names on one swipe row each (picked chip in view), filters behind one button, no sideways scroll', async () => {
+      await withApp(390, MOCK0, async pg => {
+        await pg.eval(SEEDJR + "lsSet('acv.jrYear','all');lsSet('acv.jrWho',null);lsSet('acv.jrBy',null);lsSet('acv.jobsView','results');S.jr=null;S.jrFltOpen=false;homeGo('jobs')");
+        await pg.wait("document.querySelectorAll('.jrhd').length===3");
+        const s = await pg.eval("(()=>{const v=e=>{const x=document.querySelector(e);return !!x&&getComputedStyle(x).display!=='none'&&x.getBoundingClientRect().height>0};const h=e=>Math.round(document.querySelector(e).getBoundingClientRect().height);" +
+          "const on=document.querySelector('.jryr .chip.on').getBoundingClientRect(),yr=document.querySelector('.jryr').getBoundingClientRect();" +
+          "return {hero:v('.jrhero'),tiles:v('.jrtiles'),sels:v('.jrsels'),fb:v('#jrFb'),yrH:h('.jryr'),whoH:h('.jrwhoc'),onIn:on.left>=yr.left-1&&on.right<=yr.right+1,hv:document.querySelector('.jrhv').textContent,sw:document.documentElement.scrollWidth}})()");
+        assert.ok(s.hero && !s.tiles && !s.sels && s.fb, JSON.stringify(s));
+        assert.ok(s.yrH < 44 && s.whoH < 44, 'one row each: ' + JSON.stringify(s)); assert.ok(s.onIn, 'All years chip scrolled into view');
+        assert.ok(/%$/.test(s.hv), s.hv);
+        assert.ok(s.sw <= 390, 'no sideways scroll ' + s.sw);
+        await clickEl(pg, '#jrFb'); await pg.wait("getComputedStyle(document.querySelector('.jrsels')).display!=='none'");
+        const ov = await pg.eval("(()=>{const a=document.querySelector('#jrGc').getBoundingClientRect(),b=document.querySelector('#jrOhEd').getBoundingClientRect();return a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left})()");
+        assert.ok(ov, 'Overhead rates button does not cover the GC filter');
+      });
+      await withApp(1280, MOCK0, async pg => {
+        await pg.eval(SEEDJR + "lsSet('acv.jobsView','results');S.jr=null;homeGo('jobs')"); await pg.wait("!!document.querySelector('.jr .jrrow')");
+        assert.ok(await pg.eval("getComputedStyle(document.querySelector('.jrhero')).display==='none'&&getComputedStyle(document.querySelector('.jrtiles')).display!=='none'&&getComputedStyle(document.querySelector('#jrFb')).display==='none'&&getComputedStyle(document.querySelector('.jrsels')).display!=='none'"), 'desktop keeps tiles and filters');
       });
     });
     await t('foreman: no Results switch and the view falls back even if it was remembered', async () => {
