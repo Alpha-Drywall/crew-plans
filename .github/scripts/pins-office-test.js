@@ -36,7 +36,7 @@ const pin = o => Object.assign({ id: 'p1', job_id: 'j', sheet_id: 's', layer: 'p
 }
 {
   assert.ok(/import '\.\/pinping\.js';/.test(ts) && /const PinPing = \(globalThis as any\)\.PinPing;/.test(ts), 'loaded in crew-sync');
-  assert.ok(/action === 'receipts' \|\| action === 'pins'\) \{/.test(ts), 'any signed-in user may nudge it (it only reads saved pins)');
+  assert.ok(/\} else if \(action === 'pins'\) \{\n[^\n]*\n\s*const \{ data: w, error \} = await u\.auth\.getUser\(auth\);/.test(ts), 'any signed-in user may nudge it (it only reads saved pins)');
   assert.ok(/if \(action === 'pins' \|\| action === 'all'\) \{/.test(ts), 'runs on the scheduled run too');
   assert.ok(/update\(\{ teams_at: at \}\)\.eq\('id', id\)\.is\('teams_at', null\)/.test(ts), 'claimed before posting');
   assert.ok(/contentType: 'html'/.test(ts.slice(ts.indexOf('export async function pingPins'))), 'html body (line breaks kept)');

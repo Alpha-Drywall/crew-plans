@@ -1102,10 +1102,14 @@ Deno.serve(async (req) => {
     let who = '';
     if (!isCron) {
       const u = createClient(URL_, ANON, { global: { headers: { Authorization: 'Bearer ' + auth } } });
-      if (action === 'reports' || action === 'timecards' || action === 'receipts' || action === 'pins') {
+      if (action === 'reports' || action === 'timecards' || action === 'receipts') {
         // any signed-in crew/office user may nudge filing of pending reports (it only processes saved reports)
         const { data: who, error } = await u.auth.getUser(auth);
         if (error || !who || !who.user) return json({ error: 'Sign in required' }, 401);
+      } else if (action === 'pins') {
+        // any signed-in user may nudge the pin pings (pinping.js): it only reads saved pins and posts each one once
+        const { data: w, error } = await u.auth.getUser(auth);
+        if (error || !w || !w.user) return json({ error: 'Sign in required' }, 401);
       } else {
         const { data: admin, error } = await u.rpc('is_admin');
         // a foreman (edit access on that job) may sync that job's labor
