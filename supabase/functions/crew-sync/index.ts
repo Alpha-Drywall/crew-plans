@@ -448,30 +448,34 @@ const cellVal = (v: string) => (/^\d+(\.\d+)?$/.test(v) ? Number(v) : v);
 /** JOB NAME cell for a filled line: the app's name (plain text, over any formula); no name = keep a formula, else blank. */
 export function tcJobNameCell(cur: unknown, name: unknown) { const n = String(name ?? '').trim(); return n ? n : (isF(cur) ? cur : ''); }
 /** Receipts (Expenses) turned in this pay period by the card's workers, matched by name: { name key: { name, n, cents } }. */
-export type TcRcpt = { name: string; n: number; cents: number; own: number; items: { id?: string; d: string; vendor: string; cents: number; own: boolean; job?: string; code?: string }[] };
+export type TcRcpt = { name: string; sub?: string; n: number; cents: number; own: number; items: { id?: string; d: string; vendor: string; cents: number; own: boolean; job?: string; code?: string }[] };
+/** "juan romero" -> "Juan Romero" for receipt notes (Ken, Dec 10); a word already capitalized (VanSickle) is kept. */
+export const tcProperName = (v: string) => String(v || '').trim().replace(/\s+/g, ' ').split(' ').map((w) => w && w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
 export function tcReceipts(workers: any[], exps: any[], start: string) {
   const end = tcEnd(start); const key = (v: unknown) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const out: Record<string, TcRcpt> = {};
   const on = new Map((workers || []).map((w: any) => [key(w && w.name), String((w && w.name) || '').trim()]));
+  /* a sub's worker (Works for): his own-money receipts are paid on the sub's work order, not by Alpha payroll (Ken, Dec 10) */
+  const subOf = new Map((workers || []).map((w: any) => [key(w && w.name), String((w && w.sub) || '').trim()]));
   for (const e of exps || []) {
     if (!e || e.deleted_at) continue; const d = String(e.date || '').slice(0, 10); if (!d || d < start || d > end) continue;
     const k = key(e.payee_name || e.user_name); if (!k || !on.has(k)) continue;
-    const o = out[k] = out[k] || { name: on.get(k) as string, n: 0, cents: 0, own: 0, items: [] }; const c = Math.round(num(e.amount) * 100);
+    const o = out[k] = out[k] || { name: tcProperName(on.get(k) as string), ...(subOf.get(k) ? { sub: subOf.get(k) } : {}), n: 0, cents: 0, own: 0, items: [] }; const c = Math.round(num(e.amount) * 100);
     o.n++; o.cents += c; if (e.paid_with === 'own') o.own += c;
     o.items.push({ ...(e.id ? { id: String(e.id) } : {}), d, vendor: String(e.vendor || '').trim().slice(0, 30), cents: c, own: e.paid_with === 'own', ...(e.job_name || e.cost_code ? { job: String(e.job_name || '').trim().slice(0, 30), code: String(e.cost_code || '').trim().slice(0, 8) } : {}) });
   }
   return out;
 }
 const tcRcptMoney = (c: number) => '$' + (c / 100).toFixed(2);
-const tcRcptWhat = (r: TcRcpt) => r.own > 0 ? `reimburse ${tcRcptMoney(r.own)} (paid with own money)` : 'Alpha card, nothing to reimburse';
+const tcRcptWhat = (r: TcRcpt) => r.own > 0 && r.sub ? `${tcRcptMoney(r.own)} own money goes on the ${r.sub} work order` : r.own > 0 ? `reimburse ${tcRcptMoney(r.own)} (paid with own money)` : 'Alpha card, nothing to reimburse';
 /** One worker's note for the Excel card, e.g. "Receipts: reimburse $10.70 (paid with own money). 12/7 Maverik $10.70 own; 12/7 Home Depot $61.99 Alpha card. See Expenses." */
 /** Short line in col A under TOTAL HOURS (stops before the date in col E); the receipts go one per line in the blank rows below it. */
-export const tcReceiptCell = (r: TcRcpt) => r.own > 0 ? `Receipts: reimburse ${tcRcptMoney(r.own)}, see below` : 'Receipts: Alpha card, nothing owed';
+export const tcReceiptCell = (r: TcRcpt) => r.own > 0 && r.sub ? `Receipts: ${tcRcptMoney(r.own)} on ${r.sub} WO, see below` : r.own > 0 ? `Receipts: reimburse ${tcRcptMoney(r.own)}, see below` : 'Receipts: Alpha card, nothing owed';
 export const TC_RCPT_LINES = 3;
-export const tcRcptLineRe = /^(\d{1,2}\/\d{1,2} .* – (own money, pay back|Alpha card)|and \d+ more in Expenses)$/;
+export const tcRcptLineRe = /^(\d{1,2}\/\d{1,2} .* – (own money, pay back|own money, on sub WO|Alpha card)|and \d+ more in Expenses)$/;
 export function tcReceiptLines(r: TcRcpt, max = TC_RCPT_LINES) {
   const it = (r.items || []).slice().sort((a, b) => a.d.localeCompare(b.d));
-  const line = (i: TcRcpt['items'][number]) => `${+i.d.slice(5, 7)}/${+i.d.slice(8, 10)} ${i.vendor || 'receipt'} ${tcRcptMoney(i.cents)}${i.job || i.code ? ` · ${i.job || 'No job'} · ${i.code ? 'code ' + i.code : 'no code'}` : ''} – ${i.own ? 'own money, pay back' : 'Alpha card'}`;
+  const line = (i: TcRcpt['items'][number]) => `${+i.d.slice(5, 7)}/${+i.d.slice(8, 10)} ${i.vendor || 'receipt'} ${tcRcptMoney(i.cents)}${i.job || i.code ? ` · ${i.job || 'No job'} · ${i.code ? 'code ' + i.code : 'no code'}` : ''} – ${i.own ? (r.sub ? 'own money, on sub WO' : 'own money, pay back') : 'Alpha card'}`;
   if (it.length <= max) return it.map(line);
   return [...it.slice(0, max - 1).map(line), `and ${it.length - max + 1} more in Expenses`];
 }
