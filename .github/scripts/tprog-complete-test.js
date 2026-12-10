@@ -55,7 +55,8 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
     const cl = await pg.eval("document.querySelector('#prevLg .plcmp').textContent");
     const m = cl.match(/sheet (\d+)%.*job (\d+)%/); assert.ok(m && +m[1] > 0 && +m[2] > 0 && +m[1] >= +m[2], cl);
     ok('the legend shows Complete walls % for the sheet and the job: ' + cl);
-    await add('s3', 'null', req); await pg.sleep(100);
+    const reqA = await pg.eval("tpDoneReq(window.__tpBase.items[2])"); assert.ok(reqA.includes('framing'), 'a gyp lid is framed too (Dec 10): ' + reqA);
+    await add('s3', 'null', reqA); await pg.sleep(100);
     assert.strictEqual(await pg.eval("document.querySelectorAll('#tpG polygon.tpcmp').length"), 1, 'area complete'); ok('a complete area is dark green with a ✓');
     assert.deepStrictEqual(pg.errors, []);
   } finally { await pg.close(); await B.close(); }

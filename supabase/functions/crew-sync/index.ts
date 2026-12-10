@@ -143,9 +143,41 @@ export async function readMasterQuotes(g: Graph, folder: string, top?: any[]) {
   const at = names.find((n: string) => /^current\s*avg/i.test(n.trim()));
   let avg: MqItem[] | null = null;
   if (at) try { avg = parseAvgPrices(await g.used(f.id, at)); } catch { /* the fallback prices are optional */ }
-  return { file: f.name, at: new Date().toISOString(), items, ...(avg ? { avg } : {}) };
+  const it = names.find((n: string) => /^interior$/i.test(n.trim()));
+  let clg: ClgSplit | null = null;
+  if (it) try { clg = parseCeilingSplit(await g.used(f.id, it)); } catch { /* the ceiling split is optional */ }
+  return { file: f.name, at: new Date().toISOString(), items, ...(avg ? { avg } : {}), ...(clg ? { clg } : {}) };
 }
 
+/** INTERIOR tab's GYP CEILINGS box (Ken, Dec 10): the bid splits its ceiling dollars MAT / FRM / HANG / FINISH (0.40 / 0.29 / 0.16 / 0.15 on the template),
+ *  and the CEILINGS row prices gyp ceilings per SF (qty, $/SF, qty x $). Progress / Billing weight a gyp ceiling's framing by $/SF x FRM. null = no box. */
+export type ClgSplit = { mat: number; frm: number; hang: number; fin: number; psf: number };
+export function parseCeilingSplit(values: unknown[][]): ClgSplit | null {
+  const S = (v: unknown) => String(v ?? '').trim().toUpperCase();
+  const rows = (values || []).map((r) => (r || []) as unknown[]);
+  let out: ClgSplit | null = null;
+  for (let i = 0; i < rows.length && !out; i++) {
+    const c = rows[i].findIndex((v) => S(v) === 'GYP CEILINGS');
+    if (c < 0) continue;
+    for (let j = i + 1; j < Math.min(rows.length, i + 4) && !out; j++) {
+      const h = rows[j].map(S), at = (k: string) => h.findIndex((x, n) => n >= c - 1 && x === k);
+      const cm = at('MAT'), cf = at('FRM'), ch = at('HANG'), cn = at('FINISH');
+      if (cf < 0 || ch < 0 || cn < 0) continue;
+      const v = rows[j + 1] || [], f = num(v[cf]), hg = num(v[ch]), fi = num(v[cn]), m = cm >= 0 ? num(v[cm]) : 0;
+      if (f > 0 && f < 1 && hg >= 0 && hg < 1 && fi >= 0 && fi < 1 && m + f + hg + fi <= 1.01) out = { mat: m, frm: f, hang: hg, fin: fi, psf: 0 };
+    }
+  }
+  if (!out) return null;
+  // $/SF of gyp ceilings: the first row named CEILINGS with qty, price and qty x price
+  for (const r of rows) {
+    const k = r.findIndex((v) => S(v) === 'CEILINGS');
+    if (k < 0) continue;
+    const ns = r.slice(k + 1).map(num).filter((x) => x > 0);
+    for (let n = 0; n + 2 < ns.length; n++) if (Math.abs(ns[n] * ns[n + 1] - ns[n + 2]) <= Math.max(1, ns[n + 2] * 0.01) && ns[n + 1] < 100) { out.psf = ns[n + 1]; break; }
+    if (out.psf) break;
+  }
+  return out;
+}
 /** "Daily Report – 11/18/2026 – 328 DALLING HANGAR – Humberto Garcia" (+ a file-safe version) */
 export function reportTitle(log: { date: string; name?: string }, job: { name: string }) {
   const [y, m, d] = log.date.split('-');

@@ -7,7 +7,7 @@ const html = fs.readFileSync('index.html', 'utf8');
 const lines = html.split('\n');
 const grab = name => { const re = new RegExp('^(async )?function ' + name + '\\(|^const ' + name + '='); const i = lines.findIndex(l => re.test(l)); if (i < 0) throw new Error(name);
   let j = i + 1; if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++; return lines.slice(i, j).join('\n'); };
-const names = ['tpItemStages', 'TP_KNOWN', 'tpPert', 'TP_FR_ST', 'tpRate'];
+const names = ['tpItemStages', 'tpGypClg', 'TP_CLG_FR', 'tpClgFr', 'TP_KNOWN', 'tpPert', 'TP_FR_ST', 'tpRate'];
 const ctx = { tpLevel: () => 4 }; vm.createContext(ctx); vm.runInContext(names.map(grab).join('\n') + '\n;this.X={' + names.join(',') + '}', ctx); const X = ctx.X;
 let n = 0; const ok = m => { n++; console.log('ok - ' + m); };
 const S = code => X.tpItemStages({ code, unit: 'LF', h: 10 }) || [];
