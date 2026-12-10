@@ -9,8 +9,9 @@
         office_settings 'pin_ping' = {to?:[emails] (fallback, default Josh), cc?:[emails] (always added), off?:true}.
      2. The post says the kind, job, sheet, the note, who dropped it, photo count, and links to the pin in the app (?pin=<id>).
      3. The server stamps teams_at (claimed before posting so two runs never both post) and teams_to, or teams_err when nobody got it.
-   Posts come from the Microsoft login connected in the app (1:1 chat with each person); a person who IS that login is skipped (they made the
-   connection, and the pin is on their Jobs home list anyway). Notes and punch items never post. */
+   Posts come from the Microsoft login connected in the app (1:1 chat with each person). Teams can't chat with yourself, so a person who IS
+   that login (Ken: he connected it and is PM on most jobs) gets the same note as an email to himself instead (Ken's pick, Dec 10).
+   Notes and punch items never post. */
 (function () {
   const KINDS = { issue: 'Issue', question: 'Question', extra: 'Extra work' };
   const FALLBACK = ['josh@alpha-drywall.com'];
@@ -28,8 +29,11 @@
     if (!p || p.punch || p.teams_at || p.status === 'done' || (p.layer && p.layer !== 'plans') || !KINDS[p.kind]) return false;
     const t = Date.parse(p.created_at || ''); return isFinite(t) && nowMs - t <= DAYS * 864e5;
   }
-  /** who gets it: the job's PM (or the fallback list), plus cc, never the connected login itself */
-  function recipients(pmEmail, set, me) { const base = okMail(pmEmail) ? [key(pmEmail)] : set.to; const out = []; for (const e of base.concat(set.cc)) if (!out.includes(e) && e !== key(me)) out.push(e); return out; }
+  /** who gets it: the job's PM (or the fallback list), plus cc. teams = Teams chats; mail = the connected login itself (emailed, Teams can't chat with yourself) */
+  function route(pmEmail, set, me) { const base = okMail(pmEmail) ? [key(pmEmail)] : set.to; const teams = [], mail = []; for (const e of base.concat(set.cc)) { if (teams.includes(e) || mail.includes(e)) continue; (e === key(me) ? mail : teams).push(e); } return { teams, mail }; }
+  function recipients(pmEmail, set, me) { return route(pmEmail, set, me).teams; }
+  /** the email subject for the connected login's own copy */
+  function subject(p, o) { o = o || {}; return '📍 ' + (KINDS[p.kind] || 'Pin') + ' on ' + (o.job || 'a job') + (o.sheet ? ' · ' + o.sheet : '') + (p.text ? ': ' + String(p.text).replace(/\s+/g, ' ').slice(0, 60) : ''); }
   /** the Teams message (html: plain text loses its line breaks in Teams) */
   function html(p, o) {
     o = o || {}; const n = Array.isArray(p.photos) ? p.photos.length : 0;
@@ -38,6 +42,6 @@
       '<p>From ' + esc(o.from || 'the field') + (n ? ' · ' + n + ' photo' + (n === 1 ? '' : 's') : '') + '</p>' +
       '<p><a href="' + APP + '?pin=' + encodeURIComponent(p.id) + '">Open the pin in Alpha Operations</a> to see it on the sheet and reply.</p>';
   }
-  const api = { KINDS, FALLBACK, APP, DAYS, settings, due, recipients, html };
+  const api = { KINDS, FALLBACK, APP, DAYS, settings, due, route, recipients, subject, html };
   globalThis.PinPing = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
