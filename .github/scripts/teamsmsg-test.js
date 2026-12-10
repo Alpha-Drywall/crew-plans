@@ -1,6 +1,6 @@
 // Tests for 💬 Message on Teams (Ken, Dec 10): a quick Teams message from a job (job menu), a foreman's time card and a receipt, office only.
 // Teams opens with the message typed in (sent as whoever presses Send); people without an @alpha-drywall.com login get Email / Copy;
-// the typed message says what it is about and never carries a dollar amount (it can go to a foreman).
+// only Teams people (@alpha-drywall.com logins) are listed (Ken, Dec 10); the typed message says what it is about and never carries a dollar amount (it can go to a foreman).
 const fs = require('fs');
 const assert = require('assert');
 const { launch, openApp, BASE_INIT } = require('./browser.js');
@@ -40,18 +40,21 @@ const BOX = `(()=>{const m=document.querySelector('.mwrap');if(!m||!m.querySelec
       await pg.eval("document.querySelector('.mwrap [data-a=msg]').click()");
       await pg.wait("!!document.querySelector('.mwrap [data-to]')", 8000);
       const a = await pg.eval(BOX);
-      assert.ok(/^Juan Alvarez \(no email\)$/.test(a.opts[0]) && /^Jose Adame \(pepe@alpha-drywall\.com\)$/.test(a.opts[1]), 'job foremen first: ' + a.opts.join(' | '));
-      assert.ok(a.opts.some(o => /Josh \(josh@alpha-drywall\.com\)/.test(o)) && a.opts.some(o => /Hugo Agua \(hugo@gmail\.com\)/.test(o)), 'then foreman logins and the office');
-      assert.strictEqual(a.msg, 'Hi Juan, About ' + job + ': ');
-      assert.ok(!a.teams && !a.mail && /No email/.test(a.hint), 'no email: no Teams, no Email, says Copy');
-      ok('job menu: Message on Teams lists the job\'s foremen first, then foreman logins and the office; the message says which job');
-      const b = await pg.eval("(()=>{const s=document.querySelector('.mwrap [data-to]');s.value='1';s.dispatchEvent(new Event('change'));const t=document.querySelector('.mwrap [data-msg]');t.value+='rock is coming Monday';t.dispatchEvent(new Event('input'));return 1})()") && await pg.eval(BOX);
-      assert.strictEqual(b.msg, 'Hi Jose, About ' + job + ': rock is coming Monday', 'greeting follows the person picked, typed text kept');
+      assert.ok(/^Jose Adame \(pepe@alpha-drywall\.com\)$/.test(a.opts[0]) && a.opts.some(o => /Josh \(josh@alpha-drywall\.com\)/.test(o)), 'job foreman first, then the office: ' + a.opts.join(' | '));
+      assert.ok(!a.opts.some(o => /Juan Alvarez|Hugo Agua|no email|gmail/.test(o)), 'only Teams people (@alpha-drywall.com) are listed: ' + a.opts.join(' | '));
+      assert.strictEqual(a.msg, 'Hi Jose, About ' + job + ': ');
+      ok('job menu: Message on Teams lists only Teams people (Alpha logins), the job\'s foremen first; the message says which job');
+      const b = await pg.eval("(()=>{const t=document.querySelector('.mwrap [data-msg]');t.value+='rock is coming Monday';t.dispatchEvent(new Event('input'));return 1})()") && await pg.eval(BOX);
       assert.ok(b.teams && b.href.startsWith('https://teams.microsoft.com/l/chat/0/0?users=pepe%40alpha-drywall.com&message=Hi%20Jose%2C%20About%20'), b.href);
-      assert.ok(/rock%20is%20coming%20Monday$/.test(b.href) && b.mail && /^mailto:pepe@alpha-drywall\.com\?subject=/.test(b.mhref), 'Teams and Email carry the typed message');
-      const c = await pg.eval("(()=>{const s=document.querySelector('.mwrap [data-to]');s.value=[...s.options].findIndex(o=>/Hugo/.test(o.textContent));s.dispatchEvent(new Event('change'));return 1})()") && await pg.eval(BOX);
-      assert.ok(!c.teams && c.mail && /not an Alpha login/.test(c.hint), 'a gmail login gets Email, no Teams');
-      ok('picking an Alpha login opens Teams with the message typed in; a non-Alpha email gets Email only');
+      assert.ok(/rock%20is%20coming%20Monday$/.test(b.href), 'Teams carries the typed message');
+      const c = await pg.eval("(()=>{const s=document.querySelector('.mwrap [data-to]');s.value=[...s.options].findIndex(o=>/Josh/.test(o.textContent));s.dispatchEvent(new Event('change'));return 1})()") && await pg.eval(BOX);
+      assert.ok(c.teams && /^Hi Josh, About /.test(c.msg) && /users=josh%40alpha-drywall\.com/.test(c.href), 'greeting follows the person picked');
+      ok('Teams opens with the message typed in; picking someone else changes the greeting');
+      // no Teams account: no box, says so
+      await pg.eval("document.querySelectorAll('.mwrap').forEach(e=>e.remove());msgBox({first:{uid:'u-hugo',name:'Hugo Agua'},about:'x'})");
+      await pg.sleep(800);
+      assert.ok(!(await pg.eval("!!document.querySelector('.mwrap [data-to]')")), 'no box for someone without Teams');
+      ok('someone without an Alpha login: no Teams box');
       // receipt: office looking at Pepe's receipt
       await pg.eval("document.querySelectorAll('.mwrap').forEach(e=>e.remove());expView({id:'e9',user_id:'u-pepe',user_name:'Jose Adame',vendor:'Home Depot',date:'2026-12-08',amount:72.69,paid_with:'own',category:'materials',created_at:'2026-12-08T20:00:00Z',updated_at:'2026-12-08T20:00:00Z'})");
       await pg.wait("!!document.querySelector('.mwrap [data-msg]')");
