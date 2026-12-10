@@ -43,12 +43,12 @@ const exps = [
 ];
 const rc = T.tcReceipts(workers, exps, START);
 const J = x => JSON.parse(JSON.stringify(x));
-assert.deepStrictEqual(J(rc['juan romero']), { name: 'Juan romero', n: 2, cents: 8412, own: 4012, items: [{ d: '2026-11-26', vendor: 'Maverik', cents: 4012, own: true }, { d: '2026-12-08', vendor: 'Home Depot', cents: 4400, own: false }] });
+assert.deepStrictEqual(J(rc['juan romero']), { name: 'Juan Romero', n: 2, cents: 8412, own: 4012, items: [{ d: '2026-11-26', vendor: 'Maverik', cents: 4012, own: true }, { d: '2026-12-08', vendor: 'Home Depot', cents: 4400, own: false }] });
 assert.deepStrictEqual(J(rc['luis duarte']), { name: 'Luis Duarte', n: 1, cents: 2000, own: 0, items: [{ d: '2026-12-01', vendor: 'AutoZone', cents: 2000, own: false }] });
 assert.deepStrictEqual(Object.keys(rc).sort(), ['juan romero', 'luis duarte']);
 ok('receipts in the pay period, by worker name (any capitals/spaces), turn-in-for counts for the worker, deleted and other periods left out');
 
-assert.strictEqual(T.tcReceiptNote(rc), 'Receipts: Juan romero – reimburse $40.12 (paid with own money), 2 receipts $84.12; Luis Duarte – Alpha card, nothing to reimburse, 1 receipt $20.00. See Expenses.');
+assert.strictEqual(T.tcReceiptNote(rc), 'Receipts: Juan Romero – reimburse $40.12 (paid with own money), 2 receipts $84.12; Luis Duarte – Alpha card, nothing to reimburse, 1 receipt $20.00. See Expenses.');
 assert.strictEqual(T.tcReceiptNote({}), '', 'nobody has receipts: no line');
 assert.strictEqual(T.tcReceiptCell(rc['juan romero']), 'Receipts: reimburse $40.12, see below');
 assert.strictEqual(T.tcReceiptCell(rc['luis duarte']), 'Receipts: Alpha card, nothing owed');
@@ -99,7 +99,7 @@ ok('crew-sync wires receipts into filing and the Teams message, note cell made v
   const r2 = T.tcReceipts(workers, ex, START);
   assert.strictEqual(r2['juan romero'].items[0].id, 'a');
   assert.strictEqual(T.tcReceiptTeamsHtml(r2, { a: 'https://x.sharepoint.com/r/a.pdf', b: 'javascript:alert(1)' }),
-    '<p><b>Receipts – Juan romero: reimburse $10.70 (paid with own money)</b><br>• 12/7 AutoZone $10.70 – own money, pay back <a href="https://x.sharepoint.com/r/a.pdf">receipt</a><br>• 12/7 Home &lt;Depot&gt; $61.99 – Alpha card</p>');
+    '<p><b>Receipts – Juan Romero: reimburse $10.70 (paid with own money)</b><br>• 12/7 AutoZone $10.70 – own money, pay back <a href="https://x.sharepoint.com/r/a.pdf">receipt</a><br>• 12/7 Home &lt;Depot&gt; $61.99 – Alpha card</p>');
   assert.strictEqual(T.tcReceiptTeamsHtml({}, {}), '');
   const r3 = T.tcReceipts(workers, [{ id: 'c', user_name: 'Juan romero', amount: 61.99, date: '2026-12-07', vendor: 'Home Depot', paid_with: 'own', job_name: '328 Dalling Hangar', cost_code: '121' }], START);
   assert.deepStrictEqual(T.tcReceiptLines(r3['juan romero']), ['12/7 Home Depot $61.99 · 328 Dalling Hangar · code 121 – own money, pay back'], 'job and cost code on each line');
@@ -128,4 +128,15 @@ assert.ok(html.includes("const skipTeams=!!(up.pdf_path&&c.teams_sent_at&&c.stat
 assert.ok(html.includes('up.submitted_at=now;if(skipTeams)up.teams_sent_at=now;'), 'No: marked as sent at the same time, so crew-sync files the Excel but sends nothing');
 assert.ok(/teams_sent_at < c\.submitted_at/.test(ts), 'crew-sync only sends when teams_sent_at is older than submitted_at');
 ok('submitting again asks before sending to Teams again');
+{ // a sub's worker (Works for): own-money receipts go on the sub's work order, not "reimburse" (Ken, Dec 10); Alpha employees unchanged
+  const ws = [{ name: 'Juan romero', sub: 'Alvarez Construction', days: {} }, { name: 'Ken VanSickle', days: {} }];
+  const ex = [{ id: 's1', user_name: 'Juan romero', amount: 10.7, date: '2026-12-07', vendor: 'AutoZone', paid_with: 'own' }, { id: 'e1', user_name: 'Ken VanSickle', amount: 20, date: '2026-12-07', vendor: 'Maverik', paid_with: 'own' }];
+  const r = T.tcReceipts(ws, ex, START);
+  assert.strictEqual(T.tcReceiptCell(r['juan romero']), 'Receipts: $10.70 on Alvarez Construction WO, see below');
+  assert.strictEqual(T.tcReceiptCell(r['ken vansickle']), 'Receipts: reimburse $20.00, see below', 'employee note unchanged');
+  const L = T.tcReceiptLines(r['juan romero']);
+  assert.ok(/own money, on sub WO$/.test(L[0]) && T.tcRcptLineRe.test(L[0]), L[0]);
+  assert.ok(/Alvarez Construction work order/.test(T.tcReceiptTeamsHtml(r)) && /reimburse \$20\.00/.test(T.tcReceiptTeamsHtml(r)));
+  ok('sub worker receipts say "on the sub\'s work order"; employee receipts still say reimburse');
+}
 console.log(n + ' receipts note tests passed');

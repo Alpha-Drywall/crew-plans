@@ -155,7 +155,7 @@ function tabGrid(ls) {
   ok('1 crew-sync: sub_wo_info / sub_wo_write, office only');
 
   /* ---- 2 app helpers ---- */
-  const names = ['r2', 'tcKey', 'tcHrs', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcFormJobName', 'tcSubOf', 'tcTopJob', 'swoKey', 'swoTotals', 'tcTitleCase', 'swoLines', 'swoPerdJobOn', 'swoPerdDefault', 'swoExtraRows'];
+  const names = ['r2', 'tcKey', 'tcHrs', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcFormJobName', 'tcSubOf', 'tcTopJob', 'swoKey', 'swoTotals', 'tcTitleCase', 'swoLines', 'swoPerdJobOn', 'swoPerdDefault', 'swoExtraRows', 'num', 'swoProper', 'swoRcptRows'];
   const H = vm.runInNewContext(names.map(grab).join('\n') + '\n;({' + names.join(',') + '})', { S: {}, TC: { roster: [] }, tcRoster: () => null, String, Map, Set, Math, isFinite, parseFloat, Number });
   const day = (job, code, hrs) => ({ job, code, hrs });
   const cards = [
@@ -174,6 +174,18 @@ function tabGrid(ls) {
   const XR = JSON.parse(JSON.stringify(H.swoExtraRows(tot, { names: { '321': 'Trona Valley Credit Union' } })));
   assert.deepStrictEqual(XR.map(r => [r.kind, r.name, r.job, r.code, r.qty, r.price]), [['extra', 'Trona Valley Credit Union (Gas - Yobani Sanchez)', '321', '124', 1, 100]]);
   assert.ok(/Juan Alvarez's time card/.test(XR[0].flag));
+  { // receipts a sub worker paid with his own money go on the work order (Ken, Dec 10); Alpha card and Alpha employees' receipts don't
+    const ex = [{ user_name: 'yobani sanchez', amount: 10.7, date: '2026-12-01', vendor: 'AutoZone', paid_with: 'own', job_name: '321 Trona', cost_code: '121' },
+      { payee_name: 'Yobani Sanchez', user_name: 'Juan Alvarez', amount: 61.99, date: '2026-12-02', vendor: 'Home Depot', paid_with: 'own' },
+      { user_name: 'Yobani Sanchez', amount: 50, date: '2026-12-02', vendor: 'Maverik', paid_with: 'company' },
+      { user_name: 'Alpha Guy', amount: 20, date: '2026-12-02', vendor: 'Maverik', paid_with: 'own' },
+      { user_name: 'Yobani Sanchez', amount: 99, date: '2026-11-01', vendor: 'Old', paid_with: 'own' },
+      { user_name: 'Yobani Sanchez', amount: 5, date: '2026-12-02', vendor: 'Gone', paid_with: 'own', deleted_at: '2026-12-03' }];
+    const R = JSON.parse(JSON.stringify(H.swoRcptRows(cards, 'Alvarez Construction', ex, '2026-11-25', '2026-12-08', { names: { '321': 'Trona Valley Credit Union' } }, tot)));
+    assert.deepStrictEqual(R.map(r => [r.kind, r.name, r.job, r.code, r.qty, r.price]), [['extra', 'Trona Valley Credit Union (Receipts - Yobani Sanchez)', '321', '124', 1, 72.69]], 'own money only, this period, summed per worker and job');
+    assert.ok(/^Yobani Sanchez paid with his own money: 12\/1 AutoZone \$10\.70 · 321 Trona · code 121; 12\/2 Home Depot \$61\.99\.$/.test(R[0].flag), R[0].flag);
+    assert.strictEqual(H.swoProper('juan  romero'), 'Juan Romero'); assert.strictEqual(H.swoProper('Ken VanSickle'), 'Ken VanSickle');
+  }
   ok('2 totals: that sub\'s workers on submitted cards, by job + code (142 first), days per worker per job, extra pay');
 
   const info = { prices: P.byJob, codePrices: P.byCode, names: P.names, perd: { '321': 'Trona Valley Credit(PERD)' } };
@@ -304,6 +316,14 @@ function tabGrid(ls) {
         TC.card.workers=(TC.card.workers||[]).concat([{name:nm,sub:'Alvarez Construction',days:{}}]);TC.list=TC.list.filter(c=>c.id!==TC.card.id);render()})()`);
       await pg.wait("!!document.querySelector('[data-subwo]')");
       ok("1440: sub crew on the office user's own card still shows under Works for a sub");
+      // his own-money receipt this period shows as a line on the preview
+      await pg.eval(`(()=>{const nm=TC.roster[0].name;TC.card.status='submitted';TC.list.push(TC.card);const w=TC.card.workers.find(w=>w.name===nm);w.days={0:[{job:'321',code:'112',hrs:8}]};
+        (window.__db.expenses=window.__db.expenses||[]).push({id:'rx1',user_name:nm.toLowerCase(),amount:10.7,date:TC.start,vendor:'AutoZone',paid_with:'own',deleted_at:null});
+        pfCall=async b=>({folder:'SUBCONTRACTORS/Alvarez Construction',file:'Alvarez Construction  WO- 2026.xlsx',tab:'x',exists:false,newBook:false,prices:{'321|112':{price:35,tab:'11.24.26'}},codePrices:{},names:{},perd:{},badTabs:[]})})()`);
+      await pg.eval("document.querySelector('[data-subwo]').click()");
+      await pg.wait("!!document.querySelector('[data-swo] [data-go]')");
+      assert.ok(await pg.eval("/\\(Receipts - [^)]*\\)/.test(document.querySelector('[data-swo]').textContent)&&/\\$10\\.70/.test(document.querySelector('[data-swo]').textContent)"), 'receipt line in the preview');
+      ok('1440: a sub worker\'s own-money receipt is a line on the work order preview');
     });
   } finally { await B.close(); }
   console.log(n + ' tests passed');

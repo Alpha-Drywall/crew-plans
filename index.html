@@ -5161,6 +5161,19 @@ async function swoPerdSave1(fn){let cur={};try{cur=(await q(sb.from('office_sett
   cur={jobs:cur.jobs&&typeof cur.jobs==='object'?cur.jobs:{}};fn(cur);
   return (await run(sb.from('office_settings').upsert({key:'sub_perdiem',value:cur,updated_at:new Date().toISOString()},{onConflict:'key'})))?cur:null}
 /** extra pay saved on the sub's cards -> work order lines (1 x amount), marked as coming from the card */
+/** Receipts a sub's worker paid with his OWN money this pay period (Ken, Dec 10): one line per worker and job on the sub's work order, at cost, code 124.
+   Matched like the time card receipt note: receipt payee (or turned in by) = a sub worker's name on a submitted card. Alpha card receipts are left off (already paid).
+   No job on the receipt = the worker's main job. */
+/** "juan romero" -> "Juan Romero"; a word already capitalized (VanSickle) is kept. */
+const swoProper=v=>String(v||'').trim().replace(/\s+/g,' ').split(' ').map(w=>w&&w===w.toLowerCase()?w[0].toUpperCase()+w.slice(1):w).join(' ');
+function swoRcptRows(cards,sub,exps,start,end,info,tot){const k=swoKey(sub),W=new Map(),N=(info&&info.names)||{};
+  (cards||[]).forEach(c=>{if(!c||c.status!=='submitted')return;(c.workers||[]).forEach(w=>{if(swoKey(tcSubOf(w))===k&&w.name)W.set(tcKey(w.name),{name:swoProper(w.name),top:tcTopJob(w)})})});
+  const by=new Map();
+  (exps||[]).forEach(e=>{if(!e||e.deleted_at||e.paid_with!=='own')return;const d=String(e.date||'').slice(0,10);if(!d||d<start||d>end)return;
+    const w=W.get(tcKey(e.payee_name||e.user_name));if(!w)return;const amt=Math.round(num(e.amount)*100);if(!(amt>0))return;
+    const job=tcJobNo(e.job_name||'')||w.top||'';const key=w.name+'|'+job;const o=by.get(key)||{who:w.name,job,cents:0,items:[]};o.cents+=amt;o.items.push(+d.slice(5,7)+'/'+ +d.slice(8,10)+' '+(String(e.vendor||'').trim()||'receipt')+' $'+(amt/100).toFixed(2)+(e.job_name?' · '+String(e.job_name).trim():'')+(e.cost_code?' · code '+e.cost_code:''));by.set(key,o)});
+  return [...by.values()].map(o=>{const nm=N[o.job]||tcTitleCase((((tot&&tot.lines)||[]).find(l=>l.job===o.job)||{}).jobName)||o.job;
+    return {kind:'extra',rcpt:true,name:(nm+' (Receipts - '+o.who+')').slice(0,60),job:o.job,code:'124',qty:1,price:o.cents/100,flag:o.who+' paid with his own money: '+o.items.join('; ')+'.',edited:true}})}
 function swoExtraRows(tot,info){const N=(info&&info.names)||{};return ((tot&&tot.extras)||[]).map(x=>{const nm=N[x.job]||tcTitleCase(((tot.lines||[]).find(l=>l.job===x.job)||{}).jobName)||x.job;
   return {kind:'extra',name:(nm+' ('+x.what+' - '+x.who+')').slice(0,60),job:x.job,code:x.code,qty:1,price:x.amt,flag:'Extra pay on '+(x.foreman?x.foreman+'\'s':'the')+' time card.',edited:true}})}
 /** a flat-amount line (gas money, a bonus): one line, qty 1 x the amount, on a job; default code 124 travel. null = cancelled. */
@@ -5194,8 +5207,8 @@ function swoFormHtml(rows,extra,total,end){
 async function swoOpen(sub){
   if(!S.isAdmin)return;const end=isoAddD(TC.start,13),tab=(+end.slice(5,7))+'.'+(+end.slice(8,10))+'.'+end.slice(2,4);
   const pb=progressBox('Reading '+sub+"'s work order workbook…");let info;
-  let pset={};try{[info,pset]=await Promise.all([pfCall({action:'sub_wo_info',sub,end}),q(sb.from('office_settings').select('value').eq('key','sub_perdiem').maybeSingle()).then(r=>(r&&r.value)||{}).catch(()=>({}))])}catch(e){pb.close();toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e));return}pb.close();
-  const tot=swoTotals(TC.list||[],sub,S.jobs);const on=swoPerdDefault(tot,info,pset);let rows=swoLines(tot,info,on);const extra=swoExtraRows(tot,info);
+  let pset={},exps=[];try{[info,pset,exps]=await Promise.all([pfCall({action:'sub_wo_info',sub,end}),q(sb.from('office_settings').select('value').eq('key','sub_perdiem').maybeSingle()).then(r=>(r&&r.value)||{}).catch(()=>({})),q(sb.from('expenses').select('id,user_name,payee_name,amount,date,vendor,paid_with,deleted_at,job_name,cost_code').gte('date',TC.start).lte('date',end).is('deleted_at',null).limit(1000)).then(r=>r||[]).catch(()=>[])])}catch(e){pb.close();toast(e&&e.code==='not_connected'?pfErr(e):'Work order: '+String((e&&e.message)||e));return}pb.close();
+  const tot=swoTotals(TC.list||[],sub,S.jobs);const on=swoPerdDefault(tot,info,pset);let rows=swoLines(tot,info,on);const extra=swoExtraRows(tot,info).concat(swoRcptRows(TC.list||[],sub,exps,TC.start,end,info,tot));
   const notes=[];
   try{const w=insSubWarn(await insLoad(),sub);if(w&&!INS.err)notes.push('⚠ '+w)}catch(e){}
   /* Save as new tab (Ken, Dec 9): the period's tab is already there (e.g. made by hand with other jobs' cards), so keep it and save these lines on a tab of their own.
