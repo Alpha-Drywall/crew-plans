@@ -13944,7 +13944,12 @@ function tkPsOpen(){const inp=document.createElement('input');inp.type='file';in
 const psTxt=u=>{const h=new TextDecoder('ascii').decode(u.subarray(0,200));return new TextDecoder(u[0]===0xEF&&u[1]===0xBB||/encoding="utf-8"/i.test(h)?'utf-8':'windows-1252').decode(u)};
 /* the app sheet for a PlanSwift page: same name, else same sheet number */
 function psSheetFor(name,sheets){const nz=x=>String(x||'').replace(/\s+/g,' ').trim().toUpperCase(),n=nz(name);
-  return sheets.find(s=>nz(s.name)===n)||sheets.find(s=>psNo(s.name)&&psNo(s.name)===psNo(name))||null}
+  const hit=sheets.find(s=>nz(s.name)===n)||sheets.find(s=>psNo(s.name)&&psNo(s.name)===psNo(name));if(hit)return hit;
+  /* same digits ("201 FLOOR PLAN" = A2.01 / A201): one sheet = it; several = the A (architectural) one, else the one sharing the most title words */
+  const dg=x=>psNo(x).replace(/[^0-9]/g,''),d=dg(name);if(d.length<2)return null;const c=sheets.filter(s=>dg(s.name)===d);if(c.length<2)return c[0]||null;
+  const a=c.filter(s=>/^A/.test(psNo(s.name)));if(a.length===1)return a[0];
+  const w=new Set(n.split(/[^A-Z0-9]+/).filter(x=>x.length>2)),sc=s=>nz(s.name).split(/[^A-Z0-9]+/).filter(x=>w.has(x)).length;
+  const r=(a.length?a:c).map(s=>[s,sc(s)]).sort((p,q)=>q[1]-p[1]);return r[0][1]>(r[1]?r[1][1]:-1)?r[0][0]:null}
 /* job scope stages the picked items need that the job doesn't list yet (Insulation for R13 / SND walls, ...), in the scope list's order */
 function psScopeAdds(items,pages,job){if(!job||!Array.isArray(job.scope)||!job.scope.length)return [];const have=new Set(job.scope.map(x=>x&&x.k)),need=new Set();
   items.filter(it=>it.on&&it.secs.some(s=>pages[s.page]&&pages[s.page].sheet)).forEach(it=>{const f=psItemOf(it);(tpItemStages(f)||[]).forEach(k=>{if(k!=='blocking'||/BLOCK|BLKG/i.test(f.code))need.add(k)})});/* every stud wall lists blocking; only a real blocking item adds it */

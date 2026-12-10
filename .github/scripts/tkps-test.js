@@ -38,7 +38,14 @@ assert.strictEqual(Math.round(X.psQty(J.items[0], J.pages)), 30); assert.strictE
 assert.strictEqual(X.psNo('3.50 – ROOF'), X.psNo('3.5 ROOF')); assert.strictEqual(X.psNo('A-101 FLOOR'), 'A101'); assert.notStrictEqual(X.psNo('A1.1'), X.psNo('A1.2'));
 const sheets = [{ id: 's1', name: 'A1.10 FLOOR PLAN', w: 1000, h: 700 }, { id: 's2', name: 'A1.1 FLOOR PLAN', w: 1000, h: 700 }, { id: 's3', name: 'A2.00', w: 1000, h: 700 }];
 assert.strictEqual(X.psSheetFor('A1.1 FLOOR PLAN', sheets).id, 's2', 'exact name first'); assert.strictEqual(X.psSheetFor('A2.0 CEILING', sheets).id, 's3', 'same number');
-assert.strictEqual(X.psSheetFor('M1.1', sheets), null); ok('page to sheet match');
+assert.strictEqual(X.psSheetFor('M1.1', sheets), null);
+const sh2 = [{ id: 'a', name: 'A2.01 – SECOND FLOOR PLAN' }, { id: 's', name: 'S2.01 – SECOND FLOOR FRAMING' }, { id: 'b', name: 'A3.01 ELEVATIONS' }];
+assert.strictEqual(X.psSheetFor('201 FLOOR PLAN', sh2).id, 'a', 'same digits: the A sheet');
+assert.strictEqual(X.psSheetFor('301', sh2).id, 'b', 'same digits, one sheet');
+assert.strictEqual(X.psSheetFor('2', sh2), null, 'one digit is too little to guess');
+assert.strictEqual(X.psSheetFor('201 FRAMING', [{ id: 's1', name: 'S2.01 FLOOR FRAMING' }, { id: 's2', name: 'M2.01 MECH' }]).id, 's1', 'no A sheet: most title words');
+assert.strictEqual(X.psSheetFor('201', [{ id: 's1', name: 'S2.01' }, { id: 's2', name: 'M2.01' }]), null, 'a tie stays unplaced');
+ok('page to sheet match (name, number, then same digits)');
 assert.strictEqual(X.psTxt(new Uint8Array([0x3c, 0x61, 0xe9, 0x3e])), '<aé>', 'Windows-1252'); ok('XML text decoding');
 // --- TIFFs: a made-up drawing written as PackBits TIFFs (1, 4, 8 bit) ---
 const W = 400, H = 280, img = new Uint8Array(W * H).fill(255);
