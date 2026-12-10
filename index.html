@@ -840,6 +840,7 @@ canvas.sig{display:block;width:100%;height:120px;border:1px dashed #9aa4af;borde
 .drp-sec{display:block;border-bottom:1px solid #000;margin:0;padding:2px 3px 0}.drp-sec:last-child{border-bottom:0}
 .drp-sec textarea{display:block;width:100%;border:0;border-radius:0;resize:vertical;padding:0 2px;line-height:20px;height:calc(20px * var(--r,4));min-height:40px;font-size:13px;
   background:#fff repeating-linear-gradient(to bottom,transparent 0 19px,#c9c9c9 19px 20px);background-attachment:local}
+.drnc{display:flex;align-items:center;gap:8px;margin:2px 0 8px;font-size:15px}.drnc input,.drp-nc input{width:auto;margin:0}.drp-nc span{white-space:normal!important;font-size:12px}
 .drp-c{display:flex;align-items:center;gap:4px;border-bottom:1px solid #000;padding:0 3px;min-height:21px;margin:0}
 .drp-c>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drp-2{display:grid;grid-template-columns:minmax(0,1fr) 60px;padding:0;gap:0}.drp-sq{display:none}
@@ -4573,7 +4574,7 @@ function tcFeedHtml(x){const d=x.d,day=d===today()?'today’s time card':'the ti
   if(x.card===undefined)return '<div class="muted small">Couldn’t check the time card right now. Hours fill in from it once it’s saved.</div>';
   if(tcDayIdx(tcPeriodOf(d),d)<0)return '<div class="muted small">Sundays aren’t on the time card, so no hours for this day.</div>';
   const warn=t=>'<div style="background:#fff4e5;border:1px solid #f5c27a;border-radius:8px;padding:8px 10px">'+t+btn+'</div>';
-  if(!x.card||!x.r.filled)return warn('<b>⚠ Fill out '+day+' first — hours come from it.</b><div class="muted small">You can still save this report. Its hours fill in when the time card is saved.</div>');
+  if(!x.card||!x.r.filled)return warn('<b>⚠ Fill out '+day+' first — hours come from it.</b><div class="muted small">Save the time card for this day first (a draft is fine). Then you can save this report.</div>');
   const r=x.r;if(!r.hours)return warn('<b>⚠ Your time card has no hours on this job for this day.</b><div class="muted small">If the crew worked here, put it on the time card. The report picks it up.</div>');
   return '<div><b>From time cards: '+f1(r.hours)+' hrs</b>'+LABOR_CODES.filter(c=>num(r.by[c.k])).map(c=>' · '+esc(labK(c.k))+': '+f1(r.by[c.k])).join('')+' · '+r.workers+' worker'+(r.workers===1?'':'s')+'</div>'+
     (r.unc?'<div class="small" style="color:#9a3412">'+f1(r.unc)+' hrs have no cost code on the time card and aren’t in any labor code.</div>':'')+(r.other?'<div class="muted small">'+f1(r.other)+' hrs with other codes (like 152) count as 172 Extra.</div>':'')+
@@ -10501,12 +10502,19 @@ function drToggleHtml(v){return '<div class="drvw" role="group" aria-label="'+es
 function drGcHtml(gce,ad){return '<div class="field gcq"><span>Send to general contractor?</span>'+(gce.length?'<div class="seg"><label><input type="radio" name="gc" value="yes" checked> Yes</label><label><input type="radio" name="gc" value="no"> No</label></div><div class="muted small">'+esc(gce.join(', '))+'</div>'
       :'<div class="muted small">No GC email on this job yet. '+(ad?'Add it under ⋯ → Edit job.':'Ask the office to add it.')+'</div>')+'</div>'}
 function drSubmitHtml(){return '<button class="btn primary block" type="submit">Save daily report</button><div class="muted small" data-st style="text-align:center;margin-top:6px">A PDF is saved to the job\'s Daily Reports folder.</div>'}
+/** "No crew today" (Josh, Dec 10): a day nobody worked (inspection, weather) needs no time card. Saved as workforce {none:true}; the checkbox (name=nocrew) is in both views. */
+const drNoCrew=l=>!!(l&&l.workforce&&l.workforce.none===true);
+/** Josh, Dec 10: a daily report needs that day's time card first. x = the Hours check ({d,card,r}); returns 'ok', 'nocard' (no card / day not filled), 'nohours' (no hours on this job that day) or 'unknown' (couldn't check, e.g. offline: let it save).
+   A saved draft card counts. "No crew today" and Sundays (not on the card) need none. Office users get a Save anyway; field users can't save. */
+function drTcGate(x,noCrew){if(noCrew)return 'ok';if(!x||x.card===undefined)return 'unknown';if(tcDayIdx(tcPeriodOf(x.d),x.d)<0)return 'ok';
+  if(!x.card||!x.r||!x.r.filled)return 'nocard';return x.r.hours>0?'ok':'nohours'}
 /** App view: the phone form (unchanged). */
 function drAppHtml(j,gce,ad){
+  const C='drnc',nc='<label class="'+C+'"><input type="checkbox" name="nocrew"> <span>'+esc(vl('No crew today (nobody worked)','Sin cuadrilla hoy (nadie trabajó)'))+'</span></label>';
   const ta=(n,l,ph)=>'<label class="field"><span>'+l+'</span><textarea name="'+n+'" placeholder="'+esc(ph||'')+'"></textarea></label>';
   return '<div class="two"><label class="field"><span>Date</span><input type="date" name="date" value="'+today()+'"></label><label class="field"><span>Weather</span><input name="weather" maxlength="80" placeholder="Sunny, 45°"></label></div>'+
     ta('work','Work performed today','e.g. Framed corridor 2nd floor, hung lids in 201–204')+
-    '<fieldset class="codes"><legend>Workforce</legend><div class="wf">'+WORKFORCE.map(w=>'<label class="field"><span>'+esc(w)+'</span><input type="number" inputmode="numeric" min="0" step="1" data-wf="'+esc(w)+'" placeholder="0"></label>').join('')+'</div><div class="muted small" style="margin-top:2px">Total: <b data-wft>0</b></div></fieldset>'+
+    '<fieldset class="codes"><legend>Workforce</legend>'+nc+'<div class="wf">'+WORKFORCE.map(w=>'<label class="field"><span>'+esc(w)+'</span><input type="number" inputmode="numeric" min="0" step="1" data-wf="'+esc(w)+'" placeholder="0"></label>').join('')+'</div><div class="muted small" style="margin-top:2px">Total: <b data-wft>0</b></div></fieldset>'+
     '<fieldset class="codes"><legend>Hours</legend><div data-tch class="small"></div></fieldset>'+
     ta('problems','Problems / delays','e.g. Waiting on electrician in 205')+ta('subs','Subcontractor progress','')+ta('damage','Trade damage','')+
     '<fieldset class="codes"><legend>Equipment</legend>'+rowsEditor('equip',[{k:'name',ph:'e.g. Scissor lift'},{k:'qty',ph:'Qty',num:1}])+'</fieldset>'+
@@ -10516,6 +10524,7 @@ function drAppHtml(j,gce,ad){
     '<div class="field"><span>Supervisor signature</span><canvas class="sig" data-sig></canvas><div class="row" style="justify-content:space-between"><span class="muted small">Sign with your finger</span><button type="button" class="btn sm" data-sigclr>Clear</button></div></div>'+drGcHtml(gce,ad)+drSubmitHtml()}
 /** Form view: the same fields laid out like the paper daily report (logo, Contractor / Date, Job Name / Job No., the boxed form, Additional Work, supervisor and signature). */
 function drFormHtml(j,gce,ad){
+  const C='drp-c drp-nc',nc='<label class="'+C+'"><input type="checkbox" name="nocrew"> <span>'+esc(vl('No crew today (nobody worked)','Sin cuadrilla hoy (nadie trabajó)'))+'</span></label>';
   const ta=(n,l,r,ph)=>'<label class="drp-sec"><b>'+l+'</b><textarea name="'+n+'" style="--r:'+r+'" placeholder="'+esc(ph||'')+'"></textarea></label>';
   const hd=(l,v)=>'<div class="drp-f"><b>'+l+'</b><span class="drp-u">'+esc(v||'')+'</span></div>';
   const Q='<span class="drp-lq">Quantity</span><span class="drp-sq">Qty</span>';
@@ -10526,7 +10535,7 @@ function drFormHtml(j,gce,ad){
     '<div class="drp-box"><div class="drp-l">'+ta('work','Work Performed Today:',9,'e.g. Framed corridor 2nd floor, hung lids in 201–204')+ta('problems','Problems/Delays:',5,'e.g. Waiting on electrician in 205')+ta('subs','Subcontractor Progress:',4)+ta('damage','Trade Damage:',3)+'</div>'+
     '<div class="drp-r"><div class="drp-c"><b>Day:</b><span data-drday>'+esc(dayName(today()))+'</span></div><label class="drp-c drp-w"><b>Weather:</b><input name="weather" maxlength="80" placeholder="Sunny, 45°"></label>'+
     two('Workforce',Q,'drp-th')+WORKFORCE.map(w=>'<label class="drp-c drp-2"><span>'+esc(w)+'</span><input type="number" inputmode="numeric" min="0" step="1" data-wf="'+esc(w)+'" placeholder="0"></label>').join('')+
-    '<div class="drp-c drp-2 drp-th"><b>Total:</b><b data-wft>0</b></div>'+
+    '<div class="drp-c drp-2 drp-th"><b>Total:</b><b data-wft>0</b></div>'+nc+
     '<div class="drp-gap"></div>'+two('Equipment',Q,'drp-th')+'<div class="drp-eq">'+rowsEditor('equip',[{k:'name',ph:'e.g. Scissor lift'},{k:'qty',ph:'Qty',num:1}])+'</div>'+
     '<div class="drp-gap"></div><div class="drp-c drp-th drp-ctr"><b>Materials Delivered (PO)</b></div><div class="drp-mat">'+matRowsEditor()+'</div></div></div>'+
     '<div class="drp-aw"><div class="drp-awh"><b>Additional Work</b><b>Authorized By</b><b>AWA #</b></div><div data-tm></div><button type="button" class="btn sm" data-tmadd>+ T&amp;M ticket for extra work</button></div>'+
@@ -10542,14 +10551,15 @@ function drHtml(view,j,gce,ad){const top='<div class="row drhd"><b style="font-s
 function drRead(form){const v=n=>{const e=$('[name="'+n+'"]',form);return e?String(e.value||''):''};const wf={};$$('[data-wf]',form).forEach(i=>{const x=num(i.value);if(x>0)wf[i.dataset.wf]=x});
   const g=$$('[name=gc]',form).find(r=>r.checked);
   return {date:v('date')||today(),name:v('who').trim().slice(0,60),weather:v('weather').trim().slice(0,80),work:v('work').trim().slice(0,3000),problems:v('problems').trim().slice(0,3000),
-    sub_progress:v('subs').trim().slice(0,3000),trade_damage:v('damage').trim().slice(0,3000),workforce:wf,equipment:readRows(form,'equip'),materials:readRows(form,'mat').concat(form._side||[]),gc:g?g.value:''}}
+    sub_progress:v('subs').trim().slice(0,3000),trade_damage:v('damage').trim().slice(0,3000),workforce:(($('[name=nocrew]',form)||{}).checked?{none:true}:wf),equipment:readRows(form,'equip'),materials:readRows(form,'mat').concat(form._side||[]),gc:g?g.value:''}}
 /** The logs row to save from what the form holds. x: {job_id,user_id,extra_work,signature,send,now}. */
-function drPayload(r,x){return {job_id:x.job_id,user_id:x.user_id,name:r.name,date:r.date,crew:Object.values(r.workforce).reduce((a,b)=>a+b,0),weather:r.weather,work:r.work,problems:r.problems,
+function drPayload(r,x){return {job_id:x.job_id,user_id:x.user_id,name:r.name,date:r.date,crew:Object.values(r.workforce).reduce((a,b)=>a+(typeof b==='number'?b:0),0),weather:r.weather,work:r.work,problems:r.problems,
   sub_progress:r.sub_progress,trade_damage:r.trade_damage,workforce:r.workforce,equipment:r.equipment,materials:r.materials,extra_work:x.extra_work,
   signature:x.signature,send_gc:!!x.send,filed_at:null,sent_at:null,file_error:null,updated_at:x.now}}
 function renderLogForm(keep){
   const box=$('#logForm');if(!box)return;
   if(!canWrite()){box.innerHTML='';return}
+  if(!keep&&S.drKeep&&S.job&&S.drKeep.job===S.job.id){keep=S.drKeep}S.drKeep=null; /* back from the time card: the typed report is still there */
   if(navigator.onLine!==false)loadPdfLib().catch(()=>{});
   const j=S.job;const gce=gcEmails(j);const view=drView();
   box.innerHTML=drHtml(view,j,gce,isAdminRole());
@@ -10573,14 +10583,18 @@ function renderLogForm(keep){
   const wfTot=()=>{$('[data-wft]',form).textContent=$$('[data-wf]',form).reduce((a,i)=>a+num(i.value),0)};
   const mine=d=>S.logs.find(l=>l.date===d&&l.user_id===S.me.id);
   const setRows=(k,vals)=>{const b=$('[data-rows="'+k+'"]',form);const t=$('[data-tpl="'+k+'"]',form).innerHTML;b.innerHTML='';(vals&&vals.length?vals:[{}]).forEach(v=>{b.insertAdjacentHTML('beforeend',t);const rw=b.lastElementChild;$$('[data-c]',rw).forEach(i=>{if(i.type==='checkbox')i.checked=!!v[i.dataset.c];else i.value=v[i.dataset.c]!=null?v[i.dataset.c]:''})})};
-  let tcX=null;const tcBox=$('[data-tch]',form);
+  let tcX=null;const tcBox=$('[data-tch]',form);const ncBox=$('[name=nocrew]',form);
+  const toCard=d=>{S.drKeep={job:S.job.id,snap:Object.assign({},drRead(form),{extra_work:tks,signature:pad.get()}),touched};tcOpenDay(d)};
+  const tcDraw=()=>{if(!tcX)return;tcBox.innerHTML=ncBox.checked?'<div class="muted small">'+esc(vl('No crew today, so no time card is needed for this report.','Sin cuadrilla hoy, así que este reporte no necesita tarjeta de tiempo.'))+'</div>':tcFeedHtml(tcX);const b=$('[data-tcopen]',tcBox);if(b)b.onclick=()=>toCard(tcX.d)};
   const tcRef=async()=>{const d=form.date.value||today();tcX=null;tcBox.innerHTML='<span class="muted">Checking your time card\u2026</span>';const card=await tcCardFor(S.me.id,d);if((form.date.value||today())!==d||!S.job)return;
-    const K=tcJobKey(S.job);tcX={d,card,r:card?tcJobDay([card],d,K[0],K[1]):null};tcBox.innerHTML=tcFeedHtml(tcX);
-    {const T=tcX.r&&tcX.r.trades;const ins=$$('[data-wf]',form);if(T&&Object.keys(T).length&&ins.every(i=>!num(i.value))){ins.forEach(i=>i.value=T[i.dataset.wf]||'');wfTot();touched=true}}const b=$('[data-tcopen]',tcBox);if(b)b.onclick=()=>tcOpenDay(d)};
+    const K=tcJobKey(S.job);tcX={d,card,r:card?tcJobDay([card],d,K[0],K[1]):null};tcDraw();
+    {const T=tcX.r&&tcX.r.trades;const ins=$$('[data-wf]',form);if(!ncBox.checked&&T&&Object.keys(T).length&&ins.every(i=>!num(i.value))){ins.forEach(i=>i.value=T[i.dataset.wf]||'');wfTot();touched=true}}};
+  const ncApply=()=>{const on=ncBox.checked;$$('[data-wf]',form).forEach(i=>{if(on)i.value='';i.disabled=on});wfTot();tcDraw()};
+  ncBox.onchange=()=>{touched=true;ncApply()};
   const dayBox=$('[data-drday]',form);
-  const fill=snap=>{tcRef();if(dayBox)dayBox.textContent=dayName(form.date.value||today());const e=snap||mine(form.date.value);form.who.value=(e&&e.name)||lsGet('crewplans.logName')||myName();
+  const fill=snap=>{{const e0=snap||mine(form.date.value);ncBox.checked=drNoCrew(e0)}tcRef();if(dayBox)dayBox.textContent=dayName(form.date.value||today());const e=snap||mine(form.date.value);form.who.value=(e&&e.name)||lsGet('crewplans.logName')||myName();
     form.weather.value=(e&&e.weather)||'';form.work.value=(e&&e.work)||'';form.problems.value=(e&&(e.problems||e.notes))||'';form.subs.value=(e&&e.sub_progress)||'';form.damage.value=(e&&e.trade_damage)||'';
-    const wf=(e&&e.workforce)||{};$$('[data-wf]',form).forEach(i=>i.value=wf[i.dataset.wf]||'');wfTot();
+    const wf=(e&&e.workforce)||{};$$('[data-wf]',form).forEach(i=>i.value=wf[i.dataset.wf]||'');wfTot();ncApply();
     setRows('equip',e&&e.equipment);form._side=(e&&Array.isArray(e.materials)?e.materials:[]).filter(poSideRow);setRows('mat',(e&&e.materials&&e.materials.filter(r=>!poSideRow(r)))||(e&&e.deliveries?[{text:e.deliveries}]:null));tks=JSON.parse(JSON.stringify((e&&e.extra_work)||[]));drawTk();
     pad.load(e&&e.signature);const g=$$('[name=gc]',form);g.forEach(r=>r.checked=r.value===(snap&&snap.gc==='no'?'no':'yes'))};
   form.date.onchange=()=>fill();form.addEventListener('input',e=>{if(e.target!==form.date)touched=true;if(e.target.dataset&&e.target.dataset.wf!=null)wfTot()});
@@ -10593,6 +10607,12 @@ function renderLogForm(keep){
   jobRowFa(); /* office page row: Form | App right-most in the row (placement only) */
   box._edit=d=>{form.date.value=d;fill();$('[data-st]',form).textContent='Editing your saved report for this day. Change it and tap Save.';box.scrollIntoView({behavior:'smooth',block:'start'})};
   form.onsubmit=async e=>{e.preventDefault();const d=form.date.value||today();const nm=form.who.value.trim().slice(0,60);if(!nm){toast('Enter the supervisor name.');form.who.focus();return}lsSet('crewplans.logName',nm);
+    /* Josh, Dec 10: no daily report without that day's time card (draft counts). Field: blocked, with a button to the card. Office: Save anyway. */
+    if(!tcX||tcX.d!==d)await tcRef();
+    {const g=drTcGate(tcX&&tcX.d===d?tcX:null,ncBox.checked);if(g==='nocard'||g==='nohours'){
+      const why=g==='nocard'?(d===today()?vl('Fill out today’s time card first.','Primero llena la tarjeta de tiempo de hoy.'):vl('Fill out the time card for this day first.','Primero llena la tarjeta de tiempo de este día.')):vl('Your time card has no hours on this job for this day.','Tu tarjeta de tiempo no tiene horas en este trabajo para este día.');
+      if(S.isAdmin){if(!await confirmBox(why+' Save the report anyway (office)?','Save anyway',false))return}
+      else{if(await confirmBox(why+' '+vl('Save the time card (a draft is fine), then save this report. Nobody worked? Check "No crew today".','Guarda la tarjeta de tiempo (un borrador está bien) y luego guarda este reporte. ¿Nadie trabajó? Marca "Sin cuadrilla hoy".'),vl('Open time card','Abrir tarjeta de tiempo'),false))toCard(d);return}}}
     const sig=pad.get();if(!sig&&!await confirmBox('No signature. Save the report anyway?','Save anyway',false))return;
     {const un=tks.filter(x=>tmIs(x)&&tmSt(x)==='unsigned'&&!x.no_sig);if(un.length){const v=await formBox(un.map(x=>tmNo(x.no)).join(', ')+' not signed by the GC',[{k:'r',label:'Why isn’t it signed?',type:'select',value:TM_REASONS[0],options:TM_REASONS.map(r=>[r,r])}],'Save report','Extra work needs the GC’s signature to get paid. Get it signed (Open / sign above), or give a reason. You’ll keep getting a reminder until it’s signed.');if(!v)return;
       const ids=new Set(un.map(x=>x.id));tks=tks.map(x=>ids.has(x.id)?Object.assign({},x,{no_sig:v.r}):x);drawTk()}}
@@ -10623,7 +10643,7 @@ async function reportPdf(o,job){
   const rx=MID+8,rw=R-rx;y=top;doc.setLineWidth(.6);
   const rcell=(a,b,bold)=>{doc.rect(rx,y,rw,14);doc.line(rx+rw*.55,y,rx+rw*.55,y+14);doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(8.5);doc.text(String(a),rx+3,y+10);doc.text(String(b==null?'':b),rx+rw*.55+rw*.225,y+10,{align:'center'});y+=14};
   rcell('Day:',dayName(o.date));doc.rect(rx,y,rw,14);doc.setFont('helvetica','normal');doc.text('Weather: '+(o.weather||''),rx+3,y+10,{maxWidth:rw-6});y+=14;
-  rcell('Workforce','Quantity',true);WORKFORCE.forEach(w=>rcell(w,(o.workforce||{})[w]||''));rcell('Total:',o.crew||0,true);
+  rcell('Workforce','Quantity',true);WORKFORCE.forEach(w=>rcell(w,(o.workforce||{})[w]||''));rcell('Total:',drNoCrew(o)?'No crew today':o.crew||0,true);
   y+=6;rcell('Equipment','Quantity',true);const eq=(o.equipment||[]);for(let i=0;i<Math.max(4,eq.length);i++)rcell(eq[i]?(eq[i].name||''):'',eq[i]?(eq[i].qty||''):'');
   y+=6;doc.rect(rx,y,rw,14);doc.setFont('helvetica','bold');doc.text('Materials Delivered (PO)',rx+rw/2,y+10,{align:'center'});y+=14;doc.setFont('helvetica','normal');
   const mats=(o.materials||[]);for(let i=0;i<Math.max(4,mats.length);i++){const m=mats[i];const t=m?matRowText(m):'';const ls=doc.splitTextToSize(t,rw-6);const h=Math.max(14,ls.length*10+4);doc.rect(rx,y,rw,h);doc.text(ls,rx+3,y+10);y+=h}
@@ -10662,6 +10682,7 @@ function reportStatus(l){
 }
 /* report hours: recomputed from the author's time card when this user can read it (catches corrections RLS kept off the saved report) */
 function logHrsHtml(l){const x=(S.logTc||{})[l.id];const h=x?x.hours:num(l.hours),by=x?x.by:(l.hours_by_code||{});
+  if(!h&&l.workforce&&l.workforce.none===true)return ''; /* No crew today: no hours expected */
   if(!h)return isAdminRole()?'<div class="kv" style="color:#b42318"><b>\u26a0 No hours</b> \u2013 '+(x&&x.filled?'the time card has no hours on this job this day':'no time card hours for this day')+'</div>':'';
   return '<div class="kv"><b>Hours:</b> '+f1(h)+LABOR_CODES.filter(c=>num(by[c.k])).map(c=>' \u00b7 '+esc(labK(c.k))+': '+f1(num(by[c.k]))).join('')+(x?' <span class="muted small">(time card'+(x.workers?', '+x.workers+' worker'+(x.workers===1?'':'s'):'')+')</span>':'')+'</div>'}
 async function loadLogTc(){const id=jobId(),logs=S.logs||[];if(!id||!S.me)return;const sig=id+'|'+logs.map(l=>l.id+(l.updated_at||'')+num(l.hours)).join();if(S.logTcSig===sig)return;S.logTcSig=sig;
@@ -10681,8 +10702,8 @@ function renderLogList(){
   const byDay={};S.logs.forEach(l=>{(byDay[l.date]=byDay[l.date]||[]).push(l)});box.classList.toggle('dense',densOn('log'));
   box.innerHTML='<div class="vdrow">'+densChip('log')+'</div>'+Object.keys(byDay).sort().reverse().map(d=>{const ls=byDay[d];const crew=ls.reduce((a,l)=>a+num(l.crew),0);
     return '<div class="logd"><div class="logday"><span>'+fmtDay(d)+'</span><span class="muted">'+crew+' on site</span></div>'+ls.map(l=>{const wf=l.workforce||{};
-      return '<div class="card"><div class="row"><b class="grow">'+esc(logName(l))+'</b><span class="muted small">'+num(l.crew)+' crew'+(l.weather?' · '+esc(l.weather):'')+'</span></div>'+
-      logHrsHtml(l)+(Object.keys(wf).length?'<div class="kv"><b>Crew:</b> '+WORKFORCE.filter(w=>num(wf[w])).map(w=>esc(w)+' '+num(wf[w])).join(' · ')+'</div>':'')+
+      return '<div class="card"><div class="row"><b class="grow">'+esc(logName(l))+'</b><span class="muted small">'+(drNoCrew(l)?esc(vl('No crew today','Sin cuadrilla hoy')):num(l.crew)+' crew')+(l.weather?' · '+esc(l.weather):'')+'</span></div>'+
+      logHrsHtml(l)+(Object.keys(wf).length&&!drNoCrew(l)?'<div class="kv"><b>Crew:</b> '+WORKFORCE.filter(w=>num(wf[w])).map(w=>esc(w)+' '+num(wf[w])).join(' · ')+'</div>':'')+
       (l.work?'<div class="kv"><b>Work:</b> '+esc(l.work)+'</div>':'')+((l.problems||l.notes)?'<div class="kv"><b>Problems:</b> '+esc(l.problems||l.notes)+'</div>':'')+
       (l.sub_progress?'<div class="kv"><b>Subs:</b> '+esc(l.sub_progress)+'</div>':'')+(l.trade_damage?'<div class="kv"><b>Trade damage:</b> '+esc(l.trade_damage)+'</div>':'')+
       ((l.equipment||[]).length?'<div class="kv"><b>Equipment:</b> '+l.equipment.map(x=>esc((x.name||'')+(x.qty?' ('+x.qty+')':''))).join(', ')+'</div>':'')+
