@@ -92,7 +92,7 @@ const D = (name) => ({ id: name, name, folder: {} });
   async function open(B, w) {
     const pg = await openApp(B, { width: w, height: w < 700 ? 844 : 900, app: html, mock: MOCK, init: BASE_INIT + SEED });
     await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN);
-    await pg.eval("lsSet('crewplans.bidView','all');homeGo('bids')"); await pg.sleep(300);
+    await pg.eval("lsSet('crewplans.bsHow','web');lsSet('crewplans.bidView','all');homeGo('bids')"); await pg.sleep(300); // browser path (the Excel app default is in bsxl-test)
     await pg.eval("document.querySelector('.hsec [data-bpane=tk]').click()"); await pg.wait("!!document.querySelector('[data-tkp=\"" + BID + "\"]')");
     await pg.eval("document.querySelector('[data-tkp=\"" + BID + "\"]').click()"); await pg.wait("!!document.querySelector('#tkv')&&TKV&&TKV.W>0&&TK&&TK.loaded", 10000);
     await pg.sleep(600); await pg.eval(CLEAN); return pg;

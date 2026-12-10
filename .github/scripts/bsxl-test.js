@@ -1,4 +1,5 @@
 // Tests for "Open in Excel" on Open bid sheet (Ken, Dec 10): the bid sheet opens in the browser (default) or in the Excel app on this computer.
+//  0 Dec 10 (Josh): with no pick yet, computers open the Excel app; phones the browser
 //  1 the ▾ next to Open bid sheet (takeoff File group, bid box) picks browser / Excel app; the pick is remembered and the button uses it after that
 //  2 Excel app: ms-excel:ofe|u|<folder link>/<sub folder>/<file>, no blank tab; if the click no longer counts, a box with an Open in Excel button
 //  3 no folder link from the server: opens in the browser instead; phones: no ▾ and always the browser
@@ -33,10 +34,10 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
     let pg = await open(B, 1440);
     try {
       assert.ok(await pg.eval("(()=>{const d=document.querySelector('#tkRb [data-bsdd]');return !!d&&d.previousElementSibling.matches('[data-rb=bsh]')&&d.getBoundingClientRect().width>0})()"), '▾ sits right after Bid sheet');
-      await pg.eval('(' + STUB + ")('ok',true)"); await pg.eval("document.querySelector('#tkRb [data-rb=bsh]').click()"); await pg.wait("window.__tabs[0]&&window.__tabs[0].url", 5000);
-      assert.strictEqual(await pg.eval('__bsXl'), null); ok('1 default is still the browser (new tab), no Excel link');
+      await pg.eval('(' + STUB + ")('ok',true)"); await pg.eval("document.querySelector('#tkRb [data-rb=bsh]').click()"); await pg.wait("!!window.__bsXl", 5000);
+      assert.strictEqual(await pg.eval('__tabs.length'), 0); ok('1 default on a computer (no pick yet) is the Excel app, no blank tab (Josh, Dec 10)');
       await pg.eval("document.querySelector('#tkRb [data-bsdd]').click()"); await pg.wait("!!document.querySelector('#bsMenu [data-h=xl]')", 3000);
-      assert.strictEqual(await pg.eval("document.querySelector('#bsMenu .on').dataset.h"), 'web');
+      assert.strictEqual(await pg.eval("document.querySelector('#bsMenu .on').dataset.h"), 'xl');
       if (process.env.SHOTS) await pg.shotV(path.join(process.env.SHOTS, 'bsxl-menu-1440.png'));
       await pg.eval('(' + STUB + ")('ok',true)"); await pg.eval("document.querySelector('#bsMenu [data-h=xl]').click()"); await pg.wait("!!window.__bsXl", 5000);
       assert.deepStrictEqual(await pg.eval("({u:__bsXl,tabs:__tabs.length,pref:lsGet('crewplans.bsHow'),menu:!!document.querySelector('#bsMenu'),tip:document.querySelector('#tkRb [data-rb=bsh]').title})"),
