@@ -8148,7 +8148,7 @@ function pinsListBox(){const j=S.job;if(PINS.m)PINS.m.close();const c0=PINS.jobs
   m.draw();pinsLoad(j.id).then(()=>m.draw())}
 /** the replies under a pin, oldest first, and where its Teams ping stands */
 function pinThreadHtml(pin){const R=pinReplies(pin);let h='';
-  if(PIN_ASK.includes(pin.kind)&&!pin.punch&&pin.layer!=='progress'){const st=pin.teams_err?'⚠ '+vl('Teams: not sent','Teams: no se mandó')+(S.isAdmin?' ('+pin.teams_err+')':''):pin.teams_at?'✓ '+vl('Sent to the office on Teams','Mandado a la oficina por Teams'):vl('Going to the office on Teams…','Va a la oficina por Teams…');h+='<div class="muted small" data-tst style="margin:4px 0">'+esc(st)+'</div>'}
+  if(PIN_ASK.includes(pin.kind)&&!pin.punch&&pin.layer!=='progress'){const st=pin.teams_err?'⚠ '+vl('Teams: not sent','Teams: no se mandó')+(S.isAdmin?' ('+pin.teams_err+')':''):pin.teams_at?'✓ '+vl('Sent to the office (Teams or email)','Mandado a la oficina (Teams o correo)'):vl('Going to the office on Teams…','Va a la oficina por Teams…');h+='<div class="muted small" data-tst style="margin:4px 0">'+esc(st)+'</div>'}
   h+='<div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted)">'+vl('Replies','Respuestas')+'</span><div data-rpl>'+(R.length?R.map(r=>'<div class="small" style="padding:6px 8px;margin:4px 0;border-radius:8px;background:'+(r.o?'#eff6ff':'#f2f4f7')+'"><b>'+esc(r.n||vl('Someone','Alguien'))+(r.o?' ('+vl('office','oficina')+')':'')+'</b> <span class="muted">'+esc(fmtWhen(r.at))+'</span><br>'+esc(r.t)+'</div>').join(''):'<span class="muted small">'+vl('No replies yet.','Sin respuestas todavía.')+'</span>')+'</div></div>';
   return h}
 /** add a reply: read the pin again so two people answering at once both land */

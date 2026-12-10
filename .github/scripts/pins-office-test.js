@@ -29,6 +29,8 @@ const pin = o => Object.assign({ id: 'p1', job_id: 'j', sheet_id: 's', layer: 'p
   assert.deepStrictEqual(P.recipients('', set, 'ken@x.com'), ['josh@alpha-drywall.com'], 'no PM: the fallback list');
   assert.deepStrictEqual(P.recipients('ken@x.com', P.settings({ cc: ['rob@x.com'] }), 'KEN@x.com'), ['rob@x.com'], 'never the connected login itself; cc added');
   assert.ok(P.settings({ off: true }).off);
+  assert.deepStrictEqual(P.route('Ken@x.com', P.settings({ cc: ['rob@x.com'] }), 'ken@x.com'), { teams: ['rob@x.com'], mail: ['ken@x.com'] }, 'the connected login gets an email to itself, not a Teams chat (Ken, Dec 10)');
+  assert.strictEqual(P.subject(pin({ text: 'Backing\nat A?' }), { job: '328 - DALLING', sheet: 'A1.02' }), '📍 Question on 328 - DALLING · A1.02: Backing at A?');
   const h = P.html(pin({ text: 'Backing <here>\nplease' }), { job: '330 - U OF U', sheet: 'A1.02', from: 'Pepe' });
   assert.ok(/📍 Question/.test(h) && /330 - U OF U/.test(h) && /A1\.02/.test(h) && /From Pepe · 1 photo</.test(h) && /&lt;here&gt;<br>please/.test(h) && /\?pin=p1"/.test(h), 'message: kind, job, sheet, note (escaped, line breaks), who, photos, link');
   assert.ok(!/\$/.test(h.replace(/\$\{/g, '')), 'no dollar signs');
@@ -50,19 +52,23 @@ if (tsc) {
   const src = ts.slice(ts.indexOf('export async function pingPins'), ts.indexOf('export type RcptDb'));
   const js = tsc.transpileModule(src.replace(/^export /, ''), { compilerOptions: { target: 99 } }).outputText;
   const posts = [];
-  const g = { req: async (m, u, b) => { if (u.startsWith('/me')) return { mail: 'ken@alpha-drywall.com' }; posts.push([u, b]); return {}; } };
+  const mails = [];
+  const g = { req: async (m, u, b) => { if (u.startsWith('/me')) return { mail: 'ken@alpha-drywall.com' }; posts.push([u, b]); return {}; }, sendMail: async (from, to, subj, body) => { mails.push([from, to, subj, body]); } };
   const teamsChat = async (g0, to) => { if (to === 'bad@alpha-drywall.com') throw new Error('Forbidden'); return { id: 'chat-' + to }; };
   const pingPins = new Function('PinPing', 'teamsChat', js + '\nreturn pingPins;')(P, teamsChat);
-  const rows = [pin({ id: 'a', job_id: 'j1' }), pin({ id: 'b', job_id: 'j2', kind: 'note' }), pin({ id: 'c', job_id: 'j3', kind: 'extra' }), pin({ id: 'd', job_id: 'j1', kind: 'issue' })];
+  const rows = [pin({ id: 'a', job_id: 'j1' }), pin({ id: 'b', job_id: 'j2', kind: 'note' }), pin({ id: 'c', job_id: 'j3', kind: 'extra' }), pin({ id: 'd', job_id: 'j1', kind: 'issue' }), pin({ id: 'e', job_id: 'j4' })];
   const set = {}, claimed = new Set(['d']);
   const db = {
     settings: async () => ({ to: ['bad@alpha-drywall.com'] }), pins: async () => rows,
     claim: async (id) => { if (claimed.has(id)) return false; claimed.add(id); return true; }, setPin: async (id, p) => { set[id] = p; },
-    job: async (id) => ({ j1: { name: '330 - U OF U', pm: 'o1' }, j3: { name: '331 - NORDIC', pm: null } })[id], pmEmail: async () => 'pm@alpha-drywall.com',
+    job: async (id) => ({ j1: { name: '330 - U OF U', pm: 'o1' }, j3: { name: '331 - NORDIC', pm: null }, j4: { name: '328 - DALLING', pm: 'oK' } })[id], pmEmail: async (pm) => pm === 'oK' ? 'Ken@alpha-drywall.com' : 'pm@alpha-drywall.com',
     sheet: async () => 'A1.02', who: async () => 'Pepe',
   };
   pend.push(pingPins(g, db, '2026-12-10T20:00:00Z').then(out => {
-    assert.deepStrictEqual(out.map(o => o.id), ['a', 'c'], 'notes skipped, a pin another run claimed skipped');
+    assert.deepStrictEqual(out.map(o => o.id), ['a', 'c', 'e'], 'notes skipped, a pin another run claimed skipped');
+    assert.strictEqual(mails.length, 1, 'one email'); assert.deepStrictEqual([mails[0][0], mails[0][1]], ['ken@alpha-drywall.com', ['ken@alpha-drywall.com']], 'PM = the connected login: emailed to itself');
+    assert.ok(/^📍 Question on 328 - DALLING · A1\.02/.test(mails[0][2]) && /\?pin=e"/.test(mails[0][3].html), 'subject and the same note with the link');
+    assert.deepStrictEqual(set.e, { teams_to: 'email ken@alpha-drywall.com', teams_err: null }, 'stamped as sent');
     assert.deepStrictEqual(posts.map(p => p[0]), ['/chats/chat-pm@alpha-drywall.com/messages'], 'one post, to the PM');
     assert.strictEqual(posts[0][1].body.contentType, 'html');
     assert.deepStrictEqual(set.a, { teams_to: 'pm@alpha-drywall.com', teams_err: null });

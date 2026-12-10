@@ -674,14 +674,20 @@ export async function pingPins(g: Graph, db: PinDb, now: string) {
     if (!(await db.claim(p.id, now))) continue; // another run took it
     try {
       const j = (await db.job(p.job_id)) || {}; const pm = j.pm ? await db.pmEmail(j.pm).catch(() => '') : '';
-      const to = PinPing.recipients(pm, set, meMail);
-      const msg = PinPing.html(p, { job: j.name || '', sheet: await db.sheet(p.sheet_id).catch(() => ''), from: await db.who(p.job_id, p.created_by).catch(() => '') });
+      const rt = PinPing.route(pm, set, meMail), to: string[] = rt.teams;
+      const info = { job: j.name || '', sheet: await db.sheet(p.sheet_id).catch(() => ''), from: await db.who(p.job_id, p.created_by).catch(() => '') };
+      const msg = PinPing.html(p, info);
       const ok: string[] = [], err: string[] = [];
+      // the connected login itself (Teams can't chat with yourself): an email to itself instead
+      for (const t of rt.mail) {
+        try { await g.sendMail(t, [t], PinPing.subject(p, info), { html: msg }); ok.push('email ' + t); }
+        catch (e) { err.push('email ' + t + ': ' + String((e as Error).message || e).slice(0, 160)); }
+      }
       for (const t of to) {
         try { const chat = await teamsChat(g, t); await g.req('POST', `/chats/${chat.id}/messages`, { body: { contentType: 'html', content: msg } }); ok.push(t); }
         catch (e) { const m = String((e as Error).message || e); err.push(t + ': ' + (/403|Forbidden|scope|consent|Authorization/i.test(m) ? 'Teams needs one more Microsoft permission. Office: ☰ → Microsoft connection → Connect again.' : m.slice(0, 160))); }
       }
-      await db.setPin(p.id, ok.length ? { teams_to: ok.join(', '), teams_err: null } : { teams_to: null, teams_err: (err.join('; ') || (to.length ? 'Not sent' : 'Nobody to send it to (the job has no PM and the connected login is the only one on the list)')).slice(0, 300) });
+      await db.setPin(p.id, ok.length ? { teams_to: ok.join(', '), teams_err: null } : { teams_to: null, teams_err: (err.join('; ') || (to.length || rt.mail.length ? 'Not sent' : 'Nobody to send it to (no PM and no fallback address)')).slice(0, 300) });
       out.push({ id: p.id, ok, err });
     } catch (e) { await db.setPin(p.id, { teams_err: String((e as Error).message || e).slice(0, 300) }).catch(() => {}); out.push({ id: p.id, error: String((e as Error).message || e) }); }
   }
