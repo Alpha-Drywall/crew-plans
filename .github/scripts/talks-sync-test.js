@@ -3,6 +3,7 @@
 // crew-sync is TypeScript and CI runs Node 20, so fileTalks is run here with its type marks taken out. Made-up jobs only.
 const fs = require('fs');
 const assert = require('assert');
+require('../../supabase/functions/crew-sync/mailsig.js'); // globalThis.MailSig, as index.ts loads it
 const Talks = require('../../supabase/functions/crew-sync/talks.js');
 const ts = fs.readFileSync('supabase/functions/crew-sync/index.ts', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');

@@ -8,6 +8,7 @@ import './tkmatch.js';
 import './talks.js';
 import './tcmail.js';
 import './tcreview.js';
+import './mailsig.js';
 import { unzipSync, zipSync } from 'npm:fflate@0.8.2';
 const Rcpt = (globalThis as any).Rcpt;
 const TkFiles = (globalThis as any).TkFiles;
@@ -18,6 +19,7 @@ const TkMatch = (globalThis as any).TkMatch;
 const Talks = (globalThis as any).Talks;
 const TcMail = (globalThis as any).TcMail;
 const TcReview = (globalThis as any).TcReview;
+const MailSig = (globalThis as any).MailSig;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -385,7 +387,7 @@ export async function fileReports(g: Graph, db: Db, from: string) {
       if (log.send_gc && !log.sent_at) {
         try {
           const to = emailsOf(job.gc_email); if (!to.length) throw new Error('No GC email on the job');
-          await g.sendMail(from, to, t.subject, `Attached is the daily report for ${t.jobT}, ${t.dateUS}, submitted by ${t.who} (foreman), Alpha Drywall.\n\nAlpha Drywall, LLC\nOffice (801) 682-4447`, { name: t.file, bytes });
+          await g.sendMail(from, to, t.subject, MailSig.withSig(`Attached is the daily report for ${t.jobT}, ${t.dateUS}, submitted by ${t.who} (foreman), Alpha Drywall.`, { name: t.who, role: 'Foreman' }), { name: t.file, bytes });
           patch.sent_at = new Date().toISOString(); await db.setLog(log.id, { sent_at: patch.sent_at });
         } catch (e) { errs.push('Not emailed: ' + String((e as Error).message || e)); }
       }
@@ -421,7 +423,7 @@ export async function fileTalks(g: Graph, db: Db, from: string) {
       if (t.send_gc && !t.sent_at) {
         try {
           const to = emailsOf(job.gc_email); if (!to.length) throw new Error('No GC email on the job');
-          await g.sendMail(from, to, n.subject, n.body, { name: n.file, bytes });
+          await g.sendMail(from, to, n.subject, MailSig.withSig(n.body, { name: n.who, role: 'Toolbox talk leader' }), { name: n.file, bytes });
           patch.sent_at = new Date().toISOString(); await db.setTalk(t.id, { sent_at: patch.sent_at });
         } catch (e) { errs.push('Not emailed: ' + String((e as Error).message || e)); }
       }
