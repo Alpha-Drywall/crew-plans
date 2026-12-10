@@ -13766,12 +13766,14 @@ async function tkVersions(){
    BID SHEET in the job folder (the folder Send to bid sheet uses; read only). The tab is opened on the click so pop-up blockers allow it, then pointed at the sheet.
    No sheet in the folder: says so and offers the folder. Server not updated yet: uses the link saved by the last Send to bid sheet. */
 function tkOpenBidSheet(how){if(!S.job||!pfOk())return;return bidSheetOpen(S.job,TK&&TK.data&&TK.data.sent&&TK.data.sent.url,typeof how==='string'?how:'')}
-/* Open in Excel (Ken Dec 10): the bid sheet opens in the browser (Excel Online, the default) or in the Excel app on this computer.
+/* Open in Excel (Ken Dec 10): the bid sheet opens in the browser (Excel Online) or in the Excel app on this computer.
    The ▾ next to Open bid sheet picks one; the pick is remembered on this computer (crewplans.bsHow) and the button uses it after that.
+   Default on computers: the Excel app (Josh, Dec 10).
    Phones and tablets always use the browser (no ▾). The Excel link is ms-excel:ofe|u|<the file's own SharePoint address>, made from the
    folder link + file name crew-sync bid_sheet already sends (no server change); saves in Excel still go to SharePoint. */
 function bsXlOk(){return !fsPhone()}
-function bsHow(){return bsXlOk()&&lsGet('crewplans.bsHow')==='xl'?'xl':'web'}
+/* Dec 10 (Josh, via Ken): the Excel app is the default on computers; a remembered pick (▾) still wins; phones always the browser */
+function bsHow(){return bsXlOk()&&lsGet('crewplans.bsHow')!=='web'?'xl':'web'}
 function bsFileUrl(r){const f=String(r&&r.folder_url||'').replace(/\/+$/,'');if(!f||!r.file||!/^https:\/\//i.test(f))return '';return f+(r.sub?'/'+encodeURIComponent(r.sub):'')+'/'+encodeURIComponent(r.file)}
 function bsLaunchXl(u){window.__bsXl=u;const a=document.createElement('a');a.href='ms-excel:ofe|u|'+u;a.style.display='none';document.body.appendChild(a);a.click();a.parentNode.removeChild(a)}
 function bsTip(){return bsHow()==='xl'?'Open this bid\'s BID SHEET in the Excel app (▾ to change)':'Open this bid\'s BID SHEET in the browser, new tab (▾ for the Excel app)'}
