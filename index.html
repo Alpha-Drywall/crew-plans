@@ -13941,6 +13941,12 @@ const psTxt=u=>{const h=new TextDecoder('ascii').decode(u.subarray(0,200));retur
 /* the app sheet for a PlanSwift page: same name, else same sheet number */
 function psSheetFor(name,sheets){const nz=x=>String(x||'').replace(/\s+/g,' ').trim().toUpperCase(),n=nz(name);
   return sheets.find(s=>nz(s.name)===n)||sheets.find(s=>psNo(s.name)&&psNo(s.name)===psNo(name))||null}
+/* job scope stages the picked items need that the job doesn't list yet (Insulation for R13 / SND walls, ...), in the scope list's order */
+function psScopeAdds(items,pages,job){if(!job||!Array.isArray(job.scope)||!job.scope.length)return [];const have=new Set(job.scope.map(x=>x&&x.k)),need=new Set();
+  items.filter(it=>it.on&&it.secs.some(s=>pages[s.page]&&pages[s.page].sheet)).forEach(it=>(tpItemStages(psItemOf(it))||[]).forEach(k=>need.add(k)));
+  return SCOPE_CATALOG.filter(c=>need.has(c.k)&&!have.has(c.k)).map(c=>c.k)}
+function psScopeMerge(cur,adds){const ix=k=>{const i=SCOPE_CATALOG.findIndex(c=>c.k===k);return i<0?1e3:i};
+  return cur.map(x=>({...x})).concat(adds.filter(k=>!cur.some(x=>x.k===k)).map(k=>({...SCOPE_CATALOG.find(c=>c.k===k),w:0}))).map((x,i)=>[x,i]).sort((p,q)=>(ix(p[0].k)-ix(q[0].k))||(p[1]-q[1])).map(p=>p[0])}
 async function psLineUp(pg,s){pg.tf=null;pg.how='none';pg.r=0;if(!s)return;
   if(!pg.P&&pg.buf)pg.P=psTiffDark(pg.buf,600);
   if(!pg.P){const same=Math.abs(pg.tw/pg.th-s.w/s.h)<.01;pg.tf={sx:1,sy:1,dx:0,dy:0};pg.how=same?'nopic':'nopicoff';return}
@@ -13972,22 +13978,28 @@ function tkPsPreview(fname,J,pages,sheets){
   const opts=pg=>'<option value="">Leave out</option>'+sheets.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===pg.sheet?' selected':'')+'>'+esc(s.name)+'</option>').join('');
   const m=modal('<h2>Import PlanSwift job</h2><p class="small muted" style="margin:-4px 0 8px">'+esc(fname)+': '+items.length+' item'+(items.length===1?'':'s')+' on '+PG.length+' page'+(PG.length===1?'':'s')+'. The takeoff is saved as a version first'+(old?'; the '+old+' line'+(old===1?'':'s')+' from the last PlanSwift import are replaced':'')+'.</p>'+
     '<h3 style="margin:6px 0">Pages</h3><div id="psPg"></div><h3 style="margin:10px 0 6px">Items <button class="btn sm" id="psAll">All / none</button></h3><div id="psIt" style="max-height:40vh;overflow:auto"></div>'+
-    '<div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" id="psGo">Import</button></div>');
+    '<div id="psSc" style="margin-top:8px"></div>'+'<div class="mbtns"><button class="btn" data-x>Cancel</button><button class="btn primary" id="psGo">Import</button></div>');
   const fillPg=()=>{$('#psPg',m).innerHTML=PG.map(pg=>'<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0"><b style="min-width:9em">'+esc(pg.name)+'</b> → <select style="max-width:24em;flex:1 1 12em;min-width:0" data-psp="'+esc(pg.guid)+'"'+(pg.tw?'':' disabled')+'>'+opts(pg)+'</select><span class="small" data-psh="'+esc(pg.guid)+'">'+how(pg)+scl(pg)+'</span></div>').join('');
     $$('[data-psp]',m).forEach(el=>el.onchange=async()=>{const pg=pages[el.dataset.psp];pg.sheet=el.value;pg.setScale=false;$('[data-psh="'+CSS.escape(pg.guid)+'"]',m).textContent='lining up…';await psLineUp(pg,sh(pg.sheet));fillPg();fillIt()});
     $$('[data-pss]',m).forEach(el=>el.onchange=()=>{pages[el.dataset.pss].setScale=el.checked})};
   const fillIt=()=>{$('#psIt',m).innerHTML=items.map((it,i)=>{const f=psItemOf(it),ex=byCode[f.code.replace(/\s+/g,' ').trim().toUpperCase()],on=it.secs.some(s=>pages[s.page]&&pages[s.page].sheet);
     return '<label class="row" style="gap:6px;align-items:center;margin:2px 0'+(on?'':';opacity:.5')+'"><input type="checkbox" data-psi="'+i+'"'+(it.on?' checked':'')+'><span style="width:12px;height:12px;border-radius:2px;background:'+esc(f.color)+';flex:none"></span><span class="grow">'+esc(f.code)+(ex?' <span class="small muted">→ adds to #'+esc(String(ex.n||''))+'</span>':'')+(on?'':' <span class="small muted">(no sheet)</span>')+'</span><span class="small muted">'+Math.round(it.q).toLocaleString('en-US')+' '+f.unit+'</span></label>'}).join('');
-    $$('[data-psi]',m).forEach(el=>el.onchange=()=>{items[+el.dataset.psi].on=el.checked})};
+    $$('[data-psi]',m).forEach(el=>el.onchange=()=>{items[+el.dataset.psi].on=el.checked;fillSc()});fillSc()};
+  const job=S.job&&S.job.id===TK.job?S.job:null,scOff=new Set();
+  const fillSc=()=>{const el=$('#psSc',m);if(!el)return;const ad=psScopeAdds(items,pages,job);if(!ad.length){el.innerHTML='';return}
+    el.innerHTML='<div class="small"><b>Add to the job\'s Scope</b> (these items need it for Progress and Billing): '+ad.map(k=>'<label style="margin-right:10px"><input type="checkbox" data-psc="'+esc(k)+'"'+(scOff.has(k)?'':' checked')+'> '+esc(SCOPE_CATALOG.find(c=>c.k===k).n)+'</label>').join('')+'</div>';
+    $$('[data-psc]',el).forEach(x=>x.onchange=()=>{if(x.checked)scOff.delete(x.dataset.psc);else scOff.add(x.dataset.psc)})};
   fillPg();fillIt();$('[data-x]',m).onclick=()=>m.close();
   $('#psAll',m).onclick=()=>{const v=!items.every(it=>it.on);items.forEach(it=>it.on=v);fillIt()};
   $('#psGo',m).onclick=async()=>{const pl={items,pages:{}};PG.forEach(pg=>{const s=sh(pg.sheet);if(s&&pg.tw)pl.pages[pg.guid]={sheet:s.id,tf:pg.tf,tw:pg.tw,th:pg.th,scale:pg.scale,setScale:!!pg.setScale,sheetW:s.w}});
     if(!Object.keys(pl.pages).length){toast('Pick a sheet for at least one page.');return}if(!items.some(it=>it.on)){toast('Check at least one item.');return}
-    m.close();await tkPsImport(pl)}}
+    pl.scope=job?psScopeAdds(items,pages,job).filter(k=>!scOff.has(k)):[];m.close();await tkPsImport(pl)}}
 async function tkPsImport(pl){if(TK&&TK.ro)tkVerEnd(false);if(!TK)return;const before='Before PlanSwift import';
   let kept=false;try{await tkVerSave(before+' '+tkVerDay(),TK);kept=true}catch(e){if(!tkVerMissing(e)){toast("Couldn't save the current takeoff as a version first, so nothing was changed: "+errMsg(e));return}}
   const r=psOps(TK.data,pl);if(!r.ops.length){toast('Nothing to import.');return}
-  const e=tkDo(r.ops,{label:'Import PlanSwift'});tkReopen();const msg='Imported '+r.shapes+' PlanSwift mark'+(r.shapes===1?'':'s')+'.'+(kept?' The takeoff from before is saved as "'+before+' '+tkVerDay()+'".':'');
+  let scMsg='';if(pl.scope&&pl.scope.length&&S.job&&S.job.id===TK.job){const sc=psScopeMerge(S.job.scope||[],pl.scope);const q=await sb.from('jobs').update({scope:sc}).eq('id',S.job.id);
+    if(q.error)scMsg=" Couldn't add to the job's Scope: "+errMsg(q.error)+'.';else{S.job.scope=sc;PHASES=normScope(sc);scMsg=' Added to the job\'s Scope: '+pl.scope.map(k=>SCOPE_CATALOG.find(c=>c.k===k).n).join(', ')+'.'}}
+  const e=tkDo(r.ops,{label:'Import PlanSwift'});tkReopen();const msg='Imported '+r.shapes+' PlanSwift mark'+(r.shapes===1?'':'s')+'.'+scMsg+(kept?' The takeoff from before is saved as "'+before+' '+tkVerDay()+'".':'');
   if(e)tkUndoToast(msg,e);else toast(msg)}
 /* ---- the Versions & job file box (☰ Takeoff menu) ---- */
 async function tkVersions(){

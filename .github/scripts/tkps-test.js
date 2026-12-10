@@ -7,8 +7,9 @@ const html = fs.readFileSync('index.html', 'utf8');
 const a = html.indexOf('/* ===== Import PlanSwift job'), b = html.indexOf('async function tkPsLoad(');
 assert.ok(a > 0 && b > a, 'PlanSwift import code found');
 let id = 0;
-const ctx = { uuid: () => 'u' + (++id), TextDecoder, console }; vm.createContext(ctx);
-vm.runInContext(html.slice(a, b) + '\n;this.X={psXml,psItemOf,psQty,psNo,psTiff,psTiffDark,psAlign,psOps,psSheetFor,psTxt}', ctx); const X = ctx.X;
+const ctx = { uuid: () => 'u' + (++id), TextDecoder, console, tpItemStages: i => /R13|SND/.test(i.code) ? ['framing', 'insulation', 'board'] : ['framing', 'board', 'layout'] }; vm.createContext(ctx);
+vm.runInContext(html.split('\n').find(l => l.startsWith('const SCOPE_CATALOG=')).replace('const ', 'var '), ctx);
+vm.runInContext(html.slice(a, b) + '\n;this.X={psXml,psItemOf,psQty,psNo,psTiff,psTiffDark,psAlign,psOps,psSheetFor,psTxt,psScopeAdds,psScopeMerge}', ctx); const X = ctx.X;
 let n = 0; const ok = m => { n++; console.log('ok - ' + m); };
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const dig = pts => esc('<Points>' + pts.map(([x, y]) => '<Point X="' + x + '" Y="' + y + '" PointType="Normal"/>').join('') + '</Points>');
@@ -82,4 +83,11 @@ const sc = ops.find(x => x.t === 'scale'); assert.strictEqual(sc.sheet, 's2'); a
 assert.strictEqual(o.shapes, 4); ok('ops: replace last import, reuse items, line-up, counts, scale');
 plan.pages['{P1}'].setScale = false; assert.ok(!X.psOps(data, plan).ops.some(x => x.t === 'scale'), 'scale kept when not asked'); ok('sheet scale kept unless picked');
 assert.ok(/inp\.accept='[^']*\.SwiftJob/.test(html) && /swiftjob\|zip\)\$\/i\.test\(f\.name\)\)tkPsLoad\(f\)/.test(html), 'Open job takes a .SwiftJob'); assert.ok(/id="tvPs"/.test(html), 'Versions box button'); ok('File > Open job takes a .SwiftJob; Versions box has Import PlanSwift job');
+{ const its = [{ name: "EXT-6'' 16GX12'/R13X1", k: 'line', on: true, secs: [{ page: 'A' }] }, { name: 'GYP CLG', k: 'poly', on: true, secs: [{ page: 'B' }] }, { name: 'SOUND-3.5X10/SND/G2', k: 'line', on: false, secs: [{ page: 'A' }] }];
+  const pgs = { A: { sheet: 's1' }, B: { sheet: '' } }, job = { scope: [{ k: 'framing', n: 'Framing', c: '#000', w: 5 }, { k: 'board', n: 'Board', c: '#111', w: 0, lvl: 5 }, { k: 'custom-x', n: 'X', c: '#222', w: 0 }] };
+  assert.strictEqual(X.psScopeAdds(its, pgs, job).join(), 'insulation', 'only stages of checked items with a sheet, only real scope items, not already there');
+  assert.strictEqual(X.psScopeAdds(its, pgs, { scope: [] }).length, 0, 'job with no scope list left alone');
+  const m = X.psScopeMerge(job.scope, ['insulation']);
+  assert.strictEqual(m.map(x => x.k).join(), 'framing,insulation,board,custom-x', 'added in scope-list order, custom items last');
+  assert.strictEqual(m[0].w, 5); assert.strictEqual(m[2].lvl, 5); ok('import adds missing Scope items (Insulation for R13 walls), keeps the rest'); }
 console.log(n + ' checks passed');
