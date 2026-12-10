@@ -13955,8 +13955,9 @@ async function openSheet(id,layer){
   if($('#vChg'))$('#vChg').onchange=e=>{if(e.target.value)switchSheet(e.target.value)};
   if($('#vSup')&&curV)$('#vSup').onclick=()=>switchSheet(curV.id);
   $$('#modeRow [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));if($('#tpTot'))$('#tpTot').onclick=tpTotalsBox;if($('#tpZ'))$('#tpZ').onclick=tpZPick;if($('#tpSd'))$('#tpSd').onclick=tpSdToggle;
-  [['#tpPlain','acv.tpPlain','0'],['#tpAllSt','acv.tpAllSt','1'],['#tpLbl','acv.tpLbl','1']].forEach(([q,k,d])=>{const b=$(q);if(b)b.onclick=()=>{const on=(lsGet(k)||d)==='1';lsSet(k,on?'0':'1');drawMarks()}});
-  $$('#phaseRow [data-ph]').forEach(b=>b.onclick=()=>{V.phase=b.dataset.ph;if(V.mode==='pan'||V.mode==='pin'||V.mode==='erase')setMode('line');else syncTools()});
+  {const b=$('#tpAllSt');if(b)b.onclick=()=>{V.tpAll=!V.tpAll;tpSolo(!V.tpAll);drawMarks()}}
+  [['#tpPlain','acv.tpPlain','0'],['#tpLbl','acv.tpLbl','1']].forEach(([q,k,d])=>{const b=$(q);if(b)b.onclick=()=>{const on=(lsGet(k)||d)==='1';lsSet(k,on?'0':'1');drawMarks()}});
+  $$('#phaseRow [data-ph]').forEach(b=>b.onclick=()=>{V.phase=b.dataset.ph;if(V.mode==='tk')drawMarks();if(V.mode==='pan'||V.mode==='pin'||V.mode==='erase')setMode('line');else syncTools()});
   if($('#penBtn'))$('#penBtn').onclick=()=>{V.pen=V.pen==='thin'?'thick':'thin';syncTools()};
   if($('#undoBtn'))$('#undoBtn').onclick=undo;
   syncTools();
@@ -13997,12 +13998,16 @@ function carryNote(){
   d.onclick=()=>{lsSet('acv.carryok.'+V.id,'1');d.remove()};const st=$('#stage');if(st)st.appendChild(d);
 }
 function closeSheet(keep){
-  V=null;if(!keep){LNK.st=[];LNK.pend=null}window.removeEventListener('resize',onResize);
+  if(V&&V.mode==='tk')tpSolo(null);V=null;if(!keep){LNK.st=[];LNK.pend=null}window.removeEventListener('resize',onResize);
   if(!keep){if(location.hash==='#sheet')try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}sheetHashPushed=false}
   const el=$('#viewer');el.hidden=true;el.innerHTML='';document.body.classList.remove('noscroll');queueMicrotask(fnPaint);
 }
 window.addEventListener('hashchange',()=>{if(V&&location.hash!=='#sheet'){$$('.mwrap').forEach(m=>m.close());closeSheet()}});
-function setMode(m){const was=V.mode;V.mode=m;lnkBuild();if(m==='tk')tpMode();else if(was==='tk')drawMarks();if(m!=='pan'){const vw=$('#viewer');if(vw&&vw.classList.contains('nomk'))mkHideSet(false)}syncTools();hint()}
+/* Josh (Dec 10): pressing 📐 turns every other stage layer off (only the picked stage shows); picking another stage swaps; leaving 📐 (or the sheet) puts the layers back.
+   All stages brings the others back while in 📐. The layers as they were are kept in S.tpHid0. */
+function tpSolo(on){if(on){if(!S.tpHid0)S.tpHid0=new Set(S.hidden);PHASES.forEach(p=>p.k===V.phase?S.hidden.delete(p.k):S.hidden.add(p.k))}
+  else if(S.tpHid0){S.hidden.clear();S.tpHid0.forEach(k=>S.hidden.add(k));if(on===null)S.tpHid0=null}}
+function setMode(m){const was=V.mode;V.mode=m;lnkBuild();if(m==='tk'&&was!=='tk'){V.tpAll=false;tpSolo(true)}else if(m!=='tk'&&was==='tk')tpSolo(null);if(m==='tk')tpMode();else if(was==='tk')drawMarks();if(m!=='pan'){const vw=$('#viewer');if(vw&&vw.classList.contains('nomk'))mkHideSet(false)}syncTools();hint()}
 function syncTools(){
   $$('#modeRow [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===V.mode));
   $$('#phaseRow [data-ph]').forEach(b=>b.classList.toggle('on',b.dataset.ph===V.phase));
@@ -14119,7 +14124,7 @@ async function rowBack(table,row,after){if(await run(sb.from(table).insert(row))
 async function undo(){const id=V.mine.pop();syncTools();if(!id)return;const row=V.marks.find(m=>m.id===id);V.marks=V.marks.filter(m=>m.id!==id);drawMarks();
   if(await run(sb.from('marks').delete().eq('id',id))&&row){const v=V;toast('Last markup removed.',{label:'Redo',fn:()=>rowBack('marks',row,()=>{if(V&&V===v){V.marks.push(row);V.mine.push(id);drawMarks();syncTools()}})})}}
 function markGeom(m){return {kind:m.kind==='box'?'box':'line',p:Array.isArray(m.pts)?m.pts.map(v=>num(v)):[]}}
-function drawMarks(){
+function drawMarks(){if(V&&V.mode==='tk'&&!V.tpAll&&S.tpHid0)tpSolo(true);/* the picked stage is always the layer shown in 📐, however it was picked */
   const g=$('#marksG');if(!g||!V.W)return;const M=Math.max(V.W,V.H);
   g.innerHTML=V.marks.filter(m=>!S.hidden.has(phase(m.phase).k)).sort((a,b)=>isPrev(b)-isPrev(a)).map(m=>{
     const c=phase(m.phase).c;const sw=clamp(num(m.w,.006),.001,.03)*M;const {kind,p}=markGeom(m);
@@ -14351,22 +14356,30 @@ const tpOn=()=>!!(V&&V.layer==='progress');
 const tpRowsHere=()=>TPG&&TPG.ok&&V?TPG.rows.filter(r=>String(r.sheet_id)===String(V.id)):[];
 function tpQtyText(q,unit){if(q==null)return '';return unit==='LF'?tkFtIn(q):Math.round(q).toLocaleString('en-US')+' '+(unit||'')}
 /* drawn under the highlights: in Takeoff mode the takeoff in gray (what can be tapped); always, the done pieces in their stage colors */
-function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGet('acv.tpLbl')!=='0',plain=lsGet('acv.tpPlain')==='1',allSt=!tk||lsGet('acv.tpAllSt')!=='0';/* every stage shows by default (Ken: easier to see where the job is at); the switch narrows Takeoff mode to the picked stage */
+/* what's still to do for a stage on this sheet: wall pieces not covered by a done row (locked periods count as done; a one-side or part-height row leaves the wall hatched under it) and areas with no row */
+function tpHatchLeft(base,stage){const rows=tpRowsHere().filter(r=>r.stage===stage),cov={},ar=new Set();
+  const its={},shI={};TPG.base.items.forEach(i=>its[i.id]=i);base.forEach(x=>shI[x.id]=x.item);
+  rows.forEach(r=>{if(r.seg==null){ar.add(r.shape);return}if((r.side&&tpFaces(its[shI[r.shape]])!==1)||tpZTxt(r))return;/* one-face walls: one side is the whole wall */const k=tpKey(r.shape,+r.seg);(cov[k]||(cov[k]=[])).push([clamp(num(r.a,0),0,1),clamp(num(r.b,1),0,1)])});
+  return {area:id=>ar.has(id),left:(id,seg)=>{const L=(cov[tpKey(id,seg)]||[]).sort((x,y)=>x[0]-y[0]),o=[];let t=0;L.forEach(([a,b])=>{if(a>t+.005)o.push([t,a]);t=Math.max(t,b)});if(t<.995)o.push([t,1]);return o}}}
+function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGet('acv.tpLbl')!=='0',plain=lsGet('acv.tpPlain')==='1',allSt=!tk||!!V.tpAll;/* 📐 shows the picked stage only (Josh, Dec 10; its layers are turned off too); All stages shows every stage */
   const op=$('#tpOpts');if(op)op.style.display=tk?'':'none';[['#tpPlain',plain],['#tpAllSt',allSt&&tk],['#tpLbl',lbl]].forEach(([q,on])=>{const b=$(q);if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}});
   if(!tpOn()||!TPG||!TPG.ok||!V.W){g.innerHTML='';return}
   const M=Math.max(V.W,V.H),W=V.W,H=V.H,sw=.0035*M,base=TPG.base.shapes.filter(s=>String(s.sheet)===String(V.id));let h='';
   const stIdx=k=>{const i=PHASES.findIndex(p=>p.k===k);return i<0?PHASES.length:i},nSt=Math.max(1,PHASES.length);
   h+='<defs>'+PHASES.map((p,i)=>'<pattern id="tph-'+esc(p.k)+'" patternUnits="userSpaceOnUse" width="'+(sw*3).toFixed(1)+'" height="'+(sw*3).toFixed(1)+'" patternTransform="rotate('+(45+i*40)+')"><line x1="0" y1="0" x2="0" y2="'+(sw*3).toFixed(1)+'" stroke="'+p.c+'" stroke-width="'+(sw*.9).toFixed(1)+'"/></pattern>').join('')+'</defs>';
   /* Takeoff mode: what's not done yet is a thin faded line in the item's own takeoff color (Plain lines: one gray for all) */
-  if(V.mode==='tk'){const its={};TPG.base.items.forEach(i=>its[i.id]=i);base.forEach(s=>{const h0=h.length,pert=tpPert(its[s.item],V.phase),ic=its[s.item]&&its[s.item].color,c=!plain&&/^#[0-9a-fA-F]{3,8}$/.test(ic||'')?ic:'#334155';
+  if(V.mode==='tk'){const its={};TPG.base.items.forEach(i=>its[i.id]=i);const pats={},hx=tpHatchLeft(base,V.phase);base.forEach(s=>{const h0=h.length,pert=tpPert(its[s.item],V.phase),ic=its[s.item]&&its[s.item].color,c=!plain&&/^#[0-9a-fA-F]{3,8}$/.test(ic||'')?ic:'#334155';
+    /* Josh (Dec 10): what's left to do for the picked stage is hatched (diagonal stripes in the item's color) so the crew sees it; only items that belong to that stage */
+    const hid=pert&&!S.hidden.has(V.phase)?'tpx-'+c.slice(1):null;if(hid&&!pats[hid])pats[hid]='<pattern id="'+hid+'" patternUnits="userSpaceOnUse" width="'+(sw*1.4).toFixed(1)+'" height="'+(sw*1.4).toFixed(1)+'" patternTransform="rotate(45)"><rect width="'+(sw*.6).toFixed(1)+'" height="'+(sw*1.4).toFixed(1)+'" fill="'+c+'"/></pattern>';
     if(s.k==='line'){let q='';for(let i=0;i+1<s.p.length;i+=2)q+=(s.p[i]*W).toFixed(1)+','+(s.p[i+1]*H).toFixed(1)+' ';
+      if(hid)tpSegs(s,W,H).forEach((sg,i)=>(hx.left(s.id,i)).forEach(([a,b])=>{let d='';const K=sg.g?16:1;for(let k=0;k<=K;k++){const r=tpAt(sg,a+(b-a)*k/K);d+=r.x.toFixed(1)+','+r.y.toFixed(1)+' '}h+='<polyline class="tphx" points="'+d+'" fill="none" stroke="url(#'+hid+')" stroke-opacity=".8" stroke-width="'+(sw*2.4).toFixed(1)+'" stroke-linecap="butt"/>'}));
       tpSegs(s,W,H).forEach(sg=>{if(sg.g){let d='';for(let k=0;k<=16;k++){const r=tpAt(sg,k/16);d+=r.x.toFixed(1)+','+r.y.toFixed(1)+' '}h+='<polyline points="'+d+'" fill="none" stroke="'+c+'" stroke-opacity=".55" stroke-width="'+(sw*.5).toFixed(1)+'"/>'}
         else h+='<line x1="'+sg.a.x.toFixed(1)+'" y1="'+sg.a.y.toFixed(1)+'" x2="'+sg.b.x.toFixed(1)+'" y2="'+sg.b.y.toFixed(1)+'" stroke="'+c+'" stroke-opacity=".55" stroke-width="'+(sw*.5).toFixed(1)+'"/>';
         h+='<circle cx="'+sg.a.x.toFixed(1)+'" cy="'+sg.a.y.toFixed(1)+'" r="'+(sw*.55).toFixed(1)+'" fill="'+c+'" fill-opacity=".55"/>'});
       const n=s.p.length;if(n>=4)h+='<circle cx="'+(s.p[n-2]*W).toFixed(1)+'" cy="'+(s.p[n-1]*H).toFixed(1)+'" r="'+(sw*.55).toFixed(1)+'" fill="'+c+'" fill-opacity=".55"/>'}
-    else if(s.k==='poly'){let q='';for(let i=0;i+1<s.p.length;i+=2)q+=(s.p[i]*W).toFixed(1)+','+(s.p[i+1]*H).toFixed(1)+' ';h+='<polygon points="'+q+'" fill="'+c+'" fill-opacity="'+(s.deduct?'0':'.05')+'" stroke="'+c+'" stroke-opacity=".5" stroke-width="'+(sw*.4).toFixed(1)+'" stroke-dasharray="'+(sw*1.5).toFixed(1)+' '+(sw).toFixed(1)+'"/>'}
+    else if(s.k==='poly'){let q='';for(let i=0;i+1<s.p.length;i+=2)q+=(s.p[i]*W).toFixed(1)+','+(s.p[i+1]*H).toFixed(1)+' ';if(hid&&!s.deduct&&!hx.area(s.id))h+='<polygon class="tphx" points="'+q+'" fill="url(#'+hid+')" fill-opacity=".45" stroke="none"/>';h+='<polygon points="'+q+'" fill="'+c+'" fill-opacity="'+(s.deduct?'0':'.05')+'" stroke="'+c+'" stroke-opacity=".5" stroke-width="'+(sw*.4).toFixed(1)+'" stroke-dasharray="'+(sw*1.5).toFixed(1)+' '+(sw).toFixed(1)+'"/>'}
     else h+='<circle cx="'+(s.p[0]*W).toFixed(1)+'" cy="'+(s.p[1]*H).toFixed(1)+'" r="'+(sw*1.6).toFixed(1)+'" fill="none" stroke="'+c+'" stroke-opacity=".6" stroke-width="'+(sw*.4).toFixed(1)+'"/>';
-    if(!pert)h=h.slice(0,h0)+'<g opacity=".25">'+h.slice(h0)+'</g>'})}/* not this stage's item (no batts in a frame): faded, still tappable */
+    if(!pert)h=h.slice(0,h0)+'<g opacity=".25">'+h.slice(h0)+'</g>'});h=h.replace('</defs>',Object.values(pats).join('')+'</defs>')}/* not this stage's item (no batts in a frame): faded, still tappable */
   /* done = the wall itself is covered in gray (one gray layer however many stages, so it reads as done), with a thin stage-color stripe down the middle;
      two stages on one segment sit side by side inside the gray, never off the wall */
   const hBase=h.length;const shapes={};base.forEach(s=>shapes[s.id]=s);let dots='',gray='',halo='';const u=Math.max(sw,2/(V.t.s||1));/* done marks never thinner than ~4 screen px, however far out you zoom */const vis=tpRowsHere().filter(r=>!S.hidden.has(r.stage)&&(allSt||r.stage===V.phase));/* Takeoff mode shows the picked stage's done work; All stages (or Move) shows every stage */
@@ -14387,7 +14400,7 @@ function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGe
       const zt=tpZTxt(r),zw=zt?.6:1;
       h+='<polyline points="'+pts+'" fill="none" stroke="'+p.c+'" stroke-opacity="'+(r.period?.6:1)+'" stroke-width="'+(u*(tk&&r.stage!==V.phase?1.5:2)*zw).toFixed(1)+'" stroke-linecap="butt"'+lk+'/>';
       if(zt&&lbl){const q=P[6];dots+='<text x="'+q.x.toFixed(1)+'" y="'+(q.y-u*2.2).toFixed(1)+'" font-size="'+(u*4.5).toFixed(1)+'" font-weight="700" text-anchor="middle" fill="'+p.c+'" stroke="#fff" stroke-width="'+(u*1.2).toFixed(1)+'" paint-order="stroke">'+esc(zt)+'</text>'}}
-    else if(s.k==='poly'){let q='';for(let k=0;k+1<s.p.length;k+=2)q+=(s.p[k]*W).toFixed(1)+','+(s.p[k+1]*H).toFixed(1)+' ';if(!gray.includes('data-a="'+esc(s.id)+'"'))gray+='<polygon data-a="'+esc(s.id)+'" points="'+q+'" fill="#6b7280" fill-opacity=".5"/>';h+='<polygon points="'+q+'" fill="'+(r.period?'#6b7280':'url(#tph-'+esc(p.k)+')')+'" fill-opacity="'+(r.period?'.3':op)+'" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.6).toFixed(1)+'"'+lk+'/>'}
+    else if(s.k==='poly'){/* done area: solid stage color over gray (stripes now mean "still to do", Josh Dec 10) */let q='';for(let k=0;k+1<s.p.length;k+=2)q+=(s.p[k]*W).toFixed(1)+','+(s.p[k+1]*H).toFixed(1)+' ';if(!gray.includes('data-a="'+esc(s.id)+'"'))gray+='<polygon data-a="'+esc(s.id)+'" points="'+q+'" fill="#6b7280" fill-opacity=".5"/>';h+='<polygon points="'+q+'" fill="'+(r.period?'#6b7280':p.c)+'" fill-opacity="'+(r.period?'.3':'.35')+'" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.6).toFixed(1)+'"'+lk+'/>'}
     else if(s.k==='count')h+='<circle cx="'+(s.p[0]*W).toFixed(1)+'" cy="'+(s.p[1]*H).toFixed(1)+'" r="'+(sw*(2.2+i*.9)).toFixed(1)+'" fill="none" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.7).toFixed(1)+'"'+lk+'/>'});
   /* the gray goes under the stripes and above the gray takeoff lines (Takeoff mode), so h is split at the end of the takeoff drawing */
   g.innerHTML=h.slice(0,hBase)+'<g opacity=".55">'+gray+'</g>'+halo+h.slice(hBase)+dots}

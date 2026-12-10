@@ -147,8 +147,8 @@ const base = X.tpBase({
       await pg.eval("document.querySelector('#phaseRow [data-ph=\"'+PHASES[1].k+'\"]').click()"); assert.strictEqual(await pg.eval('V.mode'), 'tk', 'picking a stage keeps Takeoff mode');
       await pg.sleep(300); [x, y] = await scr(pg, .7, .65); await pg.click(x, y); await pg.wait("(window.__db.takeoff_progress||[]).length===3", 5000);
       assert.ok((await rows(pg)).includes('s2:-:' + await pg.eval('PHASES[1].k')));
-      assert.ok(await pg.eval("!!document.querySelector('#tpG polygon[fill^=\"url(#tph-\"]')"), 'done area hatched');
-      ok('browser: a click inside an area marks the whole area for the new stage, hatched');
+      assert.ok(await pg.eval("!!document.querySelector('#tpG polygon[fill=\"'+PHASES[1].c+'\"]')"), 'done area filled in the stage color');
+      ok('browser: a click inside an area marks the whole area for the new stage, filled in its color');
       await pg.eval("document.querySelector('#tpTot').click()"); await pg.wait("!!document.querySelector('.mwrap details.tpst')", 5000);
       const tt = await pg.eval("document.querySelector('.mwrap').innerText");
       assert.ok(/Framing\s+100%/.test(tt), 'framing 100%: ' + tt);

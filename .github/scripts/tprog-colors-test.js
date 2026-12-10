@@ -1,5 +1,5 @@
 // 📐 Takeoff progress colors (Ken, Dec 8): not-done walls are thin faded lines in the item's own takeoff color (Plain lines: one gray);
-// in Takeoff mode every stage's done work shows (picked stage bolder) unless All stages is turned off; locked (earlier period) pieces are gray.
+// in Takeoff mode only the picked stage shows (Josh, Dec 10); All stages shows every stage (picked stage bolder); locked (earlier period) pieces are gray.
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -28,14 +28,15 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
       V.phase='${ph[0]}';TPG.rows.push(R(0,'${ph[0]}'),R(1,'${ph[1]}'),R(0,'${ph[0]}','2026-12-01|per Pepe'));drawMarks()})()`);
     const cols = () => pg.eval("[...document.querySelectorAll('#tpG > polyline')].map(l=>l.getAttribute('stroke')).filter(c=>c!=='#fff').sort().join()");
     const c0 = await pg.eval('PHASES[0].c'), c1 = await pg.eval('PHASES[1].c');
-    let c = await cols(); assert.ok(c.includes(c0) && c.includes(c1) && c.includes('#6b7280'), 'all stages by default: ' + c);
+    let c = await cols(); assert.ok(c.includes(c0) && !c.includes(c1), 'picked stage only by default (Josh, Dec 10): ' + c);
+    ok('Takeoff mode shows only the picked stage\'s done work by default');
+    await pg.eval("document.querySelector('#tpAllSt').click()"); await pg.sleep(100);
+    c = await cols(); assert.ok(c.includes(c0) && c.includes(c1) && c.includes('#6b7280'), 'all stages: ' + c);
     assert.ok(await pg.eval("document.querySelector('#tpAllSt').getAttribute('aria-pressed')==='true'"));
     const w = await pg.eval("(()=>{const L=[...document.querySelectorAll('#tpG > polyline')];const f=c=>+L.find(l=>l.getAttribute('stroke')===c).getAttribute('stroke-width');return [f(PHASES[0].c),f(PHASES[1].c)]})()");
     assert.ok(w[0] > w[1], 'picked stage bolder: ' + w);
-    ok('Takeoff mode shows every stage\'s done work by default, the picked stage bolder; locked in gray');
-    await pg.eval("document.querySelector('#tpAllSt').click()"); await pg.sleep(100);
-    c = await cols(); assert.ok(c.includes(c0) && !c.includes(c1), 'picked only: ' + c); ok('All stages off: only the picked stage');
-    await pg.eval("document.querySelector('#tpAllSt').click();setMode('pan')"); await pg.sleep(100);
+    ok('All stages on: every stage\'s done work, the picked stage bolder; locked in gray');
+    await pg.eval("setMode('pan')"); await pg.sleep(100);
     c = await cols(); assert.ok(c.includes(c1), 'Move shows every stage'); assert.ok(await pg.eval("getComputedStyle(document.querySelector('#tpOpts')).display==='none'"));
     ok('on Move every stage shows and the switches hide');
     assert.deepStrictEqual(pg.errors, []);
