@@ -32,7 +32,7 @@ ctx.S.labor = { cost_dollars: { mq: { clg: { frm: 0, psf: 6 } } } }; assert.stri
 ok("ceiling framing weight: name's FRM, else the job's bid split, else the default");
 // ---- crew-sync reads the INTERIOR box ----
 const ts = fs.readFileSync('supabase/functions/crew-sync/index.ts', 'utf8');
-let js = ts.slice(ts.indexOf('export type ClgSplit'), ts.indexOf('/** The newest bid sheet'));
+let js = ts.slice(ts.indexOf('export type ClgSplit'), ts.indexOf('/** "Daily Report'));
 js = js.replace(/export type ClgSplit[^\n]*\n/, '').replace(/^export /gm, '').replace(/\(values: unknown\[\]\[\]\): ClgSplit \| null/, '(values)')
   .replace(/\(v: unknown\)/g, '(v)').replace(/ as unknown\[\]/g, '').replace(/let out: ClgSplit \| null/, 'let out').replace(/\(k: string\)/g, '(k)');
 const num = v => { const x = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[$,\s]/g, '')); return isFinite(x) ? x : 0; };

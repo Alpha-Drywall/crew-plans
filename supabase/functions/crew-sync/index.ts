@@ -124,6 +124,31 @@ export function parseAvgPrices(values: unknown[][]): MqItem[] | null {
   }
   return out.length ? out : null;
 }
+/** The newest bid sheet in a list of files (not a template, not the "ORIGINAL BID" copy). */
+export function pickBidSheet(files: any[]) {
+  return files.filter((f) => f.file && /\.xls[xm]$/i.test(f.name) && /bid\s*sheet/i.test(f.name) && !/template|original/i.test(f.name))
+    .sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0] || null;
+}
+/** Read MASTER QUOTES from the job folder's bid sheet (the folder itself, then a BID DOCS / BID folder in it). null = none found. */
+export async function readMasterQuotes(g: Graph, folder: string, top?: any[]) {
+  const files = top || await g.children(folder);
+  let f = pickBidSheet(files);
+  if (!f) for (const d of files.filter((x: any) => x.folder && /bid/i.test(x.name))) { f = pickBidSheet(await g.children(folder + '/' + d.name)); if (f) break; }
+  if (!f) return null;
+  const names = await g.sheets(f.id);
+  const tab = names.find((n: string) => /^master\s*quotes?$/i.test(n.trim()));
+  if (!tab) return null;
+  const items = parseMasterQuotes(await g.used(f.id, tab));
+  if (!items) return null;
+  const at = names.find((n: string) => /^current\s*avg/i.test(n.trim()));
+  let avg: MqItem[] | null = null;
+  if (at) try { avg = parseAvgPrices(await g.used(f.id, at)); } catch { /* the fallback prices are optional */ }
+  const it = names.find((n: string) => /^interior$/i.test(n.trim()));
+  let clg: ClgSplit | null = null;
+  if (it) try { clg = parseCeilingSplit(await g.used(f.id, it)); } catch { /* the ceiling split is optional */ }
+  return { file: f.name, at: new Date().toISOString(), items, ...(avg ? { avg } : {}), ...(clg ? { clg } : {}) };
+}
+
 /** INTERIOR tab's GYP CEILINGS box (Ken, Dec 10): the bid splits its ceiling dollars MAT / FRM / HANG / FINISH (0.40 / 0.29 / 0.16 / 0.15 on the template),
  *  and the CEILINGS row prices gyp ceilings per SF (qty, $/SF, qty x $). Progress / Billing weight a gyp ceiling's framing by $/SF x FRM. null = no box. */
 export type ClgSplit = { mat: number; frm: number; hang: number; fin: number; psf: number };
@@ -153,31 +178,6 @@ export function parseCeilingSplit(values: unknown[][]): ClgSplit | null {
   }
   return out;
 }
-/** The newest bid sheet in a list of files (not a template, not the "ORIGINAL BID" copy). */
-export function pickBidSheet(files: any[]) {
-  return files.filter((f) => f.file && /\.xls[xm]$/i.test(f.name) && /bid\s*sheet/i.test(f.name) && !/template|original/i.test(f.name))
-    .sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0] || null;
-}
-/** Read MASTER QUOTES from the job folder's bid sheet (the folder itself, then a BID DOCS / BID folder in it). null = none found. */
-export async function readMasterQuotes(g: Graph, folder: string, top?: any[]) {
-  const files = top || await g.children(folder);
-  let f = pickBidSheet(files);
-  if (!f) for (const d of files.filter((x: any) => x.folder && /bid/i.test(x.name))) { f = pickBidSheet(await g.children(folder + '/' + d.name)); if (f) break; }
-  if (!f) return null;
-  const names = await g.sheets(f.id);
-  const tab = names.find((n: string) => /^master\s*quotes?$/i.test(n.trim()));
-  if (!tab) return null;
-  const items = parseMasterQuotes(await g.used(f.id, tab));
-  if (!items) return null;
-  const at = names.find((n: string) => /^current\s*avg/i.test(n.trim()));
-  let avg: MqItem[] | null = null;
-  if (at) try { avg = parseAvgPrices(await g.used(f.id, at)); } catch { /* the fallback prices are optional */ }
-  const it = names.find((n: string) => /^interior$/i.test(n.trim()));
-  let clg: ClgSplit | null = null;
-  if (it) try { clg = parseCeilingSplit(await g.used(f.id, it)); } catch { /* the ceiling split is optional */ }
-  return { file: f.name, at: new Date().toISOString(), items, ...(avg ? { avg } : {}), ...(clg ? { clg } : {}) };
-}
-
 /** "Daily Report – 11/18/2026 – 328 DALLING HANGAR – Humberto Garcia" (+ a file-safe version) */
 export function reportTitle(log: { date: string; name?: string }, job: { name: string }) {
   const [y, m, d] = log.date.split('-');
