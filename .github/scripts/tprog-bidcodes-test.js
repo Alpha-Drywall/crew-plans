@@ -27,4 +27,12 @@ assert.strictEqual(F('P1 362S162-43 HT11 GYP21 R13 FR8'), 8, 'old FR tag unchang
 assert.strictEqual(F('TYPE D-1.5X10/G1'), null);
 assert.strictEqual(X.tpRate({ code: "TYPICAL-3.5X16'/SND/CLK/G2/FRM 7.25", unit: 'LF', h: 16 }, 'board'), null, 'G2 on a 16 ft wall is not a face count');
 ok('FRM n is the framing $ per LF; FR n still works');
+// Rob's bid-sheet tags (CAVA Provo): 5/8P24 = 5/8" FR plywood (priced per SF), DR24 = 5/8 Durarock (per SF)
+assert.ok(S('362S125-33 12LF ST K4 5/8P24 SB12  FR6.50 BRACED').includes('sheathing'), '5/8P = plywood sheathing');
+assert.ok(!S('362S125-33 12LF ST K4 5/8P24 SB12  FR6.50 BRACED').includes('board'), 'plywood is not board');
+const dr = S('362S125-33 12LF ST K4 DR24 SB12 FR6.50 BRACED');
+assert.ok(dr.includes('board') && !dr.includes('tape') && dr.includes('framing') && dr.includes('insulation'), 'Durarock = board only, plus studs and batts');
+assert.strictEqual(X.tpRate({ code: '362S125-33 12LF ST K4 DR24 SB12 FR6.50', unit: 'LF', h: 12 }, 'board'), 24, 'DR24 board SF per LF');
+assert.strictEqual(F('362S125-33 12LF ST K4 DR24 SB12 FR6.50'), 6.5, 'FR6.50');
+ok("Rob's 5/8P (plywood) and DR (Durarock) tags");
 console.log(n + ' checks passed');

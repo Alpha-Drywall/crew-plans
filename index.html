@@ -14405,8 +14405,9 @@ function tpItemStages(it){if(!it)return null;const c=' '+String(it.code||'').toU
   const bidFr=/\bFRM\s?\d/.test(c)||/\d{1,2}GX\d/.test(c)||(/[\s-]\d{1,2}(?:\.\d+)?X\d/.test(c)&&!/\bPLY|\bOSB|\bDG\d|\bDNS|DENS/.test(c));
   if(!only&&(bidFr||/\d{3}(?:S|T|U|CH|VS|F)\d{0,3}|\b2X\d|\bSTUDS?\b|\bJOISTS?\b|\bRAFTERS?\b|\bOPNG|\bOPENINGS?\b|\bBKG\b|\bHAT\b|\s\(?\d?\)?C?RC\b|\bTRACK\b|\bFH\d|\bBR\d/.test(c)))o.push('framing','blocking','layout');
   if(/\bR-?\d{2}(?:\b|X)|\bINS\d*\b|\bSB\d*\b|\bSAB\b|\bSNDX?\b|\bSNDX|\bBATTS?\b|\bSOUND\b/.test(c))o.push('insulation');
-  if(/\bDG\d|\bDNS|PLY|\bOSB|SHEATH|T&G/.test(c))o.push('sheathing');
+  if(/\bDG\d|\bDNS|PLY|\bOSB|SHEATH|T&G|\b\d \d{1,2}P\d/.test(c))o.push('sheathing');/* 5/8P24 = 5/8" FR plywood, Rob's bid sheets (the / is a space here) */
   if(/\bGYP|\bG\d+\b|\bHH\d|\bFT\d|\bGWB|DRYWALL|\bSL\d|\bLINER|\bMR\d|\bTB\d|\bCMNT|\bCLG\b/.test(c)){const L=typeof tpLevel==='function'?tpLevel(it):4;o.push('board','tape');if(L>=2)o.push('coat1');if(L>=3)o.push('coat2');if(L>=5)o.push('skim');o.push('finish','suspended-gyp-ceilings')}
+  else if(/\bDR\d|DUROCK|DURAROCK/.test(c))o.push('board');/* DR24 = 5/8 Durarock cement board (Rob): hung, tile covers it, no tape / finish */
   return o.length?o:null}
 /* does item it belong to stage k? stages the rules above don't know (custom scope) take every item */
 const TP_KNOWN=['framing','blocking','layout','insulation','sheathing','board','tape','coat1','coat2','skim','finish','frames','act'];
@@ -14424,7 +14425,7 @@ const TP_FR_ST=['framing','blocking','layout'],TP_BD_ST=['board','tape','coat1',
 function tpRate(it,k){if(!it)return null;const t=' '+String(it.code||'').toUpperCase().replace(/[–—]/g,'-')+' ',rest=t.replace(/^\s*\S+/,'');
   if(TP_FR_ST.includes(k)){const m=/[\s\/](?:FR|FRM\s?)(\d+(?:\.\d+)?)(?=[\s\/,;])/.exec(t);return m?+m[1]:null}/* FR9 or bid-sheet /FRM 7.25 */
   if(!TP_BD_ST.includes(k))return null;const h=+it.h>0?+it.h:0;let n=0,any=false;
-  const ks=k==='board'?['GYP','HH','MR','TB','HI','SL','LINER','CMNT']:['GYP','MR','TB','HI','SL','CMNT'];/* DG is its own stage (sheathing) */
+  const ks=k==='board'?['GYP','HH','MR','TB','HI','SL','LINER','CMNT','DR']:['GYP','MR','TB','HI','SL','CMNT'];/* DG is its own stage (sheathing) */
   ks.forEach(c=>{const re=new RegExp('\\s'+c+'(\\d{1,3}(?:\\.\\d+)?)(?=\\s)','g');let m;while((m=re.exec(t))){n+=+m[1];any=true}});
   if(!any){const m=/\sG(\d{1,3})(?=\s)/.exec(rest);if(m&&(String(it.unit||'').toUpperCase()==='SF'||(h>0&&+m[1]>=h*.5)))return +m[1]}/* bare G<n> only when it reads as a face count (G2 on a 10 ft wall doesn't) */
   if(!any&&String(it.unit||'').toUpperCase()==='SF')return 1;/* an SF item of board (GYP CLG) with no number = one layer */
