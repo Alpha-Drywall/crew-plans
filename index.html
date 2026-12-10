@@ -81,7 +81,7 @@ button{cursor:pointer}
 .tcst{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:#eef1f4}
 .tcst.ok{background:#dcf5e3;color:#14632e}.tcst.wait{background:#fff2d6;color:#7a4b00}
 /* Missing time cards box (office): red-ish when someone is missing; each row wraps its buttons under the name on phones */
-.tcst.miss{background:#fde3e1;color:#9b1c13}.tcmiss.has{border-color:#f0b4ae}.tcmr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 2px;border-bottom:1px solid var(--line)}.tcmr:last-child{border-bottom:0}.tcmr>.grow{min-width:150px}
+.tcst.miss{background:#fde3e1;color:#9b1c13}.tcmiss.has{border-color:#f0b4ae}.tcrev{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}.tcmr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 2px;border-bottom:1px solid var(--line)}.tcmr:last-child{border-bottom:0}.tcmr>.grow{min-width:150px}
 i.tcmb{font-style:normal;background:#d92d20;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;font-weight:800;line-height:17px;margin-left:4px}.hdiv .hdb i.tcmb{margin-left:0}i.tcmb.insb{background:#b45309}.ttline.insrow{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;color:inherit;font:inherit;cursor:pointer}.hdiv .hdb i.tcmb+i.insb{margin-left:3px}
 .tchq{display:flex;gap:4px}.tchq button{min-width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:700;font-size:14px;color:var(--ink)}.tchq button.on{background:var(--accent);border-color:transparent}
 .tcwx{position:static;flex:none;width:36px;height:36px;background:none;color:var(--muted);border:0;font-size:16px}
@@ -5287,9 +5287,10 @@ function tcMissNudge(r,per){const m=tcMissMsg(r,per);if(r.email&&isAlphaMail(r.e
   if(r.email)return '<a class="btn sm" href="'+esc('mailto:'+r.email+'?subject='+encodeURIComponent('Time card '+tcMd(per)+' - '+tcMd(isoAddD(per,13)))+'&body='+encodeURIComponent(m))+'">Email</a>';
   return '<button type="button" class="btn sm" data-tcmcopy="'+esc(r.key)+'">Copy text</button>'}
 async function tcMissLoad(per){const from=isoAddD(per,-42);
-  const [fms,cards,set]=await Promise.all([q(sb.rpc('foreman_accounts')).catch(()=>[]),qAll(()=>sb.from('timecards').select('id,owner,foreman,period_start,status,workers').gte('period_start',from).lte('period_start',per).order('period_start').order('id')).catch(()=>[]),
+  const [fms,cards,set]=await Promise.all([q(sb.rpc('foreman_accounts')).catch(()=>[]),qAll(()=>sb.from('timecards').select('id,owner,foreman,period_start,status,workers,submitted_at').gte('period_start',from).lte('period_start',per).order('period_start').order('id')).catch(()=>[]),
     q(sb.from('office_settings').select('value').eq('key','tc_missing').maybeSingle()).then(r=>(r&&r.value)||{}).catch(()=>({}))]);
-  TCM.set=set;return {per,fms:fms||[],cards:cards||[],at:Date.now()}}
+  const rv=await q(sb.from('office_settings').select('value').eq('key','tc_review').maybeSingle()).then(r=>(r&&r.value)||{}).catch(()=>({}));
+  TCM.set=set;return {per,fms:fms||[],cards:cards||[],rv,at:Date.now()}}
 const TCM_ST={draft:['Draft, not submitted',' wait'],none:['Nothing yet',' miss'],nologin:['No app login yet',' miss'],skip:['Skipped this period',''],in:['Submitted',' ok']};
 function tcMissHtml(){const B=TCM.box;if(!B||B.per!==TC.start)return '<div id="tcMiss" class="tcall tcmiss"><b>Missing time cards</b> <span class="muted small">Checking…</span></div>';
   const rows=tcMissRows(B.per,B.fms,B.cards,TCM.set),n=tcMissN(rows),inN=rows.filter(r=>r.st==='in').length,per=tcMd(B.per)+' - '+tcMd(isoAddD(B.per,13));
@@ -5298,7 +5299,32 @@ function tcMissHtml(){const B=TCM.box;if(!B||B.per!==TC.start)return '<div id="t
     return '<div class="tcmr"><div class="grow"><b>'+esc(r.name||'?')+'</b><div class="muted small">'+(r.card?(r.card.workers||[]).length+' workers · '+r.hrs+' hrs':r.st==='nologin'?'Added by the office':'No card yet')+'</div></div><span class="tcst'+cl+'">'+t+'</span>'+
       (miss?tcMissNudge(r,B.per):'')+(miss?'<button type="button" class="btn sm" data-tcmskip="'+esc(r.key)+'" title="Didn\'t work this pay period">Skip</button>':r.st==='skip'?'<button type="button" class="btn sm" data-tcmunskip="'+esc(r.key)+'">Undo</button>':'')+(r.card&&r.card.owner!==S.me.id?'<button type="button" class="btn sm" data-tc="'+esc(r.card.id)+'">Open</button>':'')+'</div>'}).join('')+'</div>'
     :'<div class="muted small" style="padding:6px 2px">Nobody yet. Foremen show up once they make their login, or add names with People.</div>';
-  return h+'</div>'}
+  return h+tcRevHtml(B,rows)+'</div>'}
+/* ===== Final review, then Shayla (Ken, Dec 10, Josh's flow): once every card is in, the server tells Rob and Josh in Teams (once). They fix what's
+   needed, then Send all to Shayla = one Teams post to Alpha Office with every submitted card of the period. Ask for final review = tell them now
+   (Excel foremen never turn in an app card, so "all in" may not come). Rules + wording: supabase/functions/crew-sync/tcreview.js.
+   State: office_settings 'tc_review'.p[<period>] = {allin_at, missing_at, review_at, review_by, sent_at, sent_by, sent_n}, written by the server. ===== */
+const tcRevWhen=t=>{const d=new Date(t);return isNaN(+d)?'':d.toLocaleString(undefined,{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})};
+function tcRevState(B){const st=((B&&B.rv&&B.rv.p)||{})[B&&B.per]||{};const subs=((B&&B.cards)||[]).filter(c=>c.period_start===B.per&&c.status==='submitted');
+  const changed=st.sent_at?subs.filter(c=>c.submitted_at&&c.submitted_at>st.sent_at).length:0;return {st,subs,changed}}
+function tcRevHtml(B,rows){const {st,subs,changed}=tcRevState(B);const n=tcMissN(rows);
+  const line=st.sent_at?'✓ Sent to Shayla '+tcRevWhen(st.sent_at)+(st.sent_by?' by '+st.sent_by:'')+' ('+(st.sent_n||0)+' card'+(st.sent_n===1?'':'s')+')'+(changed?' · '+changed+' changed since':''):
+    st.review_at?'Final review asked '+tcRevWhen(st.review_at)+(st.review_by?' by '+st.review_by:''):st.allin_at?'All in: Rob and Josh were told in Teams '+tcRevWhen(st.allin_at):
+    st.missing_at?'Rob and Josh were told who is missing '+tcRevWhen(st.missing_at):n?'Rob and Josh get a Teams note once every card is in.':'';
+  return '<div class="tcrev"><div class="muted small grow">'+esc(line)+'</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">'+
+    '<button type="button" class="btn sm" id="tcRevAsk">📣 Ask for final review</button>'+
+    '<button type="button" class="btn sm'+(subs.length&&(!st.sent_at||changed)?' primary':'')+'" id="tcRevSend"'+(subs.length?'':' disabled')+'>'+(st.sent_at?'Send to Shayla again':'Send all to Shayla')+' ('+subs.length+')</button></div></div>'}
+async function tcRevCall(action,B,msg){const pb=progressBox(msg);try{const d=await pfCall({action,per:B.per});pb.close();const r=((d&&d.review)||[])[0]||{};
+    if(r.error){toast(r.error);return}if(!(r.ok||[]).length){toast('Teams: '+((r.err||[]).join('; ')||'nobody to send to (the reviewer is the connected Microsoft login?)'));return}
+    toast('Sent in Teams to '+r.ok.join(', ')+((r.err||[]).length?'. Not sent: '+r.err.join('; '):'.'));TCM.box=null;tcMissPaint()}
+  catch(e){pb.close();toast(e&&e.code==='not_connected'?pfErr(e):errMsg(e))}}
+function tcRevBind(el,B,rows){const a=$('#tcRevAsk',el),s=$('#tcRevSend',el);if(!a||!s)return;
+  a.onclick=async()=>{const miss=rows.filter(r=>r.st==='draft'||r.st==='none'||r.st==='nologin').map(r=>r.name);
+    if(!await confirmBox('Tell Rob and Josh in Teams that the '+tcMd(B.per)+' - '+tcMd(isoAddD(B.per,13))+' time cards are ready for final review?'+(miss.length?' Still missing: '+miss.join(', ')+'.':''),'Send',false))return;
+    tcRevCall('tc_review_ask',B,'Sending in Teams…')};
+  s.onclick=async()=>{const {st,subs,changed}=tcRevState(B);if(!subs.length)return;const miss=rows.filter(r=>r.st==='draft'||r.st==='none'||r.st==='nologin').map(r=>r.name);
+    if(!await confirmBox((st.sent_at?'Already sent '+tcRevWhen(st.sent_at)+(changed?' ('+changed+' changed since)':'')+'. ':'')+'Send all '+subs.length+' submitted time card'+(subs.length===1?'':'s')+' for '+tcMd(B.per)+' - '+tcMd(isoAddD(B.per,13))+' to Shayla (Alpha Office) in Teams?'+(miss.length?' Not in yet: '+miss.join(', ')+'.':''),st.sent_at?'Send again':'Send to Shayla',false))return;
+    tcRevCall('tc_send_office',B,'Sending to Shayla…')}}
 async function tcMissSave(fn){let cur={};try{cur=(await q(sb.from('office_settings').select('value').eq('key','tc_missing').maybeSingle())||{}).value||{}}catch(e){}
   cur={expect:Array.isArray(cur.expect)?cur.expect:[],skip:cur.skip&&typeof cur.skip==='object'?cur.skip:{}};fn(cur);
   const keep=isoAddD(tcPeriodOf(tcToday()),-84);Object.keys(cur.skip).forEach(k=>{if(k<keep||!(cur.skip[k]||[]).length)delete cur.skip[k]});
@@ -5311,7 +5337,8 @@ function tcMissBind(){const el=$('#tcMiss');if(!el)return;const B=TCM.box;
   $$('[data-tcmcopy]',el).forEach(b=>b.onclick=()=>{const r=byKey(b.dataset.tcmcopy);if(!r)return;const t=tcMissMsg(r,B.per);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied. Paste it in a text to '+r.name+'.'),()=>modal('<h2>Message for '+esc(r.name)+'</h2><textarea style="width:100%;min-height:180px">'+esc(t)+'</textarea><div class="mbtns"><button class="btn primary" onclick="this.closest(\'.mwrap\').close()">OK</button></div>'))});
   $$('[data-tcmskip],[data-tcmunskip]',el).forEach(b=>b.onclick=async()=>{const k=b.dataset.tcmskip||b.dataset.tcmunskip,on=!!b.dataset.tcmskip;
     if(await tcMissSave(s=>{const a=new Set(s.skip[B.per]||[]);on?a.add(k):a.delete(k);s.skip[B.per]=[...a]}))tcMissPaint()});
-  if($('#tcmPeople'))$('#tcmPeople').onclick=()=>tcMissPeople(rows)}
+  if($('#tcmPeople'))$('#tcmPeople').onclick=()=>tcMissPeople(rows);
+  tcRevBind(el,B,rows)}
 /** People: who else should turn in a card (foremen with no login yet, office staff with cards). Foreman logins and recent cards are added on their own. */
 async function tcMissPeople(rows){const ex=((TCM.set||{}).expect||[]);
   const auto=rows.filter(r=>r.uid).map(r=>r.name);
