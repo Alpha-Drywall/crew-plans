@@ -117,12 +117,13 @@ async function fieldRun(B, role, w) {
     const tools = await pg.eval(`[...document.querySelectorAll('#viewer button')].filter(b=>b.getClientRects().length&&getComputedStyle(b).display!=='none').map(b=>{const r=b.getBoundingClientRect();return {id:b.id||b.dataset.mode||b.dataset.ph||b.className,w:r.width,h:r.height,l:r.left,t:r.top,r:r.right,b:r.bottom,snav:b.classList.contains('snav'),mode:b.dataset.mode||''}})`);
     tools.forEach(t => assert.ok(t.w >= 44 && t.h >= 44, tag + ': plan tool ' + t.id + ' is ' + Math.round(t.w) + 'x' + Math.round(t.h)));
     const big = tools.filter(t => ['pan', 'pin', 'line'].includes(t.mode));
-    assert.deepStrictEqual(big.map(t => t.mode).sort(), vo ? ['pan', 'pin'] : ['line', 'pan', 'pin'], tag + ': Move, Pin' + (vo ? ' (view-only: no marking)' : ', Highlight'));
+    // Plans sheets are view, links and pins only for everyone (Ken + Josh, Dec 10); the drawing tools live on Progress
+    assert.deepStrictEqual(big.map(t => t.mode).sort(), ['pan', 'pin'], tag + ': Move, Pin (no marking on Plans)');
     big.forEach(t => assert.ok(t.h >= 56 && t.w >= 56, tag + ': ' + t.mode + ' glove size ' + Math.round(t.w) + 'x' + Math.round(t.h)));
     // the title block sits at the sheet's bottom-right: no button over that corner of the drawing
     const tb = { l: st.l + st.w * 0.7, t: st.t + st.h * 0.75, r: st.r, b: st.b };
     tools.forEach(t => assert.ok(t.r <= tb.l || t.l >= tb.r || t.b <= tb.t || t.t >= tb.b, tag + ': ' + t.id + ' covers the title block corner'));
-    if (vo) assert.ok(await pg.eval("!document.querySelector('#modeRow [data-mode=erase],#phaseRow,#undoBtn')"), tag + ': view-only: no marking tools');
+    assert.ok(await pg.eval("!document.querySelector('#modeRow [data-mode=erase],#modeRow [data-mode=line],#phaseRow,#undoBtn')"), tag + ': no marking tools on Plans');
     await noSideways(pg, tag + ' viewer'); await shot('3-viewer');
     // Progress, then Plans again: back on the same sheet
     await clickSel(pg, fn('progress')); await pg.wait("S.tab==='progress'"); assert.ok(await pg.eval('!V'), tag + ': Progress (sheet not on Progress): progress list');

@@ -180,7 +180,7 @@ async function officeRun(B) {
     await pg.eval(`new Promise(res=>{const c=document.createElement('canvas');c.width=3600;c.height=2400;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,3600,2400);g.strokeStyle='#333';g.lineWidth=14;g.strokeRect(300,300,2400,1700);c.toBlob(b=>{S.urls['${J0}/sheets/js1.jpg']=URL.createObjectURL(b);res(true)},'image/png')})`);
     await pg.eval("openSheet('js1')"); await pg.wait("!!document.querySelector('#vBack')&&V&&V.W>0", 15000); await pg.sleep(300);
     const tools = await pg.eval("({bar:[...document.querySelectorAll('.vbar button[id]')].map(b=>b.id).sort().join(),modes:[...document.querySelectorAll('#modeRow [data-mode]')].map(b=>b.dataset.mode).join(),rfi:!!document.querySelector('#viewer [data-rfipin],#viewer .rfic')})");
-    assert.deepStrictEqual(tools, { bar: 'vBack,vHome,vLayers', modes: 'pan,select,straight,line,box,pin,erase', rfi: false }, 'sheet viewer tools unchanged, nothing added to its bars');
+    assert.deepStrictEqual(tools, { bar: 'vBack,vHome,vLayers', modes: 'pan,pin', rfi: false }, 'sheet viewer: Move and Pin only on Plans (Dec 10), nothing added to its bars');
     await pg.eval("setMode('pin');pinDialog(null,{x:.62,y:.35})"); await pg.wait("!!document.querySelector('.mwrap [data-rfipin]')");
     const newPin = await pg.eval("[...document.querySelectorAll('.mwrap .mbtns button')].map(b=>b.dataset.rfipin!==undefined?'RFI':b.textContent.trim()).join('|')");
     assert.strictEqual(newPin, 'RFI|Cancel|Save', 'new pin: Draft RFI next to the same Cancel / Save');
