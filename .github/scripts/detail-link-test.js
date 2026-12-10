@@ -144,7 +144,7 @@ async function viewerRun(B, w, role) {
       await pg.eval("(()=>{const i=document.querySelector('.mwrap form [name=to]');i.value='4/A3.01';i.closest('form').requestSubmit()})()");
       await pg.wait("(V.lnk.refs||[]).some(r=>r.m&&r.d==='4')", 5000);
       o.saved = await pg.eval("JSON.stringify(LNK.c.js1.refs.filter(r=>r.m).map(r=>[r.d,r.s,Math.round(r.x*10)/10,Math.round(r.y*10)/10]))");
-      await clickEl(pg, '#modeRow [data-mode=line]'); o.offInDraw = await pg.eval("getComputedStyle(document.querySelector('#lnkLayer .lnk')).pointerEvents");
+      await clickEl(pg, '#modeRow [data-mode=pin]'); o.offInDraw = await pg.eval("getComputedStyle(document.querySelector('#lnkLayer .lnk')).pointerEvents");
     }
     return o;
   });
@@ -171,7 +171,7 @@ async function viewerRun(B, w, role) {
         assert.ok(o.findBtn && o.linkTool, 'office: 🔗 Find links and Link details by hand (in Layers) are there');
         assert.deepStrictEqual(o.edMode, { n: 3, ed: true }, 'office: in Link mode every link shows (also 3/A999) so wrong ones can be removed');
         assert.strictEqual(o.saved, JSON.stringify([['4', 'A3.01', 0.8, 0.2]]), 'office: a typed link is saved where it was tapped');
-        assert.strictEqual(o.offInDraw, 'none', 'office: links do not catch taps while drawing');
+        assert.strictEqual(o.offInDraw, 'none', 'office: links do not catch taps while placing a pin');
       } else assert.ok(!o.findBtn && !o.linkTool, 'field: no 🔗 Find links or Link details by hand');
       ok(who + ': tap a bubble -> detail sheet zoomed to the detail; ‹ Back / phone back return to the same spot; ‹ Sheets closes' + (role === 'office' ? '; Link tool adds a link' : '; no office tools'));
     }
