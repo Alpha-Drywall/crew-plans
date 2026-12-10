@@ -14612,9 +14612,24 @@ function tpHatchLeft(base,stage){const rows=tpRowsHere().filter(r=>tpStOf(r,stag
   const its={},shI={};TPG.base.items.forEach(i=>its[i.id]=i);base.forEach(x=>shI[x.id]=x.item);
   rows.forEach(r=>{if(r.seg==null){ar.add(r.shape);return}if((r.side&&tpFaces(its[shI[r.shape]])!==1)||tpZTxt(r))return;/* one-face walls: one side is the whole wall */const k=tpKey(r.shape,+r.seg);(cov[k]||(cov[k]=[])).push([clamp(num(r.a,0),0,1),clamp(num(r.b,1),0,1)])});
   return {area:id=>ar.has(id),left:(id,seg)=>{const L=(cov[tpKey(id,seg)]||[]).sort((x,y)=>x[0]-y[0]),o=[];let t=0;L.forEach(([a,b])=>{if(a>t+.005)o.push([t,a]);t=Math.max(t,b)});if(t<.995)o.push([t,1]);return o}}}
+/* Ken (Dec 10): where the print's wall is solid black (poché), the mark must be a bit wider than the wall so it shows. The sheet picture is read once
+   per open (a copy fetched for reading, scaled to <= 2000 px; the shown picture can't be read), and each wall run is tested: most of the
+   wall's width dark along its length = a black wall. TPINK = {sheet, k (canvas), d (pixels), w, h, dark: {shape id: true/false}} */
+let TPINK=null;
+async function tpInkLoad(){if(!V||!V.img||!V.img.currentSrc)return;const sid=V.id,src=V.img.currentSrc;if(TPINK&&TPINK.sheet===sid)return;TPINK={sheet:sid,dark:{}};
+  try{const b=await (await fetch(src)).blob();const bm=await createImageBitmap(b);const k=Math.min(1,2000/Math.max(bm.width,bm.height)),w=Math.round(bm.width*k),h=Math.round(bm.height*k);
+    const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(bm,0,0,w,h);
+    if(!TPINK||TPINK.sheet!==sid)return;TPINK.d=g.getImageData(0,0,w,h).data;TPINK.w=w;TPINK.h=h;if(V&&V.id===sid)drawMarks()}catch(e){}}
+/* is this wall run drawn solid black on the print? p = shape points (0..1), wf = wall width as a fraction of the sheet width */
+function tpInkDark(I,sh,wf){if(!I||!I.d||!sh||sh.k!=='line')return false;if(I.dark[sh.id]!=null)return I.dark[sh.id];const w=I.w,h=I.h,d=I.d,pts=sh.p;let n=0,dk=0;
+  const half=Math.max(1,wf*w*.35);
+  for(let i=0;i+3<pts.length;i+=2){const ax=pts[i]*w,ay=pts[i+1]*h,bx=pts[i+2]*w,by=pts[i+3]*h,L=Math.hypot(bx-ax,by-ay);if(L<4)continue;const nx=-(by-ay)/L,ny=(bx-ax)/L;
+    for(let t=.1;t<.95;t+=.1)for(let o=-1;o<=1;o+=.5){const x=Math.round(ax+(bx-ax)*t+nx*half*o),y=Math.round(ay+(by-ay)*t+ny*half*o);if(x<0||y<0||x>=w||y>=h)continue;const q=(y*w+x)*4;n++;if(d[q]*.3+d[q+1]*.59+d[q+2]*.11<90)dk++}}
+  return I.dark[sh.id]=n>8&&dk/n>.7}
 function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGet('acv.tpLbl')!=='0',plain=lsGet('acv.tpPlain')==='1',allSt=!tk||!!V.tpAll;/* 📐 shows the picked stage only (Josh, Dec 10; its layers are turned off too); All stages shows every stage */
   const op=$('#tpOpts');if(op)op.style.display=tk?'':'none';[['#tpPlain',plain],['#tpAllSt',allSt&&tk],['#tpLbl',lbl]].forEach(([q,on])=>{const b=$(q);if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}});
   if(!tpOn()||!TPG||!TPG.ok||!V.W){g.innerHTML='';return}
+  if(!TPINK||TPINK.sheet!==V.id)tpInkLoad();
   const M=Math.max(V.W,V.H),W=V.W,H=V.H,sw=.0035*M,base=TPG.base.shapes.filter(s=>String(s.sheet)===String(V.id));let h='';
   const dnF=tpDoneFn(TPG.base,tpRowsHere()),unl=TPG.unl||(TPG.unl=new Set()),shById={};base.forEach(s=>shById[s.id]=s);
   unl.forEach(k=>{const i=k.lastIndexOf('|'),sh=shById[k.slice(0,i)],sg=k.slice(i+1);if(sh&&!dnF(sh,sg===''?null:+sg))unl.delete(k)});/* fixed (no longer complete): it locks again once it is */
@@ -14622,7 +14637,9 @@ function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGe
      never thinner than ~3 screen px so thin walls still show zoomed out */
   const shtR=(S.sheets||[]).find(x=>String(x.id)===String(V.id)),itsW={};TPG.base.items.forEach(i=>itsW[i.id]=i);const wC={},px1=1/(V.t&&V.t.s||1);
   const wallPx=s=>{if(wC[s.id]!=null)return wC[s.id];let sc=TPG.base.scales[V.id];if(sc&&sc.zones&&typeof tkZoneSc==='function')sc=tkZoneSc(sc,s);const fpp=sc&&+sc.fpp,inch=tkItemWidthIn(itsW[s.item]);
-    let w=fpp>0&&shtR&&shtR.w>0&&inch>0?inch/12/fpp*W/shtR.w:sw*1.4;return wC[s.id]=Math.max(w,3*px1)};
+    let w=fpp>0&&shtR&&shtR.w>0&&inch>0?inch/12/fpp*W/shtR.w:sw*1.4;
+    if(TPINK&&TPINK.sheet===V.id&&tpInkDark(TPINK,s,w/W))w=w*1.35+3*px1;/* black wall on the print: a bit wider so the mark shows around it */
+    return wC[s.id]=Math.max(w,3*px1)};
   const isLk=(s,seg)=>{const sg=s.k==='line'?seg:null;return !unl.has(tpKey(s.id,sg))&&dnF(s,sg)};
   const stIdx=k=>{const i=PHASES.findIndex(p=>p.k===k);return i<0?PHASES.length:i},nSt=Math.max(1,PHASES.length);
   h+='<defs>'+PHASES.map((p,i)=>'<pattern id="tph-'+esc(p.k)+'" patternUnits="userSpaceOnUse" width="'+(sw*3).toFixed(1)+'" height="'+(sw*3).toFixed(1)+'" patternTransform="rotate('+(45+i*40)+')"><line x1="0" y1="0" x2="0" y2="'+(sw*3).toFixed(1)+'" stroke="'+p.c+'" stroke-width="'+(sw*.9).toFixed(1)+'"/></pattern>').join('')+'</defs>';
