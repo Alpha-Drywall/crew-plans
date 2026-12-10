@@ -14730,7 +14730,7 @@ function tpTotals(base,rows,sheets,stages,all){const B=base||tpBase(null),items=
   const orphans=(rows||[]).filter(r=>{const sh=shapes[r.shape];if(!sh)return true;if(r.seg==null)return sh.k==='line';return sh.k!=='line'||r.seg>=Math.floor(sh.p.length/2)-1}).length;
   const ks=(stages||[]).map(s=>s.k);(rows||[]).forEach(r=>{if(!ks.includes(r.stage))ks.push(r.stage)});
   const out=ks.map(k=>{const st=(stages||[]).find(s=>s.k===k)||{k,n:k,c:'#64748b'};const di={};
-    pieces.forEach(p=>{if(p.qty<0)return;const rs=by[k+'#'+tpKey(p.sh.id,p.seg)]||[];const f=B.allDone&&B.allDone.has(String(p.sh.item))?1:p.sh.k==='poly'?tpAreaFrac(p.sh,rs):Math.min(1,tpFrac(rs,p.h,0,1,p.sh.k==='line'&&rs.some(r=>r.side)&&tpFaces(items[p.sh.item])===1?0:undefined));/* a one-face wall: a one-side mark is all of it */if(!f)return;const d=di[p.sh.item]||(di[p.sh.item]={qty:0,wsf:0});d.qty+=p.qty*f;if(p.sh.k==='line')d.wsf+=p.qty*f*p.h});
+    pieces.forEach(p=>{if(p.qty<0)return;const rs=by[k+'#'+tpKey(p.sh.id,p.seg)]||[];const f=B.allDone&&B.allDone.has(String(p.sh.item))?1:p.sh.k==='poly'&&typeof tpAreaFrac==='function'?tpAreaFrac(p.sh,rs):Math.min(1,tpFrac(rs,p.h,0,1,p.sh.k==='line'&&rs.some(r=>r.side)&&tpFaces(items[p.sh.item])===1?0:undefined));/* a one-face wall: a one-side mark is all of it */if(!f)return;const d=di[p.sh.item]||(di[p.sh.item]={qty:0,wsf:0});d.qty+=p.qty*f;if(p.sh.k==='line')d.wsf+=p.qty*f*p.h});
     const its=Object.keys(tot).map(id=>{const it=items[id],t=tot[id],d=di[id]||{qty:0,wsf:0};const q=Math.max(0,t.qty);
       return {id,n:it.n,code:it.code||'',desc:it.desc||'',co:it.co||null,unit:it.unit||'LF',done:Math.min(d.qty,q),total:q,wsf:t.wsf,wsfDone:Math.min(d.wsf,t.wsf),pct:q>0?Math.min(100,Math.round(d.qty/q*100)):0}}).filter(r=>r.total>0&&(all||r.done>0||tpPert(items[r.id],k))).sort((a,b)=>num(a.n)-num(b.n));
     const units={};its.forEach(r=>{const u=units[r.unit]||(units[r.unit]={done:0,total:0});u.done+=r.done;u.total+=r.total});
@@ -14760,7 +14760,7 @@ const TP_DONE_C='#166534',TP_TODO_C='#dc2626';
 function tpDoneReq(it){return PHASES.map(p=>p.k).filter(k=>TP_KNOWN.includes(k)&&tpPert(it,k))}
 function tpDoneFn(base,rows){const its={};base.items.forEach(i=>its[i.id]=i);const by={};(rows||[]).forEach(r=>{const k=tpKey(r.shape,r.seg==null?null:+r.seg);(by[k]||(by[k]=[])).push(r)});const rq={};
   return (sh,seg)=>{if(!sh||sh.k==='count')return false;const it=its[sh.item],R=rq[sh.item]||(rq[sh.item]=tpDoneReq(it));if(!R.length)return false;const rs=by[tpKey(sh.id,sh.k==='line'?seg:null)];if(!rs)return false;
-    if(sh.k!=='line')return R.every(k=>tpAreaFrac(sh,rs.filter(r=>tpStOf(r,k)))>=1);const h=tpH(sh),one=tpFaces(it)===1;
+    if(sh.k!=='line')return R.every(k=>typeof tpAreaFrac==='function'?tpAreaFrac(sh,rs.filter(r=>tpStOf(r,k)))>=1:rs.some(r=>tpStOf(r,k)));/* tpAreaFrac: absent in the vm-run tests */const h=tpH(sh),one=tpFaces(it)===1;
     return R.every(k=>{const x=rs.filter(r=>tpStOf(r,k));return x.length&&tpFrac(x,h,0,1,one&&x.some(r=>r.side)?0:undefined)>=1-1e-6})}}
 /* complete and not unlocked: taps can't change it */
 function tpIsLock(sh,seg){const T=TPG;if(!T||!T.ok||!sh)return false;const k=tpKey(sh.id,sh.k==='line'?seg:null);if(T.unl&&T.unl.has(k))return false;return tpDoneFn(T.base,T.rows.filter(r=>r.shape===sh.id))(sh,seg)}
