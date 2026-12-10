@@ -173,6 +173,7 @@ function tabGrid(ls) {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(tot.extras)), [{ who: 'Yobani Sanchez', what: 'Gas', amt: 100, code: '124', job: '321', foreman: 'Juan Alvarez' }], 'extra pay from the card (no job = his main job, $0 ignored)');
   const XR = JSON.parse(JSON.stringify(H.swoExtraRows(tot, { names: { '321': 'Trona Valley Credit Union' } })));
   assert.deepStrictEqual(XR.map(r => [r.kind, r.name, r.job, r.code, r.qty, r.price]), [['extra', 'Trona Valley Credit Union (Gas - Yobani Sanchez)', '321', '124', 1, 100]]);
+  assert.ok(/\(Gas - Juan Romero\)$/.test(H.swoExtraRows({ extras: [{ who: 'juan romero', what: 'Gas', amt: 1, code: '124', job: '321' }], lines: [] }, { names: { '321': 'X' } })[0].name), 'extra pay line spells the name properly');
   assert.ok(/Juan Alvarez's time card/.test(XR[0].flag));
   { // receipts a sub worker paid with his own money go on the work order (Ken, Dec 10); Alpha card and Alpha employees' receipts don't
     const ex = [{ user_name: 'yobani sanchez', amount: 10.7, date: '2026-12-01', vendor: 'AutoZone', paid_with: 'own', job_name: '321 Trona', cost_code: '121' },
