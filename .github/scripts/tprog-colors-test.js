@@ -1,5 +1,5 @@
 // 📐 Takeoff progress colors (Ken, Dec 8): not-done walls are thin faded lines in the item's own takeoff color (Plain lines: one gray);
-// in Takeoff mode only the picked stage shows (Josh, Dec 10); All stages shows every stage (picked stage bolder); locked (earlier period) pieces are gray.
+// in Takeoff mode only the picked stage shows (Josh, Dec 10); All stages shows every stage (picked stage bolder); locked (earlier period) pieces look like done ones (Ken, Dec 10).
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -31,11 +31,11 @@ let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
     let c = await cols(); assert.ok(c.includes(c0) && !c.includes(c1), 'picked stage only by default (Josh, Dec 10): ' + c);
     ok('Takeoff mode shows only the picked stage\'s done work by default');
     await pg.eval("document.querySelector('#tpAllSt').click()"); await pg.sleep(100);
-    c = await cols(); assert.ok(c.includes(c0) && c.includes(c1) && c.includes('#6b7280'), 'all stages: ' + c);
+    c = await cols(); assert.ok(c.includes(c0) && c.includes(c1) && !c.includes('#6b7280'), 'all stages, locked in its stage color (Ken, Dec 10): ' + c);
     assert.ok(await pg.eval("document.querySelector('#tpAllSt').getAttribute('aria-pressed')==='true'"));
     const w = await pg.eval("(()=>{const L=[...document.querySelectorAll('#tpG > polyline')];const f=c=>+L.find(l=>l.getAttribute('stroke')===c).getAttribute('stroke-width');return [f(PHASES[0].c),f(PHASES[1].c)]})()");
     assert.ok(w[0] > w[1], 'picked stage bolder: ' + w);
-    ok('All stages on: every stage\'s done work, the picked stage bolder; locked in gray');
+    ok('All stages on: every stage\'s done work, the picked stage bolder; locked in its stage color, not gray');
     await pg.eval("setMode('pan')"); await pg.sleep(100);
     c = await cols(); assert.ok(c.includes(c1), 'Move shows every stage'); assert.ok(await pg.eval("getComputedStyle(document.querySelector('#tpOpts')).display==='none'"));
     ok('on Move every stage shows and the switches hide');
