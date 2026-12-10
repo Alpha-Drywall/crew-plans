@@ -118,7 +118,7 @@ const REF = '2026-12-09';
           const A = await pg.eval("(()=>{const sp=jhSplit(S.jobs,dashRows(S.jobs),j=>jhRetOn(j.id));return jhBoardAoa(jbSortRows(jhBoardRows(sortJobs(sp.active,'num')),jbSortGet(),today()),[]).board.slice(1).map(r=>r[1])})()");
           assert.deepStrictEqual(A, ['331', '330', '327', '325', '322', '318'], 'Excel rows in the same order');
           assert.ok(/st=jbSortGet\(\),A=jhBoardAoa\(jbSortRows\(/.test(html), 'the Excel download uses the board sort');
-          await pg.eval("location.reload()"); await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN);
+          await pg.eval("window.__oldPage=1;location.reload()"); await pg.wait("!window.__oldPage&&typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000); await pg.eval(CLEAN);
           await pg.eval("S.jobsF='active';homeGo('jobs')"); await pg.wait(READY);
           assert.deepStrictEqual(await pg.eval(order), ['331', '330', '327', '325', '322', '318'], w + ': kept after a reload');
           assert.deepStrictEqual(pg.errors, [], 'no page errors');
