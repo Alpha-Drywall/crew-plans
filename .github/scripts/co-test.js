@@ -10,7 +10,7 @@ const lines = html.split('\n');
 const grab = name => { const re = new RegExp('^(async )?function ' + name + '\\(|^const ' + name + '='); const i = lines.findIndex(l => re.test(l)); if (i < 0) throw new Error(name);
   let j = i + 1; if (!lines[i].startsWith('const ')) while (j < lines.length && /^(\s|\})/.test(lines[j])) j++; return lines.slice(i, j).join('\n'); };
 const names = ['num', 'r2', 'clamp', 'tkArcGeo', 'tkArcPx', 'tkAreaPx', 'tkFtIn', 'TP_KINDS', 'tpBase', 'tpSegs', 'tpAt', 'tpUnion', 'tpZr', 'tpFrac', 'tpKey', 'tpPieceQty',
-  'tpItemStages', 'TP_KNOWN', 'tpPert', 'TP_FR_ST', 'tpRate', 'tpTotals', 'tpStagePcts', 'BILL_MAT', 'PCT_SKIP', 'pctGroupName', 'TP_LINE_ST', 'tpLineStages',
+  'tpItemStages', 'tpGypClg', 'TP_CLG_FR', 'tpClgFr', 'TP_KNOWN', 'tpPert', 'TP_FR_ST', 'tpRate', 'tpTotals', 'tpStagePcts', 'BILL_MAT', 'PCT_SKIP', 'pctGroupName', 'TP_LINE_ST', 'tpLineStages',
   'billIsCO', 'coNoOf', 'CO_ST', 'coClean', 'coAll', 'tpNoOut', 'tpCoBases', 'tpCoW', 'tpCoPct', 'billKey', 'billPcts', 'coBilled', 'coMerge', 'payAppBilling', 'billMonth'];
 const ctx = { vl: e => e }; vm.createContext(ctx);
 vm.runInContext(names.map(grab).join('\n') + '\n;this.X={' + names.join(',') + '}', ctx);

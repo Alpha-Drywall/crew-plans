@@ -7,7 +7,7 @@ const assert = require('assert');
 const html = fs.readFileSync('index.html', 'utf8');
 const grab = name => { const i = html.indexOf('function ' + name + '('); assert.ok(i >= 0, name); let d = 0, j = html.indexOf('{', i); for (; j < html.length; j++) { if (html[j] === '{') d++; else if (html[j] === '}' && !--d) break; } return html.slice(i, j + 1); };
 const known = html.match(/const TP_KNOWN=\[[^\]]*\];/)[0].replace('const ', 'var ');
-const ctx = {}; vm.createContext(ctx); vm.runInContext(known + grab('tpItemStages') + grab('tpPert'), ctx);
+const ctx = {}; vm.createContext(ctx); vm.runInContext(known + grab('tpItemStages') + grab('tpGypClg') + grab('tpPert'), ctx);
 let n = 0; const ok = s => { n++; console.log('ok - ' + s); };
 const st = code => ctx.tpItemStages({ code, desc: '' });
 const has = (code, k) => ctx.tpPert({ code, desc: '' }, k);
