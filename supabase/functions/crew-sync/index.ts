@@ -426,6 +426,13 @@ export function tcSheetNames(start: string) {
   const [y, m, d] = tcEnd(start).split('-');
   return [`${+m}.${+d}.${y.slice(2)}`, `${m}.${d}.${y.slice(2)}`, `${+m}.${+d}.${y}`];
 }
+/** A foreman's yearly time card book, filled in place: any .xlsm, or an .xlsx with a year but no period date in its name (e.g. "Hugo 2026 Timecards.xlsx"). */
+export function tcIsBook(f: any) {
+  const n = String((f && f.name) || '');
+  if (!f || !f.file || /^~\$|^copy of /i.test(n)) return false;
+  if (/\.xlsm$/i.test(n)) return true;
+  return /\.xlsx$/i.test(n) && /\b20\d\d\b/.test(n) && !/\d{1,2}\.\d{1,2}\.\d{2,4}(\.\d+)?\.xlsx$/i.test(n) && !/template|blank/i.test(n);
+}
 export function tcFileName(foreman: string, folder: string, start: string) {
   const e = tcEnd(start); const [y, m, d] = e.split('-');
   const who = (String(foreman || '').trim().split(/\s+/)[0] || folder || 'Foreman').replace(/["*:<>?\/\\|#%]/g, '');
@@ -726,15 +733,15 @@ export async function fileTimecards(g: Graph, db: TcDb, opt: { folder?: string; 
       const files = all.filter(isX);
       // this period's file already there: update it in place (Excel just refreshes; nothing else in it is touched)
       let item: any = files.find((f) => f.name === name) || null;
-      // a yearly macro workbook (.xlsm, one tab per period) is filled in place, never copied
+      // a yearly workbook (one tab per period: any .xlsm, or an .xlsx like "Hugo 2026 Timecards.xlsx" with no period date in its name) is filled in place, never copied
       if (!item) {
-        const xm = all.filter((f: any) => f.file && /\.xlsm$/i.test(f.name) && !/^~\$|^copy of /i.test(f.name)).sort((a: any, b: any) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
-        const newestX = files.filter((f) => !/^copy of /i.test(f.name)).sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
+        const xm = all.filter(tcIsBook).sort((a: any, b: any) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
+        const newestX = files.filter((f) => !/^copy of /i.test(f.name) && !tcIsBook(f)).sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
         if (xm && (!newestX || xm.lastModifiedDateTime > newestX.lastModifiedDateTime)) item = xm;
       }
       const fresh = !item; let tmplName = item ? item.name : name;
       if (!item) {
-        let tmpl = files.filter((f) => !/^copy of /i.test(f.name)).sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0] || files[0];
+        let tmpl = files.filter((f) => !/^copy of /i.test(f.name) && !tcIsBook(f)).sort((a, b) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0] || files[0];
         if (!tmpl) tmpl = (await g.children('Timecards')).filter(isX).find((f) => /template|blank/i.test(f.name));
         // new foreman with an empty folder: start from the newest card in the master folder (names and hours are all cleared below)
         if (!tmpl) tmpl = (await g.children(TC_MASTER_FOLDER).catch(() => [])).filter(isX).filter((f: any) => !/^copy of /i.test(f.name)).sort((a: any, b: any) => (a.lastModifiedDateTime < b.lastModifiedDateTime ? 1 : -1))[0];
