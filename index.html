@@ -4727,8 +4727,13 @@ function tcSchedule(){clearTimeout(TC.saveT);TC.saveT=setTimeout(tcFlush,900);tc
    The worked hours stay saved; an office edit to those days becomes both the days and the paid hours. */
 function tcPaidView(c){if(!c||!S.me||c.owner===S.me.id)return c;(c.workers||[]).forEach(w=>{if(w&&w.paid&&w.bankRes&&w.bankRes.on&&!w._worked){Object.defineProperty(w,'_worked',{value:{days:w.days,shown:JSON.stringify(w.paid)},writable:true,configurable:true});w.days=JSON.parse(JSON.stringify(w.paid))}});return c}
 function tcSaveWorkers(ws){return (ws||[]).map(w=>{if(!w||!w._worked)return w;if(JSON.stringify(w.days)===w._worked.shown)return Object.assign({},w,{days:w._worked.days});return Object.assign({},w,{paid:w.days,bankRes:Object.assign({},w.bankRes,{paid:tcWHrs(w)})})})}
+/** A job line with a job name but no Job # (picked while the job had no number yet, then carried forward day to day and card to card, e.g. "Chase Bank - Lehi UT Project"
+   after the job became "999-Chase Bank - Lehi UT"): take the number from the app's job with that name, so the Excel card gets its JOB # (Josh, Dec 10). */
+const tcNameKey=v=>String(v||'').toLowerCase().replace(/\bproject\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+function tcJobFor(name){const n=tcNameKey(name);if(!n)return null;const hit=(S.jobs||[]).filter(j=>{const no=tcJobNo(j.name),k=tcNameKey(tcJobShort(j.name)||j.name);return no&&k&&(n===k||n.startsWith(k+' '))});return hit.length===1?hit[0]:null}
+function tcFillJobNos(c){let n=0;(c&&c.workers||[]).forEach(w=>{const D=(w&&w.days)||{};Object.keys(D).forEach(d=>(D[d]||[]).forEach(l=>{if(!l||(l.kind&&l.kind!=='job')||String(l.job||'').trim()||!l.name)return;const j=tcJobFor(l.name);if(j){l.job=tcJobNo(j.name);n++}}))});return n}
 async function tcFlush(){
-  clearTimeout(TC.saveT);TC.saveT=0;const c=TC.card;if(!c||!c.dirty)return;c.dirty=false;
+  clearTimeout(TC.saveT);TC.saveT=0;const c=TC.card;if(!c||!c.dirty)return;c.dirty=false;tcFillJobNos(c);
   const row={foreman:(c.foreman||'').slice(0,80),folder:(c.folder||'').slice(0,80),workers:tcSaveWorkers(c.workers)};if(c.teams_to!=null)row.teams_to=String(c.teams_to).slice(0,120)||null;
   if(!c.id){c.id=uuid();const r=await run(sb.from('timecards').insert(Object.assign({id:c.id,period_start:c.period_start},row)));if(r==null){c.id=null;c.dirty=true}}
   else{c.updated_at=new Date().toISOString();if(await run(sb.from('timecards').update(row).eq('id',c.id))==null)c.dirty=true}
@@ -4749,6 +4754,7 @@ function tcStatusText(c){
 }
 function tcStatus(){const el=$('#tcStat');if(el)el.textContent=tcStatusText(TC.card)}
 function tcJobOptions(l){
+  if(l&&(!l.kind||l.kind==='job')&&!String(l.job||'').trim()&&l.name){const j=tcJobFor(l.name);if(j){l.job=tcJobNo(j.name);if(TC.card)TC.card.dirty=true}}
   const isOff=l&&l.kind!=='vac'&&l.kind!=='off'&&String(l.job)==='1'&&/^office$/i.test(String(l.name||''));
   const opts=['<option value="">Pick job…</option>','<option value="office"'+(isOff?' selected':'')+'>1 - Office</option>'];let found=isOff;
   (S.jobs||[]).forEach(j=>{const no=tcJobNo(j.name);const sel=l&&l.kind!=='vac'&&l.kind!=='off'&&no&&String(l.job)===no;if(sel)found=true;opts.push('<option value="j:'+esc(j.id)+'"'+(sel?' selected':'')+'>'+esc(j.name)+'</option>')});
