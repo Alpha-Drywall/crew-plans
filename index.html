@@ -6997,7 +6997,20 @@ async function listRefresh(){if(S.listLoading)return;S.listLoading=true;S.nudgeT
 function bidRefresh(){try{BIDP.paint&&BIDP.paint()}catch(e){}try{render()}catch(e){}}
 async function bidSave(j,o,msg,after){const prev={};Object.keys(o).forEach(k=>{prev[k]=j[k]===undefined?null:j[k]});
   if(!await run(sb.from('jobs').update(o).eq('id',j.id)))return false;Object.assign(j,o);pipeRepaint();
-  if(msg)toast(msg,{fn:async()=>{if(await run(sb.from('jobs').update(prev).eq('id',j.id))){Object.assign(j,prev);(after||bidRefresh)();pipeRepaint();toast('Undone.')}}});return true}
+  if(o.name!=null&&prev.name!==o.name)tcFixJobNo(prev.name,o.name);
+  if(msg)toast(msg,{fn:async()=>{if(await run(sb.from('jobs').update(prev).eq('id',j.id))){Object.assign(j,prev);(after||bidRefresh)();pipeRepaint();if(o.name!=null&&prev.name!==o.name)tcFixJobNo(o.name,prev.name);toast('Undone.')}}});return true}
+/** Dec 10 (Hugo's Chase Bank card): time card lines carry the job number they were picked with, and hours/Excel go by that number. When a job gets a number
+   (or its number changes), the lines picked for the old job take the new number and short name. Old job matched by number, or by name when it had none. Lines already right are left alone, so running it twice changes nothing. */
+function tcRenumber(workers,oldName,newName){const oNo=tcJobNo(oldName),nNo=tcJobNo(newName),nNm=tcJobShort(newName)||String(newName||'').trim();
+  const oKeys=[tcKey(oldName),tcKey(tcJobShort(oldName))].filter(Boolean);let n=0;
+  const out=(workers||[]).map(w=>{if(!w||!w.days)return w;const days={};Object.keys(w.days).forEach(d=>{days[d]=(w.days[d]||[]).map(l=>{
+    if(!l||l.kind!=='job')return l;const no=tcLineNo(l);const hit=oNo?no===oNo.replace(/^0+(?=\d)/,''):!no&&oKeys.includes(tcKey(l.name));
+    if(!hit||(String(l.job||'')===nNo&&l.name===nNm))return l;n++;return Object.assign({},l,{job:nNo,name:nNm})})});return Object.assign({},w,{days})});
+  return {workers:out,n}}
+async function tcFixJobNo(oldName,newName){if(tcJobNo(oldName)===tcJobNo(newName)&&(tcJobNo(oldName)||tcKey(tcJobShort(oldName))===tcKey(tcJobShort(newName))))return 0;
+  let cards;try{cards=await qAll(()=>sb.from('timecards').select('id,workers').order('id'))}catch(e){return 0}let n=0;
+  for(const c of cards||[]){const r=tcRenumber(c.workers,oldName,newName);if(!r.n)continue;try{await q(sb.from('timecards').update({workers:r.workers}).eq('id',c.id));n+=r.n;if(TC.card&&TC.card.id===c.id)TC.card.workers=r.workers}catch(e){}}
+  if(n)toast(n+' time card line'+(n===1?'':'s')+' now '+(tcJobNo(newName)?'say job '+tcJobNo(newName):'match the new name')+'.');return n}
 /* Undo for changes that live in bid_notes (link, credit, review, follow-up log...): puts the old notes back */
 function notesUndoToast(j,prev,msg,after){toast(msg,{fn:async()=>{if(await bidSave(j,{bid_notes:prev||[]})){(after||bidRefresh)();toast('Undone.')}}})}
 const meOffice=()=>pmName(S.myOfficeId)||myName()||'Office';
