@@ -713,6 +713,7 @@ button.expfs{border:1px solid var(--line);border-radius:999px;padding:6px 12px;f
 .pin::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-6px;border:6px solid transparent;border-top:8px solid #fff}
 .pin.issue{background:#d32f2f}.pin.question{background:#f59e0b;color:#1d232b}.pin.extra{background:#0f766e}.pin.note{background:#475569}.pin.punch{background:#7c3aed}.punrow{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;color:inherit;font:inherit;cursor:pointer}.punrow .pin{width:26px;height:26px;transform:none;margin:0}
 .pin.done{background:var(--ok)!important;color:#fff!important;opacity:.85}
+.pin.ans::before{content:"";position:absolute;right:-4px;top:-4px;width:12px;height:12px;border-radius:50%;background:#1e88e5;border:2px solid #fff}/* the office answered this pin */
 .vtools{background:#fff;border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 .trow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
 .trow::-webkit-scrollbar{display:none}
@@ -3124,8 +3125,10 @@ return function(withSound){
   if(params.get('tkpanel')){if(!session||!session.user||session.user.is_anonymous){renderWelcome();return}await tkpBoot(params.get('tkpanel'),params.get('sheet'));return}
   if(params.has('office')&&session&&session.user&&session.user.is_anonymous){await sb.auth.signOut();lsSet('crewplans.lastJob',null);session=null}
   if(!session){renderWelcome();return}
+  const pinQ=params.get('pin');if(pinQ){try{history.replaceState(null,'',location.pathname)}catch(e){}}
   await afterLogin(null);
   if(msRet)finishMsConnect(msRet);
+  if(pinQ&&/^[0-9a-f-]{36}$/i.test(pinQ))pinOpenById(pinQ);/* a Teams pin message links here (?pin=<id>) */
 })();
 function fatal(msg){$('#app').innerHTML='<div class="top"><h1><div class="ttl"><span class="brand"></span>Alpha Operations</div></h1></div><main><div class="empty"><b>Can\'t open Alpha Operations</b>'+esc(msg)+'</div></main>'}
 function renderWelcome(){
@@ -3322,7 +3325,7 @@ async function openJob(id){
   const map={sheets:loadSheets,areas:loadAreas,logs:()=>{loadLogs();if(S.tab==='labor')loadLabor()},members:loadMembers};
   Object.keys(map).forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t,filter:'job_id=eq.'+id},()=>debounce(t,map[t])));
   ['sheets','areas','logs','members','marks','pins'].forEach(t=>ch.on('postgres_changes',{event:'DELETE',schema:'public',table:t},()=>debounce(t+'-del',()=>{if(map[t])map[t]();else if(V)loadSheetData()})));
-  ['marks','pins'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t,filter:'job_id=eq.'+id},()=>debounce(t,()=>{if(V)loadSheetData()})));
+  ['marks','pins'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t,filter:'job_id=eq.'+id},()=>debounce(t,()=>{if(V)loadSheetData();if(t==='pins'&&S.job&&S.job.id===id)pinsRefresh()})));
   ch.subscribe();S.chan=ch;
   window.scrollTo(0,0);render();reloadJob();
 }
@@ -3449,7 +3452,7 @@ function render(){
   else if(S.tab==='takeoff'){$('#tabBody').innerHTML=renderTakeoff();bindTakeoff()}
   else renderLogList();
   jobRowFa();
-  rfiMount();punchMount();
+  rfiMount();punchMount();pinsMount();
   {const nb=nudgeBanner();const tb=$('#tabBody');if(nb&&tb&&!$('#nudgeCard',tb)){tb.insertAdjacentHTML('afterbegin',nb);const g=$('#nudgeGo');if(g)g.onclick=()=>{S.tab='progress';window.scrollTo(0,0);render()}}}
   matPaint();
   tmNagSync();
@@ -3621,8 +3624,9 @@ function dashCalc(j,L,areas,hasProg,logs,nudge,tc){const sv=[S.labor,S.laborLogs
     const r={id:j.id,done,used,usedMd:C.t.used,md:C.t.md,cost:!!C.cost,contract:b.contract,billed:b.pct,billed$:b.billed,period:b.period,
       over:AL.filter(a=>a.lvl==='over').length,near:AL.filter(a=>a.lvl==='near').length,nudge:nudge||null};
     r.under=done!=null&&b.contract>0&&done-num(b.pct)>=DASH_UNDERBILL?Math.round(done-num(b.pct)):0;
-    r.flags=r.over+r.near+(r.nudge?1:0)+(r.under?1:0);
-    r.tab=r.over||r.near?'labor':r.under?'billing':'progress';return r}
+    r.pins=((typeof PINS!=='undefined'&&PINS.ask)||{})[j.id]||0;
+    r.flags=r.over+r.near+(r.nudge?1:0)+(r.under?1:0)+(r.pins?1:0);
+    r.tab=r.over||r.near?'labor':r.under?'billing':r.pins&&!r.nudge?'plans':'progress';return r}
   finally{[S.labor,S.laborLogs,S.laborTc,S.areas,PHASES]=sv}}
 /* batch loads: one query per table for every job (logs only for jobs without a job cost sheet, which is all the Labor tab uses them for) */
 async function loadDash(){if(!dashOk()||S.dashLoading)return;S.dashLoading=true;S.dashErr='';render();
@@ -3632,7 +3636,7 @@ async function loadDash(){if(!dashOk()||S.dashLoading)return;S.dashLoading=true;
     let cards=null;if(wc.length){cards=await tcAllRead().catch(()=>null);if(cards)wc.forEach(j=>{const K=tcJobKey(j);T[j.id]=tcJobSplit(cards,K[0],K[1],billCut(laborCost(L[j.id])))})}
     const need=(S.jobs||[]).filter(j=>!laborCost(L[j.id])).map(j=>j.id);const G={};
     if(need.length){const lg=await qAllIn(need,part=>sb.from('logs').select('id,job_id,date,hours,hours_by_code').in('job_id',part).order('date').order('id')).catch(()=>[]);(lg||[]).forEach(l=>{(G[l.job_id]=G[l.job_id]||[]).push(l)})}
-    await loadNudges();
+    await Promise.all([loadNudges(),pinsAskLoad()]);
     const Z={};Object.keys(L).forEach(id=>{const t=dashBill(L[id]).contract;if(t>0)Z[id]=t});S.jobSize=Z;
     S.dash={L,A,G,T,prog:new Set((ps||[]).map(x=>x.job_id)),cards,at:Date.now()}}
   catch(e){S.dashErr=errMsg(e)}finally{S.dashLoading=false}
@@ -3643,6 +3647,7 @@ function dashFlagsHtml(r){const f=[];
   if(r.over)f.push(['',r.over+' over budget']);if(r.near)f.push(['w',r.near+' near budget']);
   if(r.under)f.push(['','Under-billed '+r.under+' pts']);
   if(r.nudge)f.push(['w','Progress not marked']);
+  if(r.pins)f.push(['w',r.pins+' '+(r.pins===1?vl('pin to answer','pin por contestar'):vl('pins to answer','pines por contestar'))]);
   return f.map(x=>'<span class="dflag'+(x[0]?' '+x[0]:'')+'">'+esc(x[1])+'</span>').join('')}
 /* ---- Dashboard pieces, now on the Jobs home (Operations › Jobs, office). The Dashboard tab itself is gone: its tiles, table and Needs attention panel are the Jobs home's App view. ---- */
 /* one row per job (R[j.id]) from the batch loads; before they arrive every job gets empty data (numbers show –) */
@@ -8098,6 +8103,72 @@ function rfiOpenMail(href){location.href=href}
    A punch item is a plans pin with punch = true (kind stays 'issue' so older code reads it as an issue), its GC item # (punch_no),
    whose work it is (punch_for), before photos (photos) and done photos (done_photos). Columns: docs/punch-list.sql.
    The card lists the job's punch items on every sheet; Report makes a PDF (plan crop + before / done photos) to send to the GC. */
+/* ===== Pins to the office (Ken + Josh, Dec 10): Plans is for looking, links and pins. A pin on a Plans sheet goes to the office:
+   - Issue, Question and Extra work pins ping the job's PM on Teams (crew-sync action 'pins', rules in supabase/functions/crew-sync/pinping.js);
+     Notes and Punch items only show in the list. The server stamps teams_at / teams_err on the pin (docs/pin-replies.sql).
+   - Anyone who can open the pin can reply under it (pins.replies: [{by,n,o,at,t}], o = office). The foreman sees the office's answer on the sheet.
+   - The Pins card on the job's Plans tab lists every pin on the job; "Needs answer" = an open Issue / Question / Extra work pin with no office reply
+     after the last field word. The office Jobs home flags jobs with pins to answer. Field users never see dollars here (pins carry none). */
+const PIN_ASK=['issue','question','extra'];
+const pinReplies=p=>Array.isArray(p&&p.replies)?p.replies.filter(r=>r&&typeof r.t==='string'):[];
+/** an open Issue / Question / Extra work pin (not punch) whose last word is not the office's */
+function pinNeedsAnswer(p){if(!p||p.status==='done'||p.punch||p.kind==='prev'||!PIN_ASK.includes(p.kind)||(p.layer&&p.layer!=='plans'))return false;const R=pinReplies(p);return !R.length||!R[R.length-1].o}
+var PINS={jobs:{},m:null,ask:null,askAt:0};/* var: the Jobs home reads it before this line runs */
+const pinsCan=()=>!!(S.job&&S.job.stage!=='bid'&&canPin());
+const pinsNoCols=e=>/replies|teams_at|42703|schema cache|column/i.test(String((e&&(e.message||e.code))||e));
+const pinsSetupMsg=()=>vl('Pin replies need a one-time setup by the office first (docs/pin-replies.sql).','Las respuestas en pines necesitan una configuración de una vez por la oficina primero.');
+async function pinsLoad(jid){try{const d=await qAll(()=>sb.from('pins').select('*').eq('job_id',jid).eq('layer','plans').order('created_at').order('id'));
+    PINS.jobs[jid]={list:(d||[]).filter(p=>p.kind!=='prev'),err:null,at:Date.now()}}catch(e){PINS.jobs[jid]={list:[],err:errMsg(e)}}return PINS.jobs[jid]}
+function pinsCountText(c){if(!c)return vl('Loading…','Cargando…');if(c.err)return c.err;const L=c.list,a=L.filter(pinNeedsAnswer).length,o=L.filter(p=>p.status!=='done').length;
+  return (a?a+' '+vl('need an answer','sin respuesta')+' · ':'')+o+' '+vl('open','abiertos')+' · '+L.length+' '+vl('total','en total')}
+function pinsCardHtml(){const c=S.job&&PINS.jobs[S.job.id];
+  return '<div class="card rfic" id="pinsCard"><div class="grow"><b>📍 '+vl('Pins','Pines')+'</b> <span class="muted small" data-pns>'+esc(pinsCountText(c))+'</span></div>'+
+    '<button type="button" class="btn sm" id="pinsList">'+esc(vl('Open list','Ver lista'))+'</button></div>'}
+function pinsMount(){const tb=$('#tabBody');if(!tb||!S.job||S.tab!=='plans'||!pinsCan()||$('#pinsCard',tb))return;const after=$('#punchCard',tb)||$('#rfiCard',tb);
+  if(after)after.insertAdjacentHTML('afterend',pinsCardHtml());else tb.insertAdjacentHTML('afterbegin',pinsCardHtml());
+  $('#pinsList').onclick=()=>pinsListBox();const jid=S.job.id,c=PINS.jobs[jid];if(!c||Date.now()-(c.at||0)>3e4)pinsLoad(jid).then(pinsPaint)}/* fresh each visit (30 s), pins come from the field all day */
+function pinsPaint(){if(!S.job)return;const c=PINS.jobs[S.job.id];const n=$('#pinsCard [data-pns]');if(n&&c)n.textContent=pinsCountText(c);if(PINS.m&&PINS.m.draw)PINS.m.draw()}
+function pinsRefresh(){if(S.job)pinsLoad(S.job.id).then(pinsPaint);PINS.askAt=0}
+/** Every pin on the job: Needs answer / Open / Done / All; tap one to see it on its sheet. */
+function pinsListBox(){const j=S.job;if(PINS.m)PINS.m.close();const c0=PINS.jobs[j.id];let f=S.isAdmin&&c0&&c0.list.some(pinNeedsAnswer)?'ask':'open';
+  const m=modal('<h2 style="display:flex;align-items:center"><span class="grow">📍 '+vl('Pins','Pines')+' · '+esc(j.name||'')+'</span><button class="ico" data-close aria-label="Close">✕</button></h2>'+
+    '<div class="chips">'+[['ask',vl('Needs answer','Sin respuesta')],['open',vl('Open','Abiertos')],['done',vl('Done','Terminados')],['all',vl('All','Todos')]].map(c=>'<button class="chip" data-f="'+c[0]+'">'+esc(c[1])+'</button>').join('')+'</div>'+
+    '<p class="muted small" style="margin:6px 0">'+vl('To add one: open a sheet, tap 📍 Pin, then the spot.','Para agregar: abre una hoja, toca 📍 Pin y luego el lugar.')+'</p><div data-pl></div>'+
+    '<div class="mbtns"><button class="btn" data-x>'+vl('Close','Cerrar')+'</button></div>',()=>{if(PINS.m===m)PINS.m=null});
+  PINS.m=m;const box=$('[data-pl]',m);
+  m.draw=()=>{const c=PINS.jobs[j.id];$$('[data-f]',m).forEach(b=>b.classList.toggle('on',b.dataset.f===f));
+    if(!c){box.innerHTML='<p class="muted small">'+vl('Loading…','Cargando…')+'</p>';return}
+    if(c.err){box.innerHTML='<p class="muted small">'+esc(c.err)+'</p>';return}
+    const L=c.list.filter(p=>f==='all'||(f==='ask'?pinNeedsAnswer(p):f==='done'?p.status==='done':p.status!=='done')).slice().reverse();
+    box.innerHTML=L.length?L.map(p=>{const k=pinKindOf(p),sh=punchSheet(p),R=pinReplies(p),last=R[R.length-1];
+      return '<button class="ttline punrow" data-pid="'+esc(p.id)+'"><span class="pin '+k.k+(p.status==='done'?' done':'')+'" style="position:static;flex:none">'+(p.status==='done'?'✓':k.i)+'</span><span class="grow"><b>'+esc(k.n)+' · '+esc(p.text||vl('(no note)','(sin nota)'))+'</b><br><span class="muted small">'+
+        esc((sh?sh.name:vl('sheet removed','hoja quitada'))+' · '+who(p.created_by)+' · '+fmtWhen(p.created_at))+(last?'<br>💬 '+esc((last.n||'')+': '+String(last.t).slice(0,120)):'')+(pinNeedsAnswer(p)?' <span class="dflag w">'+esc(vl('Needs answer','Sin respuesta'))+'</span>':'')+'</span></span></button>'}).join('')
+      :'<p class="muted small">'+(f==='ask'?vl('Nothing waiting on the office.','Nada esperando a la oficina.'):f==='open'?vl('No open pins.','No hay pines abiertos.'):vl('None here.','Ninguno aquí.'))+'</p>';
+    $$('[data-pid]',box).forEach(b=>b.onclick=()=>{const p=c.list.find(x=>x.id===b.dataset.pid);if(p){m.close();punchGo(p)}})};
+  $$('[data-f]',m).forEach(b=>b.onclick=()=>{f=b.dataset.f;m.draw()});
+  $('[data-close]',m).onclick=$('[data-x]',m).onclick=()=>m.close();
+  m.draw();pinsLoad(j.id).then(()=>m.draw())}
+/** the replies under a pin, oldest first, and where its Teams ping stands */
+function pinThreadHtml(pin){const R=pinReplies(pin);let h='';
+  if(PIN_ASK.includes(pin.kind)&&!pin.punch&&pin.layer!=='progress'){const st=pin.teams_err?'⚠ '+vl('Teams: not sent','Teams: no se mandó')+(S.isAdmin?' ('+pin.teams_err+')':''):pin.teams_at?'✓ '+vl('Sent to the office on Teams','Mandado a la oficina por Teams'):vl('Going to the office on Teams…','Va a la oficina por Teams…');h+='<div class="muted small" data-tst style="margin:4px 0">'+esc(st)+'</div>'}
+  h+='<div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted)">'+vl('Replies','Respuestas')+'</span><div data-rpl>'+(R.length?R.map(r=>'<div class="small" style="padding:6px 8px;margin:4px 0;border-radius:8px;background:'+(r.o?'#eff6ff':'#f2f4f7')+'"><b>'+esc(r.n||vl('Someone','Alguien'))+(r.o?' ('+vl('office','oficina')+')':'')+'</b> <span class="muted">'+esc(fmtWhen(r.at))+'</span><br>'+esc(r.t)+'</div>').join(''):'<span class="muted small">'+vl('No replies yet.','Sin respuestas todavía.')+'</span>')+'</div></div>';
+  return h}
+/** add a reply: read the pin again so two people answering at once both land */
+async function pinReply(pin,text){text=String(text||'').trim().slice(0,1000);if(!text)return null;
+  try{const cur=await q(sb.from('pins').select('*').eq('id',pin.id).maybeSingle());if(!cur){toast(vl('That pin was deleted.','Ese pin se borró.'));return null}
+    const off=!!(S.isAdmin&&!S.asUser),R=pinReplies(cur).concat([{by:S.me&&S.me.id,n:off?(meOffice()||myName()):(myName()||who(S.me&&S.me.id)),o:off,at:new Date().toISOString(),t:text}]).slice(-50);
+    await q(sb.from('pins').update({replies:R}).eq('id',pin.id));pin.replies=R;return R}
+  catch(e){toast(pinsNoCols(e)?pinsSetupMsg():errMsg(e));return null}}
+/** ask the server to ping the office now for new Issue / Question / Extra work pins (the scheduled run picks up anything missed) */
+let pinNudgeT=0;function pinNudge(){if(S.asUser||isPractice()||navigator.onLine===false)return;clearTimeout(pinNudgeT);
+  pinNudgeT=setTimeout(()=>{tkSendInvoke({action:'pins'}).then(()=>{if(V&&V.layer==='plans')setTimeout(loadSheetData,800)}).catch(()=>{})},1500)}
+/** office Jobs home: open pins waiting on the office, per job ({job id: n}); loaded with the dashboard, again after 5 minutes */
+async function pinsAskLoad(){if(!S.isAdmin||S.asUser||Date.now()-PINS.askAt<3e5)return PINS.ask;PINS.askAt=Date.now();
+  try{const d=await qAll(()=>sb.from('pins').select('*').eq('layer','plans').neq('status','done').in('kind',PIN_ASK).order('id'));
+    const o={};(d||[]).forEach(p=>{if(pinNeedsAnswer(p))o[p.job_id]=(o[p.job_id]||0)+1});PINS.ask=o}catch(e){PINS.askAt=0}return PINS.ask}
+/** a Teams link opens the app on the pin (?pin=<id>): its job, its sheet, centered, pin open */
+async function pinOpenById(id){try{const p=await q(sb.from('pins').select('*').eq('id',id).maybeSingle());if(!p){toast(vl('That pin is gone or not on your jobs.','Ese pin ya no existe o no está en tus trabajos.'));return}
+    S.tab='plans';await openJob(p.job_id);let n=0;while(!(S.loaded&&S.loaded.sheets)&&n++<100)await new Promise(r=>setTimeout(r,100));punchGo(p)}catch(e){toast(errMsg(e))}}
 const PUNCH={jobs:{},m:null};
 const punchSetupMsg=()=>vl('Punch items need a one-time setup by the office first (docs/punch-list.sql).','Los pendientes necesitan una configuración de una vez por la oficina primero.');
 const punchNoCols=e=>/punch|done_photos|42703|schema cache|column/i.test(String((e&&(e.message||e.code))||e));
@@ -15017,7 +15088,7 @@ async function tpTotalsBox(){const jid=S.job&&S.job.id;if(!jid)return;const pb=p
   const ab=$('#tpAll',m);if(ab)ab.onchange=()=>{S.tpAll=ab.checked;m.close();tpTotalsBox()}}
 function buildPins(){
   const L=$('#pinLayer');if(!L||!V||!V.W)return;
-  L.innerHTML=visiblePins().map(p=>{const k=pinKindOf(p);return '<button class="pin '+k.k+(p.status==='done'?' done':'')+'" data-id="'+esc(p.id)+'" aria-label="'+esc(k.n)+'"'+(p.from_rev?' style="outline:2px dashed #ea580c;outline-offset:2px" title="From Rev '+num(p.from_rev,1)+'"':'')+'>'+(p.status==='done'?'✓':k.i)+'</button>'}).join('');
+  L.innerHTML=visiblePins().map(p=>{const k=pinKindOf(p),R=pinReplies(p),ans=R.length&&R[R.length-1].o&&!S.isAdmin;return '<button class="pin '+k.k+(p.status==='done'?' done':'')+(ans?' ans':'')+'" data-id="'+esc(p.id)+'" aria-label="'+esc(k.n)+'"'+(p.from_rev?' style="outline:2px dashed #ea580c;outline-offset:2px" title="From Rev '+num(p.from_rev,1)+'"':'')+'>'+(p.status==='done'?'✓':k.i)+'</button>'}).join('');
   $$('.pin',L).forEach(b=>{b.classList.toggle('sel',!!(V.sel&&V.sel.p.includes(b.dataset.id)));b.onclick=()=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;if(V.mode==='select'&&canWrite()&&p.kind!=='prev'){pcSelToggle('p',p.id);return}pinDialog(p)}});placePins();
 }
 function placePins(){if(!V||!V.W)return;lnkPlace();$$('#pinLayer .pin').forEach(b=>{const p=V.pins.find(x=>x.id===b.dataset.id);if(!p)return;const x=clamp(num(p.x),0,1)*V.W*V.t.s+V.t.x,y=clamp(num(p.y),0,1)*V.H*V.t.s+V.t.y;b.style.transform='translate('+x+'px,'+y+'px)'})}
@@ -16086,9 +16157,11 @@ function pinDialog(pin,at){
   const m=modal('<h2>'+(isNew?'New pin':esc(pinKindOf(pin).n))+'</h2>'+(!isNew&&pin.kind==='prev'?'<div class="muted small" style="margin:-4px 0 8px">🔒 Progress from before the app. Locked.</div>':'<div class="chips">'+PIN_KINDS.concat(lay==='plans'?[PUNCH_PIN]:[]).map(k=>'<button class="chip" data-k="'+k.k+'" '+(ro?'disabled':'')+'>'+k.n+'</button>').join('')+'</div>')+
     '<div class="two" data-punch hidden><label class="field"><span>'+vl('GC item #','# del GC')+'</span><input data-pno maxlength="20" '+(ro?'readonly':'')+' value="'+esc(isNew?'':pin.punch_no||'')+'" placeholder="'+esc(vl('e.g. 14 (optional)','ej. 14 (opcional)'))+'"></label>'+
     '<label class="field"><span>'+vl('Whose work','De quién es')+'</span><input data-pfor maxlength="40" list="punchFor" '+(ro?'readonly':'')+' value="'+esc(isNew?'Alpha':pin.punch_for||'Alpha')+'"><datalist id="punchFor"><option>Alpha<option>Painter<option>Electrician<option>Plumber<option>HVAC<option>GC</datalist></label></div>'+
+    (isNew&&lay==='plans'?'<div class="muted small" style="margin:2px 0 6px">'+vl('Issue, Question and Extra work go to the office on Teams. Notes and Punch only go on the list.','Issue, Question y Extra work van a la oficina por Teams. Note y Punch solo van a la lista.')+'</div>':'')+
     '<label class="field"><span>Note</span><textarea data-text '+(ro?'readonly':'')+' placeholder="What\'s going on here?">'+esc(isNew?'':pin.text||'')+'</textarea></label>'+
     '<div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted)">Photos</span><div class="photos" data-ph></div></div>'+
     (!isNew&&pin.punch&&(pin.done_photos||[]).length?'<div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted)">'+vl('Done photos','Fotos de terminado')+'</span><div class="photos" data-dph>'+pin.done_photos.map(p=>'<img class="ph" alt="" data-path="'+esc(p)+'">').join('')+'</div></div>':'')+
+    (isNew||pin.kind==='prev'||lay!=='plans'?'':'<div data-thr>'+pinThreadHtml(pin)+'</div>'+(ro?'':'<div class="row" style="gap:6px;align-items:flex-end;margin-bottom:8px"><textarea data-rtx rows="2" maxlength="1000" style="flex:1;min-width:0" placeholder="'+esc(vl('Write a reply…','Escribe una respuesta…'))+'"></textarea><button type="button" class="btn" data-rsend>'+esc(vl('Reply','Responder'))+'</button></div>'))+
     (isNew?'':'<div class="muted small">Added by '+esc(who(pin.created_by))+' · '+esc(fmtWhen(pin.created_at))+(pin.status==='done'?'<br>Marked done by '+esc(who(pin.done_by))+' · '+esc(fmtWhen(pin.done_at)):'')+'</div>')+
     '<div class="mbtns">'+(!isNew&&!ro&&(pin.created_by===S.me.id||isAdminRole())?'<button class="btn danger" data-del>Delete</button>':'')+(!isNew&&!ro&&canWrite()?'<button class="btn" data-pcp="copy">Copy to '+pcName(pcOther(lay))+'</button><button class="btn" data-pcp="move">Move to '+pcName(pcOther(lay))+'</button>':'')+(!isNew&&!ro?'<button class="btn" data-done>'+(pin.status==='done'?'Reopen':'Mark done')+'</button>':'')+
     (ro?'':rfiPinBtn(pin,lay))+(!isNew&&!ro&&typeof billTabOk==='function'&&billTabOk()&&pin.kind!=='prev'?'<button type="button" class="btn" data-copin>📝 '+esc(vl('Change order','Orden de cambio'))+'</button>':'')+'<button class="btn" data-x>'+(ro?'Close':'Cancel')+'</button>'+(ro?'':'<button class="btn primary" data-save>Save</button>')+'</div>');
@@ -16107,6 +16180,8 @@ function pinDialog(pin,at){
     m.addEventListener('drop',e=>{e.preventDefault();m.classList.remove('dropon');addPhotos([...(e.dataTransfer&&e.dataTransfer.files||[])])})}
   drawPh();{const dph=$('[data-dph]',m);if(dph){fillImgs(dph);$$('.ph',dph).forEach(i=>i.onclick=()=>showPhoto(i.dataset.path,$$('.ph',dph).map(x=>x.dataset.path)))}}
   $('[data-x]',m).onclick=()=>m.close();
+  const rsb=$('[data-rsend]',m);if(rsb)rsb.onclick=async()=>{const ta=$('[data-rtx]',m),t=ta.value.trim();if(!t){ta.focus();return}rsb.disabled=true;
+    const R=await pinReply(pin,t);rsb.disabled=false;if(!R)return;ta.value='';const th=$('[data-thr]',m);if(th)th.innerHTML=pinThreadHtml(pin);toast(vl('Reply sent.','Respuesta enviada.'));loadSheetData();pinsRefresh()};
   const sb2=$('[data-save]',m);
   if(sb2)sb2.onclick=async()=>{const text=$('[data-text]',m).value.trim().slice(0,2000);sb2.disabled=true;
     const pu=kind==='punch',was=!isNew&&!!pin.punch;const pf=pu||was?{punch:pu,punch_no:pu?($('[data-pno]',m).value.trim().slice(0,20)||null):null,punch_for:pu?($('[data-pfor]',m).value.trim().slice(0,40)||null):null}:{};
@@ -16115,7 +16190,7 @@ function pinDialog(pin,at){
     const R=pu||was?punchRun:run;
     const ok=isNew?await R(sb.from('pins').insert(Object.assign({id:nid,job_id:jid,sheet_id:sheetId,layer:lay,x:at.x,y:at.y,kind:kd,text,photos,status:'open'},pf)))
       :await R(sb.from('pins').update(Object.assign({kind:kd,text,photos},pf)).eq('id',pin.id));if(ok&&typeof punchRefresh==='function')punchRefresh();
-    if(ok){m.close();if(isNew&&V)setMode('pan');loadSheetData();
+    if(ok){m.close();if(isNew&&V)setMode('pan');loadSheetData();pinsRefresh();if(isNew&&lay==='plans'&&!pu&&PIN_ASK.includes(kd))pinNudge();
       toast(isNew?'Pin added.':'Pin saved.',{fn:async()=>{if(await run(isNew?sb.from('pins').delete().eq('id',nid):sb.from('pins').update(old).eq('id',pin.id)))loadSheetData()}})}else sb2.disabled=false};
   const db=$('[data-done]',m);
   if(db)db.onclick=async()=>{const reopen=pin.status==='done',old={status:pin.status,done_by:pin.done_by||null,done_at:pin.done_at||null};

@@ -9,6 +9,7 @@ import './talks.js';
 import './tcmail.js';
 import './tcreview.js';
 import './mailsig.js';
+import './pinping.js';
 import { unzipSync, zipSync } from 'npm:fflate@0.8.2';
 const Rcpt = (globalThis as any).Rcpt;
 const TkFiles = (globalThis as any).TkFiles;
@@ -20,6 +21,7 @@ const Talks = (globalThis as any).Talks;
 const TcMail = (globalThis as any).TcMail;
 const TcReview = (globalThis as any).TcReview;
 const MailSig = (globalThis as any).MailSig;
+const PinPing = (globalThis as any).PinPing;
 // Alpha Operations <-> Microsoft 365 (SharePoint + Outlook) sync.
 // Pure logic + a small Graph client. index.ts wires it to Supabase.
 
@@ -656,6 +658,35 @@ async function teamsChat(g: Graph, to: string) {
   const bind = (u: string) => ({ '@odata.type': '#microsoft.graph.aadUserConversationMember', roles: ['owner'], 'user@odata.bind': `https://graph.microsoft.com/v1.0/users('${u}')` });
   return (await g.req('POST', '/chats', { chatType: 'oneOnOne', members: [bind(me.id), bind(to)] })) as any;
 }
+/** Teams note to the office for new Issue / Question / Extra work pins on Plans sheets. Rules and wording: pinping.js. */
+export type PinDb = {
+  settings(): Promise<any>; pins(since: string): Promise<any[]>; claim(id: string, at: string): Promise<boolean>; setPin(id: string, p: Record<string, unknown>): Promise<void>;
+  job(id: string): Promise<{ name?: string; pm?: string } | null>; pmEmail(pm: string): Promise<string>; sheet(id: string): Promise<string>; who(jobId: string, userId: string): Promise<string>;
+};
+export async function pingPins(g: Graph, db: PinDb, now: string) {
+  const set = PinPing.settings(await db.settings()); const out: any[] = [];
+  if (set.off) return out;
+  const nowMs = Date.parse(now), since = new Date(nowMs - PinPing.DAYS * 864e5).toISOString();
+  const L = ((await db.pins(since)) || []).filter((p: any) => PinPing.due(p, nowMs)).slice(0, 20);
+  if (!L.length) return out;
+  const me: any = await g.req('GET', '/me?$select=mail,userPrincipalName'); const meMail = String((me && (me.mail || me.userPrincipalName)) || '');
+  for (const p of L) {
+    if (!(await db.claim(p.id, now))) continue; // another run took it
+    try {
+      const j = (await db.job(p.job_id)) || {}; const pm = j.pm ? await db.pmEmail(j.pm).catch(() => '') : '';
+      const to = PinPing.recipients(pm, set, meMail);
+      const msg = PinPing.html(p, { job: j.name || '', sheet: await db.sheet(p.sheet_id).catch(() => ''), from: await db.who(p.job_id, p.created_by).catch(() => '') });
+      const ok: string[] = [], err: string[] = [];
+      for (const t of to) {
+        try { const chat = await teamsChat(g, t); await g.req('POST', `/chats/${chat.id}/messages`, { body: { contentType: 'html', content: msg } }); ok.push(t); }
+        catch (e) { const m = String((e as Error).message || e); err.push(t + ': ' + (/403|Forbidden|scope|consent|Authorization/i.test(m) ? 'Teams needs one more Microsoft permission. Office: ☰ → Microsoft connection → Connect again.' : m.slice(0, 160))); }
+      }
+      await db.setPin(p.id, ok.length ? { teams_to: ok.join(', '), teams_err: null } : { teams_to: null, teams_err: (err.join('; ') || (to.length ? 'Not sent' : 'Nobody to send it to (the job has no PM and the connected login is the only one on the list)')).slice(0, 300) });
+      out.push({ id: p.id, ok, err });
+    } catch (e) { await db.setPin(p.id, { teams_err: String((e as Error).message || e).slice(0, 300) }).catch(() => {}); out.push({ id: p.id, error: String((e as Error).message || e) }); }
+  }
+  return out;
+}
 export type RcptDb = {
   settings(): Promise<{ teams_to?: string; since?: string } | null>;
   receipts(): Promise<any[]>; filing(ids: string[]): Promise<any[]>; setFiling(id: string, p: Record<string, unknown>): Promise<void>; photo(path: string): Promise<Uint8Array>;
@@ -1071,7 +1102,7 @@ Deno.serve(async (req) => {
     let who = '';
     if (!isCron) {
       const u = createClient(URL_, ANON, { global: { headers: { Authorization: 'Bearer ' + auth } } });
-      if (action === 'reports' || action === 'timecards' || action === 'receipts') {
+      if (action === 'reports' || action === 'timecards' || action === 'receipts' || action === 'pins') {
         // any signed-in crew/office user may nudge filing of pending reports (it only processes saved reports)
         const { data: who, error } = await u.auth.getUser(auth);
         if (error || !who || !who.user) return json({ error: 'Sign in required' }, 401);
@@ -1317,6 +1348,25 @@ Deno.serve(async (req) => {
       setFiling: async (id, p) => { await must(sb.from('expense_filing').upsert({ ...p, expense_id: id, updated_at: new Date().toISOString() }, { onConflict: 'expense_id' })); },
       photo: async (path) => { const { data, error } = await sb.storage.from('files').download(path); if (error) throw new Error('Photo download: ' + error.message); return new Uint8Array(await data.arrayBuffer()); },
     }, undefined, await tcMail());
+    // pins (pinping.js): Teams note to the PM for new Issue / Question / Extra work pins. teams_at is claimed first; before docs/pin-replies.sql it says so.
+    if (action === 'pins' || action === 'all') {
+      const pinDb: PinDb = {
+        settings: async () => ((await must(sb.from('office_settings').select('value').eq('key', 'pin_ping').maybeSingle())) || {}).value || null,
+        pins: (since: string) => must(sb.from('pins').select('id,job_id,sheet_id,layer,kind,text,photos,status,punch,created_by,created_at,teams_at').eq('layer', 'plans').is('teams_at', null).in('kind', Object.keys(PinPing.KINDS)).gte('created_at', since).order('created_at').limit(50)),
+        claim: async (id: string, at: string) => ((await must(sb.from('pins').update({ teams_at: at }).eq('id', id).is('teams_at', null).select('id'))) || []).length > 0,
+        setPin: async (id: string, p: Record<string, unknown>) => { await must(sb.from('pins').update(p).eq('id', id)); },
+        job: async (id: string) => must(sb.from('jobs').select('name,pm').eq('id', id).maybeSingle()),
+        pmEmail: async (pm: string) => (((await must(sb.from('admins').select('email').eq('id', pm).maybeSingle())) || {}).email || ''),
+        sheet: async (id: string) => (((await must(sb.from('sheets').select('name').eq('id', id).maybeSingle())) || {}).name || ''),
+        who: async (jobId: string, userId: string) => {
+          const m = await must(sb.from('members').select('name').eq('job_id', jobId).eq('user_id', userId).maybeSingle()).catch(() => null);
+          if (m && m.name) return m.name;
+          const a = await must(sb.from('admins').select('name').eq('user_id', userId).maybeSingle()).catch(() => null); return (a && a.name) || '';
+        },
+      };
+      try { out.pins = await pingPins(g, pinDb, new Date().toISOString()); }
+      catch (e) { const m = String((e as Error).message || e); out.pins = { error: /teams_at|column/i.test(m) ? 'Pin pings need docs/pin-replies.sql run once.' : m }; }
+    }
     if (action === 'reports' || action === 'all') out.reports = await fileReports(g, db, Deno.env.get('DAILY_FROM') || 'dailyreports@alpha-drywall.com');
     if (action === 'reports' || action === 'all') { try { out.talks = await fileTalks(g, db, Deno.env.get('DAILY_FROM') || 'dailyreports@alpha-drywall.com'); } catch (e) { out.talks = { error: String((e as Error).message || e).slice(0, 300) }; } }
     if (action === 'labor' || action === 'all') {
