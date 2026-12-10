@@ -5176,7 +5176,7 @@ function swoRcptRows(cards,sub,exps,start,end,info,tot){const k=swoKey(sub),W=ne
   return [...by.values()].map(o=>{const nm=N[o.job]||tcTitleCase((((tot&&tot.lines)||[]).find(l=>l.job===o.job)||{}).jobName)||o.job;
     return {kind:'extra',rcpt:true,name:(nm+' (Receipts - '+o.who+')').slice(0,60),job:o.job,code:'124',qty:1,price:o.cents/100,flag:o.who+' paid with his own money: '+o.items.join('; ')+'.',edited:true}})}
 function swoExtraRows(tot,info){const N=(info&&info.names)||{};return ((tot&&tot.extras)||[]).map(x=>{const nm=N[x.job]||tcTitleCase(((tot.lines||[]).find(l=>l.job===x.job)||{}).jobName)||x.job;
-  return {kind:'extra',name:(nm+' ('+x.what+' - '+x.who+')').slice(0,60),job:x.job,code:x.code,qty:1,price:x.amt,flag:'Extra pay on '+(x.foreman?x.foreman+'\'s':'the')+' time card.',edited:true}})}
+  return {kind:'extra',name:(nm+' ('+x.what+' - '+swoProper(x.who)+')').slice(0,60),job:x.job,code:x.code,qty:1,price:x.amt,flag:'Extra pay on '+(x.foreman?x.foreman+'\'s':'the')+' time card.',edited:true}})}
 /** a flat-amount line (gas money, a bonus): one line, qty 1 x the amount, on a job; default code 124 travel. null = cancelled. */
 async function swoAskExtra(tot,info){const jobs=[...new Set((tot.lines||[]).map(l=>l.job).filter(Boolean))];
   const f=await formBox('Add a line',[{k:'job',label:'Job #',value:jobs[0]||'',req:true},{k:'what',label:'What for',ph:'e.g. Gas - Juan Romero',req:true},{k:'code',label:'Code',value:'124'},{k:'amt',label:'Amount $',type:'number',req:true}],'Add','Goes on the work order as one line (1 x the amount).');
