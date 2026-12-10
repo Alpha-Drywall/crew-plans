@@ -30,6 +30,10 @@ ctx.S.labor = { cost_dollars: { mq: { clg: { mat: .4, frm: .3, hang: .15, fin: .
 assert.strictEqual(fr('GYP CEILINGS'), 1.8, "the job's bid: $6/SF x 30% framing");
 ctx.S.labor = { cost_dollars: { mq: { clg: { frm: 0, psf: 6 } } } }; assert.strictEqual(fr('GYP CEILINGS'), 1.56, 'bad split: default');
 ok("ceiling framing weight: name's FRM, else the job's bid split, else the default");
+assert.ok(st("EXT-6\"X16GX30' DENS34' G26'", 'LF').includes('sheathing'), 'DENS = sheathing'); assert.ok(st('DENSGLASS').includes('sheathing')); assert.ok(st('DENS X 20', 'LF').includes('sheathing'));
+assert.ok(!st("MINUS DENSX24' ADD GYPX24'", 'LF').includes('sheathing'), 'MINUS DENS is a swap, not sheathing');
+assert.deepStrictEqual(Array.from(st('ACOUSTIC GRID')), ['act'], 'ACOUSTIC GRID = ACT'); assert.ok(st('BACKING', 'LF').includes('blocking'), 'BACKING = blocking');
+ok("Ken's names: DENS, ACOUSTIC GRID, BACKING");
 // ---- crew-sync reads the INTERIOR box ----
 const ts = fs.readFileSync('supabase/functions/crew-sync/index.ts', 'utf8');
 let js = ts.slice(ts.indexOf('export type ClgSplit'), ts.indexOf('/** "Daily Report'));

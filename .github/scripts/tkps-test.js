@@ -9,7 +9,7 @@ assert.ok(a > 0 && b > a, 'PlanSwift import code found');
 let id = 0;
 const ctx = { uuid: () => 'u' + (++id), TextDecoder, console, tpItemStages: i => /R13|SND/.test(i.code) ? ['framing', 'insulation', 'board'] : ['framing', 'blocking', 'board', 'layout'] }; vm.createContext(ctx);
 vm.runInContext(html.split('\n').find(l => l.startsWith('const SCOPE_CATALOG=')).replace('const ', 'var '), ctx);
-vm.runInContext(html.slice(a, b) + '\n;this.X={psXml,psItemOf,psQty,psNo,psTiff,psTiffDark,psAlign,psOps,psSheetFor,psTxt,psScopeAdds,psScopeMerge}', ctx); const X = ctx.X;
+vm.runInContext(html.slice(a, b) + '\n;this.X={psXml,psItemOf,psQty,psNo,psTiff,psTiffDark,psAlign,psOps,psSheetFor,psTxt,psScopeAdds,psScopeMerge,psOnSheets}', ctx); const X = ctx.X;
 let n = 0; const ok = m => { n++; console.log('ok - ' + m); };
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const dig = pts => esc('<Points>' + pts.map(([x, y]) => '<Point X="' + x + '" Y="' + y + '" PointType="Normal"/>').join('') + '</Points>');
@@ -38,7 +38,14 @@ assert.strictEqual(Math.round(X.psQty(J.items[0], J.pages)), 30); assert.strictE
 assert.strictEqual(X.psNo('3.50 – ROOF'), X.psNo('3.5 ROOF')); assert.strictEqual(X.psNo('A-101 FLOOR'), 'A101'); assert.notStrictEqual(X.psNo('A1.1'), X.psNo('A1.2'));
 const sheets = [{ id: 's1', name: 'A1.10 FLOOR PLAN', w: 1000, h: 700 }, { id: 's2', name: 'A1.1 FLOOR PLAN', w: 1000, h: 700 }, { id: 's3', name: 'A2.00', w: 1000, h: 700 }];
 assert.strictEqual(X.psSheetFor('A1.1 FLOOR PLAN', sheets).id, 's2', 'exact name first'); assert.strictEqual(X.psSheetFor('A2.0 CEILING', sheets).id, 's3', 'same number');
-assert.strictEqual(X.psSheetFor('M1.1', sheets), null); ok('page to sheet match');
+assert.strictEqual(X.psSheetFor('M1.1', sheets), null);
+const sh2 = [{ id: 'a', name: 'A2.01 – SECOND FLOOR PLAN' }, { id: 's', name: 'S2.01 – SECOND FLOOR FRAMING' }, { id: 'b', name: 'A3.01 ELEVATIONS' }];
+assert.strictEqual(X.psSheetFor('201 FLOOR PLAN', sh2).id, 'a', 'same digits: the A sheet');
+assert.strictEqual(X.psSheetFor('301', sh2).id, 'b', 'same digits, one sheet');
+assert.strictEqual(X.psSheetFor('2', sh2), null, 'one digit is too little to guess');
+assert.strictEqual(X.psSheetFor('201 FRAMING', [{ id: 's1', name: 'S2.01 FLOOR FRAMING' }, { id: 's2', name: 'M2.01 MECH' }]).id, 's1', 'no A sheet: most title words');
+assert.strictEqual(X.psSheetFor('201', [{ id: 's1', name: 'S2.01' }, { id: 's2', name: 'M2.01' }]), null, 'a tie stays unplaced');
+ok('page to sheet match (name, number, then same digits)');
 assert.strictEqual(X.psTxt(new Uint8Array([0x3c, 0x61, 0xe9, 0x3e])), '<aé>', 'Windows-1252'); ok('XML text decoding');
 // --- TIFFs: a made-up drawing written as PackBits TIFFs (1, 4, 8 bit) ---
 const W = 400, H = 280, img = new Uint8Array(W * H).fill(255);
@@ -81,6 +88,17 @@ assert.strictEqual(ops.filter(x => x.t === 'shape' && x.v.k === 'count').length,
 assert.ok(!ops.some(x => x.t === 'item' && x.v.code.startsWith('GYP')), 'unchecked item left out');
 const sc = ops.find(x => x.t === 'scale'); assert.strictEqual(sc.sheet, 's2'); assert.ok(Math.abs(sc.v.fpp - 500 / (25 * .5 * 1000)) < 1e-9, 'scale from PlanSwift');
 assert.strictEqual(o.shapes, 4); ok('ops: replace last import, reuse items, line-up, counts, scale');
+{ const d2 = { items: [{ id: 'k1', code: 'OLD WALL' }, { id: 'k2', code: "WALL A-3.5X10'/G2/FRM 7" }, { id: 'k3', code: 'OTHER SHEET' }],
+    shapes: [{ id: 'a1', item: 'k1', sheet: 's2', by: 'Claude' }, { id: 'a2', item: 'k2', sheet: 's2' }, { id: 'a3', item: 'k3', sheet: 's9' }] };
+  const keep = X.psOps(d2, plan); assert.ok(!keep.ops.some(x => x.t === 'del_shape'), 'no replace: old lines stay');
+  const rp = X.psOps(d2, { ...plan, replace: true }), dels = rp.ops.filter(x => x.t === 'del_shape').map(x => x.id).sort().join();
+  assert.strictEqual(dels, 'a1,a2', 'replace: every line on the picked sheets goes, other sheets stay');
+  assert.strictEqual(rp.ops.filter(x => x.t === 'del_item').map(x => x.id).join(), 'k1', 'emptied item goes; the reused item and other-sheet item stay');
+  assert.strictEqual(rp.gone, 2); assert.strictEqual(X.psOnSheets(d2, ['s2']), 2); ok('Replace what is already on these sheets'); }
+assert.strictEqual(X.psItemOf({ name: 'GYP X 20', k: 'line', color: '#000' }).h, 20, 'GYP X 20 height');
+for (const nm of ['ACOUSTIC GRID', 'SUSPENDED GYP LID', 'SUS GYP CLG', 'ACT 2X4']) assert.strictEqual(X.psItemOf({ name: nm, k: 'poly', color: '#000' }).sec, 'CEILINGS', nm + ' goes in Ceilings');
+assert.strictEqual(X.psItemOf({ name: 'GYP X 10', k: 'line', color: '#000' }).sec, 'INTERIOR'); assert.strictEqual(X.psItemOf({ name: "GYP X 18'", k: 'line', color: '#000' }).h, 18);
+ok('heights written with spaces');
 plan.pages['{P1}'].setScale = false; assert.ok(!X.psOps(data, plan).ops.some(x => x.t === 'scale'), 'scale kept when not asked'); ok('sheet scale kept unless picked');
 assert.ok(/inp\.accept='[^']*\.SwiftJob/.test(html) && /swiftjob\|zip\)\$\/i\.test\(f\.name\)\)tkPsLoad\(f\)/.test(html), 'Open job takes a .SwiftJob'); assert.ok(/id="tvPs"/.test(html), 'Versions box button'); ok('File > Open job takes a .SwiftJob; Versions box has Import PlanSwift job');
 { const its = [{ name: "EXT-6'' 16GX12'/R13X1", k: 'line', on: true, secs: [{ page: 'A' }] }, { name: 'GYP CLG', k: 'poly', on: true, secs: [{ page: 'B' }] }, { name: 'SOUND-3.5X10/SND/G2', k: 'line', on: false, secs: [{ page: 'A' }] }];
