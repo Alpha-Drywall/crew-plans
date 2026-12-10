@@ -14,7 +14,7 @@ function grab(name) {
   return lines.slice(i, j).join('\n');
 }
 const names = ['num', 'r2', 'TC_ANCHOR', 'isoAddD', 'tcKey', 'tcHrs', 'tcDayIdx', 'tcLineNo', 'tcJobNo', 'tcJobShort', 'tcJobKey', 'tcIsJob',
-  'TM_ST', 'TM_OFFICE', 'TM_REASONS', 'tmIs', 'tmNo', 'tmSt', 'tmHrs', 'tmIs172', 'tmBody', 'tmOld', 'tmNext', 'tmAll', 'tmCrew172', 'tmLeft', 'tmSign', 'tmUnsign',
+  'TM_ST', 'TM_OFFICE', 'TM_REASONS', 'tmIs', 'tmNo', 'tmSigned', 'tmSt', 'TM_START', 'tmHrs', 'tmIs172', 'tmBody', 'tmOld', 'tmNext', 'tmAll', 'tmCrew172', 'tmLeft', 'tmSign', 'tmUnsign',
   'tmSetStatus', 'tmMerge', 'tmText', 'tmCells', 'tmWhenTxt', 'tmCsv', 'csvCell', 'toCsv'];
 const code = names.map(grab).join('\n') + '\n;({' + names.filter(n => n !== 'TC_ANCHOR').concat(['TC_OFF']).join(',') + '})';
 const ctx = { S: {}, Math, Date, String, Number, Set, Object, Array, JSON, isFinite, parseFloat, Error };
@@ -28,14 +28,17 @@ t('ticket numbering per job', () => {
   assert.strictEqual(T.tmNo(1), 'T&M-001');
   assert.strictEqual(T.tmNo(42), 'T&M-042');
   assert.strictEqual(T.tmNo(1234), 'T&M-1234');
-  assert.strictEqual(T.tmNext([], []), 1);
+  assert.strictEqual(T.tmNext([], []), 5000); // new tickets start at 5000 (Ken, Dec 10)
   const logs = [
     { date: '2026-11-20', extra_work: [tk(1), { work: 'old plain row', by: 'Bob' }] },
     { date: '2026-11-23', extra_work: [tk(4), tk(2)] },
     { date: '2026-11-24', extra_work: null },
   ];
-  assert.strictEqual(T.tmNext(logs), 5); // highest number on the job + 1, plain rows ignored
-  assert.strictEqual(T.tmNext(logs, [tk(7)]), 8); // tickets in the open form count too
+  assert.strictEqual(T.tmNext(logs), 5000); // old per-job numbers (T&M-001..) are below 5000: the next is 5000
+  assert.strictEqual(T.tmNext(logs, [tk(5003)]), 5004); // tickets in the open form count too
+  assert.strictEqual(T.tmNext(logs.concat([{ extra_work: [tk(5010), { work: 'plain' }] }])), 5011); // highest on the job + 1, plain rows ignored
+  assert.strictEqual(T.tmNext(logs, [], 5200), 5201); // company-wide top from tm_top_no
+  assert.strictEqual(T.tmNext(logs, [tk(5300)], 5200), 5301);
   assert.deepStrictEqual(J(T.tmAll(logs).map(x => x.t.no)), [4, 2, 1]);
 });
 
