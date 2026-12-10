@@ -9,6 +9,8 @@
         A card that has a PDF (Ken's banked-hours card) has it attached.
      2. every receipt, once it is filed in OFFICE FOLDERS/Receipts/<year>: one email with the filed copy (info strip + photo) attached
         (edited later = one "Updated" email).
+   Teams: each card's email is followed by a short Teams post to office_settings 'tc_mail'.teams (default office@alpha-drywall.com, the
+     Alpha Office account Shayla uses); '' or [] turns it off. See teamsTo below.
    Settings: office_settings 'tc_mail' = {to, since}. Nothing is emailed until it exists (docs/timecards-mail.sql adds it), and only cards and
    receipts turned in after "since" are emailed, so turning it on doesn't send the whole history. Status: timecards.mail_* / expense_filing.mail_*. */
 (function () {
@@ -91,6 +93,45 @@
     return h;
   }
 
+  /** Teams copy of each submitted card (Ken, Dec 10: "send to folder as normal and also send to Shayla in Teams"; Shayla uses the Alpha Office
+      account). office_settings 'tc_mail'.teams: an address or a list. Not set = office@alpha-drywall.com; '' or [] = no Teams copy.
+      It goes out right after the card's email, from the Microsoft login connected in the app, in its 1:1 chat with each address. */
+  const TEAMS_TO = 'office@alpha-drywall.com';
+  function teamsTo(v) {
+    const o = v && typeof v === 'object' ? v : {};
+    const raw = o.teams === undefined ? [TEAMS_TO] : Array.isArray(o.teams) ? o.teams : String(o.teams || '').split(/[,;\s]+/);
+    const out = []; for (const x of raw) { const e = String(x || '').trim().toLowerCase(); if (okMail(e) && !out.includes(e)) out.push(e); }
+    return out;
+  }
+  /** Who still gets the Teams copy of this card: skips an address the card's own PDF already goes to in Teams (same chat, same card). */
+  function teamsFor(c, list) {
+    const own = c && c.pdf_path && c.teams_to ? String(c.teams_to).trim().toLowerCase() : '';
+    return (list || []).filter((e) => e !== own);
+  }
+  /** The Teams post: one line per worker (hours, by job / code), receipts, the Excel link. Hours only, like the email. Short, so a big crew fits. */
+  function cardTeamsHtml(c, opt) {
+    const o = opt || {}, rc = o.receipts || {}, links = o.links || {};
+    const key = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const ws = (c.workers || []).filter(Boolean);
+    let tot = 0; ws.forEach((w) => { tot += workerHrs(w); });
+    let h = '<p><b>' + esc(cardSubject(c, o.kind)) + '</b><br>' + ws.length + ' worker' + (ws.length === 1 ? '' : 's') + ' · ' + r2(tot) + ' hrs' + (o.submittedText ? ' · submitted ' + esc(o.submittedText) : '') + '</p><p>';
+    ws.forEach((w, i) => {
+      const sum = new Map();
+      for (let d = 0; d < 12; d++) ((w.days && w.days[d]) || []).filter((l) => l && l.kind !== 'off' && hrsOf(l) > 0).forEach((l) => {
+        const job = l.kind === 'vac' ? 'Vacation' : String(l.job || l.name || ''), k = job + '|' + String(l.code || ''); const x = sum.get(k) || { job, code: String(l.code || ''), h: 0 }; x.h += hrsOf(l); sum.set(k, x);
+      });
+      const sub = String(w.sub || '').trim();
+      h += (i ? '<br>' : '') + '<b>' + esc(w.name || 'Worker') + '</b>' + (sub ? ' (' + esc(sub) + ')' : '') + ': ' + workerHrs(w) + ' hrs' +
+        (sum.size ? ' (' + [...sum.values()].map((x) => esc(x.job || '?') + (x.code ? ' / ' + esc(x.code) : '') + ' ' + r2(x.h)).join(', ') + ')' : '');
+      const r = rc[key(w.name)];
+      if (r && r.n > 0) h += '<br>&nbsp;&nbsp;Receipts: ' + (r.own > 0 ? '<b>reimburse ' + money(r.own) + '</b>' : 'Alpha card, nothing owed') +
+        (r.items || []).filter((x) => x.id && links[x.id] && /^https:\/\//.test(links[x.id])).map((x) => ' <a href="' + esc(links[x.id]) + '">' + esc(md(x.d) + ' ' + (x.vendor || 'receipt')) + '</a>').join('');
+    });
+    h += '</p>';
+    if (o.fileName) h += '<p>Excel: ' + (o.fileUrl && /^https:\/\//.test(o.fileUrl) ? '<a href="' + esc(o.fileUrl) + '">' + esc(o.fileName) + '</a>' : esc(o.fileName)) + '</p>';
+    return h;
+  }
+
   /** Does this receipt still need its email? 'new' | 'updated' | null. Waits until the photo is filed (so the filed copy can be attached). */
   function rcptTodo(r, f, set) {
     const F = f || {};
@@ -109,6 +150,6 @@
     return 'Receipt – ' + who + ' – ' + d + ' ' + (String((r && r.vendor) || '').trim() || 'receipt') + amt + ' – ' + (r && r.paid_with === 'own' ? 'REIMBURSE' : 'Alpha card') + (kind === 'updated' ? ' (updated)' : '');
   }
 
-  const api = { TO, mailSet, cardTodo, cardSubject, cardHtml, workerHrs, rcptTodo, rcptSubject };
+  const api = { TO, mailSet, cardTodo, cardSubject, cardHtml, workerHrs, rcptTodo, rcptSubject, TEAMS_TO, teamsTo, teamsFor, cardTeamsHtml };
   globalThis.TcMail = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

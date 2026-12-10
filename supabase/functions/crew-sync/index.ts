@@ -687,7 +687,7 @@ export async function fileReceipts(g: Graph, db: RcptDb, now = new Date().toISOS
 }
 
 /** Each submitted time card to the Alpha Time Cards mailbox: hours per worker, receipts, a link to the filed Excel (and the card's PDF when it has one). Rules: tcmail.js. */
-export async function mailTimecards(g: Graph, db: { mailPending(): Promise<any[]>; setTimecard(id: string, p: Record<string, unknown>): Promise<void>; pdf(path: string): Promise<Uint8Array>; receipts?(start: string, end: string): Promise<any[]>; rcptLinks?(ids: string[]): Promise<any[]>; fileUrl?(name: string): Promise<string> }, mail: { to: string; from: string; since: string } | null, now = new Date().toISOString()) {
+export async function mailTimecards(g: Graph, db: { mailPending(): Promise<any[]>; setTimecard(id: string, p: Record<string, unknown>): Promise<void>; pdf(path: string): Promise<Uint8Array>; receipts?(start: string, end: string): Promise<any[]>; rcptLinks?(ids: string[]): Promise<any[]>; fileUrl?(name: string): Promise<string> }, mail: { to: string; from: string; since: string } | null, now = new Date().toISOString(), teams: string[] = []) {
   const out: any[] = []; if (!mail) return out;
   for (const c of await db.mailPending()) {
     const kind = TcMail.cardTodo(c, mail); if (!kind) continue;
@@ -702,7 +702,16 @@ export async function mailTimecards(g: Graph, db: { mailPending(): Promise<any[]
       const html = TcMail.cardHtml(c, { kind, receipts: rc, links, fileName: c.file_name || (c.folder ? 'Timecards/' + c.folder : ''), fileUrl, submittedText });
       const att = c.pdf_path ? [{ name: TcMail.cardSubject(c, 'new').replace(/^Time card – /, '').replace(/[\/:*?"<>|#%]/g, '-') + '.pdf', bytes: await db.pdf(c.pdf_path) }] : undefined;
       await g.sendMail(mail.from, [mail.to], TcMail.cardSubject(c, kind), { html }, att);
-      await db.setTimecard(c.id, { mail_sent_at: now, mail_error: null, mail_tries: 0, mail_tried_at: now }); out.push({ id: c.id, ok: true, mail: kind });
+      // then the Teams copy (Alpha Office, for Shayla). A Teams failure never re-sends the email: it is noted on the card (mail_error "Teams: ...")
+      const tErr: string[] = []; const tOk: string[] = [];
+      for (const to of TcMail.teamsFor(c, teams)) {
+        try {
+          const chat = await teamsChat(g, to);
+          await g.req('POST', `/chats/${chat.id}/messages`, { body: { contentType: 'html', content: TcMail.cardTeamsHtml(c, { kind, receipts: rc, links, fileName: c.file_name || (c.folder ? 'Timecards/' + c.folder : ''), fileUrl, submittedText }) } });
+          tOk.push(to);
+        } catch (e) { const m = String((e as Error).message || e); tErr.push(to + ': ' + (/403|Forbidden|scope|consent|Authorization/i.test(m) ? 'Teams needs one more Microsoft permission. Office: ☰ → Microsoft connection → Connect again.' : m.slice(0, 200))); }
+      }
+      await db.setTimecard(c.id, { mail_sent_at: now, mail_error: tErr.length ? ('Teams: ' + tErr.join('; ')).slice(0, 300) : null, mail_tries: 0, mail_tried_at: now }); out.push({ id: c.id, ok: true, mail: kind, teams: tOk, teams_error: tErr.length ? tErr : undefined });
     } catch (e) { const msg = String((e as Error).message || e).slice(0, 300); await db.setTimecard(c.id, { mail_error: msg, mail_tries: tries, mail_tried_at: now }); out.push({ id: c.id, error: msg }); }
   }
   return out;
@@ -1160,17 +1169,19 @@ Deno.serve(async (req) => {
     });
     if (action === 'timecards' || action === 'all') {
       const set = await tcMail();
+      // the same row's teams list (Alpha Office by default); read raw because mailSet keeps only the mailbox fields
+      let setRaw: any = null; try { setRaw = ((await must(sb.from('office_settings').select('value').eq('key', 'tc_mail').maybeSingle())) || {}).value; } catch { setRaw = null; }
       if (set) {
         try {
           out.mail = await mailTimecards(g, {
             // only what can still need an email: submitted cards changed in the last 30 days (tcmail.js decides)
-            mailPending: async () => must(sb.from('timecards').select('id,foreman,folder,period_start,workers,status,pdf_path,submitted_at,filed_at,file_tries,file_name,mail_sent_at,mail_tries,mail_tried_at').eq('status', 'submitted').gte('submitted_at', set.since || new Date(Date.now() - 30 * 864e5).toISOString()).order('submitted_at').limit(20)),
+            mailPending: async () => must(sb.from('timecards').select('id,foreman,folder,period_start,workers,status,pdf_path,teams_to,submitted_at,filed_at,file_tries,file_name,mail_sent_at,mail_tries,mail_tried_at').eq('status', 'submitted').gte('submitted_at', set.since || new Date(Date.now() - 30 * 864e5).toISOString()).order('submitted_at').limit(20)),
             setTimecard: async (id, patch) => { await must(sb.from('timecards').update(patch).eq('id', id)); },
             pdf: db.pdf,
             receipts: async (a: string, b: string) => must(sb.from('expenses').select('id,user_name,payee_name,amount,date,deleted_at,vendor,paid_with,job_name,cost_code').gte('date', a).lte('date', b).is('deleted_at', null).limit(1000)),
             rcptLinks: async (ids: string[]) => ids.length ? must(sb.from('expense_filing').select('expense_id,file_url').in('expense_id', ids)) : [],
             fileUrl: async (name: string) => { const dr = await g.drive(); const it: any = await g.req('GET', `/drives/${dr}/root:/${encPath(name)}?$select=webUrl`); return (it && it.webUrl) || ''; },
-          }, set);
+          }, set, undefined, TcMail.teamsTo(setRaw));
         } catch (e) { out.mail = { error: String((e as Error).message || e).slice(0, 300) }; }
       }
     }
