@@ -14273,7 +14273,7 @@ async function openSheet(id,layer){
     '<div id="stage"><div id="board"><img id="planImg" alt="" draggable="false"><svg id="ink" xmlns="http://www.w3.org/2000/svg"><g id="tpG"></g><g id="marksG"></g><g id="liveG"></g></svg></div><div id="pinLayer"></div><div id="lnkLayer"></div><div class="hint" id="hint">Loading sheet…</div>'+(ni>=0&&nl.length>1?'<button class="snav" id="snPrev" aria-label="Previous sheet"'+(ni===0?' disabled':'')+'>‹</button><button class="snav" id="snNext" aria-label="Next sheet"'+(ni===nl.length-1?' disabled':'')+'>›</button>':'')+'</div>'+
     '<div class="vtools">'+(cw?'<div class="trow" id="phaseRow">'+PHASES.map(p=>'<button class="pc" data-ph="'+p.k+'" style="background:'+p.c+'">'+p.n+'</button>').join('')+'<button class="tb" id="penBtn">Pen: Thin</button></div>':'')+
     '<div class="trow" id="modeRow"><button class="tb" data-mode="pan">✋ Move</button>'+(!cw&&!sup&&canPin()?'<button class="tb" data-mode="pin">📍 Pin</button>':'')+(cw&&layer==='progress'?'<button class="tb" data-mode="tk" title="Tap a takeoff wall or area to mark it done">📐 '+vl('Takeoff','Cuantificación')+'</button>':'')+(cw?'<button class="tb" data-mode="select">☝ Select</button><button class="tb" data-mode="straight">📏 Straight</button><button class="tb" data-mode="line">🖍 Highlight</button><button class="tb" data-mode="box">▭ Area</button><button class="tb" data-mode="pin">📍 Pin</button><button class="tb" data-mode="erase">⌫ Erase</button><button class="tb" id="undoBtn">↶ Undo</button>':'')+
-    (layer==='progress'?'<button class="tb" id="tpTot" title="Done vs the takeoff, by stage">Σ '+vl('Totals','Totales')+'</button><span id="tpOpts" style="display:none"><button class="tb" id="tpZ" title="Mark only part of a wall\'s height (stays set)">'+tpZBtn()+'</button><button class="tb" id="tpSd" title="Mark one side of a wall (board, tape, finish): tap on the side that is done (stays set)">'+tpSdBtn()+'</button><button class="tb" id="tpLbl" title="Show or hide the height labels on partial-height marks">'+vl('Labels','Etiquetas')+'</button><button class="tb" id="tpPlain" title="Not-done walls in one plain color instead of each item\'s takeoff color">'+vl('Plain lines','Líneas simples')+'</button><button class="tb" id="tpAllSt" title="Show the done work of every stage, not only the picked one">'+vl('All stages','Todas las etapas')+'</button>'+(isAdminRole()?'<button class="tb" id="tpLock" title="Lock all done work thru a date (office)">🔒 '+vl('Lock','Bloquear')+'</button>':'')+'</span>':'')+'<button class="tb" id="mkHide" aria-pressed="false" title="Hide markups and pins for a clean look at the sheet">👁 Markups</button><button class="tb" id="fitBtn">⤢ Fit</button></div></div>';
+    (layer==='progress'?'<button class="tb" id="tpTot" title="Done vs the takeoff, by stage">Σ '+vl('Totals','Totales')+'</button><span id="tpOpts" style="display:none"><button class="tb" id="tpZ" title="Mark only part of a wall\'s height (stays set)">'+tpZBtn()+'</button><button class="tb" id="tpSd" title="Mark one side of a wall (board, tape, finish): tap on the side that is done (stays set)">'+tpSdBtn()+'</button><button class="tb" id="tpBx" title="Part of a ceiling or area done: drag a box over the done part (you can start outside it)">▭ '+vl('Area part','Parte de área')+'</button><button class="tb" id="tpLbl" title="Show or hide the height labels on partial-height marks">'+vl('Labels','Etiquetas')+'</button><button class="tb" id="tpPlain" title="Not-done walls in one plain color instead of each item\'s takeoff color">'+vl('Plain lines','Líneas simples')+'</button><button class="tb" id="tpAllSt" title="Show the done work of every stage, not only the picked one">'+vl('All stages','Todas las etapas')+'</button>'+(isAdminRole()?'<button class="tb" id="tpLock" title="Lock all done work thru a date (office)">🔒 '+vl('Lock','Bloquear')+'</button>':'')+'</span>':'')+'<button class="tb" id="mkHide" aria-pressed="false" title="Hide markups and pins for a clean look at the sheet">👁 Markups</button><button class="tb" id="fitBtn">⤢ Fit</button></div></div>';
   el.classList.remove('nomk');vwApply();$('#mkHide').onclick=()=>mkHideSet(!el.classList.contains('nomk'));
   V.stage=$('#stage');V.board=$('#board');V.img=$('#planImg');
   $('#vBack').onclick=()=>{const v=V;if(location.hash==='#sheet'&&sheetHashPushed){const k=LNK.st.filter(x=>x.pushed).length;LNK.st=[];history.go(-1-k);setTimeout(()=>{if(V&&V===v)closeSheet()},400)}else closeSheet()};
@@ -14286,7 +14286,7 @@ async function openSheet(id,layer){
   if($('#vVer'))$('#vVer').onchange=e=>switchSheet(e.target.value);
   if($('#vChg'))$('#vChg').onchange=e=>{if(e.target.value)switchSheet(e.target.value)};
   if($('#vSup')&&curV)$('#vSup').onclick=()=>switchSheet(curV.id);
-  $$('#modeRow [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));if($('#tpTot'))$('#tpTot').onclick=tpTotalsBox;if($('#tpZ'))$('#tpZ').onclick=tpZPick;if($('#tpSd'))$('#tpSd').onclick=tpSdToggle;
+  $$('#modeRow [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));if($('#tpTot'))$('#tpTot').onclick=tpTotalsBox;if($('#tpZ'))$('#tpZ').onclick=tpZPick;if($('#tpSd'))$('#tpSd').onclick=tpSdToggle;if($('#tpBx'))$('#tpBx').onclick=tpBxToggle;
   if($('#tpLock'))$('#tpLock').onclick=tpLockNow;
   {const b=$('#tpAllSt');if(b)b.onclick=()=>{V.tpAll=!V.tpAll;tpSolo(!V.tpAll);drawMarks()}}
   [['#tpPlain','acv.tpPlain','0'],['#tpLbl','acv.tpLbl','1']].forEach(([q,k,d])=>{const b=$(q);if(b)b.onclick=()=>{const on=(lsGet(k)||d)==='1';lsSet(k,on?'0':'1');drawMarks()}});
@@ -14360,12 +14360,12 @@ function bindStage(){
   st.addEventListener('pointerdown',e=>{
     if(!V||!V.W)return;if(e.target.closest&&e.target.closest('.pin,button'))return;try{st.setPointerCapture(e.pointerId)}catch(_){}
     V.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(V.pts.size===2){if(V.g&&V.g.type==='draw')clearLive();if(V.g&&(V.g.type==='tpdrag'||V.g.type==='tpend')){clearTimeout(V.lpT);tpRelease(V.g,true)}const [a,b]=[...V.pts.values()];V.g={type:'pinch',d0:Math.max(1,dist(a,b)),c0:mid(a,b),t0:Object.assign({},V.t)}}
+    if(V.pts.size===2){if(V.g&&V.g.type==='draw')clearLive();if(V.g&&(V.g.type==='tpdrag'||V.g.type==='tpend'||V.g.type==='tpbox')){clearTimeout(V.lpT);tpRelease(V.g,true)}const [a,b]=[...V.pts.values()];V.g={type:'pinch',d0:Math.max(1,dist(a,b)),c0:mid(a,b),t0:Object.assign({},V.t)}}
     else if(V.pts.size===1){const drawing=(V.mode==='line'||V.mode==='box'||V.mode==='straight')&&canWrite();const p=toImg(e.clientX,e.clientY);
       /* touch: press and hold on the sheet (500 ms, no move) opens the link menu, as a right-click does on a computer */
       if(e.pointerType!=='mouse'&&!drawing&&V.mode==='pan'&&lnkMenuOk()){const cx=e.clientX,cy=e.clientY,tgt=e.target;clearTimeout(V.lpT);V.lpT=setTimeout(()=>{if(V.g&&V.g.type==='pan'&&!V.g.moved){V.g.moved=true;lnkMenuAt(cx,cy,toImg(cx,cy),tgt&&tgt.closest&&tgt.closest('#lnkLayer .lnk'))}},500)}
       V.touch=e.pointerType!=='mouse';const tpg=V.mode==='tk'?tpPress(p):null;if(tpg){V.g={...tpg,sx:e.clientX,sy:e.clientY,moved:false,time:Date.now(),cx:e.clientX,cy:e.clientY};const h=$('#hint');if(h)h.style.display='none';
-        if(tpg.type==='tpdrag'){const cx=e.clientX,cy=e.clientY;clearTimeout(V.lpT);V.lpT=setTimeout(()=>{if(V&&V.g&&V.g.type==='tpdrag'&&!V.g.moved&&V.pts.size===1){V.g=null;tpTap(toImg(cx,cy),true)}},550)}return}
+        if(tpg.type==='tpdrag'||tpg.type==='tpbox'){const cx=e.clientX,cy=e.clientY,ty=tpg.type;clearTimeout(V.lpT);V.lpT=setTimeout(()=>{if(V&&V.g&&V.g.type===ty&&!V.g.moved&&V.pts.size===1){V.g=null;tpTap(toImg(cx,cy),true)}},550)}return}
       if(V.mode==='tk'&&canWrite()){const cx=e.clientX,cy=e.clientY;clearTimeout(V.lpT);V.lpT=setTimeout(()=>{if(V&&V.g&&V.g.type==='pan'&&!V.g.moved&&V.pts.size===1){V.g.moved=true;tpTap(toImg(cx,cy),true)}},550)}
       V.g={type:drawing?'draw':'pan',sx:e.clientX,sy:e.clientY,t0:Object.assign({},V.t),moved:false,time:Date.now(),pts:[p],start:p,end:p};const h=$('#hint');if(h)h.style.display='none'}
   });
@@ -14373,14 +14373,14 @@ function bindStage(){
     if(!V||!V.pts.has(e.pointerId))return;V.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=V.g;if(!g)return;
     if(g.type==='pinch'&&V.pts.size>=2){const [a,b]=[...V.pts.values()];const c=mid(a,b);const r=V.stage.getBoundingClientRect();const s=clamp(g.t0.s*dist(a,b)/g.d0,V.minS,4);const ix=(g.c0.x-r.left-g.t0.x)/g.t0.s,iy=(g.c0.y-r.top-g.t0.y)/g.t0.s;V.t={s,x:c.x-r.left-ix*s,y:c.y-r.top-iy*s};applyT()}
     else if(g.type==='pan'){const dx=e.clientX-g.sx,dy=e.clientY-g.sy;if(Math.hypot(dx,dy)>7){g.moved=true;clearTimeout(V.lpT)}if(g.moved){V.t=Object.assign({},g.t0,{x:g.t0.x+dx,y:g.t0.y+dy});applyT()}}
-    else if(g.type==='tpdrag'||g.type==='tpend'){if(!g.moved&&Math.hypot(e.clientX-g.sx,e.clientY-g.sy)>(V.touch?10:7)){g.moved=true;clearTimeout(V.lpT)}if(g.moved){const ip=toImg(e.clientX,e.clientY);tpMove(g,ip);if(V.touch)tpMag(e.clientX,e.clientY,ip)}}
+    else if(g.type==='tpdrag'||g.type==='tpend'||g.type==='tpbox'){if(!g.moved&&Math.hypot(e.clientX-g.sx,e.clientY-g.sy)>(V.touch?10:7)){g.moved=true;clearTimeout(V.lpT)}if(g.moved){const ip=toImg(e.clientX,e.clientY);tpMove(g,ip);if(V.touch&&g.type!=='tpbox')tpMag(e.clientX,e.clientY,ip)}}
     else if(g.type==='draw'){if(Math.hypot(e.clientX-g.sx,e.clientY-g.sy)>5)g.moved=true;const p=toImg(e.clientX,e.clientY);if(V.mode==='line'){const l=g.pts[g.pts.length-1];if(dist(p,l)>3/V.t.s)g.pts.push(p)}else if(V.mode==='straight')g.end=snapLine(g.start,p);else g.end=p;drawLive()}
   });
   const end=e=>{
     if(!V||!V.pts.has(e.pointerId))return;V.pts.delete(e.pointerId);clearTimeout(V.lpT);const g=V.g;if(!g)return;
     if(g.type==='pinch'){if(V.pts.size===1){const [a]=[...V.pts.values()];V.g={type:'pan',sx:a.x,sy:a.y,t0:Object.assign({},V.t),moved:true,time:0}}else if(!V.pts.size)V.g=null;return}
     V.g=null;
-    if(g.type==='tpdrag'||g.type==='tpend'){if(g.moved)tpRelease(g,e.type==='pointercancel');else if(g.type==='tpdrag'&&e.type!=='pointercancel'&&Date.now()-g.time<600)tpTap(toImg(e.clientX,e.clientY),false);return}
+    if(g.type==='tpdrag'||g.type==='tpend'||g.type==='tpbox'){if(g.moved)tpRelease(g,e.type==='pointercancel');else if((g.type==='tpdrag'||g.type==='tpbox')&&e.type!=='pointercancel'&&Date.now()-g.time<600)tpTap(toImg(e.clientX,e.clientY),false);return}
     if(g.type==='draw'){if(e.type!=='pointercancel'&&g.moved)commitDraw(g);clearLive();return}
     /* a press on the sheet is a tap when it does not move; in link mode a long press counts too (Ken: a long press on the sheet did nothing) */
     if(g.type==='pan'&&!g.moved&&e.type!=='pointercancel'&&(V.mode==='link'||Date.now()-g.time<600))tap(e.clientX,e.clientY);
@@ -14637,6 +14637,23 @@ const tpSdOn=()=>lsGet('acv.tpSd')==='1';
 const tpSdBtn=()=>vl('Sides','Lados')+': '+(tpSdOn()?vl('One','Uno'):vl('Both','Ambos'));
 function tpSdToggle(){lsSet('acv.tpSd',tpSdOn()?'':'1');const b=$('#tpSd');if(b)b.textContent=tpSdBtn();hint();
   if(tpSdOn())toast(vl('One side: tap on the side of the wall that is done (board, tape, finish). Stays set.','Un lado: toca el lado del muro que está hecho. Se queda puesto.'))}
+/* ===== part of an area done (Ken, Dec 10: a ceiling is one huge area): ▭ Area part on, drag a box over the done part, starting anywhere (outside is fine).
+   The box goes to the area it covers most (the stage's own items first) and is trimmed to that area's outline. Saved as row.clip = [x0,y0,x1,y1]
+   (0..1 of the sheet, docs/takeoff-progress-area-part.sql); a row with no clip is the whole area, as before. Counted by the share of the area's SF
+   inside any of its boxes (overlapping boxes count once). A plain tap still marks or takes back the whole area. ===== */
+function tpBxToggle(){if(!V)return;V.tpBox=!V.tpBox;drawMarks();if(V.tpBox)toast(vl('Area part: drag a box over the part of the ceiling that is done. You can start outside it. Tap ▭ again to move the sheet.','Parte de área: arrastra un cuadro sobre la parte hecha del techo. Toca ▭ otra vez para mover la hoja.'))}
+const tpClipOk=c=>Array.isArray(c)&&c.length===4&&c.every(x=>typeof x==='number'&&isFinite(x))&&c[2]>c[0]&&c[3]>c[1];
+const TPAF=new Map();
+/* share (0..1) of area sh covered by rows (any row with no box = all of it); a 60 x 60 sample of the area, cached */
+function tpAreaFrac(sh,rows){rows=rows||[];if(!rows.length||!sh||!Array.isArray(sh.p))return 0;if(rows.some(r=>!tpClipOk(r.clip)))return 1;
+  const key=sh.id+'|'+sh.p.length+'|'+rows.map(r=>r.clip.join(',')).sort().join(';');if(TPAF.has(key))return TPAF.get(key);
+  const P=[];for(let i=0;i+1<sh.p.length;i+=2)P.push({x:+sh.p[i],y:+sh.p[i+1]});let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;P.forEach(q=>{x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)});
+  const N=60;let n=0,d=0;for(let i=0;i<N;i++)for(let j=0;j<N;j++){const q={x:x0+(x1-x0)*(i+.5)/N,y:y0+(y1-y0)*(j+.5)/N};if(!tpInPoly(q,P))continue;n++;if(rows.some(r=>q.x>=r.clip[0]&&q.x<=r.clip[2]&&q.y>=r.clip[1]&&q.y<=r.clip[3]))d++}
+  const f=n?d/n:0,v=f>.995?1:f;if(TPAF.size>3000)TPAF.clear();TPAF.set(key,v);return v}
+/* the area on this sheet a box (0..1 corners) covers most: {sh, f = share of that area inside the box} */
+function tpBoxArea(b){const T=TPG,its={};T.base.items.forEach(i=>its[i.id]=i);const L=T.base.shapes.filter(s=>String(s.sheet)===String(V.id)&&s.k==='poly'&&!s.deduct&&s.p.length>=6);
+  const pick=ok=>{let best=null,bv=0;L.filter(ok).forEach(s=>{const f=tpAreaFrac(s,[{clip:b}]);if(!(f>0))return;const a=f*Math.abs(tkAreaPx(s.p,1,1,s.arc)||0);if(a>bv||!best){bv=a;best={sh:s,f}}});return best};
+  return pick(s=>tpPert(its[s.item],V.phase))||pick(()=>true)}
 /* board faces of a wall item from its code: 1 when it says 1S / ONE SIDE, or GYP<n> / G<n> (board SF per LF) is about one face of its height; else 2 */
 function tpFaces(it){if(!it)return 2;const t=' '+String(it.code||'').toUpperCase().replace(/[–—]/g,'-')+' ',rest=t.replace(/^\s*\S+/,''),all=t+' '+String(it.desc||'').toUpperCase()+' ';
   if(/\s2\s?S(?:IDES?)?(?=[\s,)\/])|\s(?:BOTH|EA|EACH) SIDES?(?=[\s,)\/])/.test(all))return 2;
@@ -14713,7 +14730,7 @@ function tpTotals(base,rows,sheets,stages,all){const B=base||tpBase(null),items=
   const orphans=(rows||[]).filter(r=>{const sh=shapes[r.shape];if(!sh)return true;if(r.seg==null)return sh.k==='line';return sh.k!=='line'||r.seg>=Math.floor(sh.p.length/2)-1}).length;
   const ks=(stages||[]).map(s=>s.k);(rows||[]).forEach(r=>{if(!ks.includes(r.stage))ks.push(r.stage)});
   const out=ks.map(k=>{const st=(stages||[]).find(s=>s.k===k)||{k,n:k,c:'#64748b'};const di={};
-    pieces.forEach(p=>{if(p.qty<0)return;const rs=by[k+'#'+tpKey(p.sh.id,p.seg)]||[];const f=B.allDone&&B.allDone.has(String(p.sh.item))?1:Math.min(1,tpFrac(rs,p.h,0,1,p.sh.k==='line'&&rs.some(r=>r.side)&&tpFaces(items[p.sh.item])===1?0:undefined));/* a one-face wall: a one-side mark is all of it */if(!f)return;const d=di[p.sh.item]||(di[p.sh.item]={qty:0,wsf:0});d.qty+=p.qty*f;if(p.sh.k==='line')d.wsf+=p.qty*f*p.h});
+    pieces.forEach(p=>{if(p.qty<0)return;const rs=by[k+'#'+tpKey(p.sh.id,p.seg)]||[];const f=B.allDone&&B.allDone.has(String(p.sh.item))?1:p.sh.k==='poly'?tpAreaFrac(p.sh,rs):Math.min(1,tpFrac(rs,p.h,0,1,p.sh.k==='line'&&rs.some(r=>r.side)&&tpFaces(items[p.sh.item])===1?0:undefined));/* a one-face wall: a one-side mark is all of it */if(!f)return;const d=di[p.sh.item]||(di[p.sh.item]={qty:0,wsf:0});d.qty+=p.qty*f;if(p.sh.k==='line')d.wsf+=p.qty*f*p.h});
     const its=Object.keys(tot).map(id=>{const it=items[id],t=tot[id],d=di[id]||{qty:0,wsf:0};const q=Math.max(0,t.qty);
       return {id,n:it.n,code:it.code||'',desc:it.desc||'',co:it.co||null,unit:it.unit||'LF',done:Math.min(d.qty,q),total:q,wsf:t.wsf,wsfDone:Math.min(d.wsf,t.wsf),pct:q>0?Math.min(100,Math.round(d.qty/q*100)):0}}).filter(r=>r.total>0&&(all||r.done>0||tpPert(items[r.id],k))).sort((a,b)=>num(a.n)-num(b.n));
     const units={};its.forEach(r=>{const u=units[r.unit]||(units[r.unit]={done:0,total:0});u.done+=r.done;u.total+=r.total});
@@ -14743,7 +14760,7 @@ const TP_DONE_C='#166534',TP_TODO_C='#dc2626';
 function tpDoneReq(it){return PHASES.map(p=>p.k).filter(k=>TP_KNOWN.includes(k)&&tpPert(it,k))}
 function tpDoneFn(base,rows){const its={};base.items.forEach(i=>its[i.id]=i);const by={};(rows||[]).forEach(r=>{const k=tpKey(r.shape,r.seg==null?null:+r.seg);(by[k]||(by[k]=[])).push(r)});const rq={};
   return (sh,seg)=>{if(!sh||sh.k==='count')return false;const it=its[sh.item],R=rq[sh.item]||(rq[sh.item]=tpDoneReq(it));if(!R.length)return false;const rs=by[tpKey(sh.id,sh.k==='line'?seg:null)];if(!rs)return false;
-    if(sh.k!=='line')return R.every(k=>rs.some(r=>tpStOf(r,k)));const h=tpH(sh),one=tpFaces(it)===1;
+    if(sh.k!=='line')return R.every(k=>tpAreaFrac(sh,rs.filter(r=>tpStOf(r,k)))>=1);const h=tpH(sh),one=tpFaces(it)===1;
     return R.every(k=>{const x=rs.filter(r=>tpStOf(r,k));return x.length&&tpFrac(x,h,0,1,one&&x.some(r=>r.side)?0:undefined)>=1-1e-6})}}
 /* complete and not unlocked: taps can't change it */
 function tpIsLock(sh,seg){const T=TPG;if(!T||!T.ok||!sh)return false;const k=tpKey(sh.id,sh.k==='line'?seg:null);if(T.unl&&T.unl.has(k))return false;return tpDoneFn(T.base,T.rows.filter(r=>r.shape===sh.id))(sh,seg)}
@@ -14761,10 +14778,10 @@ async function tpDoneInfo(h){const T=TPG,it=T.base.items.find(i=>String(i.id)===
   try{let qq=sb.from('takeoff_unlocks').select('by_name,created_at,seg').eq('job_id',S.job.id).eq('shape',String(h.sh.id));const d=await q(qq.order('created_at',{ascending:false}).limit(20));
     const L=(d||[]).filter(x=>seg==null?x.seg==null:+x.seg===seg);const el=$('[data-ul]',m);if(el&&L.length)el.innerHTML=L.map(x=>'🔓 '+esc(vl('Unlocked by ','Desbloqueado por ')+(x.by_name||'—')+', '+when(x.created_at))).join('<br>')}catch(e){}}
 /* what's still to do for a stage on this sheet: wall pieces not covered by a done row (locked periods count as done; a one-side or part-height row leaves the wall hatched under it) and areas with no row */
-function tpHatchLeft(base,stage){const rows=tpRowsHere().filter(r=>tpStOf(r,stage)),cov={},ar=new Set();
+function tpHatchLeft(base,stage){const rows=tpRowsHere().filter(r=>tpStOf(r,stage)),cov={},ar=new Set(),pt={},shM={};base.forEach(x=>shM[x.id]=x);
   const its={},shI={};TPG.base.items.forEach(i=>its[i.id]=i);base.forEach(x=>shI[x.id]=x.item);
-  rows.forEach(r=>{if(r.seg==null){ar.add(r.shape);return}if((r.side&&tpFaces(its[shI[r.shape]])!==1)||tpZTxt(r))return;/* one-face walls: one side is the whole wall */const k=tpKey(r.shape,+r.seg);(cov[k]||(cov[k]=[])).push([clamp(num(r.a,0),0,1),clamp(num(r.b,1),0,1)])});
-  return {area:id=>ar.has(id),left:(id,seg)=>{const L=(cov[tpKey(id,seg)]||[]).sort((x,y)=>x[0]-y[0]),o=[];let t=0;L.forEach(([a,b])=>{if(a>t+.005)o.push([t,a]);t=Math.max(t,b)});if(t<.995)o.push([t,1]);return o}}}
+  rows.forEach(r=>{if(r.seg==null){if(tpClipOk(r.clip))(pt[r.shape]||(pt[r.shape]=[])).push(r);else ar.add(r.shape);return}if((r.side&&tpFaces(its[shI[r.shape]])!==1)||tpZTxt(r))return;/* one-face walls: one side is the whole wall */const k=tpKey(r.shape,+r.seg);(cov[k]||(cov[k]=[])).push([clamp(num(r.a,0),0,1),clamp(num(r.b,1),0,1)])});
+  return {area:id=>ar.has(id)||(!!pt[id]&&tpAreaFrac(shM[id],pt[id])>=1),part:id=>pt[id]||[],left:(id,seg)=>{const L=(cov[tpKey(id,seg)]||[]).sort((x,y)=>x[0]-y[0]),o=[];let t=0;L.forEach(([a,b])=>{if(a>t+.005)o.push([t,a]);t=Math.max(t,b)});if(t<.995)o.push([t,1]);return o}}}
 /* Ken (Dec 10): where the print's wall is solid black (poché), the mark must be a bit wider than the wall so it shows. The sheet picture is read once
    per open (a copy fetched for reading, scaled to <= 2000 px; the shown picture can't be read), and each wall run is tested: most of the
    wall's width dark along its length = a black wall. TPINK = {sheet, k (canvas), d (pixels), w, h, dark: {shape id: true/false}} */
@@ -14780,10 +14797,10 @@ function tpInkDark(I,sh,wf){if(!I||!I.d||!sh||sh.k!=='line')return false;if(I.da
     for(let t=.1;t<.95;t+=.1)for(let o=-1;o<=1;o+=.5){const x=Math.round(ax+(bx-ax)*t+nx*half*o),y=Math.round(ay+(by-ay)*t+ny*half*o);if(x<0||y<0||x>=w||y>=h)continue;const q=(y*w+x)*4;n++;if(d[q]*.3+d[q+1]*.59+d[q+2]*.11<90)dk++}}
   return I.dark[sh.id]=n>8&&dk/n>.7}
 function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGet('acv.tpLbl')!=='0',plain=lsGet('acv.tpPlain')==='1',allSt=!tk||!!V.tpAll;/* 📐 shows the picked stage only (Josh, Dec 10; its layers are turned off too); All stages shows every stage */
-  const op=$('#tpOpts');if(op)op.style.display=tk?'':'none';[['#tpPlain',plain],['#tpAllSt',allSt&&tk],['#tpLbl',lbl]].forEach(([q,on])=>{const b=$(q);if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}});
+  const op=$('#tpOpts');if(op)op.style.display=tk?'':'none';[['#tpBx',!!V.tpBox],['#tpPlain',plain],['#tpAllSt',allSt&&tk],['#tpLbl',lbl]].forEach(([q,on])=>{const b=$(q);if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}});
   if(!tpOn()||!TPG||!TPG.ok||!V.W){g.innerHTML='';return}
   if(!TPINK||TPINK.sheet!==V.id)tpInkLoad();
-  const M=Math.max(V.W,V.H),W=V.W,H=V.H,sw=.0035*M,base=TPG.base.shapes.filter(s=>String(s.sheet)===String(V.id));let h='';
+  let cpN=0;const M=Math.max(V.W,V.H),W=V.W,H=V.H,sw=.0035*M,base=TPG.base.shapes.filter(s=>String(s.sheet)===String(V.id));let h='';
   const dnF=tpDoneFn(TPG.base,tpRowsHere()),unl=TPG.unl||(TPG.unl=new Set()),shById={};base.forEach(s=>shById[s.id]=s);
   unl.forEach(k=>{const i=k.lastIndexOf('|'),sh=shById[k.slice(0,i)],sg=k.slice(i+1);if(sh&&!dnF(sh,sg===''?null:+sg))unl.delete(k)});/* fixed (no longer complete): it locks again once it is */
   /* Ken (Dec 10): marks just cover the wall: the band is the item's real wall thickness at the sheet scale (tkItemWidthIn: framing + board from the code),
@@ -14809,7 +14826,8 @@ function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGe
         else h+='<line x1="'+sg.a.x.toFixed(1)+'" y1="'+sg.a.y.toFixed(1)+'" x2="'+sg.b.x.toFixed(1)+'" y2="'+sg.b.y.toFixed(1)+'" stroke="'+lc+'" stroke-opacity="'+lo+'" stroke-width="'+lw.toFixed(1)+'"/>';
         h+='<circle cx="'+sg.a.x.toFixed(1)+'" cy="'+sg.a.y.toFixed(1)+'" r="'+dr.toFixed(1)+'" fill="'+lc+'" fill-opacity="'+lo+'"/>'});
       const n=s.p.length;if(n>=4)h+='<circle cx="'+(s.p[n-2]*W).toFixed(1)+'" cy="'+(s.p[n-1]*H).toFixed(1)+'" r="'+dr.toFixed(1)+'" fill="'+lc+'" fill-opacity="'+lo+'"/>'}
-    else if(s.k==='poly'){let q='';for(let i=0;i+1<s.p.length;i+=2)q+=(s.p[i]*W).toFixed(1)+','+(s.p[i+1]*H).toFixed(1)+' ';if(hid&&!s.deduct&&!hx.area(s.id)&&!isLk(s,null))h+='<polygon class="tphx" points="'+q+'" fill="url(#'+hid+')" fill-opacity=".45" stroke="none"/>';h+='<polygon points="'+q+'" fill="'+c+'" fill-opacity="'+(s.deduct?'0':'.05')+'" stroke="'+c+'" stroke-opacity=".5" stroke-width="'+(sw*.4).toFixed(1)+'" stroke-dasharray="'+(sw*1.5).toFixed(1)+' '+(sw).toFixed(1)+'"/>'}
+    else if(s.k==='poly'){let q='';for(let i=0;i+1<s.p.length;i+=2)q+=(s.p[i]*W).toFixed(1)+','+(s.p[i+1]*H).toFixed(1)+' ';if(hid&&!s.deduct&&!hx.area(s.id)&&!isLk(s,null)){const bx=hx.part(s.id),mk=bx.length?'tpm'+(++cpN):'';if(mk)h+='<mask id="'+mk+'" maskUnits="userSpaceOnUse" x="0" y="0" width="'+W+'" height="'+H+'"><rect width="'+W+'" height="'+H+'" fill="#fff"/>'+bx.map(r=>'<rect x="'+(r.clip[0]*W).toFixed(1)+'" y="'+(r.clip[1]*H).toFixed(1)+'" width="'+((r.clip[2]-r.clip[0])*W).toFixed(1)+'" height="'+((r.clip[3]-r.clip[1])*H).toFixed(1)+'" fill="#000"/>').join('')+'</mask>';
+      h+='<polygon class="tphx" points="'+q+'" fill="url(#'+hid+')" fill-opacity=".45" stroke="none"'+(mk?' mask="url(#'+mk+')"':'')+'/>'}h+='<polygon points="'+q+'" fill="'+c+'" fill-opacity="'+(s.deduct?'0':'.05')+'" stroke="'+c+'" stroke-opacity=".5" stroke-width="'+(sw*.4).toFixed(1)+'" stroke-dasharray="'+(sw*1.5).toFixed(1)+' '+(sw).toFixed(1)+'"/>'}
     else h+='<circle cx="'+(s.p[0]*W).toFixed(1)+'" cy="'+(s.p[1]*H).toFixed(1)+'" r="'+(sw*1.6).toFixed(1)+'" fill="none" stroke="'+c+'" stroke-opacity=".6" stroke-width="'+(sw*.4).toFixed(1)+'"/>';
     if(!pert)h=h.slice(0,h0)+'<g opacity=".25">'+h.slice(h0)+'</g>'});h=h.replace('</defs>',Object.values(pats).join('')+'</defs>')}/* not this stage's item (no batts in a frame): faded, still tappable */
   /* done = the wall itself is covered in gray (one gray layer however many stages, so it reads as done), with a thin stage-color stripe down the middle;
@@ -14832,7 +14850,9 @@ function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGe
       const zt=tpZTxt(r),zw=zt?.6:1;
       h+='<polyline points="'+pts+'" fill="none" stroke="'+p.c+'" stroke-opacity="1" stroke-width="'+((sg2?stw/2:stw)*(tk&&r.stage!==V.phase?.75:1)*zw).toFixed(1)+'" stroke-linecap="butt"'+lk+'/>';
       if(zt&&lbl){const q=P[6];dots+='<text x="'+q.x.toFixed(1)+'" y="'+(q.y-u*2.2).toFixed(1)+'" font-size="'+(u*4.5).toFixed(1)+'" font-weight="700" text-anchor="middle" fill="'+p.c+'" stroke="#fff" stroke-width="'+(u*1.2).toFixed(1)+'" paint-order="stroke">'+esc(zt)+'</text>'}}
-    else if(s.k==='poly'){/* done area: solid stage color over gray (stripes now mean "still to do", Josh Dec 10) */let q='';for(let k=0;k+1<s.p.length;k+=2)q+=(s.p[k]*W).toFixed(1)+','+(s.p[k+1]*H).toFixed(1)+' ';if(!gray.includes('data-a="'+esc(s.id)+'"'))gray+='<polygon data-a="'+esc(s.id)+'" points="'+q+'" fill="#6b7280" fill-opacity=".5"/>';h+='<polygon points="'+q+'" fill="'+p.c+'" fill-opacity="'+(r.period?'.22':'.35')+'" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.6).toFixed(1)+'"'+lk+'/>'}
+    else if(s.k==='poly'){/* done area: solid stage color over gray (stripes now mean "still to do", Josh Dec 10) */let q='';for(let k=0;k+1<s.p.length;k+=2)q+=(s.p[k]*W).toFixed(1)+','+(s.p[k+1]*H).toFixed(1)+' ';
+      if(tpClipOk(r.clip)){/* part of the area: its box, trimmed to the area's outline */const cp='tpc'+(++cpN),c=r.clip,rc='x="'+(c[0]*W).toFixed(1)+'" y="'+(c[1]*H).toFixed(1)+'" width="'+((c[2]-c[0])*W).toFixed(1)+'" height="'+((c[3]-c[1])*H).toFixed(1)+'"';
+        gray+='<clipPath id="'+cp+'g"><polygon points="'+q+'"/></clipPath><rect class="tppart" '+rc+' clip-path="url(#'+cp+'g)" fill="#6b7280" fill-opacity=".5"/>';h+='<clipPath id="'+cp+'"><polygon points="'+q+'"/></clipPath><rect class="tppart" '+rc+' clip-path="url(#'+cp+')" fill="'+p.c+'" fill-opacity="'+(r.period?'.22':'.35')+'" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.6).toFixed(1)+'"'+lk+'/>';return}if(!gray.includes('data-a="'+esc(s.id)+'"'))gray+='<polygon data-a="'+esc(s.id)+'" points="'+q+'" fill="#6b7280" fill-opacity=".5"/>';h+='<polygon points="'+q+'" fill="'+p.c+'" fill-opacity="'+(r.period?'.22':'.35')+'" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.6).toFixed(1)+'"'+lk+'/>'}
     else if(s.k==='count')h+='<circle cx="'+(s.p[0]*W).toFixed(1)+'" cy="'+(s.p[1]*H).toFixed(1)+'" r="'+(sw*(2.2+i*.9)).toFixed(1)+'" fill="none" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.7).toFixed(1)+'"'+lk+'/>'});
   /* the gray goes under the stripes and above the gray takeoff lines (Takeoff mode), so h is split at the end of the takeoff drawing */
   /* Complete: one solid dark green with a ✓ (one per wall run, on its longest complete piece; one per area) */
@@ -14864,7 +14884,7 @@ function tpRange(s0,s1,n){const lo=clamp(Math.min(s0,s1),0,n),hi=clamp(Math.max(
 /* rows of this stage covering fraction f of a segment */
 const tpCovering=(rows,shape,seg,stage,f)=>rows.filter(r=>r.shape===shape&&r.stage===stage&&r.seg!=null&&+r.seg===seg&&f>=num(r.a,0)-1e-6&&f<=num(r.b,1)+1e-6);
 /* pointer down in Takeoff mode: grab an end dot, else start a drag on a wall, else null (pan / area tap as before) */
-function tpPress(p){const T=TPG;if(!T||!T.ok||!canWrite()||!V)return null;const tol=tpTol();const shapes={};T.base.shapes.forEach(s=>shapes[s.id]=s);
+function tpPress(p){const T=TPG;if(!T||!T.ok||!canWrite()||!V)return null;if(V.tpBox)return {type:'tpbox',x0:p.x,y0:p.y,x1:p.x,y1:p.y};const tol=tpTol();const shapes={};T.base.shapes.forEach(s=>shapes[s.id]=s);
   let bd=tol*1.2,end=null;T.rows.forEach(r=>{if(r.period||r.stage!==V.phase||r.seg==null||String(r.sheet_id)!==String(V.id))return;const sh=shapes[r.shape];if(!sh||sh.k!=='line'||tpIsLock(sh,+r.seg))return;const g=tpSegs(sh,V.W,V.H)[+r.seg];if(!g)return;
     [['a',num(r.a,0)],['b',num(r.b,1)]].forEach(([k,f])=>{if((k==='a'&&f<=0)||(k==='b'&&f>=1))return;const q=tpAt(g,f),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;end={r,k,sh}}})});
   if(end)return {type:'tpend',row:end.r,k:end.k,sh:end.sh,a0:num(end.r.a,0),b0:num(end.r.b,1)};
@@ -14878,7 +14898,9 @@ function tpLive(g){const c=phase(V.phase).c,M=Math.max(V.W,V.H),sw=.0035*M;const
   if(hn&&fpp>0&&sheet&&sheet.w>0){const S2=tpSegs(g.sh,sheet.w,sheet.h);const ft=pcs.reduce((a,pc)=>a+(S2[pc.seg]?S2[pc.seg].len*(pc.b-pc.a):0),0)*fpp,all=S2.reduce((a,s)=>a+s.len,0)*fpp;
     hn.textContent=phase(V.phase).n+': '+tkFtIn(ft)+' '+vl('of','de')+' '+tkFtIn(all);hn.style.display='block'}
   return pcs}
-function tpMove(g,p){if(g.type==='tpend'){const sg=tpSegs(g.sh,V.W,V.H)[+g.row.seg];if(!sg)return;const pr=tpProj(g.sh,p,V.W,V.H);if(!pr)return;
+function tpMove(g,p){if(g.type==='tpbox'){g.x1=p.x;g.y1=p.y;const c=phase(V.phase).c,sw=.0035*Math.max(V.W,V.H),x=Math.min(g.x0,g.x1),y=Math.min(g.y0,g.y1);
+    $('#liveG').innerHTML='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+Math.abs(g.x1-g.x0).toFixed(1)+'" height="'+Math.abs(g.y1-g.y0).toFixed(1)+'" fill="'+c+'" fill-opacity=".25" stroke="'+c+'" stroke-width="'+(sw*.6).toFixed(1)+'" stroke-dasharray="'+(sw*2).toFixed(1)+' '+sw.toFixed(1)+'"/>';return}
+  if(g.type==='tpend'){const sg=tpSegs(g.sh,V.W,V.H)[+g.row.seg];if(!sg)return;const pr=tpProj(g.sh,p,V.W,V.H);if(!pr)return;
     let f=pr.seg===+g.row.seg?pr.f:pr.seg<+g.row.seg?0:1;if(f<.02)f=0;if(f>.98)f=1;
     if(g.k==='a')g.row.a=Math.round(Math.min(f,num(g.row.b,1)-.01)*10000)/10000;else g.row.b=Math.round(Math.max(f,num(g.row.a,0)+.01)*10000)/10000;tpLive(g);drawMarks();return}
   const pr=tpProj(g.sh,p,V.W,V.H);if(!pr)return;g.s1=tpSnap(pr.s,tpSegs(g.sh,V.W,V.H),10/V.t.s);g.s0=tpSnap(g.s0,tpSegs(g.sh,V.W,V.H),10/V.t.s);tpLive(g)}
@@ -14896,6 +14918,11 @@ async function tpRelease(g,cancel){const l=$('#liveG');if(l)l.innerHTML='';tpMag
   if(g.type==='tpend'){const r=g.row;if(num(r.a)===g.a0&&num(r.b)===g.b0)return;const v=V;
     if(!await run(sb.from('takeoff_progress').update({a:r.a,b:r.b}).eq('id',r.id))){r.a=g.a0;r.b=g.b0;if(V===v)drawMarks();return}
     toast(phase(r.stage).n+' '+vl('piece changed','parte cambiada'),{label:vl('Undo','Deshacer'),fn:async()=>{if(await run(sb.from('takeoff_progress').update({a:g.a0,b:g.b0}).eq('id',r.id))){r.a=g.a0;r.b=g.b0;if(V===v)drawMarks()}}});return}
+  if(g.type==='tpbox'){const rd=x=>Math.round(clamp(x,0,1)*100000)/100000,b=[rd(Math.min(g.x0,g.x1)/V.W),rd(Math.min(g.y0,g.y1)/V.H),rd(Math.max(g.x0,g.x1)/V.W),rd(Math.max(g.y0,g.y1)/V.H)];
+    if(!(b[2]>b[0]&&b[3]>b[1]))return;const hit=tpBoxArea(b);if(!hit){toast(vl('That box is not over a takeoff area. Drag it over the ceiling.','Ese cuadro no está sobre un área.'));return}
+    if(tpIsLock(hit.sh,null)){toast(vl('✓ Complete: that area is locked. Hold it to unlock.','✓ Completo: esa área está bloqueada.'));return}
+    const on=TPG.rows.filter(r=>r.shape===hit.sh.id&&r.stage===V.phase&&r.seg==null);if(on.some(r=>!tpClipOk(r.clip))){toast(vl('That whole area is already done.','Esa área ya está terminada.'));return}
+    await tpAdd(hit.sh,[{seg:null,a:0,b:1,clip:hit.f>=.995?null:b}]);return}
   const pcs=tpRange(g.s0,g.s1,tpSegs(g.sh,1,1).length);if(!pcs.length)return;await tpAdd(g.sh,pcs,g.sd)}
 /* a tap (hold = whole wall) in Takeoff mode */
 /* the stage's own items first (a batts tap never lands on a frame), then anything, so nothing is unmarkable */
@@ -14910,7 +14937,8 @@ async function tpTap(p,hold){const T=TPG;if(!T||!T.ok||!canWrite())return;const 
   /* Sides: One -> the face tapped (rows with no side cover both faces); 0 = right on the line */
   const sd=tpSideFor(h.sh,p,st);if(sd===0){toast(vl('Tap a little to one side of the wall line: the side that is done.','Toca un poco a un lado de la línea: el lado que está hecho.'));return}
   const sideOk=r=>!sd||r.side==null||+r.side===sd;
-  const cur=(h.seg==null?on(null):tpCovering(T.rows,h.sh.id,h.seg,st,tpProj(h.sh,p,V.W,V.H).f)).filter(inBand).filter(sideOk);
+  const inBx=r=>tpClipOk(r.clip)&&p.x/V.W>=r.clip[0]&&p.x/V.W<=r.clip[2]&&p.y/V.H>=r.clip[1]&&p.y/V.H<=r.clip[3],arW=h.seg==null?on(null).filter(r=>!tpClipOk(r.clip)):[];
+  const cur=(h.seg==null?(arW.length?arW:on(null).filter(inBx)):tpCovering(T.rows,h.sh.id,h.seg,st,tpProj(h.sh,p,V.W,V.H).f)).filter(inBand).filter(sideOk);
   if(hold){if(cur.length){tpInfo(h,cur);return}
     if(h.sh.k==='line'){const n=tpSegs(h.sh,1,1).length,todo=[];for(let i=0;i<n;i++)if(tpFrac(on(i),wh,band[0],band[1],sd||undefined)<1-1e-6)todo.push(i);await tpAdd(h.sh,todo,sd);return}}
   if(cur.length){if(cur.some(r=>r.period)){toast(vl('That part is locked as earlier work. The office can unlock it.','Esa parte está bloqueada como trabajo anterior.'));return}
@@ -14924,14 +14952,15 @@ async function tpAdd(sh,segs,sd){if(!segs.length){toast(vl('That whole wall is a
   const wh=tpH(sh),zs=tpZSet(),zb=sh.k==='line'?tpZFor(wh):null;
   if(zb===false){toast(vl('This wall is only '+tkFtIn(wh)+' high, below the Height you set. Nothing marked.','Este muro mide '+tkFtIn(wh)+', menos que la altura puesta.'));return}
   if(zs&&sh.k==='line'&&!(wh>0))toast(vl('This wall has no height in the takeoff, so it was marked full height.','Este muro no tiene altura en la cuantificación: se marcó completo.'));
-  const rows=segs.map(x=>{const pc=x&&typeof x==='object'?x:{seg:x,a:0,b:1};const r={id:uuid(),job_id:S.job.id,sheet_id:String(V.id),shape:String(sh.id),item:sh.item==null?null:String(sh.item),stage:st,seg:pc.seg,a:pc.a,b:pc.b,by_name:(myName()||'').slice(0,80)||null,created_at:now};if(zb){r.z0=zb.z0;r.z1=zb.z1}if((sd===1||sd===2)&&sh.k==='line')r.side=sd;return r});
+  const rows=segs.map(x=>{const pc=x&&typeof x==='object'?x:{seg:x,a:0,b:1};const r={id:uuid(),job_id:S.job.id,sheet_id:String(V.id),shape:String(sh.id),item:sh.item==null?null:String(sh.item),stage:st,seg:pc.seg,a:pc.a,b:pc.b,by_name:(myName()||'').slice(0,80)||null,created_at:now};if(pc.clip)r.clip=pc.clip;if(zb){r.z0=zb.z0;r.z1=zb.z1}if((sd===1||sd===2)&&sh.k==='line')r.side=sd;return r});
   T.rows.push(...rows);drawMarks();
   const {error}=await sb.from('takeoff_progress').insert(rows);
   if(error){T.rows=T.rows.filter(r=>!rows.includes(r));if(V===v)drawMarks();const em=String(error.message||'');if(rows.some(r=>r.side)&&/\bside\b/.test(em)){toast(isAdminRole()?vl('One side needs docs/takeoff-progress-side.sql run once in Supabase.','Un lado necesita docs/takeoff-progress-side.sql.'):vl('Ask the office to turn on one-side marking.','Pide a la oficina que active marcar un lado.'));return}
+    if(rows.some(r=>r.clip)&&/\bclip\b/.test(em)){toast(isAdminRole()?vl('Area part needs docs/takeoff-progress-area-part.sql run once in Supabase.','Parte de área necesita docs/takeoff-progress-area-part.sql.'):vl('Ask the office to turn on area part.','Pide a la oficina que active parte de área.'));return}
     toast(zb&&/z0|z1/.test(em)?(isAdminRole()?vl('Partial height needs docs/takeoff-progress-height.sql run once in Supabase.','La altura parcial necesita docs/takeoff-progress-height.sql.'):vl('Ask the office to turn on partial height.','Pide a la oficina que active la altura parcial.')):errMsg(error));return}
   if(S.nudges)delete S.nudges[S.job.id];S.nudgeT=0;/* progress was just marked: drop the "Progress needs updating" card */
   const it=T.base.items.find(i=>String(i.id)===String(sh.item)),sheet=S.sheets.find(s=>s.id===V.id),sc=T.base.scales[V.id];
-  const q=rows.reduce((a,r)=>{const x=tpPieceQty(sh,r.seg,sheet,sc);return a==null||x==null?null:a+x*(r.seg==null?1:r.b-r.a)},0);
+  const q=rows.reduce((a,r)=>{const x=tpPieceQty(sh,r.seg,sheet,sc);return a==null||x==null?null:a+x*(r.seg==null?(r.clip?tpAreaFrac(sh,[r]):1):r.b-r.a)},0);
   toast(phase(st).n+(rows.some(r=>r.side)?' '+vl('(one side)','(un lado)'):'')+' '+vl('done','listo')+(q!=null?': '+tpQtyText(q,it&&it.unit||(sh.k==='poly'?'SF':sh.k==='count'?'EA':'LF')):'')+(segs.length>1?' ('+segs.length+' '+vl('pieces','partes')+')':''),{label:vl('Undo','Deshacer'),fn:()=>tpRemove(rows,true)})}
 async function tpRemove(rows,quiet){const T=TPG,v=V,ids=rows.map(r=>r.id);T.rows=T.rows.filter(r=>!ids.includes(r.id));if(V===v)drawMarks();
   if(!await run(sb.from('takeoff_progress').delete().in('id',ids))){T.rows.push(...rows);if(V===v)drawMarks();return}
@@ -14940,7 +14969,7 @@ async function tpRemove(rows,quiet){const T=TPG,v=V,ids=rows.map(r=>r.id);T.rows
 function tpInfo(h,rows){const T=TPG,it=T.base.items.find(i=>String(i.id)===String(h.sh.item))||{},sheet=S.sheets.find(s=>s.id===V.id),q=tpPieceQty(h.sh,h.seg,sheet,T.base.scales[V.id]);
   const lk=rows.some(r=>r.period),st=phase(rows[0].stage).n;
   const m=modal('<h2>'+esc(st)+' · '+esc([it.n?'#'+it.n:'',it.code,it.desc,typeof coTag==='function'?coTag(it,T.base.cos):''].filter(Boolean).join(' '))+'</h2>'+(q!=null?'<p>'+esc((h.seg!=null?vl('This piece','Esta parte')+': ':'')+tpQtyText(q,it.unit||(h.sh.k==='poly'?'SF':h.sh.k==='count'?'EA':'LF')))+'</p>':'')+
-    rows.map(r=>'<p class="small muted">'+esc((r.side?vl('One side','Un lado')+' · ':'')+(tpZTxt(r)?tpZTxt(r)+' · ':'')+vl('Marked by','Marcado por')+' '+(r.by_name||'—')+', '+new Date(r.created_at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+(r.period?' · 🔒 '+String(r.period).split('|')[0]:''))+'</p>').join('')+
+    rows.map(r=>'<p class="small muted">'+esc((r.clip?vl('Part of the area','Parte del área')+' ('+Math.round(tpAreaFrac(h.sh,[r])*100)+'%) · ':'')+(r.side?vl('One side','Un lado')+' · ':'')+(tpZTxt(r)?tpZTxt(r)+' · ':'')+vl('Marked by','Marcado por')+' '+(r.by_name||'—')+', '+new Date(r.created_at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+(r.period?' · 🔒 '+String(r.period).split('|')[0]:''))+'</p>').join('')+
     '<div class="mbtns">'+(h.sh.k==='line'?'<button class="btn" data-all>'+vl('Mark whole wall','Marcar todo el muro')+'</button>':'')+(lk?'':'<button class="btn" data-rm>'+vl('Take back','Quitar')+'</button>')+'<button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');
   $('[data-x]',m).onclick=()=>m.close();if($('[data-rm]',m))$('[data-rm]',m).onclick=()=>{m.close();tpRemove(rows)};
   if($('[data-all]',m))$('[data-all]',m).onclick=()=>{m.close();const n=tpSegs(h.sh,1,1).length,todo=[];for(let i=0;i<n;i++)if(tpFrac(T.rows.filter(r=>r.shape===h.sh.id&&r.stage===rows[0].stage&&+r.seg===i),tpH(h.sh),0,1,rows[0].side?+rows[0].side:undefined)<1-1e-6)todo.push(i);const ph=V.phase;V.phase=rows[0].stage;tpAdd(h.sh,todo,rows[0].side?+rows[0].side:null).finally(()=>{if(V)V.phase=ph})}}
