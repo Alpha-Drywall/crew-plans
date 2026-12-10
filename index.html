@@ -14377,7 +14377,7 @@ function tpLgHtml(sid){const T=TPG;if(!T||!T.ok||!S.job||T.job!==S.job.id)return
     kr('<rect x="0" y="1" width="26" height="8" fill="'+TP_DONE_C+'" fill-opacity=".85"/><path d="M9 5l3 3l5-6" fill="none" stroke="#fff" stroke-width="1.6"/>','<b>'+vl('Green ✓ = all stages done','Verde ✓ = todo terminado')+'</b>')+
     '<div class="plrow plkey">'+
     '<span>'+ic('<line x1="0" y1="5" x2="26" y2="5" stroke="#334155" stroke-opacity=".3" stroke-width="2"/>')+vl('Faded = not this stage','Tenue = no es de esta etapa')+'</span>'+
-    '<span>'+ic('<line x1="0" y1="5" x2="26" y2="5" stroke="#6b7280" stroke-width="4" stroke-dasharray="5 3"/>')+vl('Dashed gray = locked','Gris punteado = bloqueado')+'</span></div></div>';
+    '<span>🔒 '+vl('Locked work looks the same as done; hold it to see the date','Lo bloqueado se ve igual que lo hecho; mantén presionado para ver la fecha')+'</span></div></div>';
   return key+'<div class="plsub">'+vl('Done so far','Hecho hasta ahora')+'</div>'+st+cmpH}
 let tpLgT=0;const tpLgSoon=()=>{clearTimeout(tpLgT);tpLgT=setTimeout(()=>{if(V&&V.layer==='progress'&&S.prevInfo)prevLegend(V.id)},350)};
 async function prevLegend(sid){const jid=S.job&&S.job.id;if(!jid)return;
@@ -14394,7 +14394,7 @@ async function prevLegend(sid){const jid=S.job&&S.job.id;if(!jid)return;
   const el=document.createElement('div');el.id='prevLg';el.className='prevlg'+(lsGet('crewplans.prevLgMin')==='1'?' min':'');
   el.innerHTML='<div class="plhd"><b>'+vl('Legend','Leyenda')+'</b><span class="grow"></span>'+(thru?'<span class="plcu">'+vl('Caught up to ','Al día hasta ')+d(thru)+'</span>':'')+'<span class="pltg">▾</span></div><div class="plbd">'+tp+rows+
     (I.p?'<div class="plrow"><i class="plpin">i</i><span>% complete per Pepe ('+d(I.p)+') 🔒</span></div>':'')+
-    (tp?'':'<div class="plrow"><span>'+sw+'</span></div>')+(thru?'<div class="muted" style="margin-top:2px">'+(tp?vl('Locked thru the date: dashed gray, can\'t be drawn over.','Bloqueado hasta la fecha: gris punteado.'):'Solid colors = new work after '+d(thru)+'. Dashed = locked, can\'t be drawn over.')+'</div>':'')+'</div>';
+    (tp?'':'<div class="plrow"><span>'+sw+'</span></div>')+(thru?'<div class="muted" style="margin-top:2px">'+(tp?vl('Locked thru the date: looks like done work, can\'t be taken back.','Bloqueado hasta la fecha: se ve como hecho.'):'Solid colors = new work after '+d(thru)+'. Dashed = locked, can\'t be drawn over.')+'</div>':'')+'</div>';
   ['pointerdown','touchstart','wheel'].forEach(t=>el.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
   el.onclick=e=>{const ub=e.target.closest('[data-unl]');if(ub){unlockProgress(ub.dataset.unl);return}el.classList.toggle('min');lsSet('crewplans.prevLgMin',el.classList.contains('min')?'1':'0')};st.appendChild(el)}
 /* office only: undo one Lock progress date. Its highlights go back to their stage colors and its takeoff pieces become normal done pieces, so a mistake can be fixed and locked again.
@@ -14634,8 +14634,8 @@ function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGe
      two stages on one segment sit side by side inside the gray, never off the wall */
   const hBase=h.length;const shapes={};base.forEach(s=>shapes[s.id]=s);let dots='',gray='',halo='';const u=Math.max(sw,2/(V.t.s||1));/* done marks never thinner than ~4 screen px, however far out you zoom */const vis=tpRowsHere().filter(r=>!S.hidden.has(r.stage)&&(allSt||r.stage===V.phase)&&!(shapes[r.shape]&&isLk(shapes[r.shape],r.seg==null?null:+r.seg)));/* Takeoff mode shows the picked stage's done work; All stages (or Move) shows every stage */
   const segSt={};vis.forEach(r=>{const k=tpKey(r.shape,r.seg),L=segSt[k]||(segSt[k]=[]);if(!L.includes(r.stage))L.push(r.stage)});Object.values(segSt).forEach(L=>L.sort((a,b)=>stIdx(a)-stIdx(b)));
-  vis.sort((a,b)=>(a.stage===V.phase)-(b.stage===V.phase)||stIdx(a.stage)-stIdx(b.stage)).forEach(r=>{/* the picked stage draws last, on top */const s=shapes[r.shape];if(!s)return;const p0=PHASES.find(x=>x.k===r.stage)||{k:r.stage,c:'#64748b'},p=r.period?{k:p0.k,c:'#6b7280'}:p0;/* locked (earlier periods): gray, dashed */const i=stIdx(r.stage);
-    const lk=r.period?' stroke-dasharray="'+(sw*1.6).toFixed(1)+' '+(sw*.9).toFixed(1)+'"':'',op=r.period?'.55':'.85';
+  vis.sort((a,b)=>(a.stage===V.phase)-(b.stage===V.phase)||stIdx(a.stage)-stIdx(b.stage)).forEach(r=>{/* the picked stage draws last, on top */const s=shapes[r.shape];if(!s)return;const p0=PHASES.find(x=>x.k===r.stage)||{k:r.stage,c:'#64748b'},p=p0;/* locked (earlier periods) look the same as done (Ken, Dec 10: Trona's locked framing must look highlighted); hold shows the 🔒 date */const i=stIdx(r.stage);
+    const lk='',op='.85';
     if(s.k==='line'&&r.seg!=null){const sg=tpSegs(s,W,H)[r.seg];if(!sg)return;const a=clamp(num(r.a,0),0,1),b=clamp(num(r.b,1),0,1);
       if(V.mode==='tk'&&!r.period&&r.stage===V.phase&&canWrite())[a,b].forEach((f,k)=>{if((k===0&&f<=0)||(k===1&&f>=1))return;const q=tpAt(sg,f);dots+='<circle class="tpdot" cx="'+q.x.toFixed(1)+'" cy="'+q.y.toFixed(1)+'" r="'+(sw*1.3).toFixed(1)+'" fill="#fff" stroke="'+p.c+'" stroke-width="'+(sw*.6).toFixed(1)+'"/>'});
       const P=[];for(let k=0;k<=12;k++)P.push(tpAt(sg,a+(b-a)*k/12));const L2=segSt[tpKey(r.shape,r.seg)]||[r.stage],j=Math.max(0,L2.indexOf(r.stage)),gw=u*Math.max(5,L2.length*2.4+2);
@@ -14648,9 +14648,9 @@ function tpDraw(){const g=$('#tpG');if(!g)return;const tk=V.mode==='tk',lbl=lsGe
       halo+='<polyline points="'+pts+'" fill="none" stroke="#fff" stroke-opacity=".95" stroke-width="'+(u*3.2).toFixed(1)+'" stroke-linecap="butt"/>';
       /* part of the height only (e.g. fire tape 0–10 ft): a thinner stripe with its height written on it */
       const zt=tpZTxt(r),zw=zt?.6:1;
-      h+='<polyline points="'+pts+'" fill="none" stroke="'+p.c+'" stroke-opacity="'+(r.period?.6:1)+'" stroke-width="'+(u*(tk&&r.stage!==V.phase?1.5:2)*zw).toFixed(1)+'" stroke-linecap="butt"'+lk+'/>';
+      h+='<polyline points="'+pts+'" fill="none" stroke="'+p.c+'" stroke-opacity="1" stroke-width="'+(u*(tk&&r.stage!==V.phase?1.5:2)*zw).toFixed(1)+'" stroke-linecap="butt"'+lk+'/>';
       if(zt&&lbl){const q=P[6];dots+='<text x="'+q.x.toFixed(1)+'" y="'+(q.y-u*2.2).toFixed(1)+'" font-size="'+(u*4.5).toFixed(1)+'" font-weight="700" text-anchor="middle" fill="'+p.c+'" stroke="#fff" stroke-width="'+(u*1.2).toFixed(1)+'" paint-order="stroke">'+esc(zt)+'</text>'}}
-    else if(s.k==='poly'){/* done area: solid stage color over gray (stripes now mean "still to do", Josh Dec 10) */let q='';for(let k=0;k+1<s.p.length;k+=2)q+=(s.p[k]*W).toFixed(1)+','+(s.p[k+1]*H).toFixed(1)+' ';if(!gray.includes('data-a="'+esc(s.id)+'"'))gray+='<polygon data-a="'+esc(s.id)+'" points="'+q+'" fill="#6b7280" fill-opacity=".5"/>';h+='<polygon points="'+q+'" fill="'+(r.period?'#6b7280':p.c)+'" fill-opacity="'+(r.period?'.3':'.35')+'" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.6).toFixed(1)+'"'+lk+'/>'}
+    else if(s.k==='poly'){/* done area: solid stage color over gray (stripes now mean "still to do", Josh Dec 10) */let q='';for(let k=0;k+1<s.p.length;k+=2)q+=(s.p[k]*W).toFixed(1)+','+(s.p[k+1]*H).toFixed(1)+' ';if(!gray.includes('data-a="'+esc(s.id)+'"'))gray+='<polygon data-a="'+esc(s.id)+'" points="'+q+'" fill="#6b7280" fill-opacity=".5"/>';h+='<polygon points="'+q+'" fill="'+p.c+'" fill-opacity=".35" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.6).toFixed(1)+'"'+lk+'/>'}
     else if(s.k==='count')h+='<circle cx="'+(s.p[0]*W).toFixed(1)+'" cy="'+(s.p[1]*H).toFixed(1)+'" r="'+(sw*(2.2+i*.9)).toFixed(1)+'" fill="none" stroke="'+p.c+'" stroke-opacity="'+op+'" stroke-width="'+(sw*.7).toFixed(1)+'"'+lk+'/>'});
   /* the gray goes under the stripes and above the gray takeoff lines (Takeoff mode), so h is split at the end of the takeoff drawing */
   /* Complete: one solid dark green with a ✓ (one per wall run, on its longest complete piece; one per area) */
