@@ -36,6 +36,7 @@ const MODES = "[...document.querySelectorAll('#modeRow [data-mode]')].map(b=>b.d
         await pg.eval("openJob('" + J0 + "')"); await pg.wait("S.view==='job'&&S.loaded.sheets&&!!S.sheets.find(s=>s.id==='js2')", 10000);
         await pg.eval("openSheet('js2','plans')"); await pg.wait("!!V&&V.id==='js2'&&V.W>0", 10000); await pg.sleep(600);
         assert.strictEqual(await pg.eval(MODES), 'pan,pin', tag + ': Plans has only Move and Pin');
+        assert.ok(/^Plans · A1\.02/.test(await pg.eval("document.querySelector('#viewer .vt').textContent")), tag + ': the title says Plans');
         assert.ok(await pg.eval("!document.querySelector('#phaseRow,#undoBtn,#penBtn')"), tag + ': no stage colors, pen or Undo on Plans');
         assert.ok(await pg.eval("!!document.querySelector('#mkHide')&&!!document.querySelector('#fitBtn')"), tag + ': 👁 Markups and ⤢ Fit kept');
         await pg.wait("document.querySelectorAll('#marksG > *').length>0", 5000);
@@ -55,6 +56,7 @@ const MODES = "[...document.querySelectorAll('#modeRow [data-mode]')].map(b=>b.d
         // Progress keeps every drawing tool
         await pg.eval("closeSheet(true)"); await pg.eval("openSheet('js2','progress')"); await pg.wait("!!V&&V.layer==='progress'&&V.W>0", 10000); await pg.sleep(300);
         const pm = await pg.eval(MODES);
+        assert.ok(/^Progress · /.test(await pg.eval("document.querySelector('#viewer .vt').textContent")), tag + ': the title says Progress');
         ['box', 'erase', 'line', 'pin', 'select', 'straight'].forEach(m => assert.ok(pm.split(',').includes(m), tag + ': Progress keeps ' + m + ' (' + pm + ')'));
         assert.ok(await pg.eval("!!document.querySelector('#phaseRow')&&!!document.querySelector('#undoBtn')"), tag + ': Progress keeps stage colors and Undo');
         ok(tag + ': Progress keeps the drawing tools');
