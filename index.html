@@ -309,6 +309,7 @@ html.t-wd main.jhm.jhb{max-width:var(--w-grid)}html.pw-narrow main.jhm.jhb{max-w
 @media (max-width:1099px){.jboard{flex-direction:column;flex-wrap:nowrap;align-items:stretch}.jboard .jbmain{flex:none}.jboard .jbret{flex:none}}
 .jbh{margin:2px 4px 8px;font-size:15px;font-weight:800}
 table.jbt{border-collapse:collapse;width:100%}table.jbt th{padding:8px 10px;border:1px solid #cfd5dc;background:var(--head);color:#fff;font-size:12px;font-weight:700;text-align:left;letter-spacing:.03em;white-space:nowrap}
+table.jbt th:has(.jbsrt){padding:0}.jbsrt{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:4px;width:100%;padding:8px 10px;cursor:pointer;min-height:34px}.jbsrt:hover,.jbsrt.on{background:#ffffff1f}.jbsrt:focus-visible{outline:2px solid #fff;outline-offset:-3px}.jbar{font-size:10px}
 table.jbt td{padding:7px 10px;border:1px solid #cfd5dc;font-size:13px;vertical-align:top;min-width:44px}table.jbg td.jbp{min-width:180px}
 .jbopen{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#cfd5dc;text-underline-offset:3px}
 .jboard:not(.ro) td.jbe{cursor:text}.jboard:not(.ro) td.jbe:hover{background:#f6f8fa}td.jba{color:#4a535d}td.jbty{font-weight:600}td.jbsv{opacity:.6}
@@ -3711,6 +3712,33 @@ function jhBoardRow(j,L,x){L=L||{};x=x||{};const b=boardClean(L.board),M=L.mater
 const JB_COLS=[['project','PROJECT'],['no','JOB #'],['gc','GC'],['start','START DATE'],['supplier','SUPPLIER'],['foreman','FOREMAN'],['pm','PM'],['equipment','EQUIPMENT'],['location','LOCATION'],['notes','NOTES']];
 const JB_RCOLS=[['project','PROJECT'],['no','JOB #'],['last_labor','LAST LABOR DATE']];
 const jbVal=c=>c&&typeof c==='object'?c.v:c==null?'':String(c);
+/* Board sort (Ken, Dec 9): tap a header to sort by it, tap again to reverse; remembered per device (acv.jobsBoardSort = "key:asc|desc"); no pick = job # order.
+   START DATE and LAST LABOR DATE are free text, so they sort as dates: 11/23/26, 4/5/27 (framing), Q1 2027 (= Jan 1), Feb 2027? (= Feb 1), Spring 2027, 2027;
+   other text after the dates, then TBD, then blank (TBD and blank stay last either way). JOB # sorts as a number; the rest A to Z, ignoring case. */
+const JB_SORT='acv.jobsBoardSort',JB_DATES=['start','last_labor'];
+const JB_MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+/* text -> yyyymmdd (a number), or null when it holds no date. ref = today's 'YYYY-MM-DD' for a month/day with no year (this year, next year once it is 2+ months past) */
+function jbDateKey(s,ref){s=String(s||'').toLowerCase();if(!s.trim())return null;const k=(y,m,d)=>y>=1990&&y<2200&&m>=1&&m<=12&&d>=1&&d<=31?y*10000+m*100+d:null;
+  const yy=v=>{v=+v;return v<100?2000+v:v};const now=String(ref||'').match(/^(\d{4})-(\d\d)-(\d\d)/);
+  const noYear=(m,d)=>{if(!now)return null;let y=+now[1];if(y*10000+m*100+d<+now[1]*10000+(+now[2])*100+(+now[3])-200)y++;return k(y,m,d)};let m;
+  if((m=s.match(/\b(\d{4})-(\d\d)-(\d\d)\b/)))return k(+m[1],+m[2],+m[3]);
+  if((m=s.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})\b/)))return k(yy(m[3]),+m[1],+m[2]);
+  if((m=s.match(/\bq\s*([1-4])\b\D{0,6}'?(\d{4}|\d{2})\b/)))return k(yy(m[2]),(+m[1]-1)*3+1,1);
+  if((m=s.match(/\b(\d{4})\s*q\s*([1-4])\b/)))return k(+m[1],(+m[2]-1)*3+1,1);
+  if((m=s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{1,2})(?:st|nd|rd|th)?\b)?,?\s*(?:'(\d{2})\b|(\d{4})\b)?/))){
+    const mo=JB_MON.indexOf(m[1])+1,y=m[3]||m[4];if(y)return k(yy(y),mo,m[2]?+m[2]:1);return noYear(mo,m[2]?+m[2]:1)}
+  if((m=s.match(/\b(\d{1,2})\/(\d{4})\b/)))return k(+m[2],+m[1],1);
+  if((m=s.match(/\b(\d{1,2})\/(\d{1,2})\b/)))return noYear(+m[1],+m[2]);
+  if((m=s.match(/\b(winter|spring|summer|fall|autumn)\b\D{0,4}'?(\d{4}|\d{2})\b/)))return k(yy(m[2]),{winter:1,spring:3,summer:6,fall:9,autumn:9}[m[1]],1);
+  if((m=s.match(/\b(20\d\d)\b/)))return k(+m[1],1,1);
+  return null}
+function jbSortGet(){const v=String(lsGet(JB_SORT)||''),m=v.match(/^([a-z_]+):(asc|desc)$/);return m&&JB_COLS.concat(JB_RCOLS).some(c=>c[0]===m[1])?{k:m[1],d:m[2]}:null}
+/* rows sorted by st={k,d}; a table without that column (Retention has 3) keeps job # order. ref = today for dates with no year. Ties keep job # order. */
+function jbSortRows(rows,st,ref){if(!st||!rows.length||!(st.k in rows[0]))return rows;const k=st.k,dir=st.d==='desc'?-1:1;
+  const key=r=>{const v=jbVal(r[k]).trim();if(!v)return [3,0];if(k==='no'){const n=parseInt(v,10);return isFinite(n)?[0,n]:[1,v.toLowerCase()]}
+    if(JB_DATES.includes(k)){const d=jbDateKey(v,ref);if(d!=null)return [0,d];return /^(tbd|tba|n\/?a|\?+|-+)\W*$/i.test(v)?[2,0]:[1,v.toLowerCase()]}return [0,v.toLowerCase()]};
+  const cmp=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),undefined,{numeric:true});
+  return rows.map((r,i)=>({r,i,x:key(r)})).sort((a,b)=>a.x[0]-b.x[0]||(a.x[0]<2?dir*cmp(a.x[1],b.x[1]):0)||a.i-b.i).map(o=>o.r)}
 /* the board as plain rows for the Excel file: same columns and order as on screen */
 function jhBoardAoa(rows,ret){return {board:[JB_COLS.map(c=>c[1])].concat(rows.map(r=>JB_COLS.map(c=>jbVal(r[c[0]])))),ret:[JB_RCOLS.map(c=>c[1])].concat(ret.map(r=>JB_RCOLS.map(c=>jbVal(r[c[0]]))))}}
 function jhBoardRows(jobs){const D=S.dash||{L:{}},X=S.jh||{};return (jobs||[]).map(j=>jhBoardRow(j,D.L[j.id],{fm:(X.fm||{})[j.id],first:(X.first||{})[j.id],last:(X.labor||{})[j.id]}))}
@@ -3718,7 +3746,9 @@ function jhBoardHtml(main,ret,wait){const ed=homeTabs()&&!S.listLoading;
   const td=(r,k)=>{const c=r[k];if(k==='project')return '<td class="jbp"><button type="button" class="jbopen" data-dj="'+esc(r.id)+'" data-dt="progress">'+esc(r.project)+'</button></td>';
     if(c&&typeof c==='object')return '<td class="jbe'+(c.src==='typed'?' jbty':c.src==='app'?' jba':'')+'" data-bk="'+k+'" data-bj="'+esc(r.id)+'" tabindex="0" title="'+esc(c.src==='typed'?vl('Typed in. Clear it to use the app’s value','Escrito a mano. Bórralo para usar el valor de la app')+(c.app?' ('+c.app+')':''):c.src==='app'?vl('From the app. Click to type over it','De la app. Haz clic para escribir encima'):vl('Click to type','Haz clic para escribir'))+'">'+esc(c.v)+'</td>';
     return '<td>'+esc(c||'')+'</td>'};
-  const tbl=(cols,rows,cls,empty)=>'<table class="jbt '+cls+'"><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr data-jb="'+esc(r.id)+'">'+cols.map(c=>td(r,c[0])).join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'" class="muted small">'+empty+'</td></tr>')+'</tbody></table>';
+  const st=jbSortGet();main=jbSortRows(main,st,today());ret=jbSortRows(ret,st,today());
+  const th=c=>{const on=st&&st.k===c[0];return '<th'+(on?' aria-sort="'+(st.d==='desc'?'descending':'ascending')+'"':'')+'><button type="button" class="jbsrt'+(on?' on':'')+'" data-jbs="'+c[0]+'" title="'+esc(vl('Sort by this column. Tap again to reverse.','Ordenar por esta columna. Toca otra vez para invertir.'))+'">'+c[1]+'<span class="jbar" aria-hidden="true">'+(on?(st.d==='desc'?'▼':'▲'):'')+'</span></button></th>'};
+  const tbl=(cols,rows,cls,empty)=>'<table class="jbt '+cls+'"><thead><tr>'+cols.map(th).join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr data-jb="'+esc(r.id)+'">'+cols.map(c=>td(r,c[0])).join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'" class="muted small">'+empty+'</td></tr>')+'</tbody></table>';
   return '<div class="jboard'+(ed?'':' ro')+'"><section class="jbmain card"><h3 class="jbh">'+vl('Alpha Drywall Job Board','Tablero de trabajos de Alpha Drywall')+'</h3><div class="lscroll">'+tbl(JB_COLS,main,'jbg',vl('No jobs here.','No hay trabajos aquí.'))+'</div>'+
     '<div class="muted small jbnote">'+vl('Same columns and order as JOB BOARD.xlsx. Click a cell to type in it; clear it to go back to what the app knows. Click a project to open the job.','Mismas columnas y orden que JOB BOARD.xlsx. Haz clic en una celda para escribir; bórrala para volver a lo que sabe la app. Haz clic en un proyecto para abrir el trabajo.')+(wait?' '+vl('Loading…','Cargando…'):'')+'</div></section>'+
     '<section class="jbret card"><h3 class="jbh">'+vl('Retention','Retención')+'</h3><div class="lscroll">'+tbl(JB_RCOLS,ret,'jbr',vl('No jobs in retention. Move one there from its ⋯ job menu.','No hay trabajos en retención. Muévelo desde el menú ⋯ del trabajo.'))+'</div></section></div>'}
@@ -3941,7 +3971,7 @@ function jhCellEdit(td){if(!homeTabs()||td.querySelector('input'))return;const k
 /* ⤓ Excel: the board as on screen (same columns, same order), Retention to the right like JOB BOARD.xlsx */
 async function jhBoardXlsx(){const mode=lsGet('crewplans.jobView')==='all'?'all':'mine';let jobs=(S.jobs||[]).slice();if(mode==='mine')jobs=jobs.filter(j=>j.pm&&j.pm===S.myOfficeId);
   const R=dashRows(jobs),sp=jhSplit(jobs,R,j=>jhRetOn(j.id)),f=jhFilter(),list=f==='att'?sp.att:f==='done'?sp.done:sp.active;
-  const A=jhBoardAoa(jhBoardRows(sortJobs(list,'num')),jhBoardRows(sortJobs(sp.done,'num')));
+  const st=jbSortGet(),A=jhBoardAoa(jbSortRows(jhBoardRows(sortJobs(list,'num')),st,today()),jbSortRows(jhBoardRows(sortJobs(sp.done,'num')),st,today()));
   const pb=progressBox(vl('Building the Excel file…','Creando el archivo de Excel…'));
   try{await loadExcel();const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('JOB BOARD',{pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});const off=JB_COLS.length+2;
     const n=Math.max(A.board.length,A.ret.length);for(let i=0;i<n;i++){const r=ws.getRow(i+1);(A.board[i]||[]).forEach((v,c)=>{r.getCell(c+1).value=v});(A.ret[i]||[]).forEach((v,c)=>{r.getCell(off+c).value=v})}
@@ -3958,6 +3988,8 @@ function bindJobsHome(){
   const ds=$('#dSort');if(ds)ds.onchange=()=>{lsSet('crewplans.dashSort',ds.value);if(ds.value==='size'&&!S.jobSize)loadJobSizes();render()};
   $$('[data-dj]').forEach(el=>el.onclick=()=>{S.tab=el.dataset.dt;openJob(el.dataset.dj)});
   $$('.jboard:not(.ro) td.jbe').forEach(td=>{td.onclick=()=>jhCellEdit(td);td.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();jhCellEdit(td)}}});
+  $$('[data-jbs]').forEach(b=>b.onclick=()=>{const k=b.dataset.jbs,o=jbSortGet();lsSet(JB_SORT,k+':'+(o&&o.k===k&&o.d==='asc'?'desc':'asc'));const x=$('.jboard .lscroll'),sx=x?x.scrollLeft:0;render();
+    const y=$('.jboard .lscroll');if(y)y.scrollLeft=sx;const nb=$('[data-jbs="'+k+'"]');if(nb)nb.focus({preventScroll:true})});
   const pr=$('#jbPrint');if(pr)pr.onclick=()=>window.print();
   const xl=$('#jbXlsx');if(xl)xl.onclick=jhBoardXlsx;
   jhLoadAll()}
