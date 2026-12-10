@@ -1,0 +1,74 @@
+// Tests for 💬 Message on Teams (Ken, Dec 10): a quick Teams message from a job (job menu), a foreman's time card and a receipt, office only.
+// Teams opens with the message typed in (sent as whoever presses Send); people without an @alpha-drywall.com login get Email / Copy;
+// the typed message says what it is about and never carries a dollar amount (it can go to a foreman).
+const fs = require('fs');
+const assert = require('assert');
+const { launch, openApp, BASE_INIT } = require('./browser.js');
+const path = require('path');
+const html = fs.readFileSync('index.html', 'utf8');
+let n = 0; const ok = name => { n++; console.log('ok - ' + name); };
+
+/* source: the time card button is office only, the receipt button office only and never on your own receipt */
+{
+  const tc = html.match(/\(S\.isAdmin\?'<button class="btn sm" id="tcMsg">/g) || [];
+  assert.strictEqual(tc.length, 2, 'time card 💬 Teams on both layouts, office only');
+  assert.ok(/\(A\.all&&!mine&&r\.user_id\?'<button class="btn" data-msg>/.test(html), 'receipt 💬 Teams: office, someone else\'s receipt');
+  assert.ok(/\(isAdminRole\(\)\?'<button id="jmenu"/.test(html), 'the job menu (with Message on Teams) stays office only');
+  ok('buttons are office only (job menu, time card being viewed, someone else\'s receipt)');
+}
+
+const MOCK = fs.readFileSync(path.join(__dirname, 'fixtures', 'mock-supabase.js'), 'utf8');
+const FA = "window.__fa=[{user_id:'u-pepe',name:'Jose Adame',email:'Pepe@Alpha-Drywall.com'},{user_id:'u-hugo',name:'Hugo Agua',email:'hugo@gmail.com'}];";
+const RPC = "const __r0=sb.rpc.bind(sb);sb.rpc=(n,a)=>n==='foreman_accounts'?Promise.resolve({data:window.__fa,error:null}):__r0(n,a);";
+const OPEN = "(async()=>{const j=(S.jobs||[]).find(x=>x.stage!=='bid')||S.jobs[0];window.__db.members.push({job_id:j.id,user_id:'u-juan',role:'editor',name:'Juan Alvarez',joined_at:'2026-12-01'},{job_id:j.id,user_id:'u-pepe',role:'editor',name:'Jose Adame',joined_at:'2026-12-01'});"+
+  "window.__db.admins.push({id:'o3',name:'Josh',email:'josh@alpha-drywall.com',user_id:'u-josh'});await openJob(j.id);for(let i=0;i<40&&!(S.view==='job'&&S.job);i++)await new Promise(r=>setTimeout(r,100));return S.job.name})()";
+const BOX = `(()=>{const m=document.querySelector('.mwrap');if(!m||!m.querySelector('[data-to]'))return null;const t=m.querySelector('[data-teams]'),ml=m.querySelector('[data-mail]');
+  return {opts:[...m.querySelectorAll('[data-to] option')].map(o=>o.textContent),msg:m.querySelector('[data-msg]').value,teams:!t.hidden,href:t.href,mail:!ml.hidden,mhref:ml.href,hint:m.querySelector('[data-hint]').textContent}})()`;
+
+(async () => {
+  const B = await launch();
+  if (!B) { if (process.env.CI) throw new Error('Chrome not found (set CHROME=...)'); console.log('skip - no Chrome here'); console.log(n + ' tests passed'); return; }
+  try {
+    const pg = await openApp(B, { width: 1280, height: 900, app: html, mock: MOCK, init: BASE_INIT + FA });
+    try {
+      await pg.wait("typeof S!=='undefined'&&S.jobsLoaded&&!!document.querySelector('#app main')", 15000);
+      await pg.eval(RPC + "document.querySelectorAll('.mwrap,.tipb,.tipw,.tip,.ptip').forEach(e=>e.remove())");
+      const job = await pg.eval(OPEN);
+      // job menu → Message on Teams
+      await pg.eval("document.querySelectorAll('.mwrap').forEach(e=>e.remove());jobMenu()");
+      await pg.wait("!!document.querySelector('.mwrap [data-a=msg]')");
+      await pg.eval("document.querySelector('.mwrap [data-a=msg]').click()");
+      await pg.wait("!!document.querySelector('.mwrap [data-to]')", 8000);
+      const a = await pg.eval(BOX);
+      assert.ok(/^Juan Alvarez \(no email\)$/.test(a.opts[0]) && /^Jose Adame \(pepe@alpha-drywall\.com\)$/.test(a.opts[1]), 'job foremen first: ' + a.opts.join(' | '));
+      assert.ok(a.opts.some(o => /Josh \(josh@alpha-drywall\.com\)/.test(o)) && a.opts.some(o => /Hugo Agua \(hugo@gmail\.com\)/.test(o)), 'then foreman logins and the office');
+      assert.strictEqual(a.msg, 'Hi Juan, About ' + job + ': ');
+      assert.ok(!a.teams && !a.mail && /No email/.test(a.hint), 'no email: no Teams, no Email, says Copy');
+      ok('job menu: Message on Teams lists the job\'s foremen first, then foreman logins and the office; the message says which job');
+      const b = await pg.eval("(()=>{const s=document.querySelector('.mwrap [data-to]');s.value='1';s.dispatchEvent(new Event('change'));const t=document.querySelector('.mwrap [data-msg]');t.value+='rock is coming Monday';t.dispatchEvent(new Event('input'));return 1})()") && await pg.eval(BOX);
+      assert.strictEqual(b.msg, 'Hi Jose, About ' + job + ': rock is coming Monday', 'greeting follows the person picked, typed text kept');
+      assert.ok(b.teams && b.href.startsWith('https://teams.microsoft.com/l/chat/0/0?users=pepe%40alpha-drywall.com&message=Hi%20Jose%2C%20About%20'), b.href);
+      assert.ok(/rock%20is%20coming%20Monday$/.test(b.href) && b.mail && /^mailto:pepe@alpha-drywall\.com\?subject=/.test(b.mhref), 'Teams and Email carry the typed message');
+      const c = await pg.eval("(()=>{const s=document.querySelector('.mwrap [data-to]');s.value=[...s.options].findIndex(o=>/Hugo/.test(o.textContent));s.dispatchEvent(new Event('change'));return 1})()") && await pg.eval(BOX);
+      assert.ok(!c.teams && c.mail && /not an Alpha login/.test(c.hint), 'a gmail login gets Email, no Teams');
+      ok('picking an Alpha login opens Teams with the message typed in; a non-Alpha email gets Email only');
+      // receipt: office looking at Pepe's receipt
+      await pg.eval("document.querySelectorAll('.mwrap').forEach(e=>e.remove());expView({id:'e9',user_id:'u-pepe',user_name:'Jose Adame',vendor:'Home Depot',date:'2026-12-08',amount:72.69,paid_with:'own',category:'materials',created_at:'2026-12-08T20:00:00Z',updated_at:'2026-12-08T20:00:00Z'})");
+      await pg.wait("!!document.querySelector('.mwrap [data-msg]')");
+      await pg.eval("document.querySelector('.mwrap [data-msg]').click()");
+      await pg.wait("!!document.querySelector('.mwrap [data-to]')", 8000);
+      const r = await pg.eval(BOX);
+      assert.ok(/^Jose Adame/.test(r.opts[0]) && /^Hi Jose, About your receipt from Home Depot on 12\/8: $/.test(r.msg), r.msg);
+      assert.ok(!/\$|72/.test(r.msg) && !/%2472|72\.69/.test(r.href), 'no dollar amount in the message');
+      await pg.eval("document.querySelectorAll('.mwrap').forEach(e=>e.remove());expView({id:'e8',user_id:S.me.id,user_name:'Ken',vendor:'Lowes',date:'2026-12-08',amount:5,paid_with:'card',category:'materials',created_at:'2026-12-08T20:00:00Z',updated_at:'2026-12-08T20:00:00Z'})");
+      await pg.wait("!!document.querySelector('.mwrap [data-x]')");
+      assert.ok(!(await pg.eval("!!document.querySelector('.mwrap [data-msg]')")), 'no Teams button on your own receipt');
+      ok('receipt: office gets 💬 Teams to the person who turned it in (store and date, no amount); none on your own receipt');
+      // time card text
+      const t = await pg.eval("msgAboutTc('2026-11-30')");
+      assert.strictEqual(t, 'About your time card for pay period 11/30 – 12/13: ');
+      ok('time card message names the pay period');
+    } finally { await pg.close(); }
+  } finally { await B.close(); }
+  console.log(n + ' tests passed');
+})().catch(e => { console.error(e); process.exit(1); });

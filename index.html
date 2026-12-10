@@ -4314,11 +4314,12 @@ function expView(r){const A=expAccess(S),ed=A.submit&&expEditable(r,S.me&&S.me.i
   const m=modal('<h2>'+esc(r.vendor||'(no vendor)')+' · '+(num(r.amount)>0?expMoney(r.amount):'–')+'</h2>'+(r.receipt_path?'<img class="expbig" data-path="'+esc(r.receipt_path)+'" alt="Receipt photo">':'<div class="expph0">🧾<div>'+vl('No photo','Sin foto')+'</div></div>')+
     '<table class="ltab expdt"><tbody>'+[[vl('Date','Fecha'),fmtDay(r.date)],[vl('Person','Persona'),r.user_name||'']].concat(expEnteredBy(r)?[[vl('Entered by','Ingresado por'),expEnteredBy(r)]]:[]).concat([[vl('Paid with','Pagado con'),r.paid_with==='own'?vl('Own money: reimburse','Su dinero: reembolso'):vl('Alpha card','Tarjeta de Alpha')],[vl('Category','Categoría'),expCatLabel(r.category)],[vl('Job','Trabajo'),expJobLabel(r)]].concat(r.cost_code?[[vl('Cost code','Código de costo'),expCcLabel(r.cost_code)]]:[]).concat([[vl('Note','Nota'),r.note||''],[vl('Turned in','Entregado'),r.created_at?fmtWhen(r.created_at):vl('Waiting to upload','Esperando para subir')]])).map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</tbody></table>'+
     (fl.length?'<p class="small" style="color:#b42318">⚠ '+esc(fl.join(' · '))+'</p>':'')+(mine&&!ed&&A.submit?'<p class="muted small">🔒 '+vl('Locked: receipts can be changed for 7 days after they are turned in.','Bloqueado: los recibos se pueden cambiar durante 7 días después de entregarlos.')+'</p>':'')+
-    '<p class="muted small expfil" data-fil></p><div class="mbtns">'+(ed?'<button class="btn danger" data-del>'+vl('Delete','Borrar')+'</button><button class="btn" data-ed>'+vl('Edit','Editar')+'</button>':'')+'<button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');
+    '<p class="muted small expfil" data-fil></p><div class="mbtns">'+(A.all&&!mine&&r.user_id?'<button class="btn" data-msg>💬 Teams</button>':'')+(ed?'<button class="btn danger" data-del>'+vl('Delete','Borrar')+'</button><button class="btn" data-ed>'+vl('Edit','Editar')+'</button>':'')+'<button class="btn primary" data-x>'+vl('Close','Cerrar')+'</button></div>');
   $('.mcard',m).classList.add('expmc');fillImgs(m);expFilingFill(m,r);const big=$('.expbig',m);if(big)big.onclick=()=>showPhoto(r.receipt_path);
   $('[data-x]',m).onclick=()=>m.close();
   const de=$('[data-del]',m);if(de)de.onclick=async()=>{m.close();expDelete(r)};
-  const eb=$('[data-ed]',m);if(eb)eb.onclick=()=>{m.close();expEdit(r)}}
+  const eb=$('[data-ed]',m);if(eb)eb.onclick=()=>{m.close();expEdit(r)};
+  const mb=$('[data-msg]',m);if(mb)mb.onclick=()=>{m.close();msgBox({first:{uid:r.user_id,name:r.user_name},about:msgAboutRcpt(r),subject:'Receipt'+(r.vendor?' '+r.vendor:'')})}}
 function expEdit(r){const st={file:null,url:''};const m=modal('<h2>'+vl('Edit receipt','Editar recibo')+'</h2><div data-ef>'+expFormHtml(r)+'</div><div class="mbtns"><button class="btn" data-x>'+vl('Cancel','Cancelar')+'</button></div>',()=>{if(st.url)URL.revokeObjectURL(st.url)});
   $('.mcard',m).classList.add('expmc');$('[data-x]',m).onclick=()=>m.close();
   expBindForm($('[data-ef]',m),st,r,()=>{m.close();toast(vl('Receipt saved.','Recibo guardado.'));EXP.force=true;render();expLoad()})}
@@ -4965,11 +4966,11 @@ function tcBody(){
   if(S.isAdmin&&mine&&!wide)h+=tcMissHtml(); /* computer screens: top of the side panel (keeps the card right under the pay period bar) */
   let L='',T='';
   if(wide){
-    if(!mine)h+='<div class="tcnote tcview"><span class="grow">Viewing <b>'+esc(c.foreman||'a foreman')+'</b>\'s card</span><button class="btn sm" id="tcMine">Back to my card</button></div>';
+    if(!mine)h+='<div class="tcnote tcview"><span class="grow">Viewing <b>'+esc(c.foreman||'a foreman')+'</b>\'s card</span>'+(S.isAdmin?'<button class="btn sm" id="tcMsg">💬 Teams</button>':'')+'<button class="btn sm" id="tcMine">Back to my card</button></div>';
     T='<div class="tctop"><div class="tctopn"><div class="tchead"><label class="field"><span>Name on the time cards</span><input id="tcForeman" value="'+esc(c.foreman||'')+'" placeholder="Foreman name"></label></div>'+
       (S.isAdmin?'<div class="muted small tcfold">Saves to <b>Timecards/'+esc(c.folder||'?')+'</b> · <a href="#" id="tcFolderBtn">Change folder</a></div>':'')+'</div>'+tcTopCtl(c,view)+'</div>';
   }else{
-  if(!mine)L+='<div class="tcnote tcview"><span class="grow">Viewing <b>'+esc(c.foreman||'a foreman')+'</b>\'s card</span><button class="btn sm" id="tcMine">Back to my card</button></div>';
+  if(!mine)L+='<div class="tcnote tcview"><span class="grow">Viewing <b>'+esc(c.foreman||'a foreman')+'</b>\'s card</span>'+(S.isAdmin?'<button class="btn sm" id="tcMsg">💬 Teams</button>':'')+'<button class="btn sm" id="tcMine">Back to my card</button></div>';
   L+='<div class="tchead"><label class="field"><span>Name on the time cards</span><input id="tcForeman" value="'+esc(c.foreman||'')+'" placeholder="Foreman name"></label></div>';
   if(S.isAdmin)L+='<div class="muted small" style="margin:-4px 0 10px">Saves to <b>Timecards/'+esc(c.folder||'?')+'</b> · <a href="#" id="tcFolderBtn">Change folder</a></div>';
   L+='<button class="btn sm" id="tcRosterBtn" style="margin:0 0 10px">'+(tcSeeMoney()?'Crew list & rates':'Crew list')+'</button>';
@@ -5660,6 +5661,7 @@ function bindTc(){
   $$('[data-subwo]').forEach(el=>el.onclick=e=>{e.stopPropagation();swoOpen(el.dataset.subwo)});
   if($('#tcPrintR'))$('#tcPrintR').onclick=e=>{e.stopPropagation();tcpOpen(TC.start)};
   if($('#tcMine'))$('#tcMine').onclick=tcMineBack;
+  if($('#tcMsg'))$('#tcMsg').onclick=()=>{const c=TC.card;if(c)msgBox({first:{uid:c.owner,name:c.foreman},about:msgAboutTc(TC.start),subject:'Time card '+tcFmt(TC.start)})};
   if($('#tcRowBack'))$('#tcRowBack').onclick=()=>TC.backJob?closeTimecards():tcMineBack();
   $('#tcForeman').oninput=e=>{const was=tcFirst(c.foreman);c.foreman=e.target.value;if(!S.isAdmin&&(!c.folder||c.folder===was))c.folder=tcFirst(c.foreman);tcChanged()};
   if($('#tcFolderBtn'))$('#tcFolderBtn').onclick=async e=>{e.preventDefault();const f=await formBox('Timecards folder',[{k:'f',label:'Folder name inside Timecards',value:c.folder||'',req:true,ph:'e.g. Humberto'}],'Save','The Excel time card is saved in Shared Documents/Timecards/<this folder>. It carries over to future pay periods.');if(!f)return;c.folder=f.f.replace(/^\/+|\/+$/g,'').slice(0,80);tcChanged(true)};
@@ -6359,6 +6361,7 @@ async function jobMenu(){
     '<button class="btn" data-a="bidedit">Edit bid (name, GC, date, folder)</button>':'')+
     '<button class="btn'+(j.stage==='bid'?'':' primary')+
     '" data-a="people">People & invite links</button>'+
+    '<button class="btn" data-a="msg">💬 '+esc(vl('Message on Teams','Mensaje por Teams'))+'</button>'+
     '<button class="btn" data-a="scope">Scope items</button>'+
     '<button class="btn" data-a="tm">T&amp;M log (extra work tickets)</button>'+
     (j.stage==='bid'?'':'<button class="btn" data-a="rfi">'+esc(vl('RFIs (questions to the GC)','RFI (preguntas al contratista)'))+
@@ -6374,6 +6377,7 @@ async function jobMenu(){
   const be=$('[data-a=bidedit]',m);if(be)be.onclick=async()=>{m.close();const v=await formBox('Edit bid',[{k:'name',label:'Bid / project name',value:j.name,req:true},{k:'gc_name',label:'General contractor',value:j.gc_name||''},{k:'bid_date',label:'Bid date',type:'date',value:j.bid_date||''},{k:'bid_folder',label:'Folder in BID TRANSFER (or a full Shared Documents path)',value:j.bid_folder||''},{k:'pm',label:'Estimator',type:'select',value:j.pm||'',options:(S.office||[]).map(o=>[o.id,o.name]).concat([['','No estimator']])}]);if(!v)return;
     const o={name:v.name.slice(0,120),gc_name:v.gc_name.slice(0,120),bid_date:v.bid_date||null,bid_folder:v.bid_folder.slice(0,300),pm:v.pm||null};if(await bidSave(j,o,'Bid saved.',()=>{loadJobs();render()})){loadJobs();const a=$('#app');a.dataset.tab='';render()}};
   $('[data-a=people]',m).onclick=()=>{m.close();peoplePanel()};
+  $('[data-a=msg]',m).onclick=async()=>{m.close();if(!S.members||!S.members.length)await loadMembers();msgBox({about:msgAboutJob(j),subject:j.name})};
   $('[data-a=scope]',m).onclick=()=>{m.close();scopeEditor()};
   $('[data-a=tm]',m).onclick=()=>{m.close();S.tab='log';render();setTimeout(()=>{const b=$('#tmLog');if(b&&b.innerHTML)b.scrollIntoView({behavior:'smooth',block:'start'});else toast('No T&M tickets on this job yet. Foremen make them on the Daily Report.')},300)};
   const rfm=$('[data-a=rfi]',m);if(rfm)rfm.onclick=()=>{m.close();rfiListBox()};
@@ -7838,6 +7842,51 @@ const ALPHA_MAIL=/@alpha-drywall\.com$/i;
 const isAlphaMail=e=>ALPHA_MAIL.test(String(e||'').trim());
 function teamsUrl(email,msg){return 'https://teams.microsoft.com/l/chat/0/0?users='+encodeURIComponent(String(email||'').trim())+'&message='+encodeURIComponent(String(msg||'').slice(0,1500))}
 const smsQrText=msg=>'SMSTO::'+String(msg||'');
+/* 💬 Message on Teams (Ken, Dec 10: "is there a way to message through teams using the app", yes for a quick message to a foreman from a job and a
+   note on a time card or receipt). Office only. Opens Teams with the message typed in (teamsUrl), so it goes out as whoever presses Send, never as the
+   server's Microsoft account. People without an @alpha-drywall.com login get Email, Text or Copy. The first line says what it's about; never put dollar
+   amounts in it (it can go to a foreman). first = {uid,name} picked first; then the job's people, foreman logins and the office. */
+async function msgPeople(first){
+  const [ad,fa]=await Promise.all([q(sb.from('admins').select('id,name,email,user_id')).catch(()=>[]),q(sb.rpc('foreman_accounts')).catch(()=>[])]);
+  const byUid={};(fa||[]).concat(ad||[]).forEach(x=>{if(x&&x.user_id&&x.email&&!byUid[x.user_id])byUid[x.user_id]=x.email});
+  const out=[],seen=new Set(),add=(uid,name,email)=>{email=String(email||(uid&&byUid[uid])||'').trim().toLowerCase();name=String(name||'').trim();
+    if(!name&&!email)return;const k=uid||email||('n:'+name.toLowerCase());if(seen.has(k)||(email&&seen.has(email)))return;if(S.me&&uid&&uid===S.me.id)return;
+    seen.add(k);if(email)seen.add(email);out.push({uid:uid||'',name:name||email,email})};
+  if(first)add(first.uid,first.name,first.email);
+  if(S.view==='job'&&S.job){const ms=S.members||[];ms.filter(m=>m.role==='editor').concat(ms.filter(m=>m.role!=='editor')).forEach(m=>add(m.user_id,m.name))}
+  (fa||[]).forEach(f=>add(f.user_id,f.name,f.email));(ad||[]).forEach(a=>add(a.user_id,a.name,a.email));
+  return out}
+const msgHi=p=>p&&p.name?'Hi '+String(p.name).trim().split(/\s+/)[0]+', ':'';
+async function msgBox(o){
+  o=o||{};const ppl=await msgPeople(o.first);
+  if(!ppl.length){toast(vl('Nobody to message yet.','Todavía no hay a quién mandar mensaje.'));return}
+  const m=modal('<h2>💬 '+esc(vl('Message on Teams','Mensaje por Teams'))+'</h2>'+
+    '<label class="field"><span>'+esc(vl('To','Para'))+'</span><select data-to style="border:1px solid var(--line);border-radius:10px;padding:8px;min-height:44px">'+
+    ppl.map((p,i)=>'<option value="'+i+'">'+esc(p.name+(p.email?' ('+p.email+')':' ('+vl('no email','sin correo')+')'))+'</option>').join('')+'</select></label>'+
+    '<label class="field"><span>'+esc(vl('Message','Mensaje'))+'</span><textarea data-msg rows="5" maxlength="1400" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit"></textarea></label>'+
+    '<p class="muted small" data-hint style="margin:0 0 8px"></p>'+
+    '<div class="mbtns"><button class="btn" data-x>'+esc(vl('Close','Cerrar'))+'</button><button class="btn" data-copy>'+esc(vl('Copy','Copiar'))+'</button>'+
+    '<a class="btn" data-mail href="#">'+esc(vl('Email','Correo'))+'</a>'+(onComputer()?'':'<a class="btn" data-sms href="#">'+esc(vl('Text','Mensaje de texto'))+'</a>')+
+    '<a class="btn primary" data-teams href="#" target="_blank" rel="noopener">'+esc(vl('Open in Teams','Abrir en Teams'))+'</a></div>');
+  const sel=$('[data-to]',m),ta=$('[data-msg]',m),tm=$('[data-teams]',m),ml=$('[data-mail]',m),sm=$('[data-sms]',m),hint=$('[data-hint]',m);
+  let cur=ppl[0];ta.value=msgHi(cur)+(o.about||'');
+  const sync=()=>{const t=ta.value.trim(),al=isAlphaMail(cur.email);tm.hidden=!al;tm.href=al?teamsUrl(cur.email,t):'#';
+    ml.hidden=!cur.email;ml.href=cur.email?'mailto:'+encodeURIComponent(cur.email).replace(/%40/g,'@')+'?subject='+encodeURIComponent(o.subject||'Alpha Operations')+'&body='+encodeURIComponent(t):'#';
+    if(sm)sm.href='sms:?&body='+encodeURIComponent(t);
+    hint.textContent=al?vl('Teams opens with this typed in. Press Send there.','Teams se abre con esto escrito. Presiona Enviar allí.'):
+      cur.email?vl('No Teams for this person (not an Alpha login). Use Email or Copy.','Sin Teams para esta persona (no es cuenta de Alpha). Usa Correo o Copiar.'):
+      vl('No email on file for this person. Use Copy or Text.','No hay correo para esta persona. Usa Copiar o Mensaje de texto.')};
+  sel.onchange=()=>{const old=msgHi(cur);cur=ppl[+sel.value]||ppl[0];if(old&&ta.value.startsWith(old))ta.value=msgHi(cur)+ta.value.slice(old.length);sync()};
+  ta.oninput=sync;sync();
+  $('[data-x]',m).onclick=()=>m.close();
+  tm.addEventListener('click',()=>setTimeout(()=>m.close(),300));
+  $('[data-copy]',m).onclick=async()=>{try{await navigator.clipboard.writeText(ta.value.trim());toast(vl('Message copied.','Mensaje copiado.'))}catch(e){ta.select();toast(vl('Press and hold the text to copy it.','Mantén presionado el texto para copiarlo.'))}};
+  setTimeout(()=>{try{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}catch(e){}},50);
+  return m}
+/* what each message is about (no dollar amounts: the person may be a foreman) */
+const msgAboutJob=j=>'About '+String((j&&j.name)||'the job')+': ';
+const msgAboutTc=start=>'About your time card for pay period '+tcFmt(start)+' – '+tcFmt(isoAddD(start,13))+': ';
+const msgAboutRcpt=r=>'About your receipt'+(r&&r.vendor?' from '+r.vendor:'')+(r&&r.date?' on '+tcFmt(r.date):'')+': ';
 const onComputer=()=>{try{return !matchMedia('(pointer:coarse)').matches&&!matchMedia('(max-width:700px)').matches}catch(e){return false}};
 let qrLibP=null;
 function qrLib(){if(typeof qrcode==='function')return Promise.resolve(qrcode);if(!qrLibP)qrLibP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/qrcode.js';s.onload=()=>typeof qrcode==='function'?ok(qrcode):no(new Error('qr'));s.onerror=()=>{qrLibP=null;no(new Error('qr'))};document.head.appendChild(s)});return qrLibP}
