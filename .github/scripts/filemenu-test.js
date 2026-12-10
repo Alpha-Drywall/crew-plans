@@ -32,7 +32,7 @@ const vis = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)})
       await pg.eval("document.querySelector('#tkRb [data-rb=ver]').click()"); await pg.wait("!!document.querySelector('.mwrap')", 5000);
       await pg.eval("document.querySelectorAll('.mwrap').forEach(m=>m.close?m.close():m.remove())");
       await pg.eval("window.__pick=null;HTMLInputElement.prototype.click=function(){if(this.type==='file')window.__pick=this.accept}");await pg.eval("document.querySelector('#tkRb [data-rb=open]').click()");
-      assert.strictEqual(await pg.eval('window.__pick'), '.json,application/json', 'Open job picks a .json job file');
+      assert.strictEqual(await pg.eval('window.__pick'), '.json,application/json,.SwiftJob,.swiftjob,.zip', 'Open job picks a .json job file or a PlanSwift job');
       ok('computer: File group starts the ribbon (Open job, Save job, Versions, Send to bid sheet, Markup PDF), Versions opens, Open job picks a job file, no ☰ button');
       await pg.eval("tkEstSet(true)"); await pg.wait("!!document.querySelector('#tkEst [data-eb=rows]')");
       ok('computer: Quantities has Bid rows (.xlsx) next to Export To Excel');
