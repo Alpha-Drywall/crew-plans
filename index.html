@@ -6895,9 +6895,10 @@ function bidListHtml(){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'a
   let h='',est='';
   if(bv==='all'){const ns=bidEstNames(S.bids,nm);est=lsGet('crewplans.bidEst')||'';if(!ns.includes(est))est='';
     if(ns.length>1)h+='<div class="bests chips" role="group" aria-label="Estimator"><button class="chip sm'+(est?'':' on')+'" data-best="" aria-pressed="'+!est+'">All</button>'+ns.map(n=>'<button class="chip sm'+(est===n?' on':'')+'" data-best="'+esc(n)+'" aria-pressed="'+(est===n)+'"><i class="edot" style="background:'+estColor(n)+'"></i>'+esc(n)+'</button>').join('')+'</div>'}
-  let list=(S.bids||[]).filter(j=>bidFilt(j,f,td)&&bidMatch(j,S.bidQ));
+  let list=(S.bids||[]).filter(j=>bidMatch(j,S.bidQ));
   if(bv==='mine')list=list.filter(j=>j.pm&&j.pm===S.myOfficeId);if(est)list=list.filter(j=>nm(j)===est);
-  if(!list.length)return h+'<div class="empty"><b>'+(S.bidQ?'Nothing matches “'+esc(S.bidQ)+'”':bv==='mine'?'No '+(f==='res'?'results':f==='open'?'open bids':f==='rev'?'bids in for review':'bids')+' with you as estimator':'No '+(f==='res'?'results yet':f==='rev'?'bids in for review':'open bids')+(est?' for '+esc(est):''))+'</b>'+(bv==='mine'?'Tap All bids to see everyone’s.':est?'Tap All to see everyone’s.':'Try All.')+'</div>';
+  const arch=bidLostHtml(list.filter(j=>bidIsLost(j,td)),nm);list=list.filter(j=>!bidIsLost(j,td)&&bidFilt(j,f,td));
+  if(!list.length)return h+arch+'<div class="empty"><b>'+(S.bidQ?'Nothing matches “'+esc(S.bidQ)+'”':bv==='mine'?'No '+(f==='res'?'results':f==='open'?'open bids':f==='rev'?'bids in for review':'bids')+' with you as estimator':'No '+(f==='res'?'results yet':f==='rev'?'bids in for review':'open bids')+(est?' for '+esc(est):''))+'</b>'+(bv==='mine'?'Tap All bids to see everyone’s.':est?'Tap All to see everyone’s.':'Try All.')+'</div>';
   const amt=j=>bidStat(j,td)==='nobid'?0:num(j.bid_amount),tot=list.reduce((a,j)=>a+amt(j),0),sel=S.bidSel;
   const secs=bidSecs(list,td,nm,bv==='all'),st=bidCollSt(),q=!!String(S.bidQ||'').trim(),one=secs.length===1,keys=[],vis=[];
   const isC=k=>!q&&bidCollOn(st,bv+':'+k);
@@ -6914,7 +6915,14 @@ function bidListHtml(){const td=today(),bv=lsGet('crewplans.bidView')==='all'?'a
   if(sel)h+='<div class="bselbar" role="toolbar" aria-label="Selected bids"><b>'+sel.size+' selected</b><button class="btn sm" data-bsall>'+(vis.length&&vis.every(id=>sel.has(id))?'Select none':'Select all '+vis.length)+'</button><span class="grow"></span><button class="btn sm" data-bsnb'+(sel.size?'':' disabled')+'>Mark didn’t bid</button><button class="btn sm danger" data-bsdel'+(sel.size?'':' disabled')+'>Delete</button></div>';
   const bxh='<div class="bxh'+(sel?' sel':'')+'" aria-hidden="true"><span class="grow">Bid</span><span class="bxe">Estimator</span><span class="bxd">Bid date</span><span class="bxg">GC</span><span class="bxa">Amount</span><span class="bxs">Status</span><span class="bxm"></span></div>';
   h+='<div class="bsum"><span>'+list.length+' bid'+(list.length===1?'':'s')+(tot?' · '+moneyK(tot)+' bid':'')+(est?' · '+esc(est):'')+'</span>'+(keys.length&&!q?'<button type="button" class="blink" data-bcall="'+(anyC?'open':'close')+'">'+(anyC?'Expand all':'Collapse all')+'</button>':'')+'</div>';
-  return h+bxh+body}
+  return h+bxh+body+arch}
+/* Lost bids archive: a bid marked lost leaves the bid list (every filter, My bids and All bids) and sits in "Lost bids (N)" folded under the list,
+   newest result first, same scope / estimator / search as the list. Still counted in the Summary (win rate, $ bid) and the tracker. Tap one for its details; change its status there to bring it back. */
+const bidIsLost=(j,td)=>bidStat(j,td)==='lost';
+const bidLostSort=L=>L.slice().sort((a,b)=>String(b.result_date||b.bid_date||'').localeCompare(String(a.result_date||a.bid_date||'')));
+function bidLostHtml(L,nm){if(!L.length)return '';L=bidLostSort(L);
+  return '<details class="bdel" id="bidLostA"'+(S.bidLostOpen||String(S.bidQ||'').trim()?' open':'')+'><summary>'+vl('Lost bids','Licitaciones perdidas')+' ('+L.length+')</summary><div class="muted small" style="margin:4px 0 8px">'+vl('Archived off the bid list. Still counted in the Summary. Tap one for details; change its status to put it back.','Archivadas fuera de la lista. Siguen contando en el resumen. Toca una para ver detalles; cambia su estado para regresarla.')+'</div>'+
+    L.map(j=>'<button type="button" class="bdelrow" data-blost="'+esc(j.id)+'" style="width:100%;text-align:left;background:none;border:0;cursor:pointer;color:inherit;font:inherit"><div class="grow"><div><b>'+esc(j.name||'Untitled bid')+'</b></div><div class="muted small">'+esc([nm(j),(bidGcs(j)[0]||{}).name,j.bid_amount!=null&&j.bid_amount!==''?money(j.bid_amount):'',j.result_date?'Lost '+shortDay(j.result_date):''].filter(Boolean).join(' · '))+'</div></div><span aria-hidden="true" style="color:#7b8591;font-size:20px">›</span></button>').join('')+'</details>'}
 function bidListRepaint(){const t=$('#bidList');if(!t)return;t.innerHTML=bidListHtml();bindBidList()}
 function bindBidList(){const t=$('#bidList');if(!t)return;const sel=S.bidSel,find=id=>(S.bids||[]).find(x=>x.id===id);
   $$('.bidc',t).forEach(el=>{const open=()=>{const j=find(el.dataset.bid);if(!j)return;if(sel){if(sel.has(j.id))sel.delete(j.id);else sel.add(j.id);bidListRepaint();const n=$('.bidc[data-bid="'+CSS.escape(j.id)+'"]');if(n)n.focus();return}bidPanel(j)};
@@ -6928,6 +6936,7 @@ function bindBidList(){const t=$('#bidList');if(!t)return;const sel=S.bidSel,fin
   const ca=$('[data-bcall]',t);if(ca)ca.onclick=()=>{bidCollSet(S.bidKeys||[],ca.dataset.bcall==='close');bidListRepaint();const n=$('[data-bcall]');if(n)n.focus()};
   $$('[data-best]',t).forEach(b=>b.onclick=()=>{lsSet('crewplans.bidEst',b.dataset.best);bidListRepaint();const n=$('[data-best="'+CSS.escape(b.dataset.best)+'"]');if(n)n.focus()});
   $$('[data-bm]',t).forEach(b=>b.onclick=e=>{e.stopPropagation();const j=find(b.dataset.bm);if(j)bidMenu(j)});
+  const la=$('#bidLostA',t);if(la){la.ontoggle=()=>{S.bidLostOpen=la.open};$$('[data-blost]',la).forEach(b=>b.onclick=()=>{const j=find(b.dataset.blost);if(j)bidPanel(j)})}
   if(!sel)return;
   const pick=()=>(S.bids||[]).filter(j=>sel.has(j.id));
   const all=$('[data-bsall]',t);if(all)all.onclick=()=>{const vis=S.bidVis||[];if(vis.every(id=>sel.has(id)))vis.forEach(id=>sel.delete(id));else vis.forEach(id=>sel.add(id));bidListRepaint()};
